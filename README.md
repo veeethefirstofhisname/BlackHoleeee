@@ -1,7 +1,7 @@
 # BlackHoleeee
 
-A sandbox of single-file, browser-native 3D experiments built with Three.js. No build step in
-any of them — every project is an `index.html` you can open directly.
+A sandbox of single-file, browser-native 3D experiments built with Three.js. No build step to
+run any of them — every project is an `index.html` you can open directly.
 
 ## Projects
 
@@ -35,6 +35,13 @@ turn from dawn to night. Synthesised music and sound, ships, gulls and fireworks
 A procedural BMW M5 CS model rendered in a studio lighting setup.
 
 **▶ [View it](https://badboyvee.github.io/BlackHoleeee/bmw-m5-cs/)** · [source](bmw-m5-cs/)
+
+### 🐦 [Pelican Juggler](pelican-juggler/)
+
+A brown pelican in a bowler hat rides a vintage bicycle and juggles bowling balls while four
+seasons scroll past. Feathers, scarf, bike and scenery are all generated in code, in one file.
+
+**▶ [Play it](https://badboyvee.github.io/BlackHoleeee/pelican-juggler/)** · [source](pelican-juggler/)
 
 ## Hosting
 

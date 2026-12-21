@@ -4,6 +4,8 @@
 
 If Blender shows a yellow bar about scripts, you can ignore it. Everything moves without them.
 
+The finished film is `cutaway-house.mp4` (13 seconds, 1280 x 720, no sound).
+
 ## Watch it
 Press **Space** to play. The camera changes by itself at the five markers on the timeline:
 

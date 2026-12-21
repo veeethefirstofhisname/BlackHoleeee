@@ -1,6 +1,5 @@
 # motion-compensated blend of neighbouring frames, then Khronos PBR Neutral + sRGB: -- in out sign a-b...
 import sys,os,numpy as np,OpenImageIO as oi
-from concurrent.futures import ProcessPoolExecutor
 def load(p):
     i=oi.ImageInput.open(p); n=None; ch={}
     k=0
@@ -23,13 +22,14 @@ def one(j):
         q=f'{src}/{g:04d}.exr'
         if a<=g<=b and os.path.exists(q):
             n=tone(load(q)[0]); z=warp(n,s*v[...,k],-s*v[...,k+1]); e.append(float(np.abs(z-c).mean())); e.append(float(np.abs(n-c).mean())); acc+=np.clip(z,lo,hi); w+=1
-    out=acc/w; o=(np.clip(out+(np.random.default_rng(f).random(out.shape)-.5)/255,0,1)*255+.5).astype(np.uint8); i=oi.ImageOutput.create(f'{dst}/{f:04d}.png'); i.open(f'{dst}/{f:04d}.png',oi.ImageSpec(o.shape[1],o.shape[0],3,oi.UINT8)); i.write_image(o); i.close(); return f,e
+    out=acc/w; o=(np.clip(out+(np.random.default_rng(f).random(out.shape)-.5)/255,0,1)*255+.5).astype(np.uint8); tmp=f'{dst}/{f:04d}.part.png'; i=oi.ImageOutput.create(tmp); i.open(tmp,oi.ImageSpec(o.shape[1],o.shape[0],3,oi.UINT8)); i.write_image(o); i.close(); os.rename(tmp,f'{dst}/{f:04d}.png'); return f,e
 if __name__=='__main__':
     A=sys.argv[sys.argv.index('--')+1:]; J=[]
     os.makedirs(A[1],exist_ok=True)
     for r in A[3:]:
         a,b=map(int,r.split('-')); J+=[(A[0],A[1],float(A[2]),f,a,b) for f in range(a,b+1) if os.path.exists(f'{A[0]}/{f:04d}.exr')]
-    for j in J if len(J)<9 else []: print(one(j))
-    if len(J)>=9:
-        import multiprocessing as mp
-        with mp.get_context('fork').Pool(4) as p: print(len(p.map(one,J)),'frames')
+    # run several copies at once with SHARD=0/3, 1/3, 2/3 to go faster
+    k,n=map(int,os.environ.get('SHARD','0/1').split('/'))
+    for j in J[k::n]:
+        if not os.path.exists(f'{j[1]}/{j[3]:04d}.png'): one(j)
+    print('done',len(J[k::n]))

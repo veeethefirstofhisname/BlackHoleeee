@@ -5,6 +5,15 @@ any of them — every project is an `index.html` you can open directly.
 
 ## Projects
 
+### 🏠 [Cutaway House](cutaway-house/)
+
+A four-level dollhouse sliced open at the corner, from a skylit studio down to an atrium with a
+campfire. Pull the floors apart, slide from day to night, click lamps and rooms, close the front
+walls or play the tour. Everything is procedural geometry and textures, and the picture refines
+itself with soft shadows and real lens blur whenever the view is still.
+
+**▶ [Open it](https://badboyvee.github.io/BlackHoleeee/cutaway-house/)** · [source](cutaway-house/)
+
 ### 🌊 [Saltwind Cove](ocean/)
 
 A WebGPU ocean you can walk, swim, sail and dive in. It has FFT waves, breakers that curl and

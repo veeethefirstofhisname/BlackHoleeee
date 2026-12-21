@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pelican Juggler — Four Seasons Ride</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="scene" aria-label="A brown pelican riding a vintage bicycle and juggling bowling balls through four seasons"></canvas>
+
+<div class="bands" aria-hidden="true">
+  <span class="band-label">Spring</span><span class="band-label">Summer</span><span class="band-label">Autumn</span><span class="band-label">Winter</span>
+</div>
+
+<header id="top">
+  <div class="titles">
+    <h1>Pelican Juggler <em>Four Seasons Ride</em></h1>
+    <p id="subtitle">FOUR SEASONS RIDE</p>
+  </div>
+  <p class="help">Click a season to wipe it full screen · click the pelican to toss a fish<br><span>Keys: 0–4 seasons · T trick · B bell · F fish · + − balls · space pause</span></p>
+  <button id="save" type="button">Save Photo</button>
+</header>
+
+<div id="toast" role="status"></div>
+
+<footer id="bottom">
+  <div class="group seg" role="group" aria-label="Season">
+    <button type="button" data-season="-1" aria-pressed="true">All 4<span class="wide"> Seasons</span></button>
+    <button type="button" data-season="0" aria-pressed="false">Spring</button>
+    <button type="button" data-season="1" aria-pressed="false">Summer</button>
+    <button type="button" data-season="2" aria-pressed="false">Autumn</button>
+    <button type="button" data-season="3" aria-pressed="false">Winter</button>
+  </div>
+  <label class="group speed">Speed
+    <input id="speed" type="range" min="0.5" max="3" step="0.1" value="1">
+    <output id="speedOut">1.0×</output>
+  </label>
+  <div class="group">
+    <button id="removeBall" type="button">− Ball</button>
+    <span class="count"><b id="ballCount">3</b></span>
+    <button id="addBall" type="button">+ Ball</button>
+  </div>
+  <div class="group">
+    <button id="trick" type="button">Trick</button>
+    <button id="bell" type="button">Ring Bell</button>
+    <button id="fish" type="button">Toss Fish</button>
+  </div>
+</footer>
+
+<div id="loader"><div class="ring"></div><span>Waking the pelican…</span></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

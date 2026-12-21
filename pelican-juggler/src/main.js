@@ -276,6 +276,9 @@ async function boot() {
   $('#bell').addEventListener('click', bell);
   $('#fish').addEventListener('click', () => fx.tossFish());
   $('#save').addEventListener('click', savePhoto);
+  // A hosted claude.ai page cannot start a download itself; it has to go through this.
+  const hosted = window.claude?.use?.('downloads');
+  hosted?.then((d) => { if (!d) $('#save').hidden = true; });
   syncBalls();
 
   const hitSpheres = [[V(-0.3, 1.48, 0), 0.42], [V(0.05, 1.6, 0), 0.4], [V(0.28, 1.95, 0), 0.22], [V(0.42, 2.45, 0), 0.22], [V(0.9, 2.3, 0), 0.2], [V(1.2, 2.22, 0), 0.14]];
@@ -396,11 +399,21 @@ async function boot() {
 
   function savePhoto() {
     draw();
-    canvas.toBlob((blob) => {
+    canvas.toBlob(async (blob) => {
       if (!blob) { toast('Could not save the photo'); return; }
+      const filename = `pelican-juggler-${mode < 0 ? 'four-seasons' : seasons[mode].id}.png`;
+      if (hosted) {
+        try {
+          await (await hosted).save({ filename, data: blob });
+          toast('Photo saved');
+        } catch (err) {
+          if (err?.code !== 'declined') toast('Could not save the photo');
+        }
+        return;
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `pelican-juggler-${mode < 0 ? 'four-seasons' : seasons[mode].id}.png`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();

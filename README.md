@@ -12,6 +12,9 @@ campfire. Pull the floors apart, slide from day to night, click lamps and rooms,
 walls or play the tour. Everything is procedural geometry and textures, and the picture refines
 itself with soft shadows and real lens blur whenever the view is still.
 
+There is also a [Blender version](cutaway-house/blender/), fully animated: leaves in the wind, falling
+petals, a flickering campfire, swinging lamps, a sleeping cat, a bird in flight and a day to night change.
+
 **▶ [Open it](https://badboyvee.github.io/BlackHoleeee/cutaway-house/)** · [source](cutaway-house/)
 
 ### 🌊 [Saltwind Cove](ocean/)

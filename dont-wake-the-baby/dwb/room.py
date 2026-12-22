@@ -539,7 +539,7 @@ def build(c):
     f = L.FLOOR
     bl.obj(bed(), 'bed_frame', c, sharp=40)
     x0, x1, y0, y1, t = L.DRESSER
-    bl.obj(drawers(x0, x1, y0, y1, t, 3, 2, 'x'), 'dresser', c, sharp=40)
+    bl.obj(drawers(x0, x1, y0, y1, t, 4, 2, 'x'), 'dresser', c, sharp=40)
     x0, x1, y0, y1, t = L.STAND
     bl.obj(drawers(x0, x1, y0, y1, t, 1, 2, 'y', 'oak'), 'nightstand', c, sharp=40)
     # rug with fringe
@@ -573,7 +573,7 @@ def build(c):
         bl.obj(frame(i, w, h, 'gold' if i % 2 else 'oak_x'), f'picture_{i}', c, sharp=40, loc=(x, L.Y1 - .08, z))
     # greenery
     bl.obj(plant(3, 26, 4.2, 6), 'plant_window', c, sharp=50, loc=(-17.6, 9.8, f))
-    bl.obj(plant(5, 20, 2.5, 5, 'white_enamel', 'petal', .85), 'plant_dresser', c, sharp=50, loc=(-12.2, 2.6, L.DRESSER[4]))
+    bl.obj(plant(5, 20, 2.5, 5, 'white_enamel', 'petal', .85), 'plant_dresser', c, sharp=50, loc=(-12.4, -4.9, L.DRESSER[4]))
     bl.obj(plant(9, 24, 4.4, 6, 'teal_enamel', 'petal_orange', 1.35), 'plant_chair', c, sharp=50, loc=(16.6, 1.6, f))
     # far side of the room, seen only over the baby's shoulder
     bl.obj(wardrobe(), 'wardrobe', c, sharp=40, loc=(9.5, L.Y0 + .1, f), rot=(0, 0, pi))

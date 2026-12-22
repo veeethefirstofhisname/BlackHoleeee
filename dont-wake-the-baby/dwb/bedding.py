@@ -233,9 +233,10 @@ def build(coll):
         return .50 * np.exp(-(X / 1.05) ** 2 - ((Y + .35) / 1.0) ** 2) + .55 * ramp(-Y, .6, 2.2) * np.exp(-(X / 1.5) ** 2)
     bl.obj(pillow(w, dd, h * 1.0, 'pillow_main', seed=1, dent=dent, piping='quilt_hem').at(0, 0, h / 2 - .02), 'pillow_main', coll, loc=(cx, cy, 0))
     bl.obj(pillow(3.6, 3.4, 1.3, 'pillow_plum', seed=2), 'pillow_plum', coll, loc=(-4.9, 7.9, .95), rot=(1.10, .05, .22))
-    bl.obj(pillow(2.7, 2.6, 1.05, 'pillow_gold', seed=3), 'pillow_gold', coll, loc=(3.05, 8.55, .80), rot=(1.15, -.06, -.30))
+    bl.obj(pillow(2.7, 2.6, 1.05, 'pillow_gold', seed=3), 'pillow_gold', coll, loc=(1.75, 8.35, .80), rot=(1.12, -.06, -.12))
     top, T = quilt_mesh(rest)
     q = bl.obj(top, 'quilt', coll)
+    bl.obj(throw_blanket().scale(.90, 1, .62), 'throw', coll, loc=(.62, -.72, 0))
     keys = {k: quilt_mesh(d[k].astype(float))[0].v for k in ('rise1', 'rise2', 'kickL', 'kickR')}
     keys['breath'] = quilt_mesh(rest + breath_field(rest))[0].v
     bl.shape_keys(q, top.v, keys)

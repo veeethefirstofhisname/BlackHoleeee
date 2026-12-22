@@ -1,0 +1,16 @@
+from mats import *
+def limestone_mat(name='limestone',s=1.,moss=1.,warm=0.,lush=0.):
+    """grey alpine limestone: scanned colour, darker joints, black water streaks, ochre stains, turf where it lies flat"""
+    m,t=material(name); g=t('NewGeometry'); P=g.outputs['Position']; nz=t('SeparateXYZ',{0:g.outputs['Normal']}).outputs[2]; at=lambda n:t('Attribute',attribute_name=n).outputs['Fac']; cr,to,cv=at('cr'),at('tone'),at('cav')
+    a=t('HueSaturation',{'Saturation':.55,'Value':1.,'Color':tex(t,'rock_boulder_dry','diff',P,.115*s,True)}).outputs[0]; b=t('HueSaturation',{'Saturation':.30,'Value':1.05,'Color':tex(t,'marble_cliff_03','diff',P,.10*s,True)}).outputs[0]; c_=t('HueSaturation',{'Saturation':.35,'Value':1.5,'Color':tex(t,'rock_face_03','diff',P,.23*s,True)}).outputs[0]
+    big=noise(t,P,.055,5.,.6); med=noise(t,P,.33,6.,.65); c=t.mix(t.ramp(med,[(.38,0),(.62,1)]),a,b); c=t.mix(t.ramp(noise(t,P,.21,4.),[(.45,0),(.7,.55)]),c,c_)
+    c=t.mix(1,c,t.ramp(big,[(.30,(.62,.64,.68)),(.50,(.80,.80,.78)),(.72,(1.02,.98,.90))]),'MULTIPLY'); c=t.mix(1,c,t.ramp(to,[(0,(.74,.75,.78)),(.5,(1,1,1)),(1,(1.20,1.17,1.10))]) if False else t.mix(t.math('ADD',t.math('MULTIPLY',to,.5),.5),(.76,.77,.80),(1.20,1.17,1.10)),'MULTIPLY')
+    oc=noise(t,t('Mapping',{0:P,3:(.13,.13,.06)}),1.,6.,.62); c=t.mix(t.math('MULTIPLY',t.ramp(oc,[(.52,0),(.68,1)]),.62),c,t.mix(med,(.27,.165,.080),(.44,.31,.175)))
+    st=noise(t,t('Mapping',{0:P,3:(.55,.55,.030)}),1.,6.,.64); sm=t.math('MULTIPLY',t.ramp(st,[(.53,0),(.63,1)]),t.ramp(noise(t,P,.05,3.),[(.40,.15),(.62,.90)])); sm=t.math('MULTIPLY',sm,t.ramp(nz,[(.15,1),(.45,0)])); c=t.mix(sm,c,t.mix(med,(.030,.031,.032),(.085,.082,.075)))
+    li=noise(t,P,2.6,6.,.70); c=t.mix(t.math('MULTIPLY',t.ramp(li,[(.58,0),(.66,1)]),.45),c,(.50,.50,.44)); c=t.mix(t.math('MULTIPLY',t.ramp(noise(t,P,.9,6.,.7),[(.60,0),(.70,1)]),.40),c,(.20,.21,.13))
+    c=t.mix(t.math('MULTIPLY',cr,.80),c,(.035,.032,.028)); c=t.mix(t.math('MULTIPLY',t.ramp(cv,[(.02,0),(.5,1)]),.60),c,t.mix(1,c,(.36,.34,.32),'MULTIPLY')); c=t.mix(t.math('MULTIPLY',t.ramp(t.math('MULTIPLY',cv,-1.),[(.05,0),(.5,1)]),.35),c,t.mix(1,c,(1.35,1.33,1.28),'MULTIPLY'))
+    if lush>0: c=t.mix(1,c,(1-.26*lush,1-.27*lush,1-.31*lush),'MULTIPLY'); c=t.mix(t.math('MULTIPLY',t.ramp(noise(t,P,.75,7.,.72),[(.44,0),(.60,1)]),.62*lush),c,t.mix(noise(t,P,5.,5.),(.060,.066,.024),(.150,.140,.066)))      # moss and lichen on the steep parts too
+    up=t.math('ADD',nz,t.math('MULTIPLY',t.math('SUBTRACT',noise(t,P,.55,6.,.65),.5),.85)); mo=t.math('MULTIPLY',t.ramp(up,[(.60-.16*lush,0),(.76-.14*lush,1)]),moss); gc=t.mix(t.ramp(noise(t,P,7.,6.,.7),[(.3,0),(.7,1)]),(.026,.034,.010),(.110,.108,.040)); gc=t.mix(t.ramp(noise(t,P,1.1,5.),[(.48,0),(.72,.8)]),gc,(.125,.098,.052)); c=t.mix(mo,c,gc)
+    h=t.math('ADD',tex(t,'marble_cliff_03','disp',P,.10*s,True),t.math('MULTIPLY',tex(t,'rock_boulder_dry','disp',P,.33*s,True),.45)); h=t.math('ADD',h,t.math('MULTIPLY',noise(t,P,6.,6.,.7),.10)); bp=t('Bump',{'Height':h,'Strength':1.,'Distance':.30/s**.5})
+    wt=t.math('MULTIPLY',at('wet'),t.ramp(noise(t,P,.8,5.),[(.3,.55),(.6,1)])); c=t.mix(wt,c,t.mix(1,c,(.24,.25,.25),'MULTIPLY'))
+    t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':t.mix(wt,.90,.20),'Specular IOR Level':t.mix(wt,.28,.55),'Normal':bp})); return m

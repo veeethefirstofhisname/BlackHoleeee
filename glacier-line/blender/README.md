@@ -1,0 +1,48 @@
+# How the scene was built
+
+These are the scripts behind the pictures in the folder above. They are the real working files,
+copied as they were used. Blender 5.2 LTS draws the pictures with Cycles on the processor, no
+graphics card needed. A 4K picture takes 20 to 40 minutes on four cores and up to 13 GB of memory.
+
+The downloads and the built libraries are several gigabytes, so they are not in the repository.
+A complete rebuild from an empty folder has not been tried. Read this as the order of work, not
+as an installer.
+
+## What you need
+
+- Blender 5.2 LTS, unpacked next to this folder
+- Python with numpy, scipy, opencv, numba, rasterio, OpenEXR, Pillow, scikit-image and
+  opencolorio in `venv`
+- the MPFB add-on for Blender (MakeHuman), its settings in `bcfg`
+- textures, skies and plants from Poly Haven (`phget.py`, `get4k.py`), clothes, hair and skins
+  from the MakeHuman community (`mhget.py`)
+- elevation tiles N46 E007 and N46 E008 of the Copernicus DEM and a Sentinel-2 picture of Lake
+  Brienz (`farmap.py`)
+
+## Order of work
+
+1. Land: `scatter.py`, `nearmesh.py`, `farmesh.py`, then `farfine.py` and `mk_alps.py` for the
+   views that look down the lake.
+2. Gorge: `mk_cliff.py`, `mk_portal.py`, `mk_water.py` (the stream is a real flow simulation, see
+   `swe.py`), `mk_fall.py`.
+3. Bridge: `mk_via.py` lays the stones one by one, `mk_track.py` adds rails, sleepers, gravel and
+   the overhead line.
+4. Plants: `mk_trees.py`, `mk_broad.py`, `mk_plants.py`.
+5. Village ground: `mk_village.py`, `mk_apron.py`.
+6. Prints: `tableart.py` and `mk_map.py` draw the maps, menus and labels, `tee.py` the clothes
+   patterns. Libraries inside Blender: every `b_*.py`. The train is `b_loco.py`, `b_coach.py` and
+   `b_table.py`, the houses `b_house.py`, the small things of the village `b_village.py` and
+   `b_props.py`.
+7. People: `cast_all.sh 4 p00 p01 ...` dresses them with a cloth simulation (`drape.py`) and
+   combs real strands of hair (`hair.py`). Passengers are p00 to p17, walkers s00 to s07, and
+   there is a driver.
+8. Per viewpoint: `mk_view.py <view>` spreads grass, bushes and trees where the camera sees them.
+   The viewpoints are in `layout.py`.
+9. Pictures: `hr.sh <name> <width> <samples> <exposure> view=<view>` renders a picture and
+   develops it with `dark.py`. `big.sh` does the same with a fresh process for every strip, which
+   the two crowded views (window and coach) need at 4K. The colour settings per view are in
+   `looks`. `patch.sh` and `paste.py` replace a part of a finished picture.
+10. Film: `film.py` renders the train in front of one still plate, `filmcut.py` adds moving water
+    and clouds and cuts the film.
+11. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
+12. Unreal: `x_all.sh`, `x_places.py` and `x_pack.py` write what is in the `unreal` folder.

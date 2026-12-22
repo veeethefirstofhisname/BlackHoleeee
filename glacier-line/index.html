@@ -25,12 +25,19 @@ a { color: inherit; }
 #view.held { cursor: grabbing; }
 #view:focus-visible { outline-offset: -4px; }
 #plain { object-fit: cover; }
-#film { object-fit: contain; background: #10161a; }
+#film { object-fit: cover; background: #10161a; transition: opacity .7s; }
+#film.off { opacity: 0; pointer-events: none; }
+@media (max-aspect-ratio: 1/1) { #film { object-fit: contain; } }
 #load { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.25); transition: opacity .3s; }
 #load i { display: block; height: 100%; width: 0; background: var(--red); }
 #load.off { opacity: 0; }
 #say { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--paper); color: var(--ink); padding: 8px 12px; border-radius: 3px; transition: opacity .5s; pointer-events: none; }
 #say.off { opacity: 0; }
+#watch { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: 20px; height: 44px; padding: 0 16px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--paper); border-radius: 3px; font-weight: 700; }
+#watch:hover { background: var(--wash); }
+#watch.back { bottom: auto; top: 16px; }
+#watch svg { fill: currentColor; }
+#watch.back svg { fill: none; }
 #zoom { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 20px; display: grid; background: var(--paper); border-radius: 3px; overflow: hidden; }
 #zoom button { width: 44px; height: 44px; display: grid; place-items: center; }
 #zoom button:hover { background: var(--wash); }
@@ -71,7 +78,7 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
   #route { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 620px) {
-  #say { left: 16px; right: 76px; width: auto; max-width: none; transform: none; }
+  #say { left: 16px; right: 76px; bottom: 76px; width: auto; max-width: none; transform: none; }
   #bar { grid-template-columns: minmax(0, 1fr); padding-left: 16px; padding-right: 16px; }
   #route { grid-row: 2; margin: 0 -16px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
   #route::-webkit-scrollbar { display: none; }
@@ -86,9 +93,10 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
 <main id="stage">
   <img id="plain" alt="" hidden>
   <canvas id="view" tabindex="0" role="img" aria-label="Picture"></canvas>
-  <video id="film" controls playsinline loop preload="none" hidden></video>
+  <video id="film" class="off" controls playsinline muted preload="none" aria-label="Film: the train comes out of the tunnel and crosses the bridge" hidden></video>
   <div id="load" role="progressbar" aria-label="Loading the picture" aria-valuemin="0" aria-valuemax="100"><i></i></div>
   <p id="say" class="off" role="status"></p>
+  <button id="watch" hidden><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Watch the train cross</span></button>
   <div id="zoom">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="out" aria-label="Zoom out" disabled><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -118,17 +126,18 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
 <script>
 {
 const PLACES = [
-  {"id": "bridge", "name": "Bridge", "note": "Out of the tunnel and over the stone viaduct, 60 metres above the stream.", "alt": "A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind", "pivot": 0.16, "x": 0.27, "mix": {"wind": 0.1, "water": 0.05, "fall": 0.1, "roll": 0.1, "joint": 0.05}, "src": "img/bridge.jpg", "depth": "img/bridge-near.jpg", "flowSrc": "img/bridge-flow.png", "size": 907295, "sharp": "img/bridge-4k.jpg", "sharpWidth": 3840},
-  {"id": "loco", "name": "Locomotive", "note": "Engine 614 comes off the bridge. Zoom in on the corner window to find the driver.", "alt": "The red locomotive 614 seen from beside the track, with panorama coaches behind it and the lake on the left", "pivot": 0.47, "x": 0.34, "mix": {"wind": 0.05, "roll": 0.35, "hum": 0.3, "joint": 0.16}, "src": "img/loco.jpg", "depth": "img/loco-near.jpg", "flowSrc": "img/loco-flow.png", "size": 656918, "sharp": "img/loco-4k.jpg", "sharpWidth": 3840},
-  {"id": "window", "name": "Passengers", "note": "Travellers at the panorama windows, halfway across the bridge.", "alt": "Passengers behind the large windows of a red and white panorama coach, with the rest of the train curving away along the viaduct", "pivot": 0.45, "x": 0.45, "mix": {"roll": 0.32, "joint": 0.16, "wind": 0.06}, "src": "img/window.jpg", "depth": "img/window-near.jpg", "flowSrc": "img/window-flow.png", "size": 468311, "sharp": "img/window-4k.jpg", "sharpWidth": 3840},
-  {"id": "coach", "name": "Coach", "note": "Inside a panorama coach on the way over the bridge.", "alt": "Passengers in a panorama coach with mountains and the lake outside", "pivot": 0.4, "mix": {"roll": 0.3, "hum": 0.1, "joint": 0.12}, "src": "img/coach.jpg", "depth": "img/coach-near.jpg", "flowSrc": "img/coach-flow.png", "size": 393216, "sharp": "img/coach-4k.jpg", "sharpWidth": 3840},
-  {"id": "village", "name": "Village", "note": "Chalets, the church and the landing stage by the lake.", "alt": "A Swiss village of wooden chalets with a white church at a turquoise lake below snow peaks", "pivot": 0.32, "x": 0.5, "mix": {"wind": 0.05, "lap": 0.1, "birds": 0.35, "bells": 0.5}, "src": "img/village.jpg", "depth": "img/village-near.jpg", "flowSrc": "img/village-flow.png", "size": 745745, "sharp": "img/village-4k.jpg", "sharpWidth": 3840},
-  {"id": "stream", "name": "Stream", "note": "Under the arches, where meltwater runs down to the lake.", "alt": "A mountain stream running between boulders under the tall arches of the viaduct", "pivot": 0.3, "mix": {"water": 0.22, "fall": 0.22, "birds": 0.12}, "src": "img/stream.jpg", "depth": "img/stream-near.jpg", "flowSrc": "img/stream-flow.png", "size": 1005756, "sharp": "img/stream-4k.jpg", "sharpWidth": 3840}
+  {"id": "bridge", "name": "Bridge", "note": "Out of the tunnel and over the stone viaduct, 60 metres above the stream.", "alt": "A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind", "pivot": 0.16, "x": 0.27, "mix": {"wind": 0.1, "water": 0.05, "fall": 0.1, "roll": 0.1, "joint": 0.05}, "src": "img/bridge.jpg", "depth": "img/bridge-near.jpg", "flowSrc": "img/bridge-flow.png", "size": 950223, "sharp": "img/bridge-4k.jpg", "sharpWidth": 3840},
+  {"id": "loco", "name": "Locomotive", "note": "Engine 614 comes off the bridge. Zoom in on the corner window to find the driver.", "alt": "The red locomotive 614 seen from beside the track, with panorama coaches behind it and the lake on the left", "pivot": 0.47, "x": 0.34, "mix": {"wind": 0.05, "roll": 0.35, "hum": 0.3, "joint": 0.16}, "src": "img/loco.jpg", "depth": "img/loco-near.jpg", "flowSrc": "img/loco-flow.png", "size": 667174, "sharp": "img/loco-4k.jpg", "sharpWidth": 3840},
+  {"id": "window", "name": "Passengers", "note": "Travellers at the panorama windows, halfway across the bridge.", "alt": "Passengers behind the large windows of a red and white panorama coach, with the rest of the train curving away along the viaduct", "pivot": 0.45, "x": 0.45, "mix": {"roll": 0.32, "joint": 0.16, "wind": 0.06}, "src": "img/window.jpg", "depth": "img/window-near.jpg", "flowSrc": "img/window-flow.png", "size": 474181, "sharp": "img/window-4k.jpg", "sharpWidth": 3840},
+  {"id": "coach", "name": "Coach", "note": "Inside a panorama coach on the way over the bridge.", "alt": "Passengers in a panorama coach with mountains and the lake outside", "pivot": 0.4, "mix": {"roll": 0.3, "hum": 0.1, "joint": 0.12}, "src": "img/coach.jpg", "depth": "img/coach-near.jpg", "flowSrc": "img/coach-flow.png", "size": 395720, "sharp": "img/coach-4k.jpg", "sharpWidth": 3840},
+  {"id": "village", "name": "Village", "note": "Chalets, the church and the landing stage by the lake.", "alt": "A Swiss village of wooden chalets with a white church at a turquoise lake below snow peaks", "pivot": 0.32, "x": 0.5, "mix": {"wind": 0.05, "lap": 0.1, "birds": 0.35, "bells": 0.5}, "src": "img/village.jpg", "depth": "img/village-near.jpg", "flowSrc": "img/village-flow.png", "size": 750837, "sharp": "img/village-4k.jpg", "sharpWidth": 3840},
+  {"id": "stream", "name": "Stream", "note": "Under the arches, where meltwater runs down to the lake.", "alt": "A mountain stream running between boulders under the tall arches of the viaduct", "pivot": 0.3, "mix": {"water": 0.22, "fall": 0.22, "birds": 0.12}, "src": "img/stream.jpg", "depth": "img/stream-near.jpg", "flowSrc": "img/stream-flow.png", "size": 1048268, "sharp": "img/stream-4k.jpg", "sharpWidth": 3840}
 ];
-const $ = s => document.querySelector(s), stage = $('#stage'), cv = $('#view'), film = $('#film'), plain = $('#plain'), note = $('#note'), say = $('#say'), load = $('#load'), bar = $('#load i');
+const $ = s => document.querySelector(s), stage = $('#stage'), cv = $('#view'), film = $('#film'), plain = $('#plain'), note = $('#note'), say = $('#say'), load = $('#load'), bar = $('#load i'), watch = $('#watch');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-let at = -1, old = -1, fade = 1, moving = !calm.matches, dirty = true, clock = 0, last = 0;
+let playing = 0, at = -1, old = -1, fade = 1,       // playing: 1 the film is on its way, 2 it covers the picture
+  moving = !calm.matches, dirty = true, clock = 0, last = 0;
 
 /* ---------- drawing ---------- */
 const local = location.protocol === 'file:';       // opened from the disk, where browsers keep pictures away from the drawing code: show them plain
@@ -144,7 +153,7 @@ out vec4 o;
 float hash(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 float soft(vec2 q){ vec2 i = floor(q), f = fract(q); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
 vec3 pic(vec2 q){ return textureLod(A, q, lod).rgb; }
-bool wet(vec2 q){ vec3 f = textureLod(F, q, 0.).rgb * 255. - 127.5; return dot(f.rg, f.rg) > 9. && f.b < 100.; }       // inside the running water
+float inside(vec2 q){ return clamp((1. - textureLod(F, q, 0.).a) * 2.01, 0., 1.); }                       // how far in the running water: 0 at its edge
 vec2 look(vec2 q){                    // near things slide further than far ones
   if (dot(step_, step_) < 1e-9) return q;
   const int N = 28; float d = 1., h = 0., pd = 1., ph = 0.; vec2 s = q;
@@ -165,10 +174,11 @@ void main(){
       vec2 d = vec2(sin(t * 1.7 + ph + q.y * 9.) + .45 * sin(t * 3.1 + ph * 2.1), .55 * sin(t * 2.3 + ph * 1.4 + q.x * 12.) * ${(1280 / 716).toFixed(4)}) * a * g * .0021;
       c = mix(c, pic(q + d), live);
     } else {
-      float s = length(v);
-      if (s > .0016) {                // running water: two copies ride on the current and take turns
-        float T = .85, n = hash(floor(q * vec2(90., 50.))) * 0. + soft(q * vec2(60., 34.)), a = fract(t / T + n), b = fract(a + .5), k = abs(2. * a - 1.);
-        vec2 qa = q - v * (a - .5) * T, qb = q - v * (b - .5) * T; vec3 ca = wet(qa) ? pic(qa) : c, cb = wet(qb) ? pic(qb) : c; c = mix(c, mix(ca, cb, k), smoothstep(.0016, .005, s) * live);
+      float s = inside(q);
+      if (s > 0.) {                   // running water: two copies ride on the current and take turns, never with rock in them
+        float T = .85, a = fract(t / T + soft(q * vec2(9., 5.)) * .5), b = fract(a + .5), k = 1. - abs(2. * a - 1.);
+        vec2 qa = q - v * (a - .5) * T, qb = q - v * (b - .5) * T; float ga = inside(qa) * k, gb = inside(qb) * (1. - k);
+        c = mix(c, (pic(qa) * ga + pic(qb) * gb + c * .02) / (ga + gb + .02), smoothstep(0., .3, s) * live);
       }
       if (code > 2.) {                // lake: ripples, finer with distance
         float w = code / 200.; vec2 r = vec2(soft(vec2(q.x * 210. + t * .9, q.y * 620. - t * 1.5)) - soft(vec2(q.x * 190. - t * .7, q.y * 540. + t * 1.2)), soft(vec2(q.x * 160. - t * .8, q.y * 700. + t * 1.9)) - .5);
@@ -194,8 +204,8 @@ const tex = (im, kind) => {
 };
 
 /* ---------- where you look ---------- */
-const V = { x: .5, y: .5, z: 1, tx: .5, ty: .5, tz: 1, sx: 0, sy: 0, mx: 0, my: 0, vx: 0, vy: 0 }, ZMAX = 9;
-const fit = () => { const w = cv.clientWidth, h = cv.clientHeight, a = 1280 / 716, r = w / h, m = PLACES[at]?.depth ? .982 : 1; return r > a ? [m, m * a / r] : [m * r / a, m]; };       // part of the picture that fills the stage
+const V = { m: .982, x: .5, y: .5, z: 1, tx: .5, ty: .5, tz: 1, sx: 0, sy: 0, mx: 0, my: 0, vx: 0, vy: 0 }, ZMAX = 9;
+const fit = () => { const w = cv.clientWidth, h = cv.clientHeight, a = 1280 / 716, r = w / h, m = PLACES[at]?.depth ? V.m : 1; return r > a ? [m, m * a / r] : [m * r / a, m]; };       // part of the picture that fills the stage
 const keep = () => { const [w, h] = fit(); V.tz = clamp(V.tz, 1, ZMAX); const a = w / V.tz / 2, b = h / V.tz / 2; V.tx = clamp(V.tx, a, 1 - a); V.ty = clamp(V.ty, b, 1 - b); $('#in').disabled = V.tz > ZMAX - .01; $('#out').disabled = V.tz < 1.01; dirty = true; };
 const zoom = (k, px, py) => {                                                                                                                   // towards the pointer
   const [w, h] = fit(), r = cv.getBoundingClientRect(), fx = px === undefined ? 0 : (px - r.left) / r.width - .5, fy = py === undefined ? 0 : (py - r.top) / r.height - .5, z0 = V.tz; V.tz = clamp(V.tz * k, 1, ZMAX);
@@ -211,12 +221,12 @@ const draw = (p, alpha) => {
 };
 const none = gl ? tex(new ImageData(1, 1), '') : null;
 const frame = now => {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000), p = PLACES[at]; if (!p || p.film || !p.tex || document.hidden) { last = now; return; }
-  const busy = Math.abs(V.tx - V.x) + Math.abs(V.ty - V.y) + Math.abs(V.tz - V.z) * .1 > 1e-4 || Math.abs(V.mx - V.sx) + Math.abs(V.my - V.sy) > .002 || fade < 1 || dirty; if (!busy && !moving) { last = now; return; }
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000), p = PLACES[at]; if (!p || !p.tex || document.hidden || playing === 2) { last = now; return; }
+  const wide = playing ? 1 : .982, busy = Math.abs(wide - V.m) > 2e-4 || Math.abs(V.tx - V.x) + Math.abs(V.ty - V.y) + Math.abs(V.tz - V.z) * .1 > 1e-4 || Math.abs(V.mx - V.sx) + Math.abs(V.my - V.sy) > .002 || fade < 1 || dirty; if (!busy && !moving) { last = now; return; }
   if (!busy && now - last < 30) return; last = now; if (moving) clock += dt;
   const k = calm.matches ? 1 : 1 - Math.exp(-dt * 11), j = 1 - Math.exp(-dt * 3.2);
   if (Math.abs(V.vx) + Math.abs(V.vy) > 1e-5 && !held.size) { V.tx += V.vx * dt; V.ty += V.vy * dt; const q = Math.exp(-dt * 4.5); V.vx *= q; V.vy *= q; keep(); }
-  V.x += (V.tx - V.x) * k; V.y += (V.ty - V.y) * k; V.z += (V.tz - V.z) * k; V.sx += (V.mx - V.sx) * j; V.sy += (V.my - V.sy) * j; fade = Math.min(1, fade + dt / .7); dirty = false;
+  V.m += (wide - V.m) * (calm.matches ? 1 : 1 - Math.exp(-dt * 5)); V.x += (V.tx - V.x) * k; V.y += (V.ty - V.y) * k; V.z += (V.tz - V.z) * k; V.sx += (V.mx - V.sx) * j; V.sy += (V.my - V.sy) * j; fade = Math.min(1, fade + dt / .7); dirty = false;
   gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); draw(p, 1); const q = PLACES[old]; if (fade < 1 && q && q.tex) { gl.enable(gl.BLEND); draw(q, 1 - fade * fade * (3 - 2 * fade)); }
 };
 
@@ -258,16 +268,34 @@ const fetchPlace = p => p.job ||= (async () => {
   const [ia, fi, di] = await Promise.all([picture(a), f && picture(f), d && picture(d)]); p.w = ia.width; p.tex = tex(ia, 'picture'); p.flow = fi ? tex(fi, '') : none; p.near = di ? tex(di, '') : none; ia.close?.();
 })().catch(e => { p.job = null; throw e; });
 const show = p => { const k = clamp(p.got / p.size, 0, 1); bar.style.width = k * 100 + '%'; load.setAttribute('aria-valuenow', Math.round(k * 100)); };
+const home = p => ({ tx: cv.clientWidth < cv.clientHeight ? p.x ?? .5 : .5, ty: p.y ?? .5, tz: 1, vx: 0, vy: 0 });
 const go = async i => {
-  if (i === at) return; const p = PLACES[i], was = at; at = i; [...$('#route').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('#route').children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); note.textContent = p.note; cv.setAttribute('aria-label', p.alt || p.name); history.replaceState(null, '', '#' + p.id); mix();
-  if (p.film) { film.hidden = false; $('#zoom').hidden = true; cv.hidden = true; load.classList.add('off'); if (!film.src) { film.poster = p.poster; film.src = p.film; } film.play().catch(() => {}); return; }
-  film.pause(); film.hidden = true; cv.hidden = false; $('#zoom').hidden = false;
+  if (i === at) return; if (playing) stop(true); const p = PLACES[i], was = at; at = i; [...$('#route').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('#route').children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); note.textContent = p.note; cv.setAttribute('aria-label', p.alt || p.name); history.replaceState(null, '', '#' + p.id); mix(); watch.hidden = !p.film;
+  cv.hidden = false; $('#zoom').hidden = false;
   if (!p.tex) { load.classList.remove('off'); show(p.got ? p : { got: 0, size: 1 }); try { await fetchPlace(p); } catch { if (at === i) tell('This picture did not load. Check your connection and choose the place again.'); at = at === i ? -1 : at; return; } }
-  if (at !== i) return; load.classList.add('off'); old = PLACES[was]?.film ? -1 : was; fade = calm.matches || !PLACES[old]?.tex ? 1 : 0; Object.assign(V, { tx: cv.clientWidth < cv.clientHeight ? p.x ?? .5 : .5, ty: p.y ?? .5, tz: 1, vx: 0, vy: 0 }); if (fade === 1) Object.assign(V, { x: V.tx, y: V.ty, z: 1 }); size(); V.x = V.tx; V.y = V.ty; V.z = V.tz;
+  if (at !== i) return; load.classList.add('off'); old = was; fade = calm.matches || !PLACES[old]?.tex ? 1 : 0; Object.assign(V, home(p)); if (fade === 1) Object.assign(V, { x: V.tx, y: V.ty, z: 1 }); size(); V.x = V.tx; V.y = V.ty; V.z = V.tz;
   if (!gl) { plain.src = p.url; plain.alt = p.alt; plain.hidden = false; cv.hidden = true; $('#zoom').hidden = true; }
-  tidy(i); setTimeout(() => { if (at === i) sharpen(p).then(() => { const n = PLACES[i + 1]; if (at === i && n && !n.film) { fetchPlace(n).catch(() => {}); } }); }, 900);
+  tidy(i); setTimeout(() => { if (at === i) sharpen(p).then(() => { const n = PLACES[i + 1]; if (at === i && n) fetchPlace(n).catch(() => {}); }); }, 900);
 };
 PLACES.forEach((p, i) => { const b = document.createElement('button'); b.innerHTML = '<i></i><span></span>'; b.lastChild.textContent = p.name; b.onclick = () => go(i); $('#route').append(b); });
+
+/* ---------- the film: it starts and ends in the picture of the bridge ---------- */
+const button = back => { watch.classList.toggle('back', back); watch.lastElementChild.textContent = back ? 'Back to the picture' : 'Watch the train cross'; watch.querySelector('path').setAttribute('d', back ? 'M15 5l-7 7 7 7' : 'M8 5l11 7-11 7z'); };
+const stop = now => {
+  if (!playing) return; playing = 1; dirty = true; film.classList.add('off'); film.pause(); if (document.fullscreenElement === film) document.exitFullscreen(); button(false); $('#zoom').hidden = !gl; load.classList.add('off');
+  const done = () => { film.hidden = true; playing = 0; dirty = true; mix(); }; now ? done() : setTimeout(done, calm.matches ? 0 : 750);
+};
+const start = async () => {
+  const p = PLACES[at]; if (!p?.film || playing) return; playing = 1; Object.assign(V, home(p)); keep(); hush(); button(true); $('#zoom').hidden = true;
+  try {
+    if (!film.src) {
+      let got = 0; bar.style.width = 0; load.classList.remove('off');
+      p.reel ||= local ? Promise.resolve(p.film) : bytes(p.film, n => { got += n; if (playing) show({ got, size: p.filmSize }); }).then(b => URL.createObjectURL(b)); film.src = await p.reel;
+    }
+    if (!playing) return; load.classList.add('off'); film.hidden = false; film.currentTime = 0; await film.play(); if (!playing) return film.pause(); film.classList.remove('off'); mix(); setTimeout(() => { if (playing && !film.classList.contains('off')) playing = 2; }, 800);
+  } catch (e) { if (!playing || e.name === 'AbortError') return; p.reel = null; film.removeAttribute('src'); stop(true); tell('The film did not load. Check your connection and try again.', 6000); }
+};
+watch.onclick = () => playing ? stop() : start(); film.addEventListener('ended', () => stop()); film.addEventListener('timeupdate', () => { if (playing && on) mix(); });
 
 /* ---------- buttons and keys ---------- */
 const motion = $('#motion'), setMotion = on => { moving = on; motion.setAttribute('aria-pressed', on); dirty = true; }; motion.onclick = () => setMotion(!moving); setMotion(moving); calm.addEventListener?.('change', () => setMotion(!calm.matches));
@@ -275,14 +303,14 @@ const about = $('#about'), more = $('#more'), panel = on => { about.hidden = !on
 const full = $('#full'); if (!document.documentElement.requestFullscreen) full.hidden = true; full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key, n = +k; if (n >= 1 && n <= PLACES.length) return void go(n - 1);
-  if (k === 'Escape' && !about.hidden) return panel(false); if (k === 'm' || k === 'M') return setMotion(!moving); if (k === 's' || k === 'S') return $('#sound').click(); if (k === 'f' || k === 'F') return full.click(); if (PLACES[at]?.film) return;
+  if (k === 'Escape') return about.hidden ? stop() : panel(false); if (k === 'm' || k === 'M') return setMotion(!moving); if (k === 's' || k === 'S') return $('#sound').click(); if (k === 'f' || k === 'F') return full.click(); if (playing) return;
   if (k === '+' || k === '=') return zoom(1.5); if (k === '-') return zoom(1 / 1.5); if (e.target.closest('button, a, #about')) return;
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (d) { e.preventDefault(); V.tx += d[0] * .12 / V.tz; V.ty += d[1] * .12 / V.tz; keep(); }
 });
 
 /* ---------- sound, made on the spot ---------- */
 let C = null, G = {}, on = false, tick = 0;
-const start = () => {
+const tune = () => {
   C = new (window.AudioContext || window.webkitAudioContext)(); const r = C.sampleRate, out = C.createDynamicsCompressor(), master = G.master = C.createGain(); master.gain.value = 0; master.connect(out).connect(C.destination);
   const noise = (s, brown) => { const n = r * s | 0, b = C.createBuffer(2, n, r); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let a = 0, x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (brown) { a = (a + .02 * w) / 1.02; d[i] = a * 3.2; } else { x = .99765 * x + w * .099; y = .963 * y + w * .2965; z = .57 * z + w * 1.0527; d[i] = (x + y + z + w * .1848) * .16; } } const f = r * .1 | 0; for (let i = 0; i < f; i++) d[i] = d[i] * i / f + d[n - f + i] * (1 - i / f); } return b; };
   const pink = noise(7), low = G.low = noise(6, true), voice = (n, b, type, f, q, rate = 1) => { const s = C.createBufferSource(), k = C.createBiquadFilter(), g = C.createGain(); s.buffer = b; s.loop = true; s.loopEnd = b.duration - .1; s.playbackRate.value = rate; k.type = type; k.frequency.value = f; k.Q.value = q; g.gain.value = 0; s.connect(k).connect(g).connect(master); s.start(0, Math.random() * 3); G[n] = g; return k; };
@@ -291,12 +319,13 @@ const start = () => {
 const ping = (f, d, g, pan) => { const t = C.currentTime + .02; for (const [m, a, q] of [[1, 1, 1], [2.76, .45, .5], [5.4, .22, .25]]) { const o = C.createOscillator(), e = C.createGain(), p = C.createStereoPanner(); o.frequency.value = f * m; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * a, t + .004); e.gain.exponentialRampToValueAtTime(1e-4, t + d * q); p.pan.value = pan; o.connect(e).connect(p).connect(G.master); o.start(t); o.stop(t + d * q + .05); } };
 const joint = g => { for (const q of [0, .17]) { const t = C.currentTime + .02 + q, s = C.createBufferSource(), k = C.createBiquadFilter(), e = C.createGain(); s.buffer = G.low; k.type = 'bandpass'; k.frequency.value = 190 + 50 * Math.random(); k.Q.value = 1.2; e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(1e-4, t + .1); s.connect(k).connect(e).connect(G.master); s.start(t, Math.random() * 4, .14); } };
 const bird = () => { const t0 = C.currentTime + .02, p = C.createStereoPanner(), n = 3 + Math.random() * 5 | 0, b = 3100 + Math.random() * 1500; p.pan.value = Math.random() * 1.6 - .8; p.connect(G.master); for (let i = 0; i < n; i++) { const t = t0 + i * .13, o = C.createOscillator(), e = C.createGain(); o.frequency.setValueAtTime(b * (1 + .12 * Math.random()), t); o.frequency.exponentialRampToValueAtTime(b * (.8 + .3 * Math.random()), t + .08); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.022, t + .015); e.gain.exponentialRampToValueAtTime(1e-4, t + .1); o.connect(e).connect(p); o.start(t); o.stop(t + .12); } };
-const mix = () => { if (!C) return; const m = PLACES[at]?.mix || {}, t = C.currentTime; for (const k of ['wind', 'water', 'fall', 'lap', 'roll', 'hum']) G[k].gain.setTargetAtTime(m[k] || 0, t, .5); G.master.gain.setTargetAtTime(on ? .9 : 0, t, .25); };
-$('#sound').onclick = e => { if (!C) start(); on = !on; if (on) C.resume(); $('#sound').setAttribute('aria-pressed', on); mix(); clearInterval(tick); if (on) tick = setInterval(() => { const m = PLACES[at]?.mix || {}; if (document.hidden) return; if (m.joint && Math.random() < .75) joint(m.joint); if (m.birds && Math.random() < m.birds) bird(); if (m.bells && Math.random() < m.bells) ping([523, 587, 659, 784][Math.random() * 4 | 0], .5, .02, Math.random() * 1.8 - .9); }, 1150); };
+const near = () => { const p = PLACES[at]?.mix || {}, k = playing && film.duration ? film.currentTime / film.duration : 0; return playing ? { ...p, roll: film.paused ? 0 : .02 + .33 * k * k, hum: film.paused ? 0 : .16 * k * k * k, joint: film.paused ? 0 : .02 + .13 * k * k } : p; };       // in the film the train grows louder
+const mix = () => { if (!C) return; const m = near(), t = C.currentTime; for (const k of ['wind', 'water', 'fall', 'lap', 'roll', 'hum']) G[k].gain.setTargetAtTime(m[k] || 0, t, .5); G.master.gain.setTargetAtTime(on ? .9 : 0, t, .25); };
+$('#sound').onclick = e => { if (!C) tune(); on = !on; if (on) C.resume(); $('#sound').setAttribute('aria-pressed', on); mix(); clearInterval(tick); if (on) tick = setInterval(() => { const m = near(); if (document.hidden) return; if (m.joint && Math.random() < .75) joint(m.joint); if (m.birds && Math.random() < m.birds) bird(); if (m.bells && Math.random() < m.bells) ping([523, 587, 659, 784][Math.random() * 4 | 0], .5, .02, Math.random() * 1.8 - .9); }, 1150); };
 document.addEventListener('visibilitychange', () => { if (C) document.hidden ? C.suspend() : on && C.resume(); });
 
 size(); if (gl) requestAnimationFrame(frame); else motion.hidden = true; const h = location.hash.slice(1), i0 = Math.max(0, PLACES.findIndex(p => p.id === h));
-go(i0).then(() => { if (gl && !PLACES[at]?.film) tell(matchMedia('(pointer: coarse)').matches ? 'Pinch or double tap to come closer' : 'Scroll to come closer, drag to look round', 5000); });
+go(i0).then(() => { if (gl && !playing) tell(matchMedia('(pointer: coarse)').matches ? 'Pinch or double tap to come closer' : 'Scroll to come closer, drag to look round', 5000); });
 }
 </script>
 </body>

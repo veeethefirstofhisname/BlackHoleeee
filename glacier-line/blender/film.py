@@ -1,5 +1,5 @@
 """the train comes out of the tunnel and crosses the bridge, with true motion blur.
-args: tag width samples first last step [v=metres per frame d0=start plate=samples ad=noise]
+args: tag width samples first last step [v=metres per frame d0=start plate=samples part=box ad=noise back=1]
 The empty valley is rendered once (plate); every frame then only holds the part of the picture around the train."""
 import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from scene import *; from train import *; from mathutils import Matrix
@@ -30,6 +30,8 @@ def bbox(d0):
     P=np.array(P); m_=14/W; return max(0,P[:,0].min()-m_),max(0,P[:,1].min()-m_*2),min(1,P[:,0].max()+m_),min(1,P[:,1].max()+m_*2)
 if 'plate' in kv:                                                                    # the empty valley, whole picture
     s.cycles.samples=int(kv['plate']); s.cycles.adaptive_threshold=.02; passes(OUT+f'film/{tag}_plate.exr'); os.path.exists(OUT+f'film/{tag}_sky.exr') or sky_only(OUT+f'film/{tag}_sky.exr'); s.cycles.samples=spp; s.cycles.adaptive_threshold=float(kv.get('ad',.05)); print('PLATE done',round(time.time()-t0,1),flush=True)
+if 'part' in kv:                                                                     # only a piece of the empty valley again: x0,y0,x1,y1 as parts of the picture, from the top left
+    x0,y0,x1,y1=(float(q) for q in kv['part'].split(',')); r.use_border=True; r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x0,x1,1-y1,1-y0; s.cycles.samples=64; s.cycles.adaptive_threshold=.02; passes(OUT+f'film/{tag}_part.exr'); s.cycles.samples=spp; s.cycles.adaptive_threshold=float(kv.get('ad',.05)); print('PART done',round(time.time()-t0,1),flush=True)
 T=train(D0,eye=(e[0],e[1],e[2]),near=0.1)
 from mathutils import Vector
 for o in T: o.rotation_mode='QUATERNION'
@@ -43,7 +45,7 @@ r.use_motion_blur=True; r.motion_blur_shutter=.5
 print('SCENE ready',round(time.time()-t0,1),flush=True); v=s.view_layers[0]; v.use_pass_mist=True; v.use_pass_z=True; s.world.mist_settings.start=0; s.world.mist_settings.depth=60000; s.world.mist_settings.falloff='LINEAR'; r.film_transparent=True; im=r.image_settings
 if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
 im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; im.exr_codec='ZIP'
-for f in range(f0,f1,st):
+for f in (range(f0,f1,st) if 'back' not in kv else range(f1-1,f0-1,-st)):                 # back=1: the near, slow frames first
     fn=OUT+f'film/{tag}_{f:04d}.exr'
     if os.path.exists(fn): continue
     d0=D0+VEL*f; s.frame_set(f)

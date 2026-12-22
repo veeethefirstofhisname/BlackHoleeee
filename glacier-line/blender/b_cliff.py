@@ -16,6 +16,7 @@ for sg in(1,): one=np.ones(u_.size,np.float32); mesh('rock_plug',PV.reshape(-1,3
 # portal
 b=np.load(G+'portal.npz'); sm=stone_mat(); o=mesh('portal_stones',b['v'],b['f'],mat=sm,coll=C,attrs={'sid':b['sid'].astype(np.float32),'tone':b['tone']}); o.data.set_sharp_from_angle(angle=math.radians(50)); mesh('portal_mortar',b['cv'],b['cf'],mat=mortar_mat(),smooth=False,coll=C)
 def lining():
-    m,t=material('lining'); P=POS(t); c=tex(t,'medieval_blocks_02','diff',P,.35,True); z=t('SeparateXYZ',{0:P}).outputs[2]; so=t.ramp(t.math('DIVIDE',t.math('SUBTRACT',z,RZ),5.6),[(.35,.55),(.95,.10)]); c=t.mix(1,c,so,'MULTIPLY'); t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':.95,'Normal':t('Bump',{'Height':tex(t,'medieval_blocks_02','disp',P,.35,True),'Strength':.8,'Distance':.06})})); return m
+    m,t=material('lining'); P=POS(t); c=tex(t,'medieval_blocks_02','diff',P,.35,True); z=t('SeparateXYZ',{0:P}).outputs[2]; so=t.ramp(t.math('DIVIDE',t.math('SUBTRACT',z,RZ),5.6),[(.35,.55),(.95,.10)]); c=t.mix(1,c,so,'MULTIPLY'); p0=[float(q) for q in np.asarray(rail([0.])[0][0])[:2]]; far=t('VectorMath',{0:P,1:(p0[0],p0[1],RZ+2.)},operation='DISTANCE').outputs['Value']; c=t.mix(1,c,t.ramp(t.math('DIVIDE',far,16.),[(.10,1.),(.40,.42),(1.,.07)]),'MULTIPLY')      # soot gets thicker further in
+    t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':.95,'Normal':t('Bump',{'Height':tex(t,'medieval_blocks_02','disp',P,.35,True),'Strength':.8,'Distance':.06})})); return m
 kitmesh('portal_kit',kit_from(G+'portal_kit.npz','w'),[None,None,None,None,coping_mat(),None,None,None,lining()],C)
 bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/cliff.blend'); print('SAVED cliff')

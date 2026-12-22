@@ -14,12 +14,12 @@ for p in P:
     p.update(src=f'img/{i}.jpg',depth=f'img/{i}-near.jpg',flowSrc=f'img/{i}-flow.png',size=sum(os.path.getsize(I+i+s) for s in('.jpg','-near.jpg','-flow.png')))
     if os.path.exists(I+i+'-4k.jpg'): p.update(sharp=f'img/{i}-4k.jpg',sharpWidth=3840)
     L.append(p)
-if os.path.exists(B+'film/crossing.mp4'): L.append(dict(id='film',name='Film',note='The crossing from the tunnel to the near end of the bridge.',film='film/crossing.mp4',poster='img/film-poster.jpg',mix={}))
-h=open(B+'index.html').read(); h=h.replace('/*PLACES*/','const PLACES = [\n'+',\n'.join('  '+json.dumps(p,ensure_ascii=False) for p in L)+'\n];').replace('<!--ABOUT-->',open(B+'about.html').read().strip().replace('\n','\n    '))
-h=h.replace('1 to 6',f'1 to {len(L)}'); n_={3:'three',4:'four',5:'five',6:'six'}[len([p for p in L if not p.get('film')])]; h=h.replace('five places',n_+' places')
+if os.path.exists(B+'film/crossing.mp4') and 'nofilm' not in sys.argv: L[0].update(film='film/crossing.mp4',filmSize=os.path.getsize(B+'film/crossing.mp4'))
+h=open(B+'index.html').read(); h=h.replace('/*PLACES*/','const PLACES = [\n'+',\n'.join('  '+json.dumps(p,ensure_ascii=False) for p in L)+'\n];').replace('<!--ABOUT-->',open(B+'about.html').read().strip().replace('\n','\n    ')).replace('<!--FILM-->',' The film of the crossing was rendered frame by frame.' if L[0].get('film') else '')
+h=h.replace('1 to 6',f'1 to {len(L)}'); n_={3:'three',4:'four',5:'five',6:'six'}[len(L)]; h=h.replace('five places',n_+' places')
 if not any(p.get('film') for p in L): h=h.replace(' and play a film of the train crossing','').replace('stonework, watch','stonework and watch')
 os.makedirs(O+'/img',exist_ok=True); open(O+'/index.html','w').write(h)
 for p in L:
-    for k in('src','sharp','depth','flowSrc','poster','film'):
+    for k in('src','sharp','depth','flowSrc','film'):
         if p.get(k): os.makedirs(os.path.dirname(f'{O}/{p[k]}'),exist_ok=True); shutil.copy(B+p[k],f'{O}/{p[k]}')
 print('places',[p['id'] for p in L],'total',sum(os.path.getsize(os.path.join(d,f)) for d,_,fs in os.walk(O) for f in fs)//1024,'KB')

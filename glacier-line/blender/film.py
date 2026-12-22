@@ -7,7 +7,7 @@ a=args(); tag,W,spp,f0,f1,st=a[0],*map(int,a[1:6]); kv=dict(x.split('=') for x i
 reset(); cycles(W,H,spp,threads=4,adaptive=float(kv.get('ad',.05))); daylight(az=V['sun'],el=V.get('el',37),view=V.get('sky',90),up=V.get('up',(6.,1.6))); t0=time.time(); landscape(); e=list(V['eye']); y,p=math.radians(V['yaw']),math.radians(V['pitch']); c=camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=V['fov'],fstop=V['fstop'],focus=V['focus']); cover('hero')
 for l in('via','cliff'): place(l)
 plugs()
-place('water'); instancer('stream_stones',np.load(G+'water.npz')['stones'],load_coll('plants',('stones',))['stones']); houses('alp'); [leantree(*q) for q in LENS]; folk(HIKE,e); bpy.context.scene.cycles_curves.shape='RIBBONS'
+place('water'); instancer('stream_stones',np.load(G+'water.npz')['stones'],load_coll('plants',('stones',))['stones']); houses('alp'); [leantree(*q) for q in LENS]; folk(HIKE,e); from bank import wallfoot; wallfoot(); bpy.context.scene.cycles_curves.shape='RIBBONS'
 light_images()
 s=bpy.context.scene; s.render.use_persistent_data=True; r=s.render
 def bbox(d0):
@@ -29,7 +29,7 @@ def bbox(d0):
     if not P: return None
     P=np.array(P); m_=14/W; return max(0,P[:,0].min()-m_),max(0,P[:,1].min()-m_*2),min(1,P[:,0].max()+m_),min(1,P[:,1].max()+m_*2)
 if 'plate' in kv:                                                                    # the empty valley, whole picture
-    s.cycles.samples=int(kv['plate']); passes(OUT+f'film/{tag}_plate.exr'); sky_only(OUT+f'film/{tag}_sky.exr'); s.cycles.samples=spp
+    s.cycles.samples=int(kv['plate']); s.cycles.adaptive_threshold=.02; passes(OUT+f'film/{tag}_plate.exr'); os.path.exists(OUT+f'film/{tag}_sky.exr') or sky_only(OUT+f'film/{tag}_sky.exr'); s.cycles.samples=spp; s.cycles.adaptive_threshold=float(kv.get('ad',.05)); print('PLATE done',round(time.time()-t0,1),flush=True)
 T=train(D0,eye=(e[0],e[1],e[2]),near=0.1)
 from mathutils import Vector
 for o in T: o.rotation_mode='QUATERNION'

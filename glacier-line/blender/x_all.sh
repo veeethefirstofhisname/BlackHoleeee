@@ -16,6 +16,6 @@ one(){ case $1 in
  broadleaf_*) i=${1#broadleaf_}; x lib/broad.blend broadleaf $O/$1.glb 90000 leaves=.30:1.75:leaf thin=.22:bark keep=$(echo bl0,bl1,bl2,bl3,bl4 | cut -d, -f$i) flat=1 grid=512;;
  locomotive) LIGHT=1 timeout 500 py/side.sh blender-5.2.6-linux-x64/blender -b -t $T --disable-autoexec -P py/b_loco.py > /dev/null 2>&1; x lib/loco_light.blend loco $O/locomotive.glb 300000 thin=.4:spring,rubber,under,cab_wall;;
  coach) LIGHT=1 timeout 500 py/side.sh blender-5.2.6-linux-x64/blender -b -t $T --disable-autoexec -P py/b_coach.py > /dev/null 2>&1; x lib/coach_light.blend coach $O/coach.glb 400000 thin=.22:seat_,spring,rubber,bellows;;
- p*|driver) x lib/pp/$1.blend ${1}f $O/$1.glb 26000 grid=2048;;
+ p*|driver) T=$T bash py/x_p.sh $1;;
 esac; }
-for n in ${@:-track viaduct ballast_bridge ballast_line cliff stream land ground_near ground_far snow_peaks driver p00 p01 p02 p04 p07 p08 p10 p12}; do s=$(date +%s); echo "== $n"; one $n; echo "$n $(( $(date +%s)-s )) s"; done; echo ALL DONE
+for n in ${@:-track viaduct ballast_bridge ballast_line cliff stream land ground_near ground_far snow_peaks driver p00 p01 p02 p03 p04 p12 p15 p17}; do s=$(date +%s); echo "== $n"; one $n; echo "$n $(( $(date +%s)-s )) s"; done; echo ALL DONE

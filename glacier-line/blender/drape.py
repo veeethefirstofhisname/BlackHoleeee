@@ -75,7 +75,7 @@ def fabric(me,R,skin,S,E,W):
     lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv); ls=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('loop_start',ls); lt=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('loop_total',lt); fi=np.repeat(np.arange(len(ls)),lt); mean=lambda c:(np.add.reduceat(c[lv].astype(float),ls)/lt)[fi]; A=mean(arm)>.5; back=mean(R[:,1])>yc
     def unwrap(f): c=f[lv]; hi=np.maximum.reduceat(c,ls); lo=np.minimum.reduceat(c,ls); return c,(hi-lo>np.pi)[fi]&(c<0)
     c1,w1=unwrap(f1); c2,w2=unwrap(f2); x,z=R[lv,0],R[lv,2]; h=np.clip((z-(S[2]-.15))/.09,0,1); h=h*h*(3-2*h); ub=np.interp(c1,g,arc)+full*w1; bk=flat(x,True); bk=np.where(np.abs(bk-ub)>full/2,bk+np.sign(ub-bk)*full,bk); ut=np.where(back,bk,flat(x,False)); u=np.where(A,(c2+2*np.pi*w2)*.054,ub*(1-h)+ut*h); v=np.where(A,k[j][lv],z); X=np.stack([u,v,up[lv].astype(float)],1).astype(np.float32); q=me.attributes.get('cloth') or me.attributes.new('cloth','FLOAT_VECTOR','CORNER'); q.data.foreach_set('vector',X.ravel())
-def buttons(R,be,zs,most=.034):
+def buttons(R,be,zs,most=.034,under=.055):
     """pairs of points along the two front edges of a shirt that are held together by its buttons. be: border edges"""
     nb={}; [(nb.setdefault(int(i),[]).append(int(j)),nb.setdefault(int(j),[]).append(int(i))) for i,j in be]; seen=set(); out=[]
     for s0 in nb:
@@ -87,7 +87,7 @@ def buttons(R,be,zs,most=.034):
             path.append(q[0]); seen.add(q[0])
         p=np.array(path); x,y,z=R[p].T
         if np.ptp(z)<.25: continue
-        ok=(np.abs(x)<.045)&(y<np.median(R[:,1]))&(z<zs-.055)&(z>z.min()+.012)
+        ok=(np.abs(x)<.045)&(y<np.median(R[:,1]))&(z<zs-under)&(z>z.min()+.012)
         if not ok.any() or ok.all(): continue
         st=int(np.nonzero(~ok)[0][0]); p=np.roll(p,-st); ok=np.roll(ok,-st); runs=[]; c=[]
         for i,k in zip(p,ok):
@@ -127,6 +127,15 @@ def settle(V,E,layers,rounds=4,border=None):
         if not bad.any(): break
         V=V+d*(.6*bad)[:,None]
     return V
+def hems(V,R,be,rounds=14):
+    """an edge that is straight on the standing figure gets no teeth on the posed one. be: border edges, R: the same points standing"""
+    nb={}; [(nb.setdefault(int(i),[]).append(int(j)),nb.setdefault(int(j),[]).append(int(i))) for i,j in be]; k=np.array([i for i,q in nb.items() if len(q)==2]); 
+    if len(k)<8: return V,0
+    n=np.array([nb[i] for i in k]); turn=lambda P:(lambda a,b:-(a*b).sum(1)/np.maximum(np.linalg.norm(a,axis=1)*np.linalg.norm(b,axis=1),1e-9))(P[n[:,0]]-P[k],P[n[:,1]]-P[k]); cr,cp=turn(R),turn(V); bad=np.zeros(len(V),bool); bad[k]=(cr>.90)&(cr-cp>.14); m0=int(bad.sum()); ok=np.zeros(len(V),bool); ok[k]=cr>.80
+    for _ in range(4): q=bad.copy(); q[k]|=bad[n[:,0]]|bad[n[:,1]]; bad=q&ok
+    w=bad[k][:,None]*.5; V=V.copy()
+    for _ in range(rounds): V[k]+=w*((V[n[:,0]]+V[n[:,1]])/2-V[k])
+    return V,m0
 def drape(f,R0,cols,k,body,zs=None):
     """f: garment as laid on the posed body, R0: the same points on the standing figure, cols: what lies underneath"""
     t=time.time(); me=f.data; P=coords(me); n=len(P)
@@ -142,9 +151,9 @@ def drape(f,R0,cols,k,body,zs=None):
         else: w=np.where(np.abs(r[:,0])<.14,np.clip((r[:,2]-(top-.19))/.10,0,1),0.); w=np.maximum(w,np.where((np.abs(r[:,0])<.045)&(P[ix][:,1]<np.median(P[ix][:,1])),np.clip((r[:,2]-(top-.30))/.10,0,1),0.)*.9)         # collar and button band keep their shape
         ax=np.abs(r[:,0])
         if not low(c) and ax.max()>.44: q_=b&(ax>ax.max()-.10); d_=cKDTree(r[q_]).query(r)[0]; w=np.maximum(w,np.where(ax>.30,np.clip((.085-d_)/.045,0,1),0.)*.97)         # so do the cuffs of long sleeves
-        pin=(np.nonzero(w>0)[0],w[w>0]); tie=[] if low(c) else buttons(r,[(re[i],re[j]) for i,j in be if L[i]==c],zs or r[:,2].max()-.08); V=simulate(P[ix],F,r,pin,cols+tmp,S if not(low(c) and 'suit' in k) else (1.03,1.6,.4,22.),ties=tie); drape.ties+=[(int(ix[i]),int(ix[j])) for i,j in tie]; T_=np.array(tie).reshape(-1,2); gp=lambda Q:(np.linalg.norm(Q[T_[:,0]]-Q[T_[:,1]],axis=1)*1000) if len(T_) else np.zeros(1); gs=[gp(Q) for Q in(r,P[ix],V)]; d=np.linalg.norm(V-P[ix],axis=1); ok=np.isfinite(V).all() and np.percentile(d,99)<(.17 if low(c) and 'suit' in k else .11) and d.max()<.30
+        pin=(np.nonzero(w>0)[0],w[w>0]); tie=[] if low(c) else buttons(r,[(re[i],re[j]) for i,j in be if L[i]==c],zs or r[:,2].max()-.08,under=.0 if 'casualsuit' in k else .055); V=simulate(P[ix],F,r,pin,cols+tmp,S if not(low(c) and 'suit' in k) else (1.03,1.6,.4,22.),ties=tie); drape.ties+=[(int(ix[i]),int(ix[j])) for i,j in tie]; T_=np.array(tie).reshape(-1,2); gp=lambda Q:(np.linalg.norm(Q[T_[:,0]]-Q[T_[:,1]],axis=1)*1000) if len(T_) else np.zeros(1); gs=[gp(Q) for Q in(r,P[ix],V)]; d=np.linalg.norm(V-P[ix],axis=1); ok=np.isfinite(V).all() and np.percentile(d,99)<(.17 if low(c) and 'suit' in k else .11) and d.max()<.30
         print(f'   draped {k} part {c}: {len(ix)} points, {len(tie)} button points apart {'/'.join(f'{q.max():.0f}' for q in gs)} mm, moved median {np.median(d)*1000:.0f} mm, 99% {np.percentile(d,99)*1000:.0f} mm, max {d.max()*1000:.0f} mm, {"ok" if ok else "NOT USED"} {time.time()-t:.0f}s',flush=True)
-        ed=re[e[(L[e[:,0]]==c)]]; out[ix]=settle(V if ok else P[ix],ed,LAY,border=b); LAY.append((tree_of(out[ix],F),.0035))
+        ed=re[e[(L[e[:,0]]==c)]]; q_=settle(V if ok else P[ix],ed,LAY,border=b); q_,m0=hems(q_,r,re[be[L[be[:,0]]==c]]); print('      teeth in the hems',m0); out[ix]=q_ if not m0 else settle(q_,ed,LAY,rounds=2,border=b); LAY.append((tree_of(out[ix],F),.0035))
         m2=bpy.data.meshes.new('done'); m2.from_pydata(out[ix].tolist(),[],F); o2=bpy.data.objects.new('done',m2); tmp.append(o2); done.append(ix)
     if done:
         a=np.concatenate(done); rest=np.setdiff1d(np.arange(n),a)

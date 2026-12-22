@@ -1,0 +1,6 @@
+"""close look at the head of an exported person. args: out.jpg model.glb azimuth [threads]"""
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from lib import *
+a=args(); reset(); cycles(720,720,24,threads=int(a[3]) if len(a)>3 else 2,adaptive=.05); bpy.ops.import_scene.gltf(filepath=a[1]); ob=[o for o in bpy.context.scene.objects if o.type=='MESH']
+P=np.concatenate([np.array([o.matrix_world@v.co for v in list(o.data.vertices)[::max(1,len(o.data.vertices)//40000)]]) for o in ob]); top=P[:,2].max(); h=P[P[:,2]>top-.24]; c=(h.min(0)+h.max(0))/2; az=math.radians(float(a[2])); e=c+np.array([math.sin(az),-math.cos(az),.10])*.95; camera(tuple(e),tuple(c),fov=24.)
+w=bpy.data.worlds.new('w'); bpy.context.scene.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.62,.70,.82,1); w.node_tree.nodes['Background'].inputs[1].default_value=.75; s=bpy.data.objects.new('s',bpy.data.lights.new('s','SUN')); s.data.energy=3.2; s.data.angle=.02; s.rotation_euler=(math.radians(52),0,az+math.radians(38)); bpy.context.scene.collection.objects.link(s); render(a[0]); print('top',top,'triangles',sum(len(o.data.polygons) for o in ob))

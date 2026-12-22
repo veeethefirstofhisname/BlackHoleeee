@@ -16,10 +16,10 @@ sound.
 
 ### 🚞 [Glacier Line](glacier-line/)
 
-A miniature Swiss Alpine railway drawn entirely in code. A red train crosses a curved stone
-viaduct and runs straight into a tunnel in the cliff, high above a turquoise glacier lake with a
-village, dense forest and snow peaks. Ride in the cab, a coach, the paddle steamer or the cable
-car, turn the clock from sunrise to moonlight, or step back and see the whole model on its stand.
+A Swiss Alpine railway, built and rendered in Blender instead of Three.js. A red engine pulls
+panorama coaches out of a tunnel and over a curved stone viaduct, high above a stream that runs
+down to a turquoise glacier lake. Zoom in on the passengers, the driver and the stonework in 4K
+pictures where the water runs and the clouds drift.
 
 **▶ [Open it](https://badboyvee.github.io/BlackHoleeee/glacier-line/)** · [source](glacier-line/)
 

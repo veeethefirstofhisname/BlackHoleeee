@@ -1,0 +1,3 @@
+#!/bin/bash
+# people for Unreal, one after the other at low priority: x_p.sh names...
+cd "$(dirname "$0")/.."; for n in "$@"; do timeout 580 py/side.sh blender-5.2.6-linux-x64/blender -b -t ${T:-1} --disable-autoexec -P py/x_people.py -- $n $PWD/unreal/models/$n.glb ${T:-1} 2>&1 | grep -E "^part|^hair|^GLB|Error|Traceback|File \"" | cut -c1-300; done

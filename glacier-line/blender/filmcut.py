@@ -38,4 +38,4 @@ if __name__=='__main__':
     with Pool(NW) as p:
         for i,f in enumerate(p.imap_unordered(frame,range(f0,f1),chunksize=2)):
             if i%25==0: print('frame',f,flush=True)
-    subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(FPS),'-start_number',str(f0),'-i',O+f'{tag}_%04d.jpg','-frames:v',str(f1-f0),'-vf','scale=1288:720:flags=lanczos,crop=1280:720','-c:v','libx264','-preset','slow','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],check=True); print('film',out,os.path.getsize(out)//1024,'KB')
+    subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(FPS),'-start_number',str(f0),'-i',O+f'{tag}_%04d.jpg','-frames:v',str(f1-f0),'-vf',('scale=1932:1080:flags=lanczos,crop=1920:1080' if W>=1900 else 'scale=1288:720:flags=lanczos,crop=1280:720')+f',fade=t=in:st=0:d=.5,fade=t=out:st={(f1-f0)/FPS-.6:.2f}:d=.6','-c:v','libx264','-preset','slow','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out],check=True); print('film',out,os.path.getsize(out)//1024,'KB')

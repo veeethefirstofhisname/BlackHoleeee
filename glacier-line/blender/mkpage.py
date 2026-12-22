@@ -1,7 +1,7 @@
 """fills the page with the finished pictures. args: out folder [test]"""
 import sys,os,json,shutil
 B=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/page/'; O=sys.argv[1]
-P=[dict(id='bridge',name='Bridge',note='The train leaves the tunnel and crosses the stone viaduct, 65 metres above the stream.',alt='A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind',pivot=.16,x=.27,mix=dict(wind=.10,water=.05,fall=.10,roll=.10,joint=.05)),
+P=[dict(id='bridge',name='Bridge',note='Out of the tunnel and over the stone viaduct, 60 metres above the stream.',alt='A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind',pivot=.16,x=.27,mix=dict(wind=.10,water=.05,fall=.10,roll=.10,joint=.05)),
  dict(id='loco',name='Locomotive',note='Engine 614 comes off the bridge. Zoom in on the corner window to find the driver.',alt='The red locomotive 614 seen from beside the track, with panorama coaches behind it and the lake on the left',pivot=.47,x=.34,mix=dict(wind=.05,roll=.35,hum=.30,joint=.16)),
  dict(id='window',name='Passengers',note='Travellers at the panorama windows, halfway across the bridge.',alt='Passengers behind the large windows of a red and white panorama coach, with the rest of the train curving away along the viaduct',pivot=.45,x=.45,mix=dict(roll=.32,joint=.16,wind=.06)),
  dict(id='coach',name='Coach',note='Inside a panorama coach on the way over the bridge.',alt='Passengers in a panorama coach with mountains and the lake outside',pivot=.4,mix=dict(roll=.30,hum=.10,joint=.12)),
@@ -16,7 +16,8 @@ for p in P:
     L.append(p)
 if os.path.exists(B+'film/crossing.mp4'): L.append(dict(id='film',name='Film',note='The crossing from the tunnel to the near end of the bridge.',film='film/crossing.mp4',poster='img/film-poster.jpg',mix={}))
 h=open(B+'index.html').read(); h=h.replace('/*PLACES*/','const PLACES = [\n'+',\n'.join('  '+json.dumps(p,ensure_ascii=False) for p in L)+'\n];').replace('<!--ABOUT-->',open(B+'about.html').read().strip().replace('\n','\n    '))
-h=h.replace('1 to 6',f'1 to {len(L)}')
+h=h.replace('1 to 6',f'1 to {len(L)}'); n_={3:'three',4:'four',5:'five',6:'six'}[len([p for p in L if not p.get('film')])]; h=h.replace('five places',n_+' places')
+if not any(p.get('film') for p in L): h=h.replace(' and play a film of the train crossing','').replace('stonework, watch','stonework and watch')
 os.makedirs(O+'/img',exist_ok=True); open(O+'/index.html','w').write(h)
 for p in L:
     for k in('src','sharp','depth','flowSrc','poster','film'):

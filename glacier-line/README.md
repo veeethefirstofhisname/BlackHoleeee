@@ -1,66 +1,65 @@
 # Glacier Line
 
-A miniature Swiss Alpine railway in 3D, built with Three.js and drawn entirely in code. A red
-locomotive pulls seven panorama coaches over a curved stone viaduct and straight into a tunnel
-in the cliff. Far below lies a turquoise glacier lake, with dense forest, winding roads, a small
-village and snow peaks around it.
+A Swiss Alpine railway, built and rendered in Blender. Red engine 614 pulls eight panorama
+coaches out of a tunnel and over a curved stone viaduct, about 60 metres above a mountain stream.
+Behind it lies a turquoise glacier lake with a village, forest on both sides and snow peaks at
+the far end.
 
 The bridge takes after the Landwasser Viaduct, the water and the mountains after Lake Brienz.
-There are no image, model or sound files. It's one `index.html`, with no build step.
 
-## Play
+## Look at it
 
 **https://badboyvee.github.io/BlackHoleeee/glacier-line/**
 
-Or download [`index.html`](index.html) and open it in any modern browser. Three.js loads from a
-CDN, so nothing else is needed.
-
-## Controls
+The page shows the Blender pictures at up to 3840 pixels wide. Move the pointer and you look a
+little past the things in front. Water runs, clouds drift and leaves sway.
 
 | Input | Action |
 | --- | --- |
-| Drag, or arrow keys | Look round |
+| Pointer or finger | Look round |
 | Scroll, pinch, or `+` / `-` | Come closer, step back |
-| `Shift` + drag, right drag, or two fingers | Move sideways |
-| `1` to `0`, or the stops in the strip | Viaduct, follow, cab, window seat, village, steamer, cable car, gorge, model, tour |
-| Clock slider | Time of day, from sunrise to a moonlit night |
-| Click the train, steamer, cable car or church | Sound the horn, take a seat, go aboard, ride up, ring the bell |
-| `H` / `S` | Horn, sound on or off |
-| `C` / `F` / `Esc` | Hide the controls, full screen, back to the view |
-| More | Map of the line, train speed, miniature effect, picture quality, let the day pass |
+| `1`, `2`, `3` and so on, or the stops in the strip | Change the place |
+| `M` / `S` / `F` | Motion, sound, full screen |
+
+To see it from your own disk, run `python3 -m http.server` in this folder and open the address it
+prints. Opened directly, `index.html` shows the pictures without movement and zoom.
 
 ## What's in it
 
-- **The viaduct.** Six arches, 142 m long on a curve of 100 m radius, with the rails 65 m up. It
-  has coursed masonry, cut arch stones, parapets and railings, and it ends at a portal in the
-  cliff face.
-- **The line.** A closed loop of 1,425 m with three tunnels and a station. Two trains run on it
-  and stop at the village. The coaches are furnished and full of people, and the speedometer in
-  the cab follows the train.
-- **The land.** Summits and spurs are placed by hand, then a river erosion model carves them. The
-  great cliff is a solid volume with beds, joints and overhangs, and the waterfall finds its own
-  way down it. About 46,000 trees and shrubs stand on the slopes at top quality.
-- **The lake.** Rock flour gives it the colour, milkier near the shore. It has gusts, glitter and
-  a true mirror image.
-- **Seefluh.** 44 buildings with a church, a hotel and a landing stage. Around them move a paddle
-  steamer, sailing boats, a cable car, cars, yellow buses, cows, swans, birds and gliders.
-- **Light.** The colours of the sky come from sunlight scattered in air and haze, and the clouds
-  are marched as volumes. After dusk the windows, street lamps and train lights come on.
-- **The model.** Step far enough back and the world beyond the edges is gone. What stays is a
-  1:220 model with its rock layers cut open, on a walnut stand in a gallery.
-- **Sound.** Wind, water, wheels over rail joints, horn and bells are all synthesised. It is
-  silent until you ask for it.
+- **The bridge.** Every block is laid one by one: 136 m on a curve of 100 m radius, six arches,
+  with mortar, coping stones, railings, ballast, sleepers and the overhead line.
+- **The train.** The engine and the coaches are modelled inside and out. Seats, tables, lamps,
+  windscreen wipers, brake hoses and the driver's desk are all there.
+- **The people.** The driver, the passengers and the walkers have real body shapes, skin that lets
+  light in, strands of hair, and clothes with weave and folds. All of them are invented.
+- **The land.** The mountains are the real relief around Lake Brienz from satellite height data.
+  The snow peaks behind the lake belong to the same Bernese Alps, moved closer for the picture.
+  The gorge and the near slopes are built for this scene. About 450,000 trees stand in the main
+  picture.
+- **The village.** Chalets, town houses, a white church, a landing stage with boats, gardens,
+  washing lines, bicycles and people on the lanes.
+- **The water.** The stream was simulated as shallow water running round the boulders. The lake
+  has gusts and calm patches, and mirrors the peaks where it is still.
+- **Light.** Blender's Cycles follows the light the way a camera sees it. Sky and clouds come from
+  a real sky capture.
 
-## Notes if you want to hack on it
+## Files
 
-Everything lives in `index.html`: markup and CSS at the top, then one ES module in numbered
-sections, from the noise and layout helpers to the terrain, bridge, train, village and camera.
+| Path | What it is |
+| --- | --- |
+| `index.html` | the viewer, one file without a build step |
+| `img/` | the finished pictures |
+| `blender/` | the scripts that build and render the scene in Blender 5.2 |
 
-- One unit is one metre. North is `-Z` and east is `+X`.
-- The page measures its own frame time and lowers or raises the picture quality to match. Add
-  `?q=low`, `?q=mid` or `?q=high` to choose how much gets built in the first place.
-- A view can be linked directly, for example `#village`, `#cab` or `#model`.
-- The bridge is described by `VIA`, the railway by `RAIL` and the roads by `ROADS`. Terrain,
-  masonry, track, tunnels and trees all follow from them.
-- The names and numbers on the train are drawn in section 14, THE TRAIN, so changing them to
-  another railway is a small job.
+The scripts expect the height data and the scans from the credits next to them. `blender/README.md`
+gives the order.
+
+## Credits
+
+- Height data: Copernicus DEM, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH
+  2014–2018, provided under Copernicus by the European Union and ESA, all rights reserved.
+- Ground colour far away: contains modified Copernicus Sentinel data.
+- Sky, rock, plant and surface scans: [Poly Haven](https://polyhaven.com), CC0.
+- People: [MakeHuman](http://www.makehumancommunity.org) base mesh with clothes, hair and skins
+  shared as CC0 by its community, posed and dressed for this scene. Thanks to MargaretToigo,
+  namuhekam, Cortu, jujube, culturalibre, RehmanPolanski, Mindfront, OnlyTheGhosts and CutOff3D.

@@ -45,4 +45,5 @@ as an installer.
 10. Film: `film.py` renders the train in front of one still plate, `filmcut.py` adds moving water
     and clouds and cuts the film.
 11. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
-12. Unreal: `x_all.sh`, `x_places.py` and `x_pack.py` write what is in the `unreal` folder.
+12. Unreal: `x_all.sh` exports the models and `x_people.py` the people. `x_places.py` and `x_pack.py`
+    write the rest of what is in the `unreal` folder.

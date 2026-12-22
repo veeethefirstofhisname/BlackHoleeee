@@ -79,3 +79,13 @@ def _load(path):
             v = z[f]
             setattr(m, a, v.astype(int) if a in 'tq' else v.astype(float))
     return out if bool(z['dict']) else out['']
+
+
+def warm(jobs):
+    """Fill missing cache entries in parallel worker processes. jobs are zero-argument callables."""
+    import multiprocessing as mp
+    ps = [mp.get_context('fork').Process(target=j) for j in jobs]
+    for p in ps:
+        p.start()
+    for p in ps:
+        p.join()

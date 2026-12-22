@@ -41,6 +41,8 @@ class Stage:
         """Create an object from a mesh (or shared Blender mesh) at rest matrix X."""
         if isinstance(m, M):
             lo, hi = m.bounds()
+            if kind == 'track':          # collide with the running surface, not the rail tops
+                hi = hi * (1, 1, 0)
             o = bl.obj(m, name, c or self.c, sharp=sharp, mtx=X)
         else:
             co = np.empty(len(m.vertices) * 3, np.float32)
@@ -209,7 +211,10 @@ class Stage:
         for name, s, a, b in (('arch_start', track.S_START + .10, 'b_red', 'b_yellow'), ('arch_finish', track.S_FINISH + .20, 'b_blue', 'b_orange')):
             X = track.frame_at(P, s)
             X[2, 3] = 0
-            self.add(name, toys.arch(2.36, 2.45, a, b), X, .55, 'frame', group=name)
+            posts, (beam, at) = toys.arch(2.36, 2.45, a, b)
+            for i, (m, q) in enumerate(posts):
+                self.add(f'{name}_post{i}', m, X @ mtx(None, q), .30, 'frame', group=name)
+            self.add(f'{name}_beam', beam, X @ mtx(None, at), .34, 'frame', group=name)
 
     def _stands(self):
         P = self.path
@@ -227,7 +232,8 @@ class Stage:
                 sc = r.uniform(.92, 1.10)
                 me = self._peg(st)
                 Y = X @ mtx(rot('z', r.uniform(-.25, .25)), q)
-                self.add(f'peg_{name}_{i}', me, Y, .05, 'peg', self.ct, scale=(sc,) * 3, group=name, phase=r.uniform(0, tau), rate=r.uniform(2.2, 3.6), style=st)
+                p = self.add(f'peg_{name}_{i}', me, Y, .05, 'peg', self.ct, scale=(sc,) * 3, group=name, phase=r.uniform(0, tau), rate=r.uniform(2.2, 3.6), style=st)
+                p.info['shock'] = bl.obj(self._peg(st, True), f'shock_{name}_{i}', self.ct, parent=p.obj)
 
     def _peg(self, st, shock=False):
         import bpy
@@ -254,7 +260,7 @@ class Stage:
         self.add('tower_top', toys.block_mesh('tri', 'b_purple'), mtx(None, (-.12, -7.10, z)), .14, 'block', self.cb, scale=(.78, .78, .78), group='tower', level=5)
         # piano
         body, keys, btn, bat, bulbs = toys.music_toy()
-        X = mtx(rot('z', .16), (2.72, -7.80, 0))
+        X = mtx(rot('z', .10), (2.50, -7.50, 0))
         self.add('piano', body, X, 1.6, 'frame', group='piano')
         self.keys = [self.add(f'piano_key_{i}', m, X @ mtx(None, p), .03, 'part', group='piano') for i, (m, p) in enumerate(keys)]
         self.button = self.add('piano_button', btn, X @ mtx(None, bat), .03, 'part', group='piano')
@@ -284,11 +290,12 @@ class Stage:
             self.robot[n] = bl.obj(m, 'robot_' + n, c, sharp=40, parent=self.robot_root, loc=piv)
         # the flag rides in his right claw
         fl = bl.empty('robot_flagpole', c, self.robot['armR'], (0, 0, -.62))
+        fl.rotation_euler = (pi, 0, 0)                 # the staff continues out of the claw
         pole = join([tube([(0, 0, -.18), (0, 0, 1.15)], .020, 10, 'b_wood'), toys.ball(.036, 14, 'gold').at(0, 0, 1.16)])
         bl.obj(pole, 'robot_pole', c, parent=fl)
-        cloth = toys.flag_cloth()
-        self.flag = bl.obj(cloth, 'robot_flag', c, parent=fl, loc=(.02, 0, .60))
-        bl.shape_keys(self.flag, cloth.v, toys.flag_waves())
+        cloth = toys.flag_cloth(.98, .64)
+        self.flag = bl.obj(cloth, 'robot_flag', c, parent=fl, loc=(.02, 0, .50))
+        bl.shape_keys(self.flag, cloth.v, toys.flag_waves(.98, .64))
         self.flagpole = fl
         put('teddy', toys.teddy(), 5.55, -.35, -1.05, .5)
         put('bunny', toys.bunny(), 4.05, -.55, -.75, .35)
@@ -296,13 +303,13 @@ class Stage:
         put('dino', toys.dino(), -6.35, -10.7, -2.6, .25)
         put('soldier_0', toys.soldier(), -6.75, -7.2, 1.2, .12)
         put('soldier_1', toys.soldier(), -6.35, -8.5, 1.0, .12)
-        put('digger', toys.digger(), 6.35, -10.95, 2.2, .7)
+        put('digger', toys.digger(), 6.45, -11.75, 2.5, .7)
         put('dumper', toys.dumper(), -8.75, -2.0 + .9, 1.45, .6) if False else None
         put('dumper', toys.dumper(), 4.0, -11.75, .12, .6)
         put('ring_stack', toys.ring_stack(), -12.3, .9, 0, .3)
         put('beach_ball', toys.ball_toy(1.15).at(0, 0, 1.15), 11.2, -13.6, .4, .1, z=L.FLOOR)
         r = np.random.default_rng(21)
-        spots = [(-3.4, -11.2, 'cube'), (-4.6, -11.5, 'cyl'), (-2.2, -11.6, 'arch'), (6.6, -4.6, 'cube'), (6.65, -3.5, 'spool'), (6.7, -8.6, 'brick'), (-6.75, -5.9, 'brick'),
+        spots = [(-3.4, -11.2, 'cube'), (-4.6, -11.5, 'cyl'), (-2.2, -11.6, 'arch'), (6.85, -2.7, 'cube'), (6.7, .9, 'spool'), (5.2, -12.0, 'brick'), (-6.75, -5.9, 'brick'),
                  (.2, -11.7, 'cube'), (1.3, -11.75, 'tri'), (-12.4, -2.6, 'cube'), (-12.5, 4.6, 'brick'), (-12.0, 6.4, 'cyl'), (3.7, 1.0 - 3.0, 'cube'), (-1.4, -11.4, 'half')]
         for i, (x, y, k) in enumerate(spots):
             me = toys.block_mesh(k, toys.PAL[i % 6])

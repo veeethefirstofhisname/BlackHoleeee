@@ -18,7 +18,7 @@ from .geo import (A, M, arc, ball, catmull, circle2, extrude, grid, join, lathe,
 from .paint import Canvas, fbm, flames, save
 from .sdf import smax, smin
 
-SCALE = .48  # car units to scene units (one scene unit is 10 cm)
+SCALE = .56  # car units to scene units (one scene unit is 10 cm)
 H = .0085    # polygonisation step in car units
 
 XR, YR, ZR = 1.1, .55, .82
@@ -774,6 +774,11 @@ def meshes(s, h=H):
             wf=wheel(STYLE[s.name], s.wheels[0][1], s.wheels[0][2]), wr=wheel(STYLE[s.name], s.wheels[1][1], s.wheels[1][2]))
     import sys
     return cache.mesh(f'car_{s.name}', [sys.modules[__name__], geo, sdf, h], make)
+
+
+def paint_missing(k):
+    if not os.path.exists(os.path.join(bl.TEX, f'car_{k}_dat.png')):
+        paint_car(SPECS[k])
 
 
 class Car:

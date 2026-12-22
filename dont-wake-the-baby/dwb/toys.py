@@ -137,32 +137,32 @@ def checker(name, nx, ny, a='#17171c', b='#fbf7ee', px=64):
     return p
 
 
-def arch(span=2.35, h=2.35, a='b_red', b='b_yellow', lights=True, chk='flag_check'):
-    """Racing gantry; spans local Y, traffic passes along X. Returns (gantry, banner grid)."""
+def arch(span=2.35, h=2.35, a='b_red', b='b_yellow', chk='flag_check'):
+    """Racing gantry in three breakable parts; spans local Y, traffic passes along X."""
+    posts = []
+    for s in (-1, 1):
+        ms = [rbox(.56, .56, .22, .07, 3, b).at(0, 0, .11), lathe([(.17, .2), (.17, h - .25)], 28, a, cap=False)]
+        for k in range(4):
+            ms.append(torus(.175, .035, 28, 8, 'b_white').at(0, 0, .45 + k * .44))
+        posts.append((join(ms), (0, s * span / 2, 0)))
     ms = []
     for s in (-1, 1):
-        y = s * span / 2
-        ms.append(rbox(.72, .72, .24, .07, 3, b).at(0, y, .12))
-        ms.append(lathe([(.17, .24), (.17, h - .1)], 28, a, cap=False).at(0, y, 0))
-        for k in range(4):
-            ms.append(torus(.175, .035, 28, 8, 'b_white').at(0, y, .45 + k * .46))
-        ms.append(ball(.24, 24, b).at(0, y, h + .58))
-    ms.append(rbox(.34, span + .55, .22, .07, 3, a).at(0, 0, h + .36))
-    ms.append(rbox(.34, span + .55, .14, .05, 3, a).at(0, 0, h - .22))
-    ms.append(rbox(.16, span - .1, .54, .03, 2, 'b_white').at(0, 0, h + .06))
+        ms.append(lathe([(.21, -.32), (.23, -.28), (.23, .42), (.21, .46), (0, .46)], 28, a).at(0, s * span / 2, 0))
+        ms.append(ball(.24, 24, b).at(0, s * span / 2, .62))
+    ms.append(rbox(.34, span + .55, .22, .07, 3, a).at(0, 0, .40))
+    ms.append(rbox(.34, span + .55, .14, .05, 3, a).at(0, 0, -.18))
+    ms.append(rbox(.16, span - .1, .54, .03, 2, 'b_white').at(0, 0, .10))
     bl.define(chk, tex=checker('checker16x4', 16, 4), rough=.55)
     for sx in (-1, 1):
-        P = np.array([[(sx * .083, -span / 2 + .06, h - .15), (sx * .083, -span / 2 + .06, h + .26)], [(sx * .083, span / 2 - .06, h - .15), (sx * .083, span / 2 - .06, h + .26)]])
+        P = np.array([[(sx * .083, -span / 2 + .06, -.11), (sx * .083, -span / 2 + .06, .30)], [(sx * .083, span / 2 - .06, -.11), (sx * .083, span / 2 - .06, .30)]])
         ms.append(grid(P, mat=chk, flip=sx < 0))
-    if lights:
-        for i in range(5):
-            y = (i - 2) * .40
-            for sx in (-1, 1):
-                ms.append(lathe([(.105, 0), (.115, .05), (.09, .06)], 18, 'b_black', cap=False).ry(sx * pi / 2).at(sx * .17, y, h + .36))
-                ms.append(ball(.085, 16, 'bulb', sz=(.6, 1, 1)).at(sx * .22, y, h + .36))
-    st = extrude(star(5, .30, .14, 1), .14, .05, 3, b).at(0, 0, -.07).rx(pi / 2).rz(pi / 2).at(0, 0, h + .80)
-    ms.append(st)
-    return join(ms)
+    for i in range(5):
+        y = (i - 2) * .40
+        for sx in (-1, 1):
+            ms.append(lathe([(.105, 0), (.115, .05), (.09, .06)], 18, 'b_black', cap=False).ry(sx * pi / 2).at(sx * .17, y, .40))
+            ms.append(ball(.085, 16, 'bulb', sz=(.6, 1, 1)).at(sx * .22, y, .40))
+    ms.append(extrude(star(5, .30, .14, 1), .14, .05, 3, b).at(0, 0, -.07).rx(pi / 2).rz(pi / 2).at(0, 0, .84))
+    return posts, (join(ms), (0, 0, h - .04))
 
 
 def pennants(n, a, b, sag, w=.42, h=.52, seed=0):

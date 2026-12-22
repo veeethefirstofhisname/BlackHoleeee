@@ -1,0 +1,211 @@
+"""Small practical effects: drifting motes, impact puffs, sparks, wind streaks, confetti and tears."""
+from math import cos, pi, sin, tau
+
+import bpy
+import numpy as np
+
+from . import bl, layout as L
+from .geo import A, M, ball, grid, join, lerp, ramp, rot, tube, unit
+from .timeline import SHOTS, TC, film_to_story as FS
+
+
+def define():
+    def soft(n, out):
+        # camera-facing dust card: radial falloff times the object's own fade
+        uv = n.add('ShaderNodeTexCoord').outputs['UV']
+        c = n.add('ShaderNodeVectorMath', operation='DISTANCE')
+        n.set(c.inputs[0], uv)
+        c.inputs[1].default_value = (.5, .5, 0)
+        r = n.math('MULTIPLY', c.outputs['Value'], 2.)
+        nz = n.noise(n.vscale(uv, 3.2), 1., 3.)
+        a = n.math('MULTIPLY', n.math('POWER', n.math('SUBTRACT', 1., r, clamp=True), 1.6), n.math('MULTIPLY_ADD', nz, 1.5, -.15, clamp=True), clamp=True)
+        inf = n.add('ShaderNodeObjectInfo')
+        a = n.math('MULTIPLY', a, inf.outputs['Alpha'])
+        d = n.add('ShaderNodeBsdfDiffuse', {'Color': tuple(bl.srgb('#ffe9d2'))})
+        t = n.add('ShaderNodeBsdfTranslucent', {'Color': tuple(bl.srgb('#ffe0bd'))})
+        s = n.add('ShaderNodeAddShader')
+        n.t.links.new(d.outputs[0], s.inputs[0])
+        n.t.links.new(t.outputs[0], s.inputs[1])
+        tr = n.add('ShaderNodeBsdfTransparent')
+        m = n.add('ShaderNodeMixShader')
+        n.set(m.inputs[0], a)
+        n.t.links.new(tr.outputs[0], m.inputs[1])
+        n.t.links.new(s.outputs[0], m.inputs[2])
+        n.t.links.new(m.outputs[0], out.inputs[0])
+    bl.define('puff', custom=soft)
+    bl.define('mote', color=(1, .93, .82), rough=.6, emit=(1., .80, .55), estr=.55)
+    bl.define('spark', color=(1, .7, .2), emit=(1., .55, .12), estr=22.)
+
+    def streak(n, out):
+        uv = n.add('ShaderNodeSeparateXYZ', {'Vector': n.add('ShaderNodeTexCoord').outputs['UV']})
+        a = n.math('MULTIPLY', n.math('SINE', n.math('MULTIPLY', uv.outputs[0], pi)), n.math('SINE', n.math('MULTIPLY', uv.outputs[1], pi)))
+        a = n.math('MULTIPLY', n.math('POWER', n.math('MAXIMUM', a, 0.), 1.5), n.math('MULTIPLY', n.add('ShaderNodeObjectInfo').outputs['Alpha'], .34))
+        e = n.add('ShaderNodeEmission', {'Color': (1., .95, .88, 1), 'Strength': 1.1})
+        tr = n.add('ShaderNodeBsdfTransparent')
+        m = n.add('ShaderNodeMixShader')
+        n.set(m.inputs[0], a)
+        n.t.links.new(tr.outputs[0], m.inputs[1])
+        n.t.links.new(e.outputs[0], m.inputs[2])
+        n.t.links.new(m.outputs[0], out.inputs[0])
+    bl.define('streak', custom=streak)
+
+
+def card(mat):
+    return grid(np.array([[(-.5, -.5, 0), (-.5, .5, 0)], [(.5, -.5, 0), (.5, .5, 0)]]), mat=mat, uv=(np.array([0., 1.]), np.array([0., 1.])))
+
+
+def _quiet(o):
+    """Effects never cast shadows or light the set."""
+    o.visible_shadow = False
+    o.visible_diffuse = False
+    o.visible_glossy = False
+    return o
+
+
+def on_during(o, F, on):
+    """Key render visibility."""
+    bl.curve(o, 'hide_render', 0, F, np.where(on, 0., 1.), interp='CONSTANT')
+    bl.curve(o, 'hide_viewport', 0, F, np.where(on, 0., 1.), interp='CONSTANT')
+
+
+def motes(film):
+    """Dust hanging in the sunbeams; three layers drift at different speeds and scatter in the gale."""
+    c = bl.coll('effects')
+    r = np.random.default_rng(8)
+    t = film.F / 30.
+    for k in range(3):
+        ms = []
+        for i in range(170):
+            p = r.uniform((-12, -14, .6), (9, 9, 11))
+            ms.append(ball(r.uniform(.008, .019), 6, 'mote').at(*p))
+        o = _quiet(bl.obj(join(ms), f'motes_{k}', c))
+        d = unit(r.normal(0, 1, 3)) * .22
+        pos = np.stack([d[i] * t + .25 * np.sin(t * (.23 + .1 * k) + i * 2 + k) for i in range(3)], 1)
+        gust = np.clip(film.T - FS(40.6), 0, 6) * (film.T > TC)
+        pos[:, 1] -= np.where(film.F < 1386, gust * (3.5 + k), 0)
+        bl.animate(o, film.F, pos)
+
+
+class Puffs:
+    """Pool of dust cards fired at (film second, position, size)."""
+
+    def __init__(self, film):
+        self.film, self.events = film, []
+
+    def add(self, sec, p, size=.6, n=3, life=.9, drift=(0, 0, .5)):
+        r = np.random.default_rng(int(sec * 997) % 100003)
+        for i in range(n):
+            self.events.append((sec + r.uniform(0, .05), np.asarray(p, float) + r.normal(0, .16, 3) * size * (1, 1, .4), size * r.uniform(.7, 1.3), life * r.uniform(.8, 1.25),
+                                np.asarray(drift, float) + r.normal(0, .5, 3) * size * (1, 1, .3), r.uniform(0, tau)))
+
+    def bake(self):
+        film = self.film
+        c = bl.coll('effects')
+        me = None
+        cams = film.cam_mats
+        for j, (sec, p, size, life, v, a) in enumerate(self.events):
+            f0, f1 = sec * 30, (sec + life) * 30
+            i = np.nonzero((film.F >= f0 - 1) & (film.F <= f1 + 1))[0]
+            if len(i) < 2:
+                continue
+            if me is None:
+                o = bl.obj(card('puff'), f'puff_{j}', c)
+                me = o.data
+            else:
+                o = bl.obj(me, f'puff_{j}', c)
+            _quiet(o)
+            o.show_transparent = True
+            F = film.F[i]
+            u = np.clip((F - f0) / (f1 - f0), 0, 1)
+            pos = p + v * (1 - np.exp(-u * life * 2.6))[:, None] / 2.6
+            R = np.array([cams[q][:3, :3] @ rot('z', a + .5 * w) for q, w in zip(i, u)])
+            bl.animate(o, F, pos, R, size * (.35 + 1.5 * u ** .45))
+            al = np.where((F < f0) | (F > f1), 0, .62 * ramp(u, 0, .08) * (1 - u) ** 1.5)
+            bl.curve(o, 'color', 3, F, al)
+            on_during(o, np.array([0, F[0], F[-1]]), np.array([False, True, False]))
+
+
+def sparks(film, sec, p, v, n=46, seed=3, spread=5.):
+    """Short-lived glowing grains thrown from a contact."""
+    c = bl.coll('effects')
+    r = np.random.default_rng(seed)
+    me = None
+    i = np.nonzero((film.F >= sec * 30 - 1) & (film.F <= sec * 30 + 26))[0]
+    F, t = film.F[i], np.clip(film.F[i] / 30. - sec, 0, 9)
+    for k in range(n):
+        d = np.asarray(v, float) * r.uniform(.3, 1.1) + r.normal(0, 1, 3) * spread * (1, 1, .8) + A(0, 0, r.uniform(1, 6))
+        life = r.uniform(.22, .75)
+        pos = np.asarray(p, float) + d * t[:, None] - A(0, 0, 21.) * (t ** 2)[:, None]
+        vel = d - A(0, 0, 42.) * t[:, None]
+        if me is None:
+            o = bl.obj(tube([(-.5, 0, 0), (0, 0, 0), (.5, 0, 0)], [.10, .16, .06], 6, 'spark'), f'spark_{seed}_{k}', c)
+            me = o.data
+        else:
+            o = bl.obj(me, f'spark_{seed}_{k}', c)
+        _quiet(o)
+        R = []
+        for q in vel:
+            x = unit(q)
+            y = unit(np.cross(A(0, 0, 1), x)) if abs(x[2]) < .99 else A(0, 1, 0)
+            R.append(np.stack([x, y, np.cross(x, y)], 1))
+        s = np.where((t > 0) & (t < life), 1 - t / life, 0) * r.uniform(.10, .19)
+        bl.animate(o, F, pos, np.array(R), np.stack([s * 1.9, s * .5, s * .5], 1))
+        on_during(o, np.array([0, F[0], F[-1]]), np.array([False, True, False]))
+
+
+def wind_streaks(film, n=64):
+    """Ribbons of air racing away from the mouth."""
+    c = bl.coll('effects')
+    r = np.random.default_rng(31)
+    a, b = SHOTS[21].f0, SHOTS[23].f1
+    i = np.nonzero((film.F >= a) & (film.F <= b))[0]
+    F, T = film.F[i], film.T[i]
+    t0 = FS(40.5)
+    me = None
+    M0 = [film.X.mouth(t) for t in T]
+    for k in range(n):
+        ph = r.random()
+        th, az = abs(r.normal(0, .34)), r.uniform(0, tau)
+        speed = r.uniform(.75, 1.25)
+        per = r.uniform(.9, 1.3)
+        pos, R, al, sc = [], [], [], []
+        for (m, d), T_, q in zip(M0, T, i):
+            u = ((T_ - t0) / per * speed + ph) % 1.
+            d = unit(d * (1, 1, .3) + A(0, 0, -.12))
+            s = unit(np.cross(d, A(0, 0, 1)))
+            w = np.cross(s, d)
+            x = unit(d * cos(th) + (s * cos(az) + w * sin(az)) * sin(th))
+            dist = .5 + 15. * u
+            p = m + x * dist + s * .25 * sin(u * 9 + k) + w * .22 * cos(u * 8 + k)
+            view = unit(film.cam_mats[q][:3, 3] - p)
+            y = unit(np.cross(view, x))
+            pos.append(p)
+            R.append(np.stack([x, y, np.cross(x, y)], 1))
+            al.append(ramp(T_, t0, t0 + .3) * sin(pi * u) ** .8)
+            sc.append((1.1 + 2.0 * u, .05 + .10 * u, 1))
+        if me is None:
+            o = bl.obj(card('streak'), f'streak_{k}', c)
+            me = o.data
+        else:
+            o = bl.obj(me, f'streak_{k}', c)
+        _quiet(o)
+        bl.animate(o, F, np.array(pos), np.array(R), np.array(sc))
+        bl.curve(o, 'color', 3, F, al)
+        on_during(o, np.array([0, F[0], F[-1]]), np.array([False, True, False]))
+
+
+def tears(film):
+    """Two glassy tears that swell and slip down the cheeks during the cry."""
+    from . import babyhead as H
+    from .geo import ramp as rp
+    for s, t0 in ((1, 46.75), (-1, 46.95)):
+        z = np.linspace(-.20, -.62, 40)
+        x = s * (.52 + .05 * np.sin(np.linspace(0, pi, 40)))
+        p = H.surface_point(x, z, .012)
+        o = bl.obj(ball(1, 20, 'tear', sz=(.034, .026, .046)), f'tear_{"L" if s > 0 else "R"}', bl.coll('baby'), parent=film.baby.head)
+        u = np.clip((film.T - FS(t0)) / 1.05, 0, 1)
+        k = u ** 1.6 * 39
+        pos = np.stack([np.interp(k, np.arange(40), p[:, a]) for a in range(3)], 1)
+        size = rp(film.T, FS(t0 - .25), FS(t0 + .1)) * (1 - rp(film.T, FS(t0 + .95), FS(t0 + 1.1))) + 1e-4
+        bl.animate(o, film.F, pos, None, size)
+        on_during(o, film.F, size > .01)

@@ -173,8 +173,8 @@ PROFILES = [   # (closed section polygon, role)
     (_rail(-.690, -.010, -.085, .0, .010), 'right'),
     (_rail(.010, .690, -.085, .0, .010), 'left'),
     (_rail(-.024, .024, -.06, .020, .012), 'ridge'),
-    (_rail(-HW, -.655, -.150, .175, .045), 'rail'),
-    (_rail(.655, HW, -.150, .175, .045), 'rail'),
+    (_rail(-HW, -.655, -.150, .120, .045), 'rail'),
+    (_rail(.655, HW, -.150, .120, .045), 'rail'),
     (_rail(-.40, -.33, -.150, -.07, .015), 'rib'),
     (_rail(.33, .40, -.150, -.07, .015), 'rib')]
 
@@ -214,11 +214,11 @@ def section_mesh(path, s0, s1, style, joint=True, gap=.010, pivot=None):
         p, t, l, u = (a[0] for a in path.at([q]))
         R = np.stack([t, l, u], 1)
         for k in (-1, 1):
-            ms.append(rbox(.10, .030, .13, .012, 1, st['clip']).xf(_mtx(R, p + l * k * (HW + .004) + u * .03)))
+            ms.append(rbox(.10, .030, .11, .012, 1, st['clip']).xf(_mtx(R, p + l * k * (HW + .004) - u * .01)))
     if joint:   # connector clip that wraps under the joint
         q = np.linspace(s1 - .17, s1 - .004, 4)
         P, T, S, N = path.at(q)
-        for poly in (_rail(-.50, .50, -.185, -.080, .02), _rail(-HW - .030, -HW + .012, -.185, .10, .015), _rail(HW - .012, HW + .030, -.185, .10, .015),
+        for poly in (_rail(-.50, .50, -.185, -.080, .02), _rail(-HW - .030, -HW + .012, -.185, .06, .015), _rail(HW - .012, HW + .030, -.185, .06, .015),
                      _rail(-HW - .030, -.45, -.185, -.145, .01), _rail(.45, HW + .030, -.185, -.145, .01)):
             ms.append(_sweep(P, S, N, poly, st['clip'], .006))
     m = join(ms)

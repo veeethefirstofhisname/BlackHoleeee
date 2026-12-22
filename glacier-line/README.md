@@ -43,6 +43,12 @@ prints. Opened directly, `index.html` shows the pictures without movement and zo
 - **Light.** Blender's Cycles follows the light the way a camera sees it. Sky and clouds come from
   a real sky capture.
 
+## Unreal Engine
+
+[`unreal/`](unreal/) holds the scene as separate models with a script that puts it together in
+Unreal Engine 5. It has **not been tried in Unreal yet**, because the machine this was made on
+cannot run it. See the [notes there](unreal/README.md).
+
 ## Files
 
 | Path | What it is |
@@ -50,6 +56,7 @@ prints. Opened directly, `index.html` shows the pictures without movement and zo
 | `index.html` | the viewer, one file without a build step |
 | `img/` | the finished pictures |
 | `blender/` | the scripts that build and render the scene in Blender 5.2 |
+| `unreal/` | models, scene description and import script |
 
 The scripts expect the height data and the scans from the credits next to them. `blender/README.md`
 gives the order.

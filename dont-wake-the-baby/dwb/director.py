@@ -48,10 +48,11 @@ def cam(eye, at, lens, focus=None, fstop=None, roll=0., up=(0, 0, 1)):
 # ---------------------------------------------------------------- act one
 
 def s01(u, T, f, X):
+    """From the whole nursery, down over the circuit, to four cars on a grid beside a sleeping giant."""
     e = ease(u, 2.0)
-    eye = path([(10.8, -21.5, 11.2), (5.6, -18.8, 8.9), (-2.4, -13.2, 5.2), (-3.75, -7.0, 2.15)], e)
-    at = path([(-.8, 1.2, 1.6), (-.9, 1.6, 1.7), (-2.0, 2.6, 1.8), (-3.35, 4.0, 1.75)], ease(u, 1.7))
-    return cam(eye, at, lerp(27, 30, e), fstop=lerp(3.0, 1.5, e), focus=lerp(23., 11., e), roll=-2.0 * sin(u * pi))
+    eye = path([(10.8, -21.5, 11.2), (5.6, -18.8, 8.9), (-2.0, -12.4, 5.9), (-4.4, -3.6, 2.5)], e)
+    at = path([(-.8, 1.2, 1.6), (-.9, 1.6, 1.7), (-2.2, 2.6, 1.7), (-3.7, 3.8, 1.6)], ease(u, 1.7))
+    return cam(eye, at, lerp(27, 26, e), fstop=lerp(3.0, 1.5, e), focus=lerp(23., 7., e), roll=-2.0 * sin(u * pi))
 
 
 def s02(u, T, f, X):

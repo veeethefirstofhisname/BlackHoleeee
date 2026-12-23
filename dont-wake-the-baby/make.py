@@ -6,6 +6,7 @@
   python make.py render [workers] [shots]  render the film (resumable), e.g. "render 2 05,07"
   python make.py finish                    grade, encode and mux out/dont_wake_the_baby.mp4
   python make.py all                       every step above, in order
+  python make.py pack                      one self-contained .blend with textures and sound inside
 
   python make.py check                     camera clearance, track geometry and baby safety report
   python make.py still 212 640             render film frame 212 at 640 px wide
@@ -124,6 +125,53 @@ def finish(src=FR, out=None, size=(1920, 1080), crf=16, step=1):
     print(out, round(os.path.getsize(out) / 1e6, 1), 'MB')
 
 
+def lighten(step=2. ** -14):
+    """Round stored floats to six thousandths of a millimetre, which the file's compressor rewards richly."""
+    import bpy
+    import numpy as np
+    from dwb import bl
+
+    def tidy(col, prop, width, q=step):
+        x = np.empty(len(col) * width, np.float32)
+        col.foreach_get(prop, x)
+        x = np.round(x / q) * q
+        col.foreach_set(prop, x.astype(np.float32))
+        return x
+    for me in bpy.data.meshes:
+        tidy(me.vertices, 'co', 3)
+        for uv in me.uv_layers:
+            tidy(uv.data, 'uv', 2)
+    for sk in bpy.data.shape_keys:
+        for kb in sk.key_blocks:
+            tidy(kb.data, 'co', 3)
+    for ob in bpy.data.objects:
+        if ob.animation_data and ob.animation_data.action:
+            for fc in bl._bag(ob).fcurves:       # linear and stepped keys never read their handles
+                co = tidy(fc.keyframe_points, 'co', 2, 2. ** -16)
+                fc.keyframe_points.foreach_set('handle_left', co)
+                fc.keyframe_points.foreach_set('handle_right', co)
+
+
+def pack():
+    """A copy of the scene to open anywhere: textures and soundtrack inside, ready to play or render."""
+    import bpy
+    from dwb import render
+    bpy.ops.wm.open_mainfile(filepath=BLEND)
+    bpy.context.preferences.filepaths.save_version = 0
+    sc = bpy.context.scene
+    render.setup((1920, 1080), 6, 'BALANCED', motion_blur=True)
+    sc.render.filepath = '//render/f####'
+    sc.sequence_editor_create().strips.new_sound('Soundtrack', os.path.join(BUILD, 'soundtrack.wav'), 1, 0)
+    sc.sync_mode = 'AUDIO_SYNC'
+    sc.frame_set(0)
+    lighten()
+    bpy.ops.file.pack_all()
+    out = os.path.join(ROOT, 'out', 'dont_wake_the_baby.blend')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=out, compress=True, copy=True)
+    print(out, round(os.path.getsize(out) / 1e6, 1), 'MB')
+
+
 def check():
     """Print the production checks; exits non-zero when the baby or a camera is touched."""
     from dwb import checks, film
@@ -212,6 +260,8 @@ if __name__ == '__main__':
         worker(int(a[0]), [x for x in a[1].split(',') if x])
     elif c == 'finish':
         finish()
+    elif c == 'pack':
+        pack()
     elif c == 'check':
         check()
     elif c == 'all':

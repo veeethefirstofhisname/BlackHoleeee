@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 
 from dwb import bl, timeline as TL  # noqa: E402
 from dwb.paint import Canvas, save  # noqa: E402
@@ -41,9 +42,57 @@ def stripes():
     return {'pajama': a, 'awning': save(c.out(), os.path.join(bl.TEX, 'ue_awning.png'))}
 
 
+def skin_palette():
+    """Turn the painted skin colours into coordinates on a small palette texture.
+
+    Importers disagree about vertex colours but all read a texture. Every skin tone lies close to a plane in
+    linear RGB, so its position on that plane is the UV and interpolates exactly as the colour did.
+    """
+    obs = [o for o in bpy.data.objects if o.type == 'MESH' and 'skin' in o.data.attributes and any(m and m.name.startswith('baby_skin') for m in o.data.materials)]
+    cols = []
+    for o in obs:
+        c = np.zeros(len(o.data.vertices) * 4, np.float32)
+        o.data.attributes['skin'].data.foreach_get('color', c)
+        cols.append(c.reshape(-1, 4)[:, :3].astype(float))
+    A_ = np.concatenate(cols)
+    mean = A_.mean(0)
+    axes = np.linalg.svd(A_[::7] - mean, full_matrices=False)[2][:2]
+    uv = [(c - mean) @ axes.T for c in cols]
+    lo, hi = np.min([q.min(0) for q in uv], 0), np.max([q.max(0) for q in uv], 0)
+    lo, hi = lo - (hi - lo) * .04, hi + (hi - lo) * .04
+    for o, q in zip(obs, uv):
+        me = o.data
+        layer = me.uv_layers.active or me.uv_layers.new(name='st')
+        idx = np.zeros(len(me.loops), np.int32)
+        me.loops.foreach_get('vertex_index', idx)
+        layer.data.foreach_set('uv', ((q - lo) / (hi - lo))[idx].astype(np.float32).ravel())
+    n = 256
+    g = (np.arange(n) + .5) / n
+    U, V = np.meshgrid(g, g[::-1])
+    c = np.clip(mean + (lo[0] + U * (hi[0] - lo[0]))[..., None] * axes[0] + (lo[1] + V * (hi[1] - lo[1]))[..., None] * axes[1], 0, 1)
+    err = np.abs(np.concatenate([mean + q @ axes for q in uv]) - A_).max()
+    print(f'skin palette: {len(obs)} meshes, worst colour error {err:.3f}')
+    rgb = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+    return save((rgb * 255 + .5).astype(np.uint8), os.path.join(bl.TEX, 'ue_skin.png'))
+
+
+def free_face():
+    """Lift the face out from under the body rig, so that each skeleton in the stage has a root of its own."""
+    old = bpy.data.objects['baby_head']
+    new = bpy.data.objects.new('baby_face', None)
+    bpy.context.scene.collection.objects.link(new)
+    k = new.constraints.new('COPY_TRANSFORMS')
+    k.target = old
+    for o in list(old.children):
+        m = o.matrix_parent_inverse.copy()
+        o.parent = new
+        o.matrix_parent_inverse = m
+
+
 def simplify():
     """Rebuild every material as a plain Principled BSDF that the USD exporter understands."""
     tex = stripes()
+    tex['baby_skin'] = skin_palette()
     for m in bpy.data.materials:
         t = m.node_tree
         if t is None:
@@ -72,7 +121,7 @@ def simplify():
         base = m.name.split('@')[0]                          # body parts carry a clipped copy of their cloth
         if base in tex:
             img = bpy.data.images.load(tex[base], check_existing=True)
-            b.inputs['Roughness'].default_value = .85
+            b.inputs['Roughness'].default_value = .46 if base == 'baby_skin' else .85
         if m.name.startswith('paint_'):
             b.inputs['Metallic'].default_value = .15 if 'yellow' in m.name else .65
             b.inputs['Roughness'].default_value = .28
@@ -134,6 +183,7 @@ def main():
     for o in list(bpy.data.objects):
         if o.name.startswith(DROP):
             bpy.data.objects.remove(o)
+    free_face()
     print(visibility_to_scale(a, b), 'visibility tracks converted')
     sc.frame_start, sc.frame_end = a, b
     os.makedirs(OUT, exist_ok=True)

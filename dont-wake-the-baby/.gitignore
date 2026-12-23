@@ -3,3 +3,4 @@ __pycache__/
 build/
 out/frames/
 *.blend1
+out/*.blend*

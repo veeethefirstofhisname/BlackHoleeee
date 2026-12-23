@@ -33,10 +33,15 @@ Fast, motion-blurred shots render at 1600x900 and are conformed to 1080p in the 
 enough to study renders at a native 1920x1080. Both live in one table, `SHOTS` in `dwb/render.py`.
 
 With a supported GPU, `DWB_GPU=1 python make.py render 1` is far faster. `DWB_SCALE=0.5` renders at
-half size. To look around the scene, open `build/film.blend` in Blender 5.3 or newer: the timeline has
-a marker for every shot.
+half size.
 
-For Unreal Engine, see [`unreal/`](unreal/).
+## Open it
+
+**Blender:** `python make.py pack` writes `out/dont_wake_the_baby.blend`, a single file with every texture and
+the soundtrack inside. Open it in Blender 5.3 or newer and press Play, or F12 to render the current frame. The
+timeline has a marker for every shot.
+
+**Unreal Engine:** see [`unreal/`](unreal/) for the USD export and the import script.
 
 ## How it is made
 

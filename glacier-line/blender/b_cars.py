@@ -118,7 +118,10 @@ def bus():
     T=Skin(roofskin); nu,nw=320,12; U=np.stack(np.meshgrid(np.linspace(0,G.UT,nu),np.linspace(0,1,nw)),-1).reshape(-1,2); P=T.P(U); N=T.N(np.stack([U[:,0],np.clip(U[:,1],.004,.996)],1)); o=mesh('cove',P,grid=(nw,nu),mat=MT[0],coll=C); o.data.normals_split_custom_set_from_vertices(N); top=P[-nu:-1]; n=nu-1; i=np.arange(n); mesh('roof',np.concatenate([top,[[0,0,ZR+.285]]]),np.stack([i,(i+1)%n,np.full(n,n)],1),mat=MT[mi('roof')],coll=C)
     K.box((0,-.6,ZR+.36),(1.55,2.3,.20),bev=.07,m=mi('white')); [K.box((x,-.6+y,ZR+.465),(.52,.80,.012),bev=.004,m=mi('grass')) for x in(-.36,.36) for y in(-.55,.55)]; [K.box((0,y,ZR+.30),(.80,.75,.06),bev=.02,m=mi('white')) for y in(2.0,-2.9)]; K.cyl((.45,3.0,ZR+.26),(.45,2.85,ZR+.62),.008,6,r1=.003,m=mi('ink'))
     # inside
-    F=.50; K.box((0,0,F-.03),(2.24,8.4,.05),m=mi('floor')); K.box((0,-.3,.36),(2.0,7.8,.16),m=mi('under')); K.box((0,-.25,2.60),(2.02,7.3,.02),m=mi('white')); [K.box((x,-.3,2.60),(.10,7.0,.015),m=mi('clear')) for x in(-.55,.55)]
+    F=.50; c_=.56                                                                                 # floor and frame leave the wheel wells free
+    for a_,b_ in((-4.2,YB-c_),(YB-c_,YB+c_),(YB+c_,YA-c_),(YA-c_,YA+c_),(YA+c_,4.2)):
+        w_=1.36 if abs((a_+b_)/2-YA)<.01 or abs((a_+b_)/2-YB)<.01 else 2.24; K.box((0,(a_+b_)/2,F-.03),(w_,b_-a_,.05),m=mi('floor')); K.box((0,(a_+b_)/2,.36),(min(w_,2.0),b_-a_,.16),m=mi('under'))
+    K.box((0,-.25,2.60),(2.02,7.3,.02),m=mi('white')); [K.box((x,-.3,2.60),(.10,7.0,.015),m=mi('clear')) for x in(-.55,.55)]
     SE=[]
     for y in(.55,-.25,-1.05,-1.85,-2.65,-3.45): SE+=[(-.90,y),(-.44,y)]
     for y in(1.65,-1.55,-2.35,-3.45): SE+=[(.86,y)]

@@ -5,18 +5,21 @@ import numpy as np,cv2,time; from multiprocessing import Pool
 from dark import *; from layout import *; import oidn
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
- bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(404,63),wide='out/film/F_sky_wide.exr'),
- street=dict(clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=240),
- quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=200),
- village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=250,sky='out/V4K_sky.exr'),
+ bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0),
+ street=dict(clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375),
+ quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=375),
+ village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr'),
  loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63)),
  stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63)))
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
 cutpx=lambda q,n:int(np.float32(q)*np.float32(n))                                       # the renderer cuts the edge of a region off to whole pixels, it does not round
 def fit(a,W,H): return a if a.shape[1]==W and a.shape[0]==H else cv2.resize(a,(W,H),interpolation=cv2.INTER_AREA if a.shape[1]>W else cv2.INTER_CUBIC)
+def panes(d):
+    """window panes: parts one can see through that have no way to the open outside. They have no edge to clean"""
+    n,lb,st,_=cv2.connectedComponentsWithStats((d<.982).astype(np.uint8),connectivity=4); out=np.zeros(n,bool); out[np.unique(lb[d<.02])]=True; g=~out&(st[:,cv2.CC_STAT_AREA]>36); g[0]=False; return g[lb]
 def rim(c,a,d):
     """soft edges of a layer: the light is free of noise, its coverage is not. Where the colour of the thing right beside the edge is known, the coverage follows from the light itself"""
-    so=a>.985; m=(d>.004)&(d<.975)&~so
+    so=a>.985; m=(d>.004)&(d<.975)&~so&~panes(d)
     if not so.any() or not m.any(): return d
     c=np.maximum(c,0); g=cv2.GaussianBlur(so.astype(np.float32),(0,0),.9); F=cv2.GaussianBlur(c*so[...,None],(0,0),.9)/np.maximum(g,1e-4)[...,None]; D,lb=cv2.distanceTransformWithLabels((~so).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); u=np.zeros(lb.max()+1,np.int64); r=np.flatnonzero(so.ravel()); u[lb.ravel()[r]]=r; F=F.reshape(-1,3)[u[lb.ravel()]].reshape(c.shape)
     q=np.clip((c*F).sum(-1)/np.maximum((F*F).sum(-1),1e-9),0,1); b=cv2.GaussianBlur(d,(0,0),.85); w=np.clip(F.max(-1)/.006-.4,0,1)*np.clip(2.-D/6.,0,1)*np.clip(1.9-np.abs(q-b)*6.,0,1); n=np.clip(1.5-D/4.,0,1)*.7
@@ -31,6 +34,9 @@ class Scene:
         V=VIEWS[c['view']]; s.V=V; s.E=np.array(V['eye'],float); y,p=np.radians(V['yaw']),np.radians(V['pitch']); s.F=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); s.R=np.array([np.cos(y),-np.sin(y),0.]); s.U=np.cross(s.R,s.F); s.FL=W/2/np.tan(np.radians(V['fov']/2))
         s.yy,s.xx=np.mgrid[0:H,0:W].astype(np.float32); s.D=(s.F+s.R*((s.xx+.5-W/2)/s.FL)[...,None]+s.U*((H/2-s.yy-.5)/s.FL)[...,None]).astype(np.float32)
         g=np.random.default_rng(4); PH=cv2.resize(cv2.GaussianBlur(g.random((24,40)).astype(np.float32),(0,0),.8),(W,H),interpolation=cv2.INTER_CUBIC); s.PH=(PH-PH.min())/np.ptp(PH)*12.; GU=cv2.resize(cv2.GaussianBlur(g.random((12,90)).astype(np.float32),(0,0),1.6),(W*4,H),interpolation=cv2.INTER_CUBIC); s.GU=np.clip((GU-GU.mean())/GU.std()*.35+.55,.12,1.2)
+        s.VY=.012
+        if s.c.get('stalks',1):                                                             # grass and twigs close to the camera bend as a whole, they do not wriggle
+            q=cv2.resize(cv2.GaussianBlur(g.random((8,13)).astype(np.float32),(0,0),.9),(W,H),interpolation=cv2.INTER_CUBIC); q=(q-q.min())/np.ptp(q)*4.5+np.mgrid[0:H,0:W][1].astype(np.float32)*.0045; w=cv2.GaussianBlur(np.clip((np.minimum(s.Z,200)-9.)/26.,0,1).astype(np.float32),(0,0),14.); s.PH=q*(1-w)+s.PH*w; s.VY=.002+.010*w
         s.T=c['n']/FPS; s.leaves(); s.stream(); s.lake(); s.boats(); s.empty()
         if 'train' in c: s.rails()
     # ------------------------------------------------ leaves and grass in a light wind
@@ -43,7 +49,7 @@ class Scene:
             fr=cv2.dilate(fr.astype(np.uint8),np.ones((3,3),np.uint8)); s.fs=cv2.GaussianBlur(fr.astype(np.float32),(0,0),.6)[...,None]; zone=cv2.dilate((s.leaf>0).astype(np.uint8),np.ones((3,3),np.uint8))>0
             s.lo=np.flatnonzero((~lf&zone).ravel()); s.lj=j[s.lo]; wide=cv2.dilate(lc.astype(np.uint8),np.ones((3,3),np.uint8))>0; k=near(~wide) if (~wide).any() else np.arange(lf.size); s.bo=np.flatnonzero((wide&zone).ravel()); s.bj=k[s.bo]; s.lf=cv2.GaussianBlur(lc.astype(np.float32),(0,0),.55); print(s.name,'still things in front of leaves',int(fr.sum()))
     def sway(s,C,t,calm=None):
-        W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm); dx=(np.sin(t*1.7+s.PH+s.yy*.012)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
+        W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm); dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
         if s.lf is None: return C
         n=C.shape[-1]; L=C.copy(); F=L.reshape(-1,n); F[s.lo]=F[s.lj]; G=C.copy(); Q=G.reshape(-1,n); Q[s.bo]=C.reshape(-1,n)[s.bj]; a=cv2.remap(s.lf,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[...,None]; W_=cv2.remap(L,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)*a+G*(1-a)
         z=(s.leaf>0)[...,None]; return np.where(z,W_*(1-s.fs)+C*s.fs,C)
@@ -129,16 +135,34 @@ class Scene:
         if s.A0 is None and s.A0_ is not None: s.A0=np.clip(oidn.clean(s.A0_),0,.97)
         if 'rep' in s.c:                                                                    # two coaches further back the train looks the same again: the later pictures come from the earlier ones
             last,k=s.c['rep']
-            if f>last: return s.tail(s.parts(f-k),f)
+            if f>last: return s.tail(s.parts(f-k*-(-(f-last)//k)),f)
             if f>last-16: w=(f-last+16)/17.; return s.blend(s.real(f),s.tail(s.parts(f-k),f),w)
         return s.real(f)
+    def last(s,f):
+        """coverage of the end of the last coach from its real shape, with the smear of the open shutter: (region, 0 to 1) or None"""
+        if not hasattr(s,'TL'): q=np.load(B+'geo/tail.npz'); s.TL=(q['v'].astype(np.float64),q['t'])
+        from ras import fill
+        v,t=s.TL; d0,sp=s.c['train']; up=3; acc=None; box=None
+        for u in np.linspace(-.25,.25,5):
+            d=d0+sp*(f+u)-15.9-18.9*7; a,b=rail([d+6.5])[0][0],rail([d-6.5])[0][0]; y=(a-b)/np.linalg.norm(a-b); c=(a+b)/2; X=np.empty_like(v); X[:,:2]=c+v[:,:1]*np.array([y[1],-y[0]])+v[:,1:2]*y; X[:,2]=v[:,2]+RZ; X-=s.E; z=X@s.F; z_=np.maximum(z,.4); P=np.stack([s.W/2+s.FL*(X@s.R)/z_,s.H/2-s.FL*(X@s.U)/z_],-1); T_=t[(z[t]>.5).all(1)]
+            if box is None:
+                if not len(T_): return None
+                q=P[np.unique(T_)]; lo,hi=np.maximum(np.floor(q.min(0)).astype(int)-6,0),np.minimum(np.ceil(q.max(0)).astype(int)+7,[s.W,s.H])
+                if hi[0]-lo[0]<3 or hi[1]-lo[1]<3: return None
+                box=lo,hi; acc=np.zeros(((hi[1]-lo[1])*up,(hi[0]-lo[0])*up),np.float32); zm=float(np.median(z[np.unique(T_)]))
+            m=np.zeros(acc.shape,np.uint8); fill(m,(P-lo)*up,T_)
+            acc+=m/5.
+        lo,hi=box; m=cv2.resize(acc,(hi[0]-lo[0],hi[1]-lo[1]),interpolation=cv2.INTER_AREA); co=s.V.get('fstop'); r=0 if not co else .3*s.FL*(18/np.tan(np.radians(s.V['fov']/2))/co/1e3)*abs(1/zm-1/s.V.get('focus',s.V.get('d',50.))); m=cv2.GaussianBlur(m,(0,0),r) if r>.35 else m; return np.s_[lo[1]:hi[1],lo[0]:hi[0]],m
     def tail(s,L,f):
-        """nothing runs behind the last coach"""
-        d0,v=s.c['train']; e=d0+v*f-157.65; O=[]
+        """nothing runs behind the last coach: up to six metres before its end everything stays, from there on only what its own outline covers"""
+        d0,v=s.c['train']; e=d0+v*f-157.65; O=[]; M=s.last(f) if e>-3 else None; W_=np.zeros((s.H,s.W),np.float32)
+        if M: W_[M[0]]=M[1]
         for sl,T,c,z in L:
             m=T<.9995
             if e>-3 and m.any():
-                X=(s.E+s.D[sl][m].astype(float)*np.minimum(z[m],1e4)[:,None])-np.array([*CC,0.]); a=np.degrees(np.arctan2(X[:,1],X[:,0])); a0=np.degrees(np.arctan2(*(rail([0.])[0][0]-np.asarray(CC))[::-1])); d=np.radians((a-a0+180)%360-180)*R; k=np.zeros(T.shape,np.float32); k[m]=np.clip((d-e)/.12+.5,0,1); T=1-(1-T)*np.where(m,k,1.); c=c*np.where(m,k,1.)[...,None]
+                X=(s.E+s.D[sl][m].astype(float)*np.minimum(z[m],1e4)[:,None])-np.array([*CC,0.]); on=np.zeros(T.shape,bool); on[m]=(z[m]<9e3)&(np.abs(np.hypot(X[:,0],X[:,1])-R)<1.75)&(X[:,2]>RZ-.3)&(X[:,2]<RZ+4.6)
+                if on.any():                                                            # blurred twigs, railings and soft edges carry another depth: they take the place on the line from the train beside them
+                    a=np.degrees(np.arctan2(X[:,1],X[:,0])); a0=np.degrees(np.arctan2(*(rail([0.])[0][0]-np.asarray(CC))[::-1])); d=np.zeros(T.shape,np.float32); d[m]=np.radians((a-a0+180)%360-180)*R; _,lb=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); u=np.zeros(lb.max()+1,np.int64); u[lb[on]]=np.flatnonzero(on); d=d.ravel()[u[lb]]; k=np.where(m,np.maximum(np.clip((d-e-6.)/.3,0,1),W_[sl]),0).astype(np.float32); T=1-(1-T)*np.where(m,k,1.); c=c*np.where(m,k,1.)[...,None]
             O.append((sl,T.astype(np.float32),c.astype(np.float32),z))
         return O
     def blend(s,A,B,w):
@@ -165,19 +189,33 @@ class Scene:
             if 'rep' in s.c and s.c['rep'][0]-s.c['rep'][1]<=f:                             # these come back later in the scene: keep them
                 p=s.dir+f'mid/{f:04d}.npz'
                 if os.path.exists(p):
-                    q=np.load(p); return [(np.s_[int(b[0]):int(b[1]),int(b[2]):int(b[3])],q[f'T{i}'].astype(np.float32),q[f'c{i}'].astype(np.float32),q[f'z{i}']) for i,b in enumerate(q['b'])]
-                L=s.btw.make(f,lo[-1],hi[0],s.real); os.makedirs(s.dir+'mid',exist_ok=True); t_=p[:-4]+f'_{os.getpid()}.npz'; np.savez(t_,b=np.array([[sl[0].start,sl[0].stop,sl[1].start,sl[1].stop] for sl,_,_,_ in L]).reshape(-1,4),**{f'{k}{i}':v.astype(np.float16) if k!='z' else v for i,(sl,T,c,z) in enumerate(L) for k,v in(('T',T),('c',c),('z',z))}); os.replace(t_,p); return L
-            return s.btw.make(f,lo[-1],hi[0],s.real)
+                    q=np.load(p); o=0. if 'ok' in q.files else float(s.E[:2]@s.F[:2]); return [(np.s_[int(b[0]):int(b[1]),int(b[2]):int(b[3])],q[f'T{i}'].astype(np.float32),q[f'c{i}'].astype(np.float32),np.where(q[f'z{i}']<1e9,q[f'z{i}']-o,1e10).astype(np.float32)) for i,b in enumerate(q['b'])]          # older files measured from the wrong point
+                L=s.btw.make(f,lo[-1],hi[0],s.real); os.makedirs(s.dir+'mid',exist_ok=True); t_=p[:-4]+f'_{os.getpid()}.npz'; np.savez(t_,ok=1,b=np.array([[sl[0].start,sl[0].stop,sl[1].start,sl[1].stop] for sl,_,_,_ in L]).reshape(-1,4),**{f'{k}{i}':v.astype(np.float16) if k!='z' else v for i,(sl,T,c,z) in enumerate(L) for k,v in(('T',T),('c',c),('z',z))}); os.replace(t_,p); return L
+            return s.over(s.btw.make(f,lo[-1],hi[0],s.real),s.files(s.dir[:-1]+'p/',f))
+        return s.files(s.dir,f)
+    def files(s,D,f):
+        """the rendered pieces of one picture"""
+        n=D+f'{f:04d}.npy'
+        if not os.path.exists(n): return []
         O=[]
         for i,b in enumerate(np.atleast_2d(np.load(n))):
-            p=s.dir+f'{f:04d}'+(f'_{i}' if i else '')+'.exr'
+            p=D+f'{f:04d}'+(f'_{i}' if i else '')+'.exr'
             if b[2]<=b[0] or not os.path.exists(p): continue
             Q=rd(p); c=xyz(Q,'Combined'); a=np.clip(Q[pick(Q,'Combined.A')],0,1); h,w=a.shape; x0=min(max(cutpx(b[0],s.W),0),s.W-w); y0=min(max(s.H-cutpx(b[1],s.H)-h,0),s.H-h); sl=np.s_[y0:y0+h,x0:x0+w]
-            d=oidn.clean(a) if min(h,w)>=8 else a; fl=cv2.blur(((a>.004)&(a<.996)).astype(np.float32),(3,3)); d=rim(c,a,np.clip(np.where(fl<.01,a,d),0,1)); z=Q[[k for k in Q if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]]; k3=np.ones((3,3),np.uint8); q=cv2.morphologyEx(d,cv2.MORPH_CLOSE,k3); m=(d>.45)&(d<.985)&(q>.96)&(cv2.erode(s.Z[sl],k3)>cv2.erode(z,k3)*.985); c=np.where(m[...,None],c*(q/np.maximum(d,.4))[...,None],c); d=np.where(m,q,d); T=1-d
+            d=oidn.clean(a) if min(h,w)>=8 else a; fl=cv2.blur(((a>.004)&(a<.996)).astype(np.float32),(3,3)); d=rim(c,a,np.clip(np.where(fl<.01,a,d),0,1)); z=Q[[k for k in Q if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]]; k3=np.ones((3,3),np.uint8); q=cv2.morphologyEx(d,cv2.MORPH_CLOSE,k3); m=~panes(d)&(d>.45)&(d<.985)&(q>.96)&(cv2.erode(s.Z[sl],k3)>cv2.erode(z,k3)*.985); c=np.where(m[...,None],c*(q/np.maximum(d,.4))[...,None],c); d=np.where(m,q,d); T=1-d
             if s.A0 is not None: T=T/(1-s.A0[sl]); u=(1-np.clip(T,0,1)).astype(np.float32); on=cv2.dilate((lum(c)[...,0]>1e-4).astype(np.uint8),np.ones((3,3),np.uint8))>0; b_=cv2.bilateralFilter(cv2.bilateralFilter(u,9,.09,2.6),9,.05,2.6); v=np.where(b_<.10,np.maximum(b_-.02,0)*1.25,b_); T=1-np.where(on,u,v)
             g_=s.ghost(f); T=np.where(g_[sl]&(1-T<.42),1,T) if g_ is not None else T; c=np.where((g_[sl]&(T>.999))[...,None],0,c) if g_ is not None else c
-            e=np.minimum(np.minimum(s.xx[:h,:w]+(1e3 if x0==0 else 0),w-1-s.xx[:h,:w]+(1e3 if x0+w>=s.W else 0)),np.minimum(s.yy[:h,:w]+(1e3 if y0==0 else 0),h-1-s.yy[:h,:w]+(1e3 if y0+h>=s.H else 0))); e=np.clip(e/9.,0,1); T=1-(1-np.clip(T,0,1))*e; O.append((sl,T.astype(np.float32),np.maximum(c,0)*e[...,None],z))
+            e=np.minimum(np.minimum(s.xx[:h,:w]+(1e3 if x0==0 else 0),w-1-s.xx[:h,:w]+(1e3 if x0+w>=s.W else 0)),np.minimum(s.yy[:h,:w]+(1e3 if y0==0 else 0),h-1-s.yy[:h,:w]+(1e3 if y0+h>=s.H else 0))); e=np.clip(e/9.,0,1)
+            if D!=s.dir: O.append(((sl,np.clip(T,0,1).astype(np.float32),np.maximum(c,0),z),e.astype(np.float32))); continue
+            T=1-(1-np.clip(T,0,1))*e; O.append((sl,T.astype(np.float32),np.maximum(c,0)*e[...,None],z))
         return O
+    def over(s,L,P):
+        """pieces that were rendered for a picture whose rest is worked out from its neighbours"""
+        if not P: return L
+        b=[q[0] for q in L]+[q[0][0] for q in P]; y0,y1,x0,x1=min(q[0].start for q in b),max(q[0].stop for q in b),min(q[1].start for q in b),max(q[1].stop for q in b); T=np.ones((y1-y0,x1-x0),np.float32); c=np.zeros((y1-y0,x1-x0,3),np.float32); Z=np.full(T.shape,1e10,np.float32); at=lambda sl:np.s_[sl[0].start-y0:sl[0].stop-y0,sl[1].start-x0:sl[1].stop-x0]
+        for sl,T_,c_,z in L: q=at(sl); c[q]=c[q]*T_[...,None]+c_; T[q]*=T_; Z[q]=np.where(T_<.98,np.minimum(Z[q],z),Z[q])
+        for (sl,T_,c_,z),e in P: q=at(sl); T[q]=T[q]*(1-e)+T_*e; c[q]=c[q]*(1-e[...,None])+c_*e[...,None]; Z[q]=np.where(e>.5,z,Z[q])
+        return [(np.s_[y0:y1,x0:x1],T,c,Z)]
     def ghost(s,f):
         """in a few early pictures the fine hair of one man's arms hung beside him: where that was (file ghost.txt: clip, walker, first and last picture)"""
         p=s.dir+'ghost.txt'

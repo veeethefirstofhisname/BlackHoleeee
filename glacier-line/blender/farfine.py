@@ -3,7 +3,7 @@ smooths away are worked in. far_z(x,y,group) gives the same surface point by poi
 from terrain import *
 from noise import _h
 from numba import njit,prange; from scipy.ndimage import gaussian_filter
-R0=2600.; GROUP={'hero':'hero','loco':'hero','coach':'hero','window':'hero','stream':'hero','village':'village','vil_s1':'village','vil_s2':'village'}
+R0=2600.; GROUP={'hero':'hero','loco':'hero','coach':'hero','window':'hero','stream':'hero','fly':'hero','village':'village','vil_s1':'village','vil_s2':'village'}
 CEN={'hero':(3.,7.,299.2,1.,49.),'village':(-205.2,2080.,31.7,1.5,38.)}                         # eye and the sector: bearing, half width
 @njit(parallel=True)
 def gullies(E,N,dx,dy,scale,octv,gain,seed):

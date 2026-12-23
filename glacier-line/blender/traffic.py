@@ -40,7 +40,7 @@ def park(n,x,y,t):
 class Drive:
     """a vehicle under way: way, start distance, speed in metres per second (number or list of (second, distance))"""
     def __init__(s,n,way,d0,v,fps=25.,near=False,driver='driver',guests=(),seed=1):
-        s.n,s.way,s.I,s.fps=n,way,info(n),fps; s.d=(lambda f:d0+v*f/fps) if np.isscalar(v) else (lambda f,T=np.array(v,float):d0+_smooth(T,f/fps)); H=home(); s.root=bpy.data.objects.new('drive_'+n,None); H.objects.link(s.root); inst(cars(n),'body',H,s.root); crew(n,s.root,s.I,near,driver,guests); g=np.random.default_rng(seed); s.w=[(g.uniform(.5,2.6),g.uniform(0,6.28)) for _ in range(4)]; s.W=[(inst(wheels(n),'wheel',H),q) for q in axles(s.I)]
+        s.n,s.way,s.I,s.fps=n,way,info(n),fps; s.d=v if callable(v) else (lambda f:d0+v*f/fps) if np.isscalar(v) else (lambda f,T=np.array(v,float):d0+_smooth(T,f/fps)); H=home(); s.root=bpy.data.objects.new('drive_'+n,None); H.objects.link(s.root); inst(cars(n),'body',H,s.root); crew(n,s.root,s.I,near,driver,guests); g=np.random.default_rng(seed); s.w=[(g.uniform(.5,2.6),g.uniform(0,6.28)) for _ in range(4)]; s.W=[(inst(wheels(n),'wheel',H),q) for q in axles(s.I)]
     def frame(s,f):
         fa,ra=s.I['axles'][0][0],s.I['axles'][1][0]; t=f/s.fps; k=.0022 if s.n=='bus_body' else .0016; roll=k*sum(math.sin(w*4*t+p) for w,p in s.w[:2])*1.6; M,st=s.way.stand(float(s.d(f)),fa,ra); pit=k*.6*sum(math.sin(w*4.6*t+p) for w,p in s.w[2:]); return Matrix(M.tolist()),st,roll,pit
     def add(s,MOV):

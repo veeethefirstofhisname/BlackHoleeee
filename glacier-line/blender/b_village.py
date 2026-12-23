@@ -43,13 +43,14 @@ def fountain(K,x,y,z):
     K.lathe((x,y,z),(0,0,1),[(.0,.34),(.5,.34),(.62,.26),(1.75,.20),(1.80,.28),(1.98,.28),(2.04,.16),(2.25,.24),(2.42,.10),(2.55,0)],16,hi['sand']); c=np.linspace(0,2*np.pi,49)[:-1]; K.add(np.vstack([np.c_[x+1.43*np.cos(c),y+1.43*np.sin(c),np.full(48,z+.55)],[[x,y,z+.55]]]),[[i,(i+1)%48,48,48] for i in range(48)],'glass')
     for i in range(4): t=i*np.pi/2; f=Fr((x,y,z),(math.cos(t),math.sin(t),0)); K.tube(f.pts(bend(np.array([(0,.18,1.55),(0,.62,1.60),(0,.70,1.50)]),.06,6)),.020,8,m=hi['brass']); K.tube(f.pts(np.array([(0,.70+.10*s_,1.50-.94*s_**1.6) for s_ in np.linspace(0,1,9)])),.012,6,m=hi['lace'])
     for i in range(8): t=i*np.pi/4; GER.append((x+1.60*math.cos(t+np.pi/8),y+1.60*math.sin(t+np.pi/8),z+.72,t+np.pi/8-np.pi/2+np.pi*0,.9,int(g.integers(0,5))))
+CHAIR=[]; LAID={(2,0,0),(2,0,2),(1,0,1),(1,0,3),(1,0,0),(2,1,1)}                             # chairs, and those with a cup and a glass in front of them
 def cafe(K,x,y,z,a,n=5):
     f=Fr((x,y,z),(math.sin(a),-math.cos(a),0))
     for i in range(n):
         for j in range(2):
             u,o=(i-(n-1)/2)*2.7+g.normal(0,.08),1.6+j*2.7+g.normal(0,.08); K.lathe(f.p(u,o,0),(0,0,1),[(0,.22),(.02,.22),(.05,.03),(.70,.03),(.72,.38),(.745,.40),(.75,.38),(.75,0)],20,hi['iron'])
             for k in range(4):
-                t=k*np.pi/2+g.normal(0,.25)+.5; c=np.array([u+.72*math.cos(t),o+.72*math.sin(t)]); fc=Fr(f.p(c[0],c[1],0),f.R@np.array([math.cos(t),math.sin(t),0])); bx(K,fc,(0,0,.45),(.42,.42,.03),.01,'board'); bx(K,fc,(0,.20,.72),(.40,.025,.16),.008,'board'); [K.cyl(fc.p(p_,q_,0),fc.p(p_*.92,q_*.92,.45 if q_<0 else .80),.011,6,m=hi['iron']) for p_ in(-.18,.18) for q_ in(-.18,.18)]
+                t=k*np.pi/2+g.normal(0,.25)+.5; c=np.array([u+.72*math.cos(t),o+.72*math.sin(t)]); od=f.R@np.array([math.cos(t),math.sin(t),0]); fc=Fr(f.p(c[0],c[1],0),od); CHAIR.append((i,j,k,*f.p(c[0],c[1],0),od[0],od[1])); (i,j,k) in LAID and [K.lathe(f.p(u+r_*math.cos(t+a_),o+r_*math.sin(t+a_),.75),(0,0,1),q_,14,hi[m_]) for r_,a_,q_,m_ in((.245,.18,[(0,0),(.004,.072),(.012,.078),(.012,.040),(.016,.026),(.040,.038),(.070,.041),(.070,.037),(.050,.0)],'trim'),(.20,-.42,[(0,0),(0,.030),(.13,.036),(.13,.033),(.10,0)],'glass'))]; bx(K,fc,(0,0,.45),(.42,.42,.03),.01,'board'); bx(K,fc,(0,.20,.72),(.40,.025,.16),.008,'board'); [K.cyl(fc.p(p_,q_,0),fc.p(p_*.92,q_*.92,.45 if q_<0 else .80),.011,6,m=hi['iron']) for p_ in(-.18,.18) for q_ in(-.18,.18)]
             if j==0 or i%2==0:
                 K.cyl(f.p(u,o,0),f.p(u,o,2.62),.024,10,m=hi['trim']); m_=8; e=np.linspace(0,2*np.pi,m_+1); R_=1.42; top=f.p(u,o,2.62)
                 for k in range(m_): p0,p1=[f.p(u+R_*math.cos(q),o+R_*math.sin(q),2.16) for q in(e[k],e[k+1])]; md=(p0+p1)/2+[0,0,.05]; K.add([top,p0,md,p1],[[0,1,2,3]],'shutter',(k%2)*.8+.1); K.add([p0,p1,p1-[0,0,.16],p0-[0,0,.16]],[[0,1,2,3]],'shutter',((k+1)%2)*.8+.1)
@@ -74,8 +75,8 @@ if __name__=='__main__':
     for s in np.arange(s0+6,s1-3,17.): p,tt,n=at(s); q=p-n*1.5; lamp(K,*q,gz(*q))
     for s in np.arange(s0+11,s1-3,17.): p,tt,n=at(s); q=p-n*2.3; seat(K,*q,gz(*q)+.02,math.atan2(n[0],-n[1]))
     fence(K,[(-233,2113.5),(-222,2107.6),(-213.5,2104.6),(-206.6,2103.2)]); fence(K,[(-203.2,2102.2),(-196,2099.4),(-187.5,2095.4),(-180,2089)]); fence(K,[(-216,2151.5),(-219,2163),(-226,2166.5),(-240,2163.5)]); fence(K,[(-190,2141),(-180,2152),(-172,2163)]); fence(K,[(-256,2128),(-246,2136),(-236,2134)])
-    fx,fy=-203.6,2188.; fountain(K,fx,fy,gz(fx,fy)-.02); cafe(K,-222.5,2234.6,gz(-222.5,2235.5),math.pi*0+math.pi,5)
+    fx,fy=-203.6,2188.; fountain(K,fx,fy,gz(fx,fy)-.02); cafe(K,-221.6,2239.7,gz(-221.6,2242.4)+.01,math.pi,3)
     o=hmesh('village_parts',K,ms,C)
     for j,(x,y,z,rz,L,k) in enumerate(GER): q=bpy.data.objects.new(f'vger_{j}',gm[k]); q.location=(x,y,z); q.rotation_euler=(0,0,rz); q.scale=(L,1,1); C.objects.link(q)
     for i,(kw,sm) in enumerate(((dict(),(.70,.70,.68)),(dict(L=6.4,B=2.1),(.02,.06,.18)))): K=HK(); sailboat(K,**kw); Cs=bpy.data.collections.new(f'sail_{i}'); bpy.context.scene.collection.children.link(Cs); m2=list(ms); mm,t=material('sail'); q=t('MixShader',{0:.45,1:t('BsdfDiffuse',{'Color':(.82,.81,.78,1)}),2:t('BsdfTranslucent',{'Color':(.82,.81,.77,1)})}); t.surf(q); m2[hi['cap']]=mm; m2[hi['paint']]=plain(f'hull{i}',sm,.25,coat=.6); hmesh(f'sail_{i}_m',K,m2,Cs)
-    np.savez(G+'moor.npz',p=np.array(moor),a=ja,tip=P_(27.4,0,0),root=P_(0,0,0)); bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/village'+('_light' if os.environ.get('LIGHT') else '')+'.blend'); print('SAVED village',len(o.data.vertices))
+    np.savez(G+'cafe.npz',c=np.array(CHAIR)); np.savez(G+'moor.npz',p=np.array(moor),a=ja,tip=P_(27.4,0,0),root=P_(0,0,0)); bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/village'+('_light' if os.environ.get('LIGHT') else '')+'.blend'); print('SAVED village',len(o.data.vertices))

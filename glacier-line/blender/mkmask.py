@@ -1,0 +1,5 @@
+"""which part of a ride picture the land can ever be seen in: black where panes let something through (with a margin for the rocking and for people who lean), white where the own coach hides it all. args: tag [margin in pixels at 1920]"""
+import sys,glob; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from dark import *; import cv2,numpy as np
+D=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/out/mo/'+sys.argv[1]+'/'; m=int(sys.argv[2]) if len(sys.argv)>2 else 22; P=rd(sorted(glob.glob(D+'t[0-9]*.exr'))[0]); T=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB'],-1).max(-1); H,W=T.shape; r=max(2,round(m*W/1920)); o=cv2.morphologyEx((T>.004).astype(np.uint8),cv2.MORPH_OPEN,np.ones((2,2),np.uint8)); see=cv2.dilate(o,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)))
+cv2.imwrite(D+'mask.png',(255*(1-see)).astype(np.uint8)); print(W,H,'land visible in',round(100*float((T>.004).mean()),1),'% of the picture, rendered',round(100*float(see.mean()),1),'%')

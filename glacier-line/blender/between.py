@@ -28,7 +28,7 @@ class Between:
             if not k.any(): continue
             c,x,y=P[i]; c2,y2=pose2(dc,h); x2=np.array([y2[1],-y2[0]]); q=X[k,:2]-c; a,b=q@x,q@y; Y[k,:2]=c2+a[:,None]*x2+b[:,None]*y2
         Y[:,:2]-=S.E[:2]; z=np.maximum(Y@S.F,.3); h,w=S.D[sl].shape[:2]
-        return (S.W/2+S.FL*(Y@S.R)/z-.5).reshape(h,w).astype(np.float32),(S.H/2-S.FL*(Y@S.U)/z-.5).reshape(h,w).astype(np.float32),(X@S.F).reshape(h,w)
+        return (S.W/2+S.FL*(Y@S.R)/z-.5).reshape(h,w).astype(np.float32),(S.H/2-S.FL*(Y@S.U)/z-.5).reshape(h,w).astype(np.float32),T.reshape(h,w)                               # T is the distance along the lens axis
     def open_(s,frames):
         """how much of the train every pixel lets through past the things that stand in front of it (0 to 1), learned from all rendered pictures"""
         S=s.S; p=S.dir+'open.npz'

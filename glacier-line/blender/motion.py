@@ -31,7 +31,7 @@ def exr(depth='16'):
 def box(x0,y0,x1,y1): r.use_border=True; r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x0,x1,y0,y1
 light_images()
 if 'plate' in kv or 'sun' in kv:
-    P_=[float(q) for q in kv['part'].split(',')] if 'part' in kv else None; x_='_part' if P_ else ''
+    P_=[float(q) for q in kv['part'].split(',')] if 'part' in kv else None; x_='_'+kv.get('name','part') if P_ else ''
     if P_: box(P_[0],1-P_[3],P_[2],1-P_[1])
     ns=int(kv.get('strips',1))
     if 'plate' in kv: s.cycles.samples=int(kv['plate']); s.cycles.adaptive_threshold=float(kv.get('pad',.02)); passes(MO+f'plate{x_}.exr',ns); P_ or os.path.exists(MO+'sky.exr') or 'nosky' in kv or print('sky later')
@@ -93,6 +93,61 @@ def bbox(f):
                 if (min(p[2],q[2])>max(p[0],q[0])-4/W and min(p[3],q[3])>max(p[1],q[1])-4/H) or A_(u)-A_(p)-A_(q)<float(kv.get('join',.012)): B_[i]=u; B_.pop(j); ch=True; break
             if ch: break
     return B_
+bbox0=bbox
+if kv.get('spot') in('wheels','rects'):                                                                        # only pieces of one thing are rendered again: spot=wheels of the bus (motion.py ... V2w ... spot=wheels)
+    import json; AX_=json.load(open(G+'cars.json'))['bus']['axles']; BUS=[q for q in MOV if q[0].name.startswith('drive_bus')][0]
+    def bbox(f):
+        bpy.context.view_layer.update(); M=np.array(c.matrix_world.inverted()); k=.5/math.tan(c.data.angle_x/2); m0=np.array(BUS[1](f)); sg=1 if (np.linalg.inv(m0)@np.array([*c.matrix_world.translation,1.]))[0]>0 else -1; B_=[]
+        for y,x,r_,_ in(AX_ if kv['spot']=='wheels' else()):
+            P=[]
+            for g in(f-.3,f,f+.3):
+                m=np.array(BUS[1](g))
+                for x_ in(.60,1.28):
+                    for y_ in(-.62,0,.62):
+                        for z_ in(.0,1.0): q=M@(m@np.array([sg*x_,y+y_,z_,1.])); q[2]<-.8 and P.append((.5+q[0]/-q[2]*k,.5+q[1]/-q[2]*k*W/H))
+            if len(P)<20: continue
+            P=np.array(P); a_=14/W; b=[max(0,P[:,0].min()-a_),max(0,P[:,1].min()-a_*W/H),min(1,P[:,0].max()+a_),min(1,P[:,1].max()+a_*W/H)]
+            if b[2]-b[0]>10/W and b[3]-b[1]>10/H: B_.append(b)
+        for q_ in kv.get('rects','').split(';'):                                       # x0,y0,x1,y1 from the top left
+            if not q_: continue
+            q0,q1,q2,q3=(float(v) for v in q_.split(','))
+            for w_ in bbox0(f):
+                b=[max(w_[0],q0),max(w_[1],1-q3),min(w_[2],q2),min(w_[3],1-q1)]
+                if b[2]-b[0]>8/W and b[3]-b[1]>8/H: B_.append(b)
+        ch=True
+        while ch:
+            ch=False
+            for i in range(len(B_)):
+                for j in range(i+1,len(B_)):
+                    p_,q_=B_[i],B_[j]
+                    if min(p_[2],q_[2])>max(p_[0],q_[0]) and min(p_[3],q_[3])>max(p_[1],q_[1]): B_[i]=[min(p_[0],q_[0]),min(p_[1],q_[1]),max(p_[2],q_[2]),max(p_[3],q_[3])]; B_.pop(j); ch=True; break
+                if ch: break
+        return B_
+if kv.get('spot')=='body':                                                               # only the vehicles and people themselves, and only the big ones: the rest of the picture is worked out from the pictures beside it
+    BIG=float(kv.get('big',120))                                                       # height in the picture from which a thing counts as big
+    def bbox(f):
+        bpy.context.view_layer.update(); M=np.array(c.matrix_world.inverted()); k=.5/math.tan(c.data.angle_x/2); B_=[]
+        for o,fn,h in MOV:
+            if h is None: continue
+            P=[]; n=0
+            for g in(f-.27,f,f+.27):
+                m=np.array(fn(g))
+                for yy in np.linspace(-h[1],h[1],7):
+                    for x in(-h[0],h[0]):
+                        for z in(h[2],h[3]): q=M@(m@np.array([x,yy,z,1.])); n+=q[2]<-.6; P.append((.5+q[0]/max(-q[2],.6)*k,.5+q[1]/max(-q[2],.6)*k*W/H))
+            if n<4: continue
+            P=np.array(P); a_=12/W; b=[max(0,P[:,0].min()-a_),max(0,P[:,1].min()-a_*W/H),min(1,P[:,0].max()+a_),min(1,P[:,1].max()+a_*W/H)]
+            if (P[:,1].max()-P[:,1].min())*H<BIG or b[2]-b[0]<8/W or b[3]-b[1]<8/H: continue
+            B_.append(b)
+        ch=True
+        while ch:
+            ch=False
+            for i in range(len(B_)):
+                for j in range(i+1,len(B_)):
+                    p_,q_=B_[i],B_[j]
+                    if min(p_[2],q_[2])>max(p_[0],q_[0]) and min(p_[3],q_[3])>max(p_[1],q_[1]): B_[i]=[min(p_[0],q_[0]),min(p_[1],q_[1]),max(p_[2],q_[2]),max(p_[3],q_[3])]; B_.pop(j); ch=True; break
+                if ch: break
+        return B_
 def order(n0,n1):
     L=[]
     for q,o in((8,7),(8,3),(4,1),(2,0)): L+=[f for f in range(n1-1,n0-1,-1) if f%q==o]
@@ -101,6 +156,8 @@ print('SCENE ready',round(time.time()-t0,1),flush=True)
 if 'empty' in kv:                                                                      # the same layer once without the moving things: what the houses and trees already keep dark
     if not os.path.exists(MO+'empty.exr'):
         h_=[o for o,_,_ in MOV]; h_+=[q for o in h_ for q in o.children_recursive]; h_+=[q for c_ in bpy.data.collections if c_.name.startswith(('walk_','traffic')) for q in c_.objects]; w_=[(o,o.hide_render) for o in set(h_)]; [setattr(o,'hide_render',True) for o,_ in w_]; n_=s.cycles.samples; s.cycles.samples=int(kv['empty']); s.frame_set(f0); box(0,0,1,1); r.filepath=MO+'tmp_empty.exr'; bpy.ops.render.render(write_still=True); os.replace(MO+'tmp_empty.exr',MO+'empty.exr'); [setattr(o,'hide_render',v) for o,v in w_]; s.cycles.samples=n_; print('EMPTY done',round(time.time()-t0,1),flush=True)
+if 'emptyfix' in kv and not os.path.exists(MO+'empty_fix.exr'):                       # the same for one rectangle only
+    e_=[float(q) for q in kv['emptyfix'].split(',')]; h_=[o for o,_,_ in MOV]; h_+=[q for o in h_ for q in o.children_recursive]; h_+=[q for c_ in bpy.data.collections if c_.name.startswith(('walk_','traffic')) for q in c_.objects]; w_=[(o,o.hide_render) for o in set(h_)]; [setattr(o,'hide_render',True) for o,_ in w_]; n_=s.cycles.samples; s.cycles.samples=32; s.frame_set(f0); box(e_[0],1-e_[3],e_[2],1-e_[1]); r.filepath=MO+'empty_fix.exr'; bpy.ops.render.render(write_still=True); [setattr(o,'hide_render',v) for o,v in w_]; s.cycles.samples=n_; print('EMPTY part done',round(time.time()-t0,1),flush=True)
 for f in ([int(q) for q in kv['only'].split(',')] if 'only' in kv else [f for f in (order(f0,f1) if 'prog' in kv else range(f0,f1)) if ('odd' not in kv or f%2) and ('step' not in kv or f%int(kv['step'])==1)]):
     fn=MO+f'{f:04d}.exr'
     if os.path.exists(fn): continue

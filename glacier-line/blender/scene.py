@@ -232,6 +232,14 @@ def village_life(sail=True):
     for n,x,y,t in() if not sail else(('sail_0',-60,2520,2.0),('sail_1',-335,2760,2.5),('sail_0',150,3060,1.7),('sail_1',-120,3500,2.2),('sail_0',-560,3900,2.4)): put(S[n],x,y,0,t,.07)
     for n,x,y,t in(('boat_a',-160,2292,2.2),('boat_b',-262,2310,.9)): put(C[n],x,y,-.13,t)
 
+def cafe_guests():
+    """people at the tables by the lake; the chairs come from b_village.py"""
+    from train import thin_skin
+    c={tuple(int(v) for v in r[:3]):r[3:] for r in np.load(G+'cafe.npz')['c']}; H=bpy.data.collections.new('guests'); bpy.context.scene.collection.children.link(H)
+    for n,k in(('p15',(2,0,0)),('p08',(2,0,2)),('p10',(1,0,1)),('p00',(1,0,0)),('p01',(1,0,3)),('p06',(2,1,1))):
+        x,y,z,ox,oy=c[k]; C=load_coll('pp/'+n,(n+'f',))[n+'f']; thin_skin(C); e=bpy.data.objects.new('guest_'+n,None); e.instance_type='COLLECTION'; e.instance_collection=C; e.location=(x-.03*ox,y-.03*oy,z+.012); e.rotation_euler=(0,0,math.atan2(-ox,oy)); H.objects.link(e)
+    print('guests',len(H.objects))
+
 def village_props():
     """gardens, washing, bicycles and cars around the houses. house number, metres along its front, metres out from the wall, turn - or plain x, y, turn"""
     import village as VV
@@ -242,7 +250,7 @@ def village_props():
     grey,navy,green=(1,1,1),(.34,.42,.62),(.50,.62,.46); chairs=lambda x,y,r=1.0,t0=20:[put('plastic_monobloc_chair_01',x+r*math.sin(math.radians(t0+k*90)),y-r*math.cos(math.radians(t0+k*90)),t0+k*90+180+8*(-1)**k) for k in range(4)]
     H_(7,'planter_box_03',-1.7,.55); H_(7,'planter_box_03',1.7,.55); H_(7,'painted_wooden_bench',-3.3,.55,180); H_(7,'bike_red',3.4,.45,3); H_(7,'metal_trash_can',5.6,-1.5,90)
     put('washing_0',-213.2,2163.0,14); put('trampoline',-215.4,2168.4,0); [put('bed',-209.6+.16*k,2163.9+1.75*k,7) for k in range(3)]; put('poles',-211.6,2170.6,8); put('watering_can_metal_01',-211.3,2165.4,40); put('wooden_picnic_table',-212.0,2155.9,28); put('wooden_ladder_02',-217.6,2172.6,30); put('compost_bags',-216.9,2174.3,10,.35)
-    put('tree_stump_02',-213.4,2145.9,0,.55); put('wooden_axe',-213.4,2145.9,50); put('wooden_crate_02',-214.6,2146.9,24); put('wooden_crate_01',-214.9,2146.3,70); put('covered_car',-198.7,2147.3,13); put('covered_car',-196.6,2159.6,7,1.,navy); put('utility_box_02',-200.1,2170.4,-70); put('water_manhole_cover',-203.6,2148.6,0); put('water_manhole_cover',-196.5,2184.0,0); put('wooden_barrels_01',-195.6,2154.4,60,.6)
+    put('tree_stump_02',-213.6,2144.6,0,.55); put('wooden_axe',-213.6,2144.6,50); put('wooden_crate_02',-215.3,2145.0,24); put('wooden_crate_01',-215.9,2144.4,70); put('covered_car',-198.7,2147.3,13); put('covered_car',-196.6,2159.6,7,1.,navy); put('utility_box_02',-202.2,2171.3,-70); put('water_manhole_cover',-203.6,2148.6,0); put('water_manhole_cover',-196.5,2184.0,0); put('wooden_barrels_01',-195.6,2154.4,60,.6)
     put('bike_teal',-206.5,2186.4,64); put('bike_black',-206.2,2187.4,58); put('bike_red',-197.6,2241.6,20); put('wooden_picnic_table',-199.0,2217.6,22); put('wooden_picnic_table',-196.4,2222.9,-14); H_(12,'round_wooden_table_01',-2.6,2.9); (lambda p:chairs(p[0],p[1],1.05))(at(12,-2.6,2.9))
     H_(0,'wine_barrel_01',-4.7,.6); H_(0,'planter_box_01',3.6,.45); H_(1,'wine_barrel_01',5.9,.6); H_(1,'outdoor_table_chair_set_01',3.6,2.3,90); H_(3,'planter_box_02',-2.4,.5); H_(3,'planter_box_02',2.4,.5); H_(3,'bike_black',-4.6,.45); H_(6,'outdoor_table_chair_set_01',0.,2.6,80); H_(6,'wine_barrel_01',4.9,.6)
     [put('bale_a',x,y,t) for x,y,t in((-252.2,2159.4,30),(-253.6,2160.8,34),(-250.8,2157.9,24),(-265.8,2140.2,60),(-267.4,2141.3,62))]; put('bale_b',-266.2,2142.2,58); put('washing_1',-270.4,2200.4,10); put('trampoline',-104.2,2270.6,0); put('wooden_picnic_table',-107.6,2275.8,40); put('washing_1',-111.5,2281.0,34); put('covered_car',-96.6,2280.0,14,1.,green); put('covered_car',-236.2,2217.6,-52); put('garden_gnome',-208.7,2175.6,20)

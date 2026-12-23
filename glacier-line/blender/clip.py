@@ -20,9 +20,13 @@ if 'json' not in kv:                                                            
 print(name,n,'pictures',round(n/25,1),'s',{q:os.path.getsize(O+q)//1024 for q in sorted(os.listdir(O)) if q.startswith(name)},'KB')
 # ---- what goes with the film: how loud train and cars are, and where to look on a narrow screen
 os.environ['OIDN_T']='1'; from cut import CLIPS; import loud,paths
+q=None
 if src in CLIPS:
     c=CLIPS[src]; V=VIEWS[c['view']]; q=dict(loud.keys(src,c,V,np.arange(N))); w=paths.way(src,c,V,N)
     if w is not None: q['path']=w
+elif src=='fly': q={'train':np.clip(np.array([float(loud.train(ridecam('fly',f)[0],RIDES['fly']['dc'],RIDES['fly']['v'],[f])[0]) for f in range(N)])**.8*.55,0,1),'path':paths.smooth([(0,.36),(60,.38),(N-1,.36)],np.arange(N))}
+elif src in RIDES: q={}
+if q is not None:
     def at(v,i):
         if i>=K: return float(v[i])
         k=(i+.5)/K; k=k*k*(3-2*k); return float(v[N-K+i]*(1-k)+v[i]*k)

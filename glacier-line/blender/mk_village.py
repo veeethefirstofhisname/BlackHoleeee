@@ -6,6 +6,7 @@ for n,(hw,pts) in LANES.items():
     r=cKDTree(resample(np.c_[pts,np.zeros(len(pts))],.5)[:,:2]).query(P,distance_upper_bound=16)[0].reshape(X.shape); r=np.where(np.isfinite(r),r,99.); k=1-ss(hw+.6,hw+4.5,r); k=k*ss(-2,.5,d); Z=Z*(1-k)+soft*k
     if n=='cam': path=np.maximum(path,1-ss(hw-.25,hw+.25,r+wob*.45))
     else: lane=np.maximum(lane,1-ss(hw-.10,hw+.12,r+wob*.10)); edge=np.maximum(edge,1-ss(hw+.35,hw+1.0,r+wob*.8))
+from corner import corner; lane,edge=corner(X,Y,lane,edge,wob)
 PADS=[]; nog=np.zeros(X.shape,bool)
 for (t,a,b,k_),(px,py,c,s,hw,hd) in zip(VILH+BOATH,pads(VILH+BOATH)):
     if t=='boathouse': PADS.append((t,a,b,.75,np.radians(k_))); continue

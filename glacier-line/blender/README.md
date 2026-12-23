@@ -30,7 +30,9 @@ as an installer.
 3. Bridge: `mk_via.py` lays the stones one by one, `mk_track.py` adds rails, sleepers, gravel and
    the overhead line.
 4. Plants: `mk_trees.py`, `mk_broad.py`, `mk_plants.py`.
-5. Village ground: `mk_village.py`, `mk_apron.py`.
+5. Village ground: `mk_village.py`, `mk_apron.py`. `corner.py` rounds off the asphalt where lanes
+   meet, `offroad.py` and `clearway.py` keep plants off the road, `props_way.py` and `bumps.py`
+   check that nothing drives or walks through anything.
 6. Prints: `tableart.py` and `mk_map.py` draw the maps, menus and labels, `tee.py` the clothes
    patterns. Libraries inside Blender: every `b_*.py`. The train is `b_loco.py`, `b_coach.py` and
    `b_table.py`, the houses `b_house.py`, the small things of the village `b_village.py` and
@@ -49,7 +51,9 @@ as an installer.
     foot (`walkers.py`, `puppet.py`). `mv_village.py` says who drives and walks where, on the
     ways in `roads.py`. `worker.sh` works through the list in `jobs.txt`. `cut.py` puts the parts
     together picture by picture, adds the moving water, clouds and leaves, and computes the
-    pictures between the rendered ones (`between.py`, `moves.py`).
+    pictures between the rendered ones (`between.py`, `moves.py`). `patchmo.py` puts parts that were
+    rendered again into finished layers. `ride.py` and `ridecut.py` do the views that ride along
+    with the train, `alive.py` lets the passengers sway a little.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
     and `sound.py` makes its sound.
 12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.

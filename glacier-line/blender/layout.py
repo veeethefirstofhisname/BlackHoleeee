@@ -72,7 +72,7 @@ SEATS=seats([(0,1,'w','f','p09'),(1,1,'w','b','p00'),(1,1,'w','f','p11'),(1,1,'a
 BESIDE=seats([(2,-1,'w','f','p01'),(3,-1,'w','b','p11'),(3,-1,'w','f','p00'),(3,-1,'a','f','p12'),(4,-1,'w','b','p09'),(4,-1,'w','f','p02'),(4,-1,'a','f','p10'),(5,-1,'w','b','p08'),(5,-1,'w','f','p05'),(5,-1,'a','f','p14'),(6,-1,'w','b','p13'),(6,-1,'w','f','p07'),(7,-1,'w','b','p15'),(7,-1,'w','f','p17'),
  (2,1,'w','b','p12'),(3,1,'w','f','p04'),(4,1,'w','b','p06'),(4,1,'a','f','p16'),(5,1,'w','f','p13'),(6,1,'w','b','p02'),(6,1,'w','f','p15'),(7,1,'w','f','p08')])
 VIEWS=dict(
- village=dict(eye=(-205.2,2080.0,31.7),yaw=1.5,pitch=-8.4,fov=58.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(); village_props(); folk(STROLL,e,ground='vil')"),
+ village=dict(eye=(-205.2,2080.0,31.7),yaw=1.5,pitch=-8.4,fov=58.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(); village_props(); cafe_guests(); folk(STROLL,e,ground='vil')"),
  hero=dict(eye=CAM['eye'],yaw=CAM['yaw'],pitch=CAM['pitch'],fov=CAM['fov'],d=150.6,sun=148.,el=36.,sky=17.,fstop=1.7,focus=46.,libs='via,cliff,water,train,alp',extra="[leantree(*q) for q in LENS]; folk(HIKE,e); from bank import wallfoot; wallfoot()"),
  coach=dict(eye=incoach(67.15,-.36,6.50,2.52),at=incoach(67.15,2.05,-.55,2.34),fov=76.,d=120.85,sun=160.,ev=1.3,near=14.,fstop=4.5,focus=2.7,plan={2:SEATS},extra="quiet_glass(.42,.35,roof=.16)"),
  window=dict(eye=incoach(66.,-4.4,2.2,2.55),yaw=4.,pitch=-3.,fov=62.,d=119.7,sun=150.,el=36.,sky=17.,near=12.,fstop=5.6,focus=4.2,libs='via,cliff,water,train,alp',plan={2:BESIDE}),
@@ -80,17 +80,24 @@ VIEWS=dict(
  loco=dict(**lococam(67.,(-6.97,15.07,1.74),25.0),pitch=.8,fov=43.6,d=67.,sun=166.,sky=20.,fstop=13.,focus=14.5,libs='via,cliff,water,train,vil',extra="bank(e,V['yaw'],V['pitch'],V['fov']); open_sky_mirror(); mirror_wood(3.2,111.,-140.,-78.,37.,62.,84,RZ-.4,wide=1.45); mirror_wood(3.2,108.,46.,78.,17.,30.,11,RZ-5.5,seed=8); cab_windows(1.9,(.56,.72,.66),(.50,.84,.78))"),
 )
 STAND=[p for p in STROLL if p[0] not in('s03','s05','s07') and p[1:3]!=(-199.6,2163.6)]                          # those who do not walk stay in the still part of the film
-VIEWS['vfilm']=dict(VIEWS['village'],extra="village_life(sail='sail' in kv); village_props(); folk(STAND,e,ground='vil')")
-VIEWS['vil_s1']=dict(eye=(-209.5,2142.6,12.18),yaw=21.,pitch=1.2,fov=64.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); folk(STAND1,e,ground='vil')")          # in the street, where the lanes meet
-VIEWS['vil_s2']=dict(eye=(-199.8,2206.5,5.75),yaw=-20.,pitch=1.5,fov=62.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); folk(STAND2,e,ground='vil')")          # further down, with the lake in front
+VIEWS['vfilm']=dict(VIEWS['village'],extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND,e,ground='vil')")
+VIEWS['vil_s1']=dict(eye=(-209.5,2142.6,12.18),yaw=21.,pitch=1.2,fov=64.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND1,e,ground='vil')")          # in the street, where the lanes meet
+VIEWS['vil_s2']=dict(eye=(-199.8,2206.5,5.75),yaw=-20.,pitch=1.5,fov=62.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND2,e,ground='vil')")          # further down, with the lake in front
 STAND1=[p for p in STAND if np.hypot(p[1]+209.5,p[2]-2142.6)>6.5 and p[1:3] not in((-213.0,2148.4),(-214.0,2147.6))]; STAND2=[p for p in STAND if np.hypot(p[1]+199.8,p[2]-2206.5)>6.5]
+VIEWS['fly']=dict(eye=(26.7,124.7,292.5),yaw=12.,pitch=-1.,fov=66.,d=34.,sun=148.,el=36.,sky=17.,near=34.,ev=.66,libs='via,cliff,water,train,alp',land="folk(HIKE,e); from bank import wallfoot; wallfoot()")          # placeholder: ridecam('fly',f) knows the way
 for _v in VIEWS.values():
     if 'at' in _v: _v['yaw'],_v['pitch']=aim(_v['eye'],_v['at'])
 # ---------------------------------------------------------------- the camera rides along with the train
-RIDES=dict(coach=dict(k=2,dc=67.15,eye=(-.36,6.50,2.52),at=(2.05,-.55,2.34),v=.36,still=60,n=200),window=dict(k=2,dc=66.,eye=(-4.4,2.2,2.55),v=.36,still=60,n=200))
+RIDES=dict(coach=dict(k=2,dc=67.15,eye=(-.36,6.50,2.52),at=(2.05,-.55,2.34),v=.36,still=60,n=200),window=dict(k=2,dc=66.,eye=(-4.4,2.2,2.55),v=.36,still=60,n=200),
+ fly=dict(k=-1,dc=34.,v=.45,still=0,n=170,way=[(0,12.,8.5,2.5,-2.5,0.,2.3),(60,19.,13.,4.2,-4.,0.,2.0),(120,28.,20.,8.5,-9.,0.,.6),(169,36.,27.,14.,-15.,0.,-1.5)]))
+# fly: beside the train over the viaduct. way: picture, metres ahead of the locomotive, metres inside the curve, height above the rail; the point looked at: ahead, inside, height
 def ridecam(name,f):
     """where the riding camera stands and looks in picture f (yaw and pitch in degrees), and where the middle of its coach is"""
-    q=RIDES[name]; dc=q['dc']+q['v']*(f-q['still']); e=incoach(dc,*q['eye'])
+    q=RIDES[name]; dc=q['dc']+q['v']*(f-q['still'])
+    if 'way' in q:
+        from scipy.interpolate import CubicSpline
+        K=np.array(q['way'],float); w=CubicSpline(K[:,0],K[:,1:],bc_type='natural')(f); at_=lambda d,i_,z:np.array([CC[0]+(R-i_)*np.cos(np.radians(TH_P)+d/R),CC[1]+(R-i_)*np.sin(np.radians(TH_P)+d/R),RZ+z]); e=at_(dc+w[0],w[1],w[2]); y,p=aim(e,at_(dc+w[3],w[4],w[5])); return e,y,p,float(dc)
+    e=incoach(dc,*q['eye'])
     if 'at' in q: y,p=aim(e,incoach(dc,*q['at']))
     else:                                                                              # as in the still, turned with the coach
         V=VIEWS[name]; w=lambda d:(lambda a,b:np.degrees(np.arctan2(*(a-b))))(rail([d+6.5])[0][0],rail([d-6.5])[0][0]); y,p=V['yaw']+(w(dc)-w(q['dc'])+180)%360-180,V['pitch']

@@ -1,5 +1,5 @@
 """page pictures of a place that has a moving scene: the still is the picture of the scene where the page begins, the finer 4K still keeps its detail wherever both agree, the nearness map comes from the empty scene plus the corridor the train runs through.
-args: clip id first-picture [old=out/V4K.jpg z0= still=0 folder=]"""
+args: clip id first-picture [old=out/V4K.jpg z0= still=0 folder= flat=.5 (nearness of the farthest traffic) soft=20]"""
 import sys,os,subprocess; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1')
 import numpy as np,cv2,json
 from cut import CLIPS,MO; from dark import rd,pick; from layout import *; import paths
@@ -19,6 +19,20 @@ if 'train' in c:                                                                
             if (z>.5).all() and np.isfinite(g).all(): cells.append((float(z.mean()),np.array([[lo[0][k]*1280,lo[1][k]*716],[lo[0][k+1]*1280,lo[1][k+1]*716],[hi[0][k+1]*1280,hi[1][k+1]*716],[hi[0][k]*1280,hi[1][k]*716]])))
     for z,g in sorted(cells,key=lambda v:-v[0]): cv2.fillConvexPoly(K,np.clip(g,-4000,5000).astype(np.int32),z)
     k=np.where(K<Z,np.clip((z0/np.maximum(K,z0))**.5,0,1),0).astype(np.float32); k=cv2.GaussianBlur(k,(0,0),5.); D=np.maximum(D,k)
+if 'clip' in c:                                                                        # the page knows only how near the empty place is. So that a bus in front of the lake is not bent, everything beyond the traffic moves as one, and along its way the nearness changes softly
+    from cut import Scene; s=Scene(clip); m=np.zeros((s.H,s.W),np.uint8); have=sorted(int(q[:4]) for q in os.listdir(s.dir) if len(q)==8 and q.endswith('.npy'))
+    for f in have[::4]:
+        for sl,T,l,z in s.real(f): m[sl]|=(T<.8)&(z<s.Z[sl])
+    e=float(kv.get('flat',.5)); D=e+.5*((D-e)+np.sqrt((D-e)**2+.02**2)); m=cv2.dilate(cv2.resize(m,(1280,716),interpolation=cv2.INTER_AREA),np.ones((13,13),np.uint8)).astype(np.float32); w=cv2.GaussianBlur(m,(0,0),7.); D=(D*(1-w)+cv2.GaussianBlur(D,(0,0),float(kv.get('soft',20.)))*w).astype(np.float32); print('way of the traffic',round(float((m>0).mean()),3),'of the picture, pictures looked at',len(have[::4]))
 D=cv2.dilate(D,np.ones((3,3),np.uint8)); D=cv2.medianBlur(D,3); D=cv2.GaussianBlur(D,(0,0),.9); cv2.imwrite(P+i+'-near.jpg',(np.clip(D,0,1)*255+.5).astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,93])
 if kv.get('flow','1')!='0': r=subprocess.run([sys.executable,B+'py/flow.py',c['view'],plate,P+i+'-flow.png'],capture_output=True,text=True); print(r.stdout[-300:],r.stderr[-600:])
+if kv.get('flow','1')!='0':                                                            # what drives or walks in the still must not ripple with the lake or sway with the leaves behind it
+    q=cv2.imread(P+i+'-flow.png',cv2.IMREAD_UNCHANGED); h,w=q.shape[:2]
+    if 's' not in globals(): from cut import Scene; s=Scene(clip)
+    m=np.zeros((s.H,s.W),np.uint8)
+    for sl,T,l,z in s.parts(S): m[sl]|=(T<.8)&(z<s.Z[sl])
+    if s.MB: m[s.MB['sl']]|=s.MB['a']>.12
+    for d,X0,Y0,_,_,vx,vy,*_ in s.BO or []:
+        k=np.abs(d[...,:3]).max(-1)>.08; t=S/25-s.T/2; x0,y0=int(round(X0+vx*t)),int(round(Y0+vy*t)); xa,ya,xb,yb=max(x0,0),max(y0,0),min(x0+k.shape[1],s.W),min(y0+k.shape[0],s.H); m[ya:yb,xa:xb]|=k[ya-y0:yb-y0,xa-x0:xb-x0]
+    m=cv2.dilate(m,np.ones((11,11),np.uint8)); m=cv2.resize(m,(w,h),interpolation=cv2.INTER_AREA)>0; q[m]=(0,128,128,255); cv2.imwrite(P+i+'-flow.png',q); print('kept still for what moves',round(float(m.mean()),4))
 print(i,'z0',round(z0,2),{k:os.path.getsize(P+i+k)//1024 for k in('.jpg','-near.jpg','-flow.png','-4k.jpg') if os.path.exists(P+i+k)},'KB')

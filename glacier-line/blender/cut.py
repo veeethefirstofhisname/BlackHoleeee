@@ -49,24 +49,39 @@ class Scene:
         g=np.random.default_rng(4); PH=cv2.resize(cv2.GaussianBlur(g.random((24,40)).astype(np.float32),(0,0),.8),(W,H),interpolation=cv2.INTER_CUBIC); s.PH=(PH-PH.min())/np.ptp(PH)*12.; GU=cv2.resize(cv2.GaussianBlur(g.random((12,90)).astype(np.float32),(0,0),1.6),(W*4,H),interpolation=cv2.INTER_CUBIC); s.GU=np.clip((GU-GU.mean())/GU.std()*.35+.55,.12,1.2)
         s.VY=.012; e=np.clip(np.minimum(np.minimum(s.xx,W-1-s.xx),np.minimum(s.yy,H-1-s.yy))/(26.*s.k),0,1); s.brd=e*e*(3-2*e)                                                              # at the edge of the picture nothing sways: there is nothing beyond it that could come in
         if s.c.get('stalks',1):                                                             # grass and twigs close to the camera bend as a whole, they do not wriggle
-            q=cv2.resize(cv2.GaussianBlur(g.random((8,13)).astype(np.float32),(0,0),.9),(W,H),interpolation=cv2.INTER_CUBIC); q=(q-q.min())/np.ptp(q)*4.5+np.mgrid[0:H,0:W][1].astype(np.float32)*.0045; w=cv2.GaussianBlur(np.clip((np.minimum(s.Z,200)-9.)/26.,0,1).astype(np.float32),(0,0),14.); s.PH=q*(1-w)+s.PH*w; s.VY=.002+.010*w
+            q=cv2.resize(cv2.GaussianBlur(g.random((8,13)).astype(np.float32),(0,0),.9),(W,H),interpolation=cv2.INTER_CUBIC); q=(q-q.min())/np.ptp(q)*4.5+np.mgrid[0:H,0:W][1].astype(np.float32)*.0045; w=cv2.GaussianBlur(np.clip((np.minimum(s.Z,200)-28.)/60.,0,1).astype(np.float32),(0,0),14.); s.PH=q*(1-w)+s.PH*w; s.VY=.002+.010*w
         s.T=c['n']/FPS; s.leaves(); s.stream(); s.lake(); s.boats(); s.empty(); s.stalks()
         from alive import Stand
         s.men=[Stand(s.Z,T=s.T,ix=s.ix,**q) for q in(standing(s,s.c['stand']) if isinstance(s.c.get('stand'),str) else s.c.get('stand',()))]
         if 'train' in c: s.rails()
     # ------------------------------------------------ leaves and grass in a light wind
     def leaves(s):
-        k=s.k; am=np.where(s.ix==9,np.clip(.075*914/np.maximum(s.Z,1.),0,4.5)/4.5,0).astype(np.float32); am[am<.06]=0; am=cv2.GaussianBlur(cv2.dilate(cv2.medianBlur(am,3),np.ones((9,9),np.uint8)),(0,0),3.*k); so=cv2.morphologyEx(((s.ix==0)&(s.PC[...,3]>.5)).astype(np.uint8),cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(5,5))); so=cv2.GaussianBlur(cv2.dilate(so,np.ones((7,7),np.uint8)).astype(np.float32),(0,0),2.); s.leaf=np.where(s.ix==7,0,am*np.clip(1-so*1.15,0,1)); s.leaf[s.leaf<.03]=0; s.green=cv2.GaussianBlur((s.ix==9).astype(np.float32),(0,0),.8)
+        k=s.k; am=np.where(s.ix==9,np.clip(.075*914/np.maximum(s.Z,1.),0,4.5)/4.5,0).astype(np.float32); am[am<.06]=0; am=cv2.GaussianBlur(cv2.dilate(cv2.medianBlur(am,3),np.ones((9,9),np.uint8)),(0,0),3.*k); so=cv2.morphologyEx(((s.ix==0)&(s.PC[...,3]>.5)).astype(np.uint8),cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(5,5))); so=cv2.GaussianBlur(cv2.dilate(so,np.ones((7,7),np.uint8)).astype(np.float32),(0,0),2.); s.leaf=np.where(s.ix==7,0,am*np.clip(1-so*1.15,0,1)); s.leaf[s.leaf<.03]=0
+        if s.c.get('stalks',1):                                                              # near grass: the wind pushes with the same force along a whole stalk, or it would curl beside every patch of bare ground
+            g=((s.ix==9)&(s.Z<60)).astype(np.float32); ev=cv2.GaussianBlur(np.where(g>0,np.clip(.075*914/np.maximum(s.Z,1.),0,4.5)/4.5,0).astype(np.float32),(0,0),9.*k)/np.maximum(cv2.GaussianBlur(g,(0,0),9.*k),1e-3)
+            f=cv2.GaussianBlur(cv2.dilate(g.astype(np.uint8),np.ones((15,15),np.uint8)).astype(np.float32),(0,0),3.*k); s.leaf=np.where(s.ix==7,0,np.maximum(s.leaf*(1-f),ev*f)).astype(np.float32); s.leaf[s.leaf<.03]=0
+        s.green=cv2.GaussianBlur((s.ix==9).astype(np.float32),(0,0),.8)
         lf=(s.ix==9)&(s.leaf>0); s.fs=None; s.lf=None                                           # leaves are a layer of their own: what is behind them never bends, masts and railings in front of them stand still
         if lf.any():
             near=lambda m:(lambda lb:(lambda u,r:(u.__setitem__(lb.ravel()[r],r),u[lb.ravel()])[1])(np.zeros(lb.max()+1,np.int64),np.flatnonzero(m.ravel())))(cv2.distanceTransformWithLabels((~m).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1])       # for every pixel the nearest one of m
             j=near(lf); fr=(s.ix!=9)&(s.ix!=7)&(s.leaf>0)&(s.PC[...,3]>.5)&(s.Z<s.Z.ravel()[j].reshape(lf.shape)-np.maximum(.3,.01*s.Z)); lc=(cv2.morphologyEx(lf.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))>0)&~(cv2.erode(fr.astype(np.uint8),np.ones((2,2),np.uint8))>0)
             fr=cv2.dilate(fr.astype(np.uint8),np.ones((3,3),np.uint8)); s.fs=cv2.GaussianBlur(fr.astype(np.float32),(0,0),.6)[...,None]; zone=cv2.dilate((s.leaf>0).astype(np.uint8),np.ones((3,3),np.uint8))>0
-            s.lo=np.flatnonzero((~lf&zone).ravel()); s.lj=j[s.lo]; wide=cv2.dilate(lc.astype(np.uint8),np.ones((3,3),np.uint8))>0; k=near(~wide) if (~wide).any() else np.arange(lf.size); s.bo=np.flatnonzero((wide&zone).ravel()); s.bj=k[s.bo]; s.lf=cv2.GaussianBlur(lc.astype(np.float32),(0,0),.55); print(s.name,'still things in front of leaves',int(fr.sum()))
+            s.lo=np.flatnonzero((~lf&zone).ravel()); s.lj=j[s.lo]; wide=cv2.dilate(lc.astype(np.uint8),np.ones((3,3),np.uint8))>0; thin=s.thin(lf,lc,j) if s.c.get('stalks',1) else None; wide=wide if thin is None else wide|(thin>.04); k=near(~wide) if (~wide).any() else np.arange(lf.size); s.bo=np.flatnonzero((wide&zone).ravel()); s.bj=k[s.bo]; s.lf=cv2.GaussianBlur(lc.astype(np.float32),(0,0),.55); s.lf=s.lf if thin is None else np.maximum(s.lf,thin); s.bs=None if thin is None else np.flatnonzero((wide&s.thinzone).ravel()); print(s.name,'still things in front of leaves',int(fr.sum()))
+    def thin(s,lf,lc,j):
+        """stalks thinner than a pixel in front of wood, stone or road: the object number of a pixel only says what is in its middle, so a stalk would fall apart into dots when it moves. Its share of a pixel comes from the colour, and what is behind it is filled in from the pixels left and right of it"""
+        ds=cv2.distanceTransform(1-lc.astype(np.uint8),cv2.DIST_L2,5); far=cv2.blur(((s.ix==0)&(s.PC[...,3]>.5)&(s.Z<80)).astype(np.float32),(9,9)); zone=(far>.35)&(s.Z<80)&(ds<2.6)
+        free=~((ds<2.6)&(cv2.dilate(zone.astype(np.uint8),np.ones((7,7),np.uint8))>0)); q=np.log1p(np.maximum(s.PC[...,:3],0)*20).astype(np.float32)
+        X=np.arange(s.W)[None]; Y=np.arange(s.H)[:,None]; l=np.maximum.accumulate(np.where(free,X,-1),1); r=np.minimum.accumulate(np.where(free,X,10**6)[:,::-1],1)[:,::-1]; l=np.where(l<0,np.where(r<10**6,r,0),l); r=np.where(r>=s.W,l,r); gap=r-l
+        w=np.clip((X-l)/np.maximum(gap,1),0,1).astype(np.float32)[...,None]; f=q[Y,l]*(1-w)+q[Y,r]*w; s.behind=(np.expm1(f)/20).astype(np.float32); s.thinzone=zone&(gap<11)
+        d=q.reshape(-1,3)[j].reshape(q.shape)-f; n=(d*d).sum(-1); a=np.clip(((q-f)*d).sum(-1)/np.maximum(n,1e-3),0,1)*np.clip(n/.05-.4,0,1); a=np.where(s.thinzone,np.clip(a*1.15-.08,0,1),0).astype(np.float32)
+        m=cv2.GaussianBlur(((ds<2.6)&(gap>=11)&(far>.12)&(far<.9)&(s.Z<80)).astype(np.float32),(0,0),4.*s.k); s.leaf=(s.leaf*np.clip(1.25-cv2.GaussianBlur(np.clip(m*3.,0,1),(0,0),9.*s.k)*1.9,0,1)).astype(np.float32)          # where grass is dense in front of a bench nobody knows what is behind it: there it hardly moves
+        return a
     def sway(s,C,t,calm=None):
         W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm)*s.brd; dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
         if s.lf is None: return C
-        n=C.shape[-1]; L=C.copy(); F=L.reshape(-1,n); F[s.lo]=F[s.lj]; G=C.copy(); Q=G.reshape(-1,n); Q[s.bo]=C.reshape(-1,n)[s.bj]; a=cv2.remap(s.lf,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[...,None]; W_=cv2.remap(L,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)*a+G*(1-a)
+        n=C.shape[-1]; L=C.copy(); F=L.reshape(-1,n); F[s.lo]=F[s.lj]; G=C.copy(); Q=G.reshape(-1,n); Q[s.bo]=C.reshape(-1,n)[s.bj]
+        if s.bs is not None: Q[s.bs,:3]=s.behind.reshape(-1,3)[s.bs]
+        a=cv2.remap(s.lf,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[...,None]; W_=cv2.remap(L,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)*a+G*(1-a)
         z=(s.leaf>0)[...,None]; return np.where(z,W_*(1-s.fs)+C*s.fs,C)
     def stalks(s):
         """grass and twigs in front of the things that move. A stalk is thinner than a pixel and shares it with the ground behind: when a car stands behind it, the light of the ground has to go and only the stalk stays"""

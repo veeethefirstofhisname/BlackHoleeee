@@ -100,7 +100,7 @@ def sit(rig,r,lean=.24,spread=.13,armL='lap',armR='lap',yaw=0,pitch=0,roll=0,ey=
     else: rep=seated_arms(rig,r,armL,armR,ctx)
     ctx['rep']=rep
 def stand(rig,r,kind='stand',armL='hang',armR='hang',yaw=0,pitch=0,roll=0,ey=0,lean=0):
-    legs={'stand':(((.06,-.02,-1),(.02,.03,-1),(.18,-1,-.32)),((-.09,-.05,-1),(-.03,.05,-1),(-.30,-1,-.32))),'walk':(((.05,.30,-1),(.03,.52,-1),(.05,-.55,-1)),((-.04,-.48,-1),(-.02,-.16,-1),(-.08,-1,-.18))),'step':(((.05,-.62,-1),(.03,.10,-1),(.05,-1,-.30)),((-.05,.12,-1),(-.03,.22,-1),(-.12,-1,-.45)))}[kind]
+    legs={'plain':(((.03,0,-1),(0,.03,-1),(.10,-1,-.32)),((-.03,0,-1),(0,.03,-1),(-.10,-1,-.32))),'stand':(((.06,-.02,-1),(.02,.03,-1),(.18,-1,-.32)),((-.09,-.05,-1),(-.03,.05,-1),(-.30,-1,-.32))),'walk':(((.05,.30,-1),(.03,.52,-1),(.05,-.55,-1)),((-.04,-.48,-1),(-.02,-.16,-1),(-.08,-1,-.18))),'step':(((.05,-.62,-1),(.03,.10,-1),(.05,-1,-.30)),((-.05,.12,-1),(-.03,.22,-1),(-.12,-1,-.45)))}[kind]
     for (s,(u,l,f)) in zip('LR',legs): aim(rig,'upperleg01.'+s,u,'upperleg02.'+s); aim(rig,'lowerleg01.'+s,l,'lowerleg02.'+s); aim(rig,'foot.'+s,f)
     for b in('spine05','spine04','spine03'): rot(rig,b,(1,0,0),lean/3)
     arm(rig,'L',armL,r); arm(rig,'R',armR,r); head(rig,yaw,pitch,roll); eyes(rig,ey,0)
@@ -242,6 +242,7 @@ def brochure(n,c,x,u,f):
     a,b=('assets/map_hike.png','assets/map_back.png') if own else('assets/map_back.png','assets/map_hike.png'); p=t.mix(1,t.mix(bk,side(a,False),side(b,True)),(.86,.85,.83),'MULTIPLY')
     t.surf(t('AddShader',{0:t('BsdfPrincipled',{'Base Color':p,'Roughness':.42,'Specular IOR Level':.35}),1:t('BsdfTranslucent',{'Color':(.05,.05,.045,1)})})); return m
 def steel_(n): return plain(n,(.25,.26,.27),.35,1.)
+HOOK=None
 def make(name):
     ex={}; kind='sit'
     if name in EXTRA: b,kind,ps,ex=EXTRA[name]; d=list(CAST[b]); d[18]=ex.get('clothes',d[18]); 
@@ -305,12 +306,13 @@ def make(name):
     if 'beard' in fc: beard(name,RH,mm[0],fc['beard'],full,fc.get('hairs',9000),mk,hair_mat('beard_'+name,min(mel*1.15+.02,1.),min(red+.12,1.),grey=max(gr-.05,0)),C,seed=face,**{a:b for a,b in fc.items() if a in('lip','only')})
     if g>.5 and not hat_arm(cl): armhair(name,full,rig,C,hair_mat('arm_'+name,min(mel*.8+.02,1.),red),np.array(sh),n=5200 if mel<.9 else 3600)
     curves('strands_'+name,X+np.array(sh,np.float32),e,M,.00010,.00003,C); curves('brows_'+name,X2+np.array(sh,np.float32),e2,M,.00007,.00002,C); props(name,rig,C,ps,ex,sh,PR)
+    HOOK and HOOK[0](locals())                                                        # walkers.py reads the bones here
     for q in list(bpy.context.scene.collection.objects): bpy.data.objects.remove(q,do_unlink=True)
     fz=allv[:,2].min()+sh[2]; print('MADE',name,round(time.time()-t0,1),'s verts',sum(len(f.data.vertices) for f in F),'strands',len(e),'height',round(float(allv[:,2].max()+sh[2]),2),'lowest',round(float(fz),3),flush=True)
     # light copy for people far from the camera: same body, a sixth of the hair in thicker strands
     CF=bpy.data.collections.new(name+'f'); [CF.objects.link(q) for q in C.objects if not q.name.startswith('strands_')]; pk=np.arange(len(e))%6==0; bpy.context.scene.collection.children.link(CF); curves('far_'+name,X[pk][:,::2]+np.array(sh,np.float32),np.maximum((e[pk]+1)//2,2),M,.00026,.00010,CF)
     mi_=np.empty(len(full.data.polygons),np.int32); full.data.polygons.foreach_get('material_index',mi_); assert (mi_==1).sum()>1500 and full.data.materials[1].name.startswith('underlayer'),'underlayer missing on '+name          # nobody leaves this workshop without it
-    bpy.data.libraries.write(f'{ROOT}lib/pp/{name}.blend',{C,CF},fake_user=True); bpy.data.collections.remove(C); bpy.data.collections.remove(CF); bpy.data.orphans_purge(do_recursive=True); PM.clear()
+    HOOK[1](locals()) if HOOK else bpy.data.libraries.write(f'{ROOT}lib/pp/{name}.blend',{C,CF},fake_user=True); bpy.data.collections.remove(C); bpy.data.collections.remove(CF); bpy.data.orphans_purge(do_recursive=True); PM.clear()
 if __name__=='__main__':
     os.makedirs(ROOT+'lib/pp',exist_ok=True); log=io.StringIO()
     with contextlib.redirect_stdout(log): start()

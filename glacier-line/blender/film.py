@@ -45,7 +45,12 @@ r.use_motion_blur=True; r.motion_blur_shutter=.5
 print('SCENE ready',round(time.time()-t0,1),flush=True); v=s.view_layers[0]; v.use_pass_mist=True; v.use_pass_z=True; s.world.mist_settings.start=0; s.world.mist_settings.depth=60000; s.world.mist_settings.falloff='LINEAR'; r.film_transparent=True; im=r.image_settings
 if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
 im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; im.exr_codec='ZIP'
-for f in (range(f0,f1,st) if 'back' not in kv else range(f1-1,f0-1,-st)):                 # back=1: the near, slow frames first
+def order(n0,n1):
+    """every fourth picture first, then every second, then the rest: the film can be looked at early"""
+    L=[]
+    for q,o in((4,3),(4,1),(2,0)): L+=[f for f in range(n1-1,n0-1,-1) if f%q==o]
+    return L
+for f in (order(f0,f1) if 'prog' in kv else range(f0,f1,st) if 'back' not in kv else range(f1-1,f0-1,-st)):      # back=1: the near, slow frames first
     fn=OUT+f'film/{tag}_{f:04d}.exr'
     if os.path.exists(fn): continue
     d0=D0+VEL*f; s.frame_set(f)

@@ -1,0 +1,20 @@
+hero_near|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- hero B 1920 24 288 406 what=train d0=-22 v=.6 keep=90 libs=via,cliff,water step=4
+hero_sun|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- hero B 1920 16 0 288 what=none sun=20
+V2_plate|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2 1920 64 0 200 what=none plate=64
+V2_boats|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2 1920 64 0 200 what=none plate=64 sail=1 part=0.28,0.40,1,0.74
+V2_cars_odd|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2 1920 16 0 200 what=village clip=s2 catch=near split=1 keep=26 ad=.04 empty=32 odd=1
+VO_plate|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64
+VO_boats|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64 sail=1 part=0,0.26,1,0.70
+VO_cars_odd|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 16 0 250 what=village clip=ov cover=village catch=near split=1 keep=26 ad=.04 empty=32 step=4
+L1_plate|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 what=none plate=64
+L1_sun|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 400 what=none sun=20
+L1_a|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 176 what=train d0=28.0 v=.6 keep=70 near=26 step=4
+V1_plate|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64
+V1_boats|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64 sail=1 part=0,0.50,0.45,0.74
+V1_cars_b|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 16 88 164 what=village clip=s1 catch=near split=1 keep=26 ad=.04 empty=32 odd=1
+V1_cars_a|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 16 0 88 what=village clip=s1 catch=near split=1 keep=26 ad=.04 empty=32 step=4
+V1_cars_c|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 16 164 242 what=village clip=s1 catch=near split=1 keep=26 ad=.04 empty=32 step=4
+S1_plate|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 64 0 540 what=none plate=64
+S1_sun|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 0 540 what=none sun=20
+S1_a|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 16 162 what=train d0=-21.2 v=.6 keep=60 near=20 step=8
+S1_b|blender-5.2.6-linux-x64/blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 162 324 what=train d0=-21.2 v=.6 keep=60 near=20 step=4

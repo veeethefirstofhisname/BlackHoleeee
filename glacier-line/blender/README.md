@@ -16,6 +16,8 @@ as an installer.
 - the MPFB add-on for Blender (MakeHuman), its settings in `bcfg`
 - textures, skies and plants from Poly Haven (`phget.py`, `get4k.py`), clothes, hair and skins
   from the MakeHuman community (`mhget.py`)
+- the demo car by Mike Pan from download.blender.org, as the start for the coupe. The bus and the
+  4x4 are built in `b_cars.py`
 - elevation tiles N46 E007 and N46 E008 of the Copernicus DEM and a Sentinel-2 picture of Lake
   Brienz (`farmap.py`)
 
@@ -42,8 +44,14 @@ as an installer.
    develops it with `dark.py`. `big.sh` does the same with a fresh process for every strip, which
    the two crowded views (window and coach) need at 4K. The colour settings per view are in
    `looks`. `patch.sh` and `paste.py` replace a part of a finished picture.
-10. Film: `film.py` renders the train in front of one still plate, `filmcut.py` adds moving water
-    and clouds and cuts the film.
-11. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
-12. Unreal: `x_all.sh` exports the models and `x_people.py` the people. `x_places.py` and `x_pack.py`
+10. Moving scenes: `motion.py` renders everything that stands still once, and everything that
+    moves as layers of its own: the train, the cars (`b_cars.py`, `traffic.py`) and the people on
+    foot (`walkers.py`, `puppet.py`). `mv_village.py` says who drives and walks where, on the
+    ways in `roads.py`. `worker.sh` works through the list in `jobs.txt`. `cut.py` puts the parts
+    together picture by picture, adds the moving water, clouds and leaves, and computes the
+    pictures between the rendered ones (`between.py`, `moves.py`).
+11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
+    and `sound.py` makes its sound.
+12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
+13. Unreal: `x_all.sh` exports the models and `x_people.py` the people. `x_places.py` and `x_pack.py`
     write the rest of what is in the `unreal` folder.

@@ -20,6 +20,10 @@ def grade(Y,sat=1.16,leaves=None,vib=.25,warm=.009,green=-5.,leaf=.64,teal=.42,c
     h=h if leaves is None else np.where((h>118)&(h<215),h-(h-118)*gold*leaves,h); g=near(122,30); bl=near(232,40); wt=np.clip(C/.035,0,1); h=h+green*g; k=sat*(1+vib*np.exp(-(C/.075)**2)*wt)*(1+teal*bl*wt); C2=C*k; cap=leaf*(.055+.125*np.clip(L,0,1)); C2=np.where(C2>cap,C2+(cap+(C2-cap)*.30-C2)*g,C2); lim=.27; C2=np.where(C2>lim*.7,lim*.7+(1-np.exp(-(C2-lim*.7)/(lim*.3)))*lim*.3,C2); C2=np.where(C>.16,np.maximum(C2*.35+C*.66,C),C2)
     L2=np.clip(L-con*.16*np.sin(2*np.pi*np.clip(L,0,1))+lift,0,1); t=ss(.35,.85,L); a2=C2*np.cos(np.radians(h))+warm*.35*t+shadow[0]*(1-t); b2=C2*np.sin(np.radians(h))+warm*t+shadow[1]*(1-t)
     o=np.clip(np.maximum(np.stack([L2,a2,b2],-1)@M2i.T,0)**3@M1i.T,0,1); return np.where(o<=.0031308,o*12.92,1.055*o**(1/2.4)-.055)
+def glow(H,s):
+    """wide soft light: the wide ones on a smaller copy, which nobody can tell apart"""
+    q=max(int(s/3.),1); h,w=H.shape[:2]
+    return cv2.GaussianBlur(H,(0,0),s) if q<2 else cv2.resize(cv2.GaussianBlur(cv2.resize(H,(w//q,h//q),interpolation=cv2.INTER_AREA),(0,0),s*(w//q)/w),(w,h),interpolation=cv2.INTER_LINEAR)
 def compose(S,sky,EV=.7,HZ=1.,wb=(1.055,1.,.93),skysat=1.30,skyk=.86,skytint=(1.,1.,1.),air=(.47,.60,.80),**kw):
     C=np.stack([S[pick(S,f'Combined.{c}')] for c in 'RGB'],-1); A=np.clip(S[pick(S,'Combined.A')],0,1)[...,None]; M=S[[k for k in S if 'Mist' in k][0]][...,None]
     ix=[k for k in S if 'Object Index' in k or 'IndexOB' in k]
@@ -32,7 +36,7 @@ def compose(S,sky,EV=.7,HZ=1.,wb=(1.055,1.,.93),skysat=1.30,skyk=.86,skytint=(1.
         Z=np.minimum(S[z[0]],6e4)/1000.; far_=cv2.dilate(Z,np.ones((5,5),np.uint8)); d=np.where((far_<1.2)[...,None],Z[...,None],d)
     d=cv2.medianBlur(cv2.medianBlur(d[...,0].astype(np.float32),5),5)[...,None]
     T=np.exp(-d*np.array([.0150,.0205,.0330])*HZ); X=C*T+A*np.array(air)*.80*(1-T)+(1-A)*sky
-    h,w=X.shape[:2]; hot=np.clip(X-1.1,0,12); X=X+sum(cv2.GaussianBlur(hot,(0,0),w*s)*k for s,k in((.0016,.10),(.006,.045),(.022,.022)))
+    h,w=X.shape[:2]; X=X.astype(np.float32); hot=np.clip(X-1.1,0,12); X=X+sum(glow(hot,w*s)*k for s,k in((.0016,.10),(.006,.045),(.022,.022)))
     yy,xx=np.mgrid[0:h,0:w]; r2=((xx/w-.5)**2+((yy/h-.5)*h/w)**2)/(.25+.25*(h/w)**2); return X*(1-.20*r2[...,None]**1.5)*np.array(wb)*2**EV,d
 def clarity(Y,k,fill=0.,hold=0.):
     """more contrast inside surfaces (stone, needles, rock) and none across outlines, with deep shade opened up and bright snow held back: guided filter on the logarithm of brightness, done on a smaller copy"""

@@ -30,7 +30,14 @@ def ground_material(simple=False,vil=False):
         fine=N(9.,5.,.7); lawn=t.mix(1,tex(t,'leafy_grass','diff',P,.55),t.mix(t.ramp(N(.12,4.),[(.35,0),(.65,1)]),(.50,.78,.30),(.74,.92,.40)),'MULTIPLY'); lawn=t.mix(1,lawn,t.ramp(fine,[(.3,.78),(.7,1.18)]),'MULTIPLY'); c=t.mix(at('mead'),c,lawn); c=t.mix(at('rock'),c,rk); c=t.mix(at('gravel'),c,t.mix(1,tex(t,'ganges_river_pebbles','diff',P,.55),(1.25,1.22,1.15),'MULTIPLY')); c=t.mix(at('path'),c,pa)
         asp=t('HueSaturation',{'Saturation':.25,'Value':1.,'Color':tex(t,'asphalt_04','diff',P,.45)}).outputs[0]; asp=t.mix(.55,asp,t.mix(N(.6,6.,.65),(.105,.103,.10),(.215,.21,.20))); c=t.mix(t.ramp(at('edge'),[(.25,0),(.85,.80)]),c,t.mix(1,t('HueSaturation',{'Saturation':.45,'Value':1.,'Color':tex(t,'gravel_road','diff',P,.6)}).outputs[0],(1.05,1.05,.95),'MULTIPLY')); c=t.mix(at('lane'),c,asp); c=t.mix(at('quay'),c,t.mix(.35,t.mix(1,tex(t,'gravel_floor_02','diff',P,.5),(1.2,1.15,1.05),'MULTIPLY'),(.36,.32,.26))); c=t.mix(t.math('MULTIPLY',at('wet'),.62),c,t.mix(1,c,(.42,.44,.42),'MULTIPLY'))
     h=t.mix(at('rock'),tex(t,'forrest_ground_01','disp',P,.42),t.math('ADD',hr,t.math('MULTIPLY',hf,.16))); h=t.mix(at('gravel'),h,tex(t,'ganges_river_pebbles','disp',P,.5))
-    b=t('Bump',{'Height':t.math('ADD',h,t.math('MULTIPLY',n3,.35)),'Strength':.9,'Distance':t.math('ADD',.18,t.math('MULTIPLY',at('rock'),.62))}); t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':.92,'Specular IOR Level':.25,'Normal':b})); return m
+    b=t('Bump',{'Height':t.math('ADD',h,t.math('MULTIPLY',n3,.35)),'Strength':.9,'Distance':t.math('ADD',.18,t.math('MULTIPLY',at('rock'),.62))}); sf=t('BsdfPrincipled',{'Base Color':c,'Roughness':.92,'Specular IOR Level':.25,'Normal':b})
+    if vil:                                                                             # asphalt of the lanes and the fine gravel of the promenade lie flat: a skin of their own
+        ta=t('HueSaturation',{'Saturation':.30,'Value':1.,'Color':tex(t,'asphalt_02','diff',P,.30)}).outputs[0]; tb=t('HueSaturation',{'Saturation':.25,'Value':1.,'Color':tex(t,'asphalt_02','diff',t('Mapping',{0:P,2:(0,0,1.1)}),.83)}).outputs[0]; q=t.mix(.45,ta,tb); q=t.mix(1,q,t.ramp(N(.23,5.,.6),[(.32,(.80,.80,.80)),(.5,(1.02,1.01,1.)),(.70,(1.26,1.24,1.20))]),'MULTIPLY'); q=t.mix(t.ramp(N(2.6,6.,.7),[(.54,0),(.72,.35)]),q,(.30,.275,.235))      # worn, dusty where nobody drives
+        w_=t('Mapping',{0:t('VectorMath',{0:P,1:t('VectorMath',{0:t('TexNoise',{'Vector':P,'Scale':.9,'Detail':4.}).outputs[1],3:1.2},operation='SCALE').outputs[0]}).outputs[0],3:(1.,1.,0.)}); cr=t('TexVoronoi',{'Vector':w_,'Scale':.17},feature='DISTANCE_TO_EDGE').outputs[0]; q=t.mix(t.math('MULTIPLY',t.ramp(cr,[(.0035,1),(.0065,0)]),t.ramp(N(.11,2.),[(.46,0),(.52,.85)])),q,(.040,.040,.041))      # cracks sealed with bitumen
+        q=t.mix(t.math('MULTIPLY',at('edge'),.8),q,(.29,.27,.23)); ro=t.math('ADD',.62,t.math('MULTIPLY',t('SeparateColor',{0:tex(t,'asphalt_02','rough',P,.30)}).outputs[0],.30))
+        ha=t.math('ADD',tex(t,'asphalt_02','disp',P,.30),t.math('MULTIPLY',tex(t,'asphalt_02','disp',P,.83),.6)); road=t('BsdfPrincipled',{'Base Color':q,'Roughness':ro,'Specular IOR Level':.35,'Normal':t('Bump',{'Height':ha,'Strength':.8,'Distance':.012})})
+        gq=t.mix(.35,t.mix(1,tex(t,'gravel_floor_02','diff',P,.5),(1.2,1.15,1.05),'MULTIPLY'),(.36,.32,.26)); quay=t('BsdfPrincipled',{'Base Color':gq,'Roughness':.9,'Specular IOR Level':.25,'Normal':t('Bump',{'Height':tex(t,'gravel_floor_02','disp',P,.5),'Strength':.8,'Distance':.02})}); sf=t('MixShader',{0:at('quay'),1:sf,2:quay}); sf=t('MixShader',{0:t.ramp(at('lane'),[(.35,0),(.65,1)]),1:sf,2:road})
+    t.surf(sf); return m
 def land_material():
     """satellite colours, with the roughness of tree tops and crags added"""
     m,t=material('land'); im=bpy.data.images.load(G+'sat.png',check_existing=True); x=t('TexImage'); x.image=im; x.interpolation='Cubic'; P=t('NewGeometry').outputs['Position']
@@ -216,13 +223,13 @@ def folk(lst,eye,near=30.,ground='near'):
         e=bpy.data.objects.new('folk_'+n,None); e.instance_type='COLLECTION'; e.instance_collection=PC[k]; e.location=(x,y,z+.01); e.rotation_euler=(0,0,math.radians(a)); H.objects.link(e)
     print('folk',len(lst)); return H
 
-def village_life():
+def village_life(sail=True):
     """boats at the jetty and out on the lake"""
     q=np.load(G+'moor.npz'); H=bpy.data.collections.new('boats'); bpy.context.scene.collection.children.link(H); C=load_coll('houses',('boat_a','boat_b')); S=load_coll('village',('sail_0','sail_1')); u=(q['tip']-q['root'])[:2]; u/=np.linalg.norm(u); v=np.array([-u[1],u[0]]); a=math.atan2(u[1],u[0])-math.pi/2; R=q['root'][:2]
     def put(c,x,y,z,t,tilt=0.): e=bpy.data.objects.new('boat',None); e.instance_type='COLLECTION'; e.instance_collection=c; e.location=(x,y,z); e.rotation_euler=(tilt*.3,tilt,t); H.objects.link(e)
     for n,l,s_,t in(('boat_a',8.,2.35,.10),('boat_b',15.5,2.4,-.05),('boat_a',21.5,2.3,.04),('boat_b',9.5,-2.4,3.05),('boat_a',18.5,-2.45,3.2)): p=R+u*l+v*s_; put(C[n],p[0],p[1],-.13,a+t,.02)
-    p=R+u*22+v*7.6; put(S['sail_1'],p[0],p[1],0,a+.35,.03)
-    for n,x,y,t in(('sail_0',-60,2520,2.0),('sail_1',-335,2760,2.5),('sail_0',150,3060,1.7),('sail_1',-120,3500,2.2),('sail_0',-560,3900,2.4)): put(S[n],x,y,0,t,.07)
+    p=R+u*22+v*7.6; sail and put(S['sail_1'],p[0],p[1],0,a+.35,.03)
+    for n,x,y,t in() if not sail else(('sail_0',-60,2520,2.0),('sail_1',-335,2760,2.5),('sail_0',150,3060,1.7),('sail_1',-120,3500,2.2),('sail_0',-560,3900,2.4)): put(S[n],x,y,0,t,.07)
     for n,x,y,t in(('boat_a',-160,2292,2.2),('boat_b',-262,2310,.9)): put(C[n],x,y,-.13,t)
 
 def village_props():
@@ -239,10 +246,14 @@ def village_props():
     put('bike_teal',-206.5,2186.4,64); put('bike_black',-206.2,2187.4,58); put('bike_red',-197.6,2241.6,20); put('wooden_picnic_table',-199.0,2217.6,22); put('wooden_picnic_table',-196.4,2222.9,-14); H_(12,'round_wooden_table_01',-2.6,2.9); (lambda p:chairs(p[0],p[1],1.05))(at(12,-2.6,2.9))
     H_(0,'wine_barrel_01',-4.7,.6); H_(0,'planter_box_01',3.6,.45); H_(1,'wine_barrel_01',5.9,.6); H_(1,'outdoor_table_chair_set_01',3.6,2.3,90); H_(3,'planter_box_02',-2.4,.5); H_(3,'planter_box_02',2.4,.5); H_(3,'bike_black',-4.6,.45); H_(6,'outdoor_table_chair_set_01',0.,2.6,80); H_(6,'wine_barrel_01',4.9,.6)
     [put('bale_a',x,y,t) for x,y,t in((-252.2,2159.4,30),(-253.6,2160.8,34),(-250.8,2157.9,24),(-265.8,2140.2,60),(-267.4,2141.3,62))]; put('bale_b',-266.2,2142.2,58); put('washing_1',-270.4,2200.4,10); put('trampoline',-104.2,2270.6,0); put('wooden_picnic_table',-107.6,2275.8,40); put('washing_1',-111.5,2281.0,34); put('covered_car',-96.6,2280.0,14,1.,green); put('covered_car',-236.2,2217.6,-52); put('garden_gnome',-208.7,2175.6,20)
+    cars=[p for p in P if p[0]=='covered_car']; P=[p for p in P if p[0]!='covered_car']; import traffic; [traffic.park(c_,p[1],p[2],p[3]+f_) for p,c_,f_ in zip(cars,('coupe_red','coupe_white','jeep_body','coupe_silver'),(180,0,0,0))]
     C=load_coll('props',tuple({'pr_'+p[0] for p in P})); H=bpy.data.collections.new('props'); bpy.context.scene.collection.children.link(H); n=0
     for k,x,y,t,s_,c in P:
         z=gz(x,y)
-        for o in C['pr_'+k].objects: e=bpy.data.objects.new('prop_'+k,o.data); e.location=(x,y,z+(.23 if k=='wooden_axe' else -.012)); e.rotation_euler=(math.radians(62) if k=='wooden_axe' else 0,0,math.radians(t)); e.scale=(s_,)*3; e.color=(*c,1); H.objects.link(e); n+=1
+        for o in C['pr_'+k].objects:
+            e=bpy.data.objects.new('prop_'+k,o.data); e.location=(x,y,z+(.23 if k=='wooden_axe' else -.012)); e.rotation_euler=(math.radians(62) if k=='wooden_axe' else 0,0,math.radians(t)); e.scale=(s_,)*3; e.color=(*c,1); H.objects.link(e); n+=1
+            if k=='water_manhole_cover':
+                from mathutils import Vector; N_=Vector((gz(x-.4,y)-gz(x+.4,y),gz(x,y-.4)-gz(x,y+.4),.8)).normalized(); e.rotation_mode='QUATERNION'; e.rotation_quaternion=Vector((0,0,1)).rotation_difference(N_); e.location=Vector((x,y,z))-N_*.060
     print('village things',len(P),n)
 def light_images():
     """swap texture files for smaller copies where the originals are finer than any picture shows"""

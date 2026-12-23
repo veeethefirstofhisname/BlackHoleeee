@@ -79,5 +79,19 @@ VIEWS=dict(
  stream=dict(eye=(61.9,33.4,253.6),yaw=-21.,pitch=8.,fov=76.,d=133.,sun=160.,extra="folk(CREEK,e); from brook import closeup; closeup(e,V['yaw'])"),
  loco=dict(**lococam(67.,(-6.97,15.07,1.74),25.0),pitch=.8,fov=43.6,d=67.,sun=166.,sky=20.,fstop=13.,focus=14.5,libs='via,cliff,water,train,vil',extra="bank(e,V['yaw'],V['pitch'],V['fov']); open_sky_mirror(); mirror_wood(3.2,111.,-140.,-78.,37.,62.,84,RZ-.4,wide=1.45); mirror_wood(3.2,108.,46.,78.,17.,30.,11,RZ-5.5,seed=8); cab_windows(1.9,(.56,.72,.66),(.50,.84,.78))"),
 )
+STAND=[p for p in STROLL if p[0] not in('s03','s05','s07') and p[1:3]!=(-199.6,2163.6)]                          # those who do not walk stay in the still part of the film
+VIEWS['vfilm']=dict(VIEWS['village'],extra="village_life(sail='sail' in kv); village_props(); folk(STAND,e,ground='vil')")
+VIEWS['vil_s1']=dict(eye=(-209.5,2142.6,12.18),yaw=21.,pitch=1.2,fov=64.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); folk(STAND1,e,ground='vil')")          # in the street, where the lanes meet
+VIEWS['vil_s2']=dict(eye=(-199.8,2206.5,5.75),yaw=-20.,pitch=1.5,fov=62.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); folk(STAND2,e,ground='vil')")          # further down, with the lake in front
+STAND1=[p for p in STAND if np.hypot(p[1]+209.5,p[2]-2142.6)>6.5 and p[1:3] not in((-213.0,2148.4),(-214.0,2147.6))]; STAND2=[p for p in STAND if np.hypot(p[1]+199.8,p[2]-2206.5)>6.5]
 for _v in VIEWS.values():
     if 'at' in _v: _v['yaw'],_v['pitch']=aim(_v['eye'],_v['at'])
+# ---------------------------------------------------------------- the camera rides along with the train
+RIDES=dict(coach=dict(k=2,dc=67.15,eye=(-.36,6.50,2.52),at=(2.05,-.55,2.34),v=.36,still=60,n=200),window=dict(k=2,dc=66.,eye=(-4.4,2.2,2.55),v=.36,still=60,n=200))
+def ridecam(name,f):
+    """where the riding camera stands and looks in picture f (yaw and pitch in degrees), and where the middle of its coach is"""
+    q=RIDES[name]; dc=q['dc']+q['v']*(f-q['still']); e=incoach(dc,*q['eye'])
+    if 'at' in q: y,p=aim(e,incoach(dc,*q['at']))
+    else:                                                                              # as in the still, turned with the coach
+        V=VIEWS[name]; w=lambda d:(lambda a,b:np.degrees(np.arctan2(*(a-b))))(rail([d+6.5])[0][0],rail([d-6.5])[0][0]); y,p=V['yaw']+(w(dc)-w(q['dc'])+180)%360-180,V['pitch']
+    return e,float(y),float(p),float(dc)

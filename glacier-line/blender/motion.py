@@ -54,6 +54,7 @@ if 'train' in what:
     for k,o in enumerate(T): MOV.append((o,(lambda f,k=k:pose(D0+VEL*f-(0 if k==0 else 15.9+18.9*(k-1)),3.10 if k==0 else 6.5)),(1.6,6.75 if k==0 else 9.75,-.3,6.0 if k==0 else 4.2)))
 for w_ in what:
     if w_ not in('train',): exec(open(ROOT+f'py/mv_{w_}.py').read())
+if f0>=900: MOV=[(o,(lambda f,fn=fn:fn(f-1000)),h) for o,fn,h in MOV]; UPD=[(lambda f,u=u:u(f-1000)) for u in UPD]                   # pictures 900 to 999 are the moments just before picture 0 (for a clean loop)
 for o,fn,_ in MOV:
     o.rotation_mode='QUATERNION'; q0=None
     for f in range(f0-1,f1+2):

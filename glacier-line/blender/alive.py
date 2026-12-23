@@ -34,3 +34,26 @@ class Alive:
             r=lambda A,i=cv2.INTER_CUBIC:(lambda q:q if q.ndim==A.ndim else q[...,None])(np.dstack([cv2.remap(A[...,j:j+4],mx,my,i,borderMode=cv2.BORDER_REPLICATE) for j in range(0,A.shape[-1],4)]) if A.ndim==3 else cv2.remap(A,mx,my,i,borderMode=cv2.BORDER_REPLICATE))
             a=r(p['m'],cv2.INTER_LINEAR)[...,None]; Y=np.maximum(r(L),0)*a+G*(1-a); k=(p['zone']*(1-p['f']))[...,None]; X[p['sl']]=C*(1-k)+Y*k
         return X
+class Stand:
+    """a person who stands somewhere in a still picture: the weight goes from one leg to the other, the head follows a little later, an arm that points sinks and rises a little. Works on the finished picture.
+    box = where the person stands (x0,y0,x1,y1 at 1920 pixels width, y1 = the soles, or the seat of the chair with sit=1), tall = real height in metres, z = distance from the camera, arm = (shoulder x,y, hand x,y); T = length of the loop in seconds"""
+    def __init__(s,Z,box,T,tall=1.72,arm=None,seed=1,cm=3.,ix=None,z=None,sit=0):
+        H,W=Z.shape; k=W/1920.; x0,y0,x1,y1=[v*k for v in box]; p=int(12*k); s.ok=False; X0,X1,Y0,Y1=max(int(x0)-p,0),min(int(x1)+p,W),max(int(y0)-p,0),min(int(y1)+p,H); s.sl=np.s_[Y0:Y1,X0:X1]; D=Z[s.sl]; yy,xx=np.mgrid[Y0:Y1,X0:X1].astype(np.float32); h=y1-y0; w=x1-x0
+        c=(yy>y0+.25*h)&(yy<y0+.55*h)&(xx>x0+.05*w)&(xx<x1-.05*w); n_,e_=np.histogram(D[c][D[c]<60],np.arange(0,60.1,.4)); zc=float(e_[np.argmax(n_)]+.2) if z is None else z; m=(np.abs(D-zc)<.55)&(xx>=x0-2)&(xx<=x1+2)&(yy<=y1)&(yy>=y0-2)
+        if ix is not None: m&=ix[s.sl]!=9
+        n,lb,st,_=cv2.connectedComponentsWithStats(cv2.dilate(m.astype(np.uint8),np.ones((3,3),np.uint8)),connectivity=8); m&=lb==1+np.argmax(st[1:,4]); m=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))>0; s.m=m; s.z=zc
+        r=max(3.,6*k); d=cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5); w_=np.clip(1-(d-2.5*k)/(2*r),0,1); w_=w_*w_*(3-2*w_); e=np.minimum(np.minimum(xx-X0,X1-1-xx),np.minimum(yy-Y0,Y1-1-yy)); s.w=(cv2.GaussianBlur(w_,(0,0),1.5*k)*np.clip(e/(4*k),0,1)).astype(np.float32)                    # everything right beside the person gives way softly: for so small a movement no outline has to be cut
+        s.px=h/tall; s.h=np.clip((y1-yy)/h,0,1.05); s.f=(np.clip(s.h,0,1)**1.3 if sit else np.interp(s.h,[0,.08,.28,.54,.82,1.05],[0,.02,.55,1,.86,.72])).astype(np.float32); s.hd=np.clip((s.h-.855)/.05,0,1); s.xx,s.yy=(xx-X0).astype(np.float32),(yy-Y0).astype(np.float32); s.T=T; g=np.random.default_rng(seed); s.p=g.random(8)*2*np.pi; s.cm=cm; s.arm=None; s.ok=True
+        if arm: a=np.array(arm,float).reshape(2,2)*k-[X0,Y0]; d=a[1]-a[0]; L=np.hypot(*d); u=((s.xx-a[0,0])*d[0]+(s.yy-a[0,1])*d[1])/L; v=np.abs(-(s.xx-a[0,0])*d[1]+(s.yy-a[0,1])*d[0])/L; s.arm=(a[0],np.clip(u/(.30*L)-.15,0,1)*np.clip(1.6-v/(.16*L),0,1))
+    def shift(s,t):
+        """the movement at one moment, in pixels; everything comes back to its start after T seconds"""
+        w=2*np.pi*t/s.T; p=s.p; S=lambda q:np.tanh(2.6*np.sin(q+p[0])+.9*np.sin(2*q+p[1]))*.8+.2*np.sin(3*q+p[2]); a=S(w); b=S(w-.35/s.T*2*np.pi)
+        dx=s.px*.01*s.cm*(a*s.f+(b-a)*.6*np.clip((s.h-.5)/.4,0,1)); dy=s.px*.006*abs(a)*s.f+s.px*.0025*np.sin(w*max(round(s.T/3.9),1)+p[3])*np.clip((s.h-.6)/.2,0,1)*np.clip((1.02-s.h)/.1,0,1); dx=dx+s.px*.012*np.sin(2*w+p[4])*np.maximum(np.sin(w+p[5]),0)*s.hd
+        if s.arm is not None: r=.020*np.sin(w+p[6])+.012*np.sin(3*w+p[7]); (cx,cy),g=s.arm; dx=dx-r*(s.yy-cy)*g; dy=dy+r*(s.xx-cx)*g
+        return dx.astype(np.float32),dy.astype(np.float32)
+    def __call__(s,Y,t,near=None):
+        """near = where something moves past in front: there nothing bends"""
+        if not s.ok: return Y
+        dx,dy=s.shift(t)
+        if near is not None and near[s.sl].any(): q=1-cv2.GaussianBlur(cv2.dilate(near[s.sl].astype(np.uint8),np.ones((5,5),np.uint8)).astype(np.float32),(0,0),2.); dx,dy=dx*q,dy*q
+        I=cv2.remap(Y[s.sl].astype(np.float32),s.xx-dx*s.w,s.yy-dy*s.w,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); Y=Y.copy(); Y[s.sl]=np.clip(I,0,255 if Y.dtype==np.uint8 else None).astype(Y.dtype); return Y

@@ -71,7 +71,7 @@ def wiper(K,S,u,z,L,ang,off=.03):
 def bus():
     C=coll('bus_body'); K=Kit(); G=Ring(1.175,4.35,-4.35,4.6,15.,.34,.22); ZB,ZR=.29,2.66; cl=lambda z,a,b:np.clip((z-a)/(b-a),0,1)
     S=Skin(body_of(G,lambda z:.085*cl(z,1.15,2.75)**1.6+.10*np.clip(.50-z,0,1),lambda z:.34*cl(z,.98,2.75)**1.25+.20*np.clip(.46-z,0,1),lambda z:.10*cl(z,1.2,2.75)**1.5+.15*np.clip(.50-z,0,1)))
-    YA,YB=1.92,-2.55; r=.52; A=[arch(G.L(YA),r,.41,ZB),arch(G.L(YB),r,.41,ZB),arch(G.R(YA),r,.41,ZB),arch(G.R(YB)+G.UT,r,.41,ZB)]; u0=G.R(2.55); u1=u0+G.UT; RR=lambda y:G.R(y) if y>2.55 else G.R(y)+G.UT
+    YA,YB=1.92,-2.55; r=.52; A=[arch(G.L(YA),r,.41,ZB),arch(G.L(YB),r,.41,ZB),arch(G.R(YA)+G.UT,r,.41,ZB),arch(G.R(YB)+G.UT,r,.41,ZB)]; u0=G.R(2.55); u1=u0+G.UT; RR=lambda y:G.R(y) if y>2.55 else G.R(y)+G.UT
     def q(a,b): a,b=sorted((a,b)); return a,b
     def pan(ua,ub,z0,z1,rr=.06): a,b=q(ua,ub); return rrect(a,z0,b,z1,rr)
     wind=pan(-.985,.985,1.04,2.30,.10); mir=G.UT/2; back=pan(mir-.86,mir+.86,1.42,2.34,.09)

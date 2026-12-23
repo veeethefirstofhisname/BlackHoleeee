@@ -5,17 +5,18 @@ import numpy as np,cv2; from scipy.spatial import cKDTree
 B=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/'; I_=json.load(open(B+'geo/cars.json')); info=lambda n:I_['coupe' if n.startswith('coupe') else n.split('_')[0]]
 def _T(x,y,z): M=np.eye(4); M[:3,3]=x,y,z; return M
 def _R(a,ax): c,s=math.cos(a),math.sin(a); M=np.eye(4); i,j=dict(X=(1,2),Y=(2,0),Z=(0,1))[ax]; M[i,i]=M[j,j]=c; M[j,i]=s; M[i,j]=-s; return M
+tm=lambda f:f-1000 if f>=900 else f                                                      # pictures 900 to 999 are the moments just before picture 0
 class Drive:
     def __init__(s,n,way,d0,v,fps=25.,near=False,driver='driver',guests=(),seed=1):
         s.n,s.way,s.I,s.fps=n,way,info(n),fps; s.d=v if callable(v) else (lambda f:d0+v*f/fps); g=np.random.default_rng(seed); s.w=[(g.uniform(.5,2.6),g.uniform(0,6.28)) for _ in range(4)]; s.h=s.I['size']; ALL.append(s)
     def add(s,*a): pass
     def at(s,f):
-        fa,ra=s.I['axles'][0][0],s.I['axles'][1][0]; t=f/s.fps; k=.0022 if s.n=='bus_body' else .0016; roll=k*sum(math.sin(w*4*t+p) for w,p in s.w[:2])*1.6; M,_=s.way.stand(float(s.d(f)),fa,ra); pit=k*.6*sum(math.sin(w*4.6*t+p) for w,p in s.w[2:]); z=.35; return M@_T(0,0,z)@_R(roll,'Y')@_R(pit,'X')@_T(0,0,-z)
+        f=tm(f); fa,ra=s.I['axles'][0][0],s.I['axles'][1][0]; t=f/s.fps; k=.0022 if s.n=='bus_body' else .0016; roll=k*sum(math.sin(w*4*t+p) for w,p in s.w[:2])*1.6; M,_=s.way.stand(float(s.d(f)),fa,ra); pit=k*.6*sum(math.sin(w*4.6*t+p) for w,p in s.w[2:]); z=.35; return M@_T(0,0,z)@_R(roll,'Y')@_R(pit,'X')@_T(0,0,-z)
 class Stroll:
     def __init__(s,n,way,d0,pace=1.,fps=25.,tag='',back=False):
         q=np.load(B+f'lib/walk/{n}.npz'); s.D=q['D']; s.S=float(q['S']); s.n=n; s.way=way; s.v=s.S/1.06*pace; s.d0=d0; s.fps=fps; p=np.load(B+f'geo/walkv/{n}.npz'); s.p=np.c_[p['v'],np.ones(len(p['v']),np.float32)]; s.i=p['i']; s.q=p['w']; s.C={}; ALL.append(s)
     def add(s,*a): pass
-    def dist(s,f): return s.d0+s.v*f/s.fps
+    def dist(s,f): return s.d0+s.v*tm(f)/s.fps
     def at(s,f):
         d=s.dist(f); p=s.way.at(d); h=(s.way.at(d+.35)-s.way.at(d-.35))[:2]; return _T(*(p+[0,0,.008]))@_R(math.atan2(h[0],-h[1]),'Z')
     def points(s,f):
@@ -118,7 +119,7 @@ class Moves:
         S=s.S; s.parts=parts; Q=parts(g0)+parts(g1)
         if not Q: return []
         y0=max(min(q[0][0].start for q in Q)-2,0); y1=min(max(q[0][0].stop for q in Q)+2,S.H); x0=max(min(q[0][1].start for q in Q)-2,0); x1=min(max(q[0][1].stop for q in Q)+2,S.W); sl=np.s_[y0:y1,x0:x1]
-        A,za,wa,ka,oa=s.carry(g0,f,sl); B_,zb,wb,kb,ob=s.carry(g1,f,sl); t=(f-g0)/(g1-g0); solid=lambda k:(k>0)&(k<99); wa=wa*(1-t); wb=wb*t; sa,sb=solid(ka),solid(kb); wa=np.where(sb&~sa,wa*.02,wa); wb=np.where(sa&~sb,wb*.02,wb); near=np.abs(za-zb)<.045+.0035*np.minimum(za,300.); wa=np.where(sa&sb&~near&(za>zb),wa*.05,wa); wb=np.where(sa&sb&~near&(zb>za),wb*.05,wb)
+        A,za,wa,ka,oa=s.carry(g0,f,sl); B_,zb,wb,kb,ob=s.carry(g1,f,sl); t=(tm(f)-tm(g0))/(tm(g1)-tm(g0)); solid=lambda k:(k>0)&(k<99); wa=wa*(1-t); wb=wb*t; sa,sb=solid(ka),solid(kb); wa=np.where(sb&~sa,wa*.02,wa); wb=np.where(sa&~sb,wb*.02,wb); near=np.abs(za-zb)<.045+.0035*np.minimum(za,300.); wa=np.where(sa&sb&~near&(za>zb),wa*.05,wa); wb=np.where(sa&sb&~near&(zb>za),wb*.05,wb)
         n=wa+wb; k=n[...,None]>1e-6; o=np.where(k,(A*wa[...,None]+B_*wb[...,None])/np.maximum(n,1e-6)[...,None],0); only=(oa^ob); z=np.where(wa>=wb,za,zb); so=np.where(wa>=wb,sa,sb); o=s.seams(dots(o.astype(np.float32)),g0,g1,sl); Zs=S.Z[sl]; vis=np.where(so&(Zs<z-np.maximum(.22,.006*z)),0.,1.).astype(np.float32); vis=cv2.GaussianBlur(vis,(0,0),.55); vis=np.where(vis>.98,1.,vis); o=o*vis[...,None]; al=np.clip(o[...,3],0,1); return [(sl,(1-al).astype(np.float32),o[...,:3].astype(np.float32),np.where(so&(al>.3),z,1e10).astype(np.float32))]
     def seams(s,o,g0,g1,sl):
         """a thin gap in the thing (between two legs, say) that is in neither rendered picture is closed with what is beside it"""

@@ -51,9 +51,11 @@ as an installer.
     foot (`walkers.py`, `puppet.py`). `mv_village.py` says who drives and walks where, on the
     ways in `roads.py`. `worker.sh` works through the list in `jobs.txt`. `cut.py` puts the parts
     together picture by picture, adds the moving water, clouds and leaves, and computes the
-    pictures between the rendered ones (`between.py`, `moves.py`). `patchmo.py` puts parts that were
-    rendered again into finished layers. `ride.py` and `ridecut.py` do the views that ride along
-    with the train, `alive.py` lets the passengers sway a little.
+    pictures between the rendered ones (`between.py`, `moves.py`). For that it knows the true shape
+    of the engine and the coaches, which `x_shape.py` and `x_tail.py` write out. `patchmo.py` puts
+    parts that were rendered again into finished layers. `ride.py` and `ridecut.py` do the views
+    that ride along with the train, in layers for the land, the train, its glass (`mkmask.py`), and
+    the masts and railings that rush past. `alive.py` lets the passengers sway a little.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
     and `sound.py` makes its sound.
 12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.

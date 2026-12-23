@@ -7,9 +7,29 @@ def pose2(d,h):
     a,b=rail([d+h])[0][0],rail([d-h])[0][0]; y=(a-b)/np.linalg.norm(a-b); return (a+b)/2,y                       # middle, way forward
 def cars(d): return [(d,3.10,6.75)]+[(d-15.9-18.9*k,6.5,9.45) for k in range(8)]
 class Between:
-    def __init__(s,S,v,d0): s.S=S; s.v=v; s.d0=d0; s.V=None
+    def __init__(s,S,v,d0): s.S=S; s.v=v; s.d0=d0; s.V=None; s.TK=None; s.true=bool(S.c.get('shape'))
+    def shape(s,f,sl):
+        """the same as proxy, from the real shapes of the locomotive and the coaches (geo/shape.npz)"""
+        S=s.S
+        if s.TK is None or s.TK[0]!=f:
+            from ras import deep
+            if not hasattr(s,'SH'): q=np.load(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/geo/shape.npz'); s.SH=[(q[f'v{i}'].astype(np.float64),q[f't{i}'][:int(q[f'n{i}'])],q[f't{i}'][int(q[f'n{i}']):]) for i in(0,1)]
+            Z=np.full((S.H,S.W),1e9,np.float32); I=np.full((S.H,S.W),-1,np.int16); P=[]
+            for i,(dc,h,L) in enumerate(cars(s.d0+s.v*f)):
+                c,y=pose2(dc,h); x=np.array([y[1],-y[0]]); P.append((c,x,y)); v,t,t_=s.SH[min(i,1)]; X=np.empty_like(v); X[:,:2]=c+v[:,:1]*x+v[:,1:2]*y; X[:,2]=v[:,2]+RZ; X-=S.E; z=X@S.F
+                if z.max()<.4: continue
+                z_=np.maximum(z,.3); p=np.stack([S.W/2+S.FL*(X@S.R)/z_,S.H/2-S.FL*(X@S.U)/z_],-1); k=z>.4
+                if p[k,0].max()<-40 or p[k,0].min()>S.W+40 or p[k,1].max()<-40 or p[k,1].min()>S.H+40: continue
+                deep(Z,I,p,z,t,i); deep(Z,I,p,z,t_,i+100)                                    # solid parts, then the panes
+            s.TK=(f,Z,I,P)
+        _,Z,I,P=s.TK; T=Z[sl].astype(np.float64).ravel(); I=I[sl].astype(np.int64); ok=I>=0; gl=I>=100; I=I.ravel()%100*(I.ravel()>=0)-(I.ravel()<0)
+        if not ok.any(): return None
+        if not ok.all():
+            _,lb=cv2.distanceTransformWithLabels((~ok).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); u=np.zeros(lb.max()+1,np.int64); r=np.flatnonzero(ok.ravel()); u[lb.ravel()[r]]=r; j=u[lb.ravel()]; T=T[j]; I=I[j]
+        return T,I,P,ok,ok,gl
     def proxy(s,f,sl,W=1.36,z0=.1,z1=3.8):
         """for the pixels of a region: which vehicle, and the point on it, from simple boxes that run on the rails; around the boxes the nearest value goes on"""
+        if s.true: return s.shape(f,sl)
         S=s.S; D=S.D[sl].reshape(-1,3).astype(np.float64); n=len(D); T=np.full(n,1e9); I=np.full(n,-1); d=s.d0+s.v*f; P=[]
         for i,(dc,h,L) in enumerate(cars(d)):
             c,y=pose2(dc,h); x=np.array([y[1],-y[0]]); o=S.E[:2]-c; O=np.array([o@x,o@y,S.E[2]-RZ]); q=np.stack([D[:,:2]@x,D[:,:2]@y,D[:,2]],-1); P.append((c,x,y)); q=np.where(np.abs(q)<1e-9,1e-9,q)
@@ -47,14 +67,14 @@ class Between:
         S=s.S; p=S.dir+'open3.npz'
         if getattr(s,'V3',None) is not None: return s.V3
         if os.path.exists(p): s.V3=np.load(p)['V'].astype(np.float32); return s.V3
-        import glob; frames=sorted(int(os.path.basename(q)[:4]) for q in glob.glob(S.dir+'[0-9][0-9][0-9][0-9].npy')); frames=[q for q in frames if q<240 and q%4==1 or q>=240 and q%2==1]; A=[np.zeros((S.H,S.W),np.float32) for _ in range(4)]; N=np.zeros((S.H,S.W),np.int32); OC=np.zeros((S.H,S.W),np.uint8)
+        import glob; frames=sorted(int(os.path.basename(q)[:4]) for q in glob.glob(S.dir+'[0-9][0-9][0-9][0-9].npy')); few=[q for q in frames if q<240 and q%4==1 or q>=240 and q%2==1]; frames=few if len(few)>=20 else frames; A=[np.zeros((S.H,S.W),np.float32) for _ in range(4)]; N=np.zeros((S.H,S.W),np.int32); OC=np.zeros((S.H,S.W),np.uint8)
         for f in frames:
-            for sl,T,c,z in S.parts(f):
+            for sl,T,c,z in S.real(f):
                 pr=s.proxy(f,sl)
                 if pr is None: continue
-                ok=pr[3]; zt=pr[0].reshape(ok.shape); up=S.E[2]+S.D[sl][...,2]*zt-RZ>3.7; OC[sl]|=((S.Z[sl]<zt-.35-.004*zt)&ok&up&~pr[4]).astype(np.uint8); inn=cv2.erode(pr[4].astype(np.uint8),np.ones((5,5),np.uint8))>0; a=np.where(inn,1-T,0); N[sl]+=inn
+                ok=pr[3]; zt=pr[0].reshape(ok.shape); up=S.E[2]+S.D[sl][...,2]*zt-RZ>3.7; OC[sl]|=((S.Z[sl]<zt-.35-.004*zt)&ok&((up&~pr[4])|s.true)).astype(np.uint8); inn=cv2.erode((pr[4]&~pr[5] if s.true else pr[4]).astype(np.uint8),np.ones((5,5),np.uint8))>0; a=np.where(inn,1-T,0); N[sl]+=inn
                 for i in range(4): m=np.maximum(A[i][sl],a); a=np.minimum(A[i][sl],a); A[i][sl]=m
-        V=np.where(N>=12,A[3],np.where(N>=5,A[2],np.where(N>=2,A[1],np.where(N>=1,A[0],1-cv2.GaussianBlur(OC.astype(np.float32),(0,0),.7))))); V=np.where(V>.985,1.,V); np.savez_compressed(p,V=V.astype(np.float16),N=N.astype(np.int16)); print('map: pictures',len(frames),'occluded',round(float((V<.5).mean()),4),flush=True); s.V3=V.astype(np.float32); return s.V3
+        V=np.where(N>=12,A[3],np.where(N>=5,A[2],np.where(N>=2,A[1],np.where(N>=1,A[0],1-cv2.GaussianBlur(OC.astype(np.float32),(0,0),.7))))); V=np.where(V>.985,1.,V); V=np.where(cv2.dilate(OC,np.ones((7,7),np.uint8))>0,V,1.) if s.true else V; np.savez_compressed(p,V=V.astype(np.float16),N=N.astype(np.int16)); print('map: pictures',len(frames),'occluded',round(float((V<.5).mean()),4),flush=True); s.V3=V.astype(np.float32); return s.V3
     def got(s,g):
         """a rendered picture, taken apart (the last ones are kept)"""
         if not hasattr(s,'K'): s.K={}
@@ -72,7 +92,7 @@ class Between:
             c4=np.zeros((S.H,S.W,4),np.float32)
             for q,T,c,z in s.got(g): c4[q][...,:3]=c; c4[q][...,3]=1-T
             v=np.maximum(V,.30)[...,None]; top=cv2.dilate(cv2.GaussianBlur(c4[...,:3]*(V>.8)[...,None],(0,0),1.2),np.ones((9,9),np.uint8))*1.6+.02; c4=np.concatenate([np.minimum(c4[...,:3]/v,np.maximum(top,c4[...,:3])),np.minimum(c4[...,3:]/v,1.)],-1); mx,my,zf=s.source(f,g,sl,pr); u=cv2.remap(c4,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT); u=np.maximum(u,0); w=cv2.remap(M,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=1.); w=np.clip((w-.12)/.7,0,1)**2+1e-6
-            w=w*k*np.where((mx<1.)|(mx>S.W-2.)|(my<1.)|(my>S.H-2.),1e-4,1.).astype(np.float32); C=C+u*w[...,None]; WS=WS+w; Z=zf if Z is None else Z
+            w=w*k*(np.clip(np.minimum(np.minimum(mx-1,S.W-2-mx),np.minimum(my-1,S.H-2-my))/(.05*S.W),1e-4,1) if s.true else np.where((mx<1.)|(mx>S.W-2.)|(my<1.)|(my>S.H-2.),1e-4,1.)).astype(np.float32); C=C+u*w[...,None]; WS=WS+w; Z=zf if Z is None else Z
         for g in(g0,g1): take(g,(g1-f if g==g0 else f-g0)/(g1-g0)*2.)
         low=(WS<.10)&cv2.erode(pr[4].astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
         if low.sum()>40:                                                                      # what a twig or a mast hides in both pictures is seen in others a little further away; its light is fitted to what is around it now

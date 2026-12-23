@@ -51,7 +51,7 @@ def frames(todo, width, spp, out, threads=0, blur=False, exr=False, quality='BAL
         render.still(os.path.join(out, f'f{f:04d}'), f)
 
 
-FR = os.path.join(BUILD, 'frames')
+FR = os.environ.get('DWB_FRAMES', os.path.join(BUILD, 'frames'))
 
 
 def worker(threads, shots):
@@ -69,7 +69,8 @@ def worker(threads, shots):
             if not todo:
                 continue
             try:
-                os.close(os.open(os.path.join(FR, f'.claim{a:04d}'), os.O_CREAT | os.O_EXCL))
+                with open(os.path.join(FR, f'.claim{a:04d}'), 'x') as c:
+                    c.write(str(os.getpid()))
             except FileExistsError:
                 continue
             render.setup((int(w * k) // 2 * 2, int(w * k * 9 / 16) // 2 * 2), spp, 'BALANCED', motion_blur=blur, threads=threads)
@@ -82,14 +83,43 @@ def worker(threads, shots):
 
 
 def render_all(workers=2, shots=''):
-    """Run several render processes side by side; safe to interrupt and restart."""
+    """Run several render processes side by side; safe to interrupt and restart.
+
+    Once in thousands of frames Cycles can lock up without failing. A worker that has been silent for far
+    longer than its slowest frame is therefore replaced, and its unfinished frames go back in the pool.
+    """
     import glob
+    import re
     os.makedirs(FR, exist_ok=True)
-    for c in glob.glob(os.path.join(FR, '.claim*')) + glob.glob(os.path.join(FR, 'tmp_*')):
-        os.remove(c)
+    claims, logs = os.path.join(FR, '.claim*'), [os.path.join(FR, f'render{i}.log') for i in range(workers)]
+    for c in glob.glob(claims) + glob.glob(os.path.join(FR, 'tmp_*')) + logs:
+        if os.path.exists(c):
+            os.remove(c)
     th = max((os.cpu_count() or 4) // workers + (1 if workers > 1 else 0), 1)
-    ps = [subprocess.Popen([sys.executable, __file__, '_worker', str(th), shots], stdout=open(os.path.join(BUILD, f'render{i}.log'), 'w'), stderr=subprocess.STDOUT) for i in range(workers)]
-    rc = [p.wait() for p in ps]
+
+    def start(i):
+        with open(logs[i], 'a') as log:
+            return subprocess.Popen([sys.executable, __file__, '_worker', str(th), shots], stdout=log, stderr=subprocess.STDOUT)
+
+    def patience(i):
+        """Seconds of silence to accept: generous before the first frame, then six times the slowest one."""
+        t = [float(x) for x in re.findall(r'^RENDER \S+ ([\d.]+)s', open(logs[i], errors='replace').read(), re.M)]
+        return float(os.environ.get('DWB_STALL') or (max(300., 6 * max(t)) if t else 1800.))
+    ps, rc = {i: start(i) for i in range(workers)}, [0] * workers
+    while ps:
+        time.sleep(3)
+        for i, p in list(ps.items()):
+            if p.poll() is not None:
+                rc[i] = p.returncode
+                del ps[i]
+            elif time.time() - os.path.getmtime(logs[i]) > patience(i):
+                p.kill()
+                p.wait()
+                for c in glob.glob(claims):
+                    if open(c).read() == str(p.pid):
+                        os.remove(c)
+                print(f'worker {i} stalled and was replaced', flush=True)
+                ps[i] = start(i)
     print(len(glob.glob(os.path.join(FR, 'f*.png'))), 'frames on disk; worker exit codes', rc)
     return max(rc)
 

@@ -244,8 +244,7 @@ def brochure(n,c,x,u,f):
     t.surf(t('AddShader',{0:t('BsdfPrincipled',{'Base Color':p,'Roughness':.42,'Specular IOR Level':.35}),1:t('BsdfTranslucent',{'Color':(.05,.05,.045,1)})})); return m
 def steel_(n): return plain(n,(.25,.26,.27),.35,1.)
 HOOK=None; PPDIR=os.environ.get('PPDIR',ROOT+'lib/pp')
-FOLD={k:.0066 for k in('p09','p04','p10')}          # clothes seen from close by: distance of the points of the fabric
-if 'FOLD' in os.environ: FOLD={q.split(':')[0]:float(q.split(':')[1]) for q in os.environ['FOLD'].split(',') if q}
+FOLD=dict(p09=(.0080,.05,.12),p04=(.0066,.02,.30),p10=(.0066,.02,.30),p00=(.0066,.02,.30))          # clothes seen from close by, see drape()
 def make(name):
     ex={}; kind='sit'
     if name in EXTRA: b,kind,ps,ex=EXTRA[name]; d=list(CAST[b]); d[18]=ex.get('clothes',d[18]); 
@@ -272,6 +271,7 @@ def make(name):
     W['hair'].data.materials.clear(); W['hair'].data.materials.append(cap_mat('cap_'+name,mel,red,gr,hp)); alpha_mat(W['eyebrows'],(.05,.035,.025),.35)
     for c,k,s in G:
         cloth_mat(c,k,**({**s,'crease':s.get('crease',.9)} if name in FOLD else s))          # real folds need no painted ones
+        if 'polo' in k: pique(c.data.materials[0])
     F=[freeze(q,q.name+'_f',C,dg) for q in allm if q is not o and q is not (W['hair'] if hat else None)]; [LN.soften(q) for q in F if q.name.startswith(W['hair'].name+'_f')]; full=whole(o); full.name=name+'_skin_f'; full.data.materials.clear(); full.data.materials.append(o.data.materials[0]); full.data.polygons.foreach_set('material_index',np.zeros(len(full.data.polygons),np.int32)); C.objects.link(full); F.insert(0,full)
     for c,k,_ in G:
         pass
@@ -285,12 +285,14 @@ def make(name):
         zs_,wd_=bn['upperarm01.L'].head_local.z,abs(bn['upperarm01.L'].head_local.x); PK=peaks(RS_,zs_,wd_); form=bpy.data.objects.new('form',full.data.copy()); C.objects.link(form); e_=edges_of(form.data); form.data.vertices.foreach_set('co',calm(cov(form),RS_,e_,PK,.07,90).ravel()); form.data.update(); done=[form]
         for f,(c,k,_) in sorted(zip(gm,G),key=lambda q:'pants' not in q[1][1]):
             if 'shoe' in k or 'fedora' in k or 'cap' in k: continue
-            fi=FOLD.get(name,0.) if any(q in k for q in('polo','casualsuit','elegantsuit','t-shirt','sweater')) else 0.; Rf=densify(f,REST[c.name],*([fi] if fi else [])); v=cov(f)
+            fi=FOLD.get(name) if any(q in k for q in('polo','casualsuit','elegantsuit','t-shirt','sweater')) else None; Rf=densify(f,REST[c.name],*(fi[:1] if fi else [])); v=cov(f)
             if 'pants' not in k:
-                fabric(f.data,Rf,RS_,*[np.array(bn[q].head_local) for q in('upperarm01.L','lowerarm01.L','wrist.L')]); e_=edges_of(f.data); h_=np.min([np.linalg.norm(Rf-c,axis=1) for c in PK],0)<.11; a_,b_=Rf[h_]-Rf[h_].mean(0),v[h_]-v[h_].mean(0); u_,_,w_=np.linalg.svd(a_.T@b_); r_=(u_@np.diag([1,1,np.sign(np.linalg.det(u_@w_))])@w_).T; f_=np.array([0,-1.,0]); v=calm(v,Rf,e_,PK,.075,60,r_@f_); Rf=calm(Rf,Rf,e_,PK,.075,60,f_)                 # upper garments span the chest, on the standing and on the posed figure
+                fabric(f.data,Rf,RS_,*[np.array(bn[q].head_local) for q in('upperarm01.L','lowerarm01.L','wrist.L')]); e_=edges_of(f.data); h_=np.min([np.linalg.norm(Rf-c,axis=1) for c in PK],0)<.11; a_,b_=Rf[h_]-Rf[h_].mean(0),v[h_]-v[h_].mean(0); u_,_,w_=np.linalg.svd(a_.T@b_); r_=(u_@np.diag([1,1,np.sign(np.linalg.det(u_@w_))])@w_).T; f_=np.array([0,-1.,0]); nr_=int(60*(.0125/fi[0])**2) if fi else 60; v=calm(v,Rf,e_,PK,.075,nr_,r_@f_); Rf=calm(Rf,Rf,e_,PK,.075,nr_,f_)                 # upper garments span the chest, on the standing and on the posed figure
                 D_=bridge(Rf,RS_,zs_,wd_,.90 if 'sweater' in k else .96); h_=D_>.002
                 if h_.sum()>60: Rf=Rf+D_[:,None]*f_; v=v+D_[:,None]*(r_@f_)
-            v=push(v,bvh_of(done),.003); f.data.vertices.foreach_set('co',v.ravel()); f.data.update(); drape(f,Rf,done,k,form,zs_,fine=fi); done.append(f)
+            v=push(v,bvh_of(done),.003); f.data.vertices.foreach_set('co',v.ravel()); f.data.update(); drape(f,Rf,done,k,form,zs_,fine=fi)
+            if fi and 'pants' not in k: f.data.vertices.foreach_set('co',push(calm(cov(f),Rf,e_,PK,.08,nr_,r_@f_),bvh_of(done),.0035).ravel()); f.data.update()          # a finer mesh also shows finer bumps: the cloth stays plain over the chest
+            done.append(f)
             if len(getattr(drape,'ties',()))>8 and any(q in k for q in('casualsuit','elegantsuit')): close_front(f,drape.ties,Rf,bvh_of(done[:-1])); F+=placket(f,drape.ties,Rf,C,col=(.045,.03,.02) if 'casualsuit03' in k else (.80,.79,.75))
             if 'elegantsuit' in k: m_=finer(f,1); ms=list(f.data.materials); mo=f.data; f.data=m_; m_.materials.clear(); [m_.materials.append(x) for x in ms]; m_.polygons.foreach_set('use_smooth',np.ones(len(m_.polygons),bool)); bpy.data.meshes.remove(mo); f.data.vertices.foreach_set('co',push(cov(f),bvh_of([form]),.0045).ravel()); f.data.update()          # a smooth skirt, no facets
         me_=form.data; bpy.data.objects.remove(form,do_unlink=True); bpy.data.meshes.remove(me_)

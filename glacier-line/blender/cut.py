@@ -94,6 +94,17 @@ class Scene:
         d=q.reshape(-1,3)[j].reshape(q.shape)-f; n=(d*d).sum(-1); a=np.clip(((q-f)*d).sum(-1)/np.maximum(n,1e-3),0,1)*np.clip(n/.05-.4,0,1); a=np.where(s.thinzone,np.clip(a*1.15-.08,0,1),0).astype(np.float32)
         m=cv2.GaussianBlur(((ds<2.6)&(gap>=11)&(far>.12)&(far<.9)&(s.Z<80)).astype(np.float32),(0,0),4.*s.k); s.leaf=(s.leaf*np.clip(1.25-cv2.GaussianBlur(np.clip(m*3.,0,1),(0,0),9.*s.k)*1.9,0,1)).astype(np.float32)          # where grass is dense in front of a bench nobody knows what is behind it: there it hardly moves
         return a
+    def quiet(s,L,near,f):
+        """close to what drives or walks the leaves keep still. A single gap between stalks through which a car is seen must not count, it comes and goes from picture to picture: what counts is where a good part of the ground is covered"""
+        if not near.any(): return None
+        far=lambda m:np.clip(cv2.distanceTransform(1-m,cv2.DIST_L2,5)/(24.*s.k)-.12,0,1).astype(np.float32); t=f-1000 if f>=900 else f; w=1.
+        if s.name=='village': w=float(np.clip((t+75)/10.,0,1)*np.clip((-23-t)/10.,0,1)); w=w*w*(3-2*w)                          # only where the bus drives behind the grass, the other pictures were finished before
+        c=far(near) if w<1 else 0.
+        if w>0:
+            A=np.zeros((s.H,s.W),np.float32)
+            for sl,T,_,z in L: A[sl]=np.maximum(A[sl],1-T)
+            c=c*(1-w)+far((cv2.GaussianBlur(A,(0,0),5.*s.k)>.02).astype(np.uint8))*w
+        return c
     def sway(s,C,t,calm=None):
         W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm)*s.brd; dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
         if s.lf is None: return C
@@ -340,7 +351,7 @@ class Scene:
         if L:
             Z,M=Z.copy(),M.copy()
             for sl,T,c,z in L: m=(z<s.Z[sl]-np.maximum(.12,.004*z))&(T<.55); near[sl]|=m; Z[sl]=np.where(m,z,Z[sl]); M[sl]=np.where(m,z/6e4,M[sl])
-            if near.any(): calm=np.clip(cv2.distanceTransform(1-near,cv2.DIST_L2,5)/(24.*s.k)-.12,0,1).astype(np.float32)
+            calm=s.quiet(L,near,f)
         C=s.glint(s.PC.copy(),t)
         if s.BO: C=s.sail(C,t)
         if s.MB: q=C[s.MB['sl']]; q[...,:3]*=1+(s.MB['r']-1)*s.MB['g']                         # mirror image in the water

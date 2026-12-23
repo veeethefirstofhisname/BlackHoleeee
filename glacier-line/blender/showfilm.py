@@ -5,11 +5,12 @@ import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').
 import json,subprocess,wave,numpy as np,cv2; from multiprocessing import Pool
 B=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/'; W,H=1920,1080; FPS=25; X=20                                            # length of a dissolve in pictures
 a=[q for q in sys.argv[1:] if '=' not in q]; kv=dict(q.split('=',1) for q in sys.argv[1:] if '=' in q); L=json.load(open(a[0])); cv2.setNumThreads(1); t=0
+no=lambda f:f if f>=0 else 1000+f                                                               # -100 to -1: the moments before picture 0, stored as 900 to 999
 for i,q in enumerate(L): q['at']=t; t+=q['n']-(X if i<len(L)-1 else 0)
 N=t
 def view(q,k):
     """one picture of a scene as the slowly moving camera sees it"""
-    f=q['f0']+k; p=B+f"out/cut/{q.get('dir',q['clip'])}/{f:04d}.jpg"; im=cv2.imread(p); assert im is not None,p
+    f=no(q['f0']+k); p=B+f"out/cut/{q.get('dir',q['clip'])}/{f:04d}.jpg"; im=cv2.imread(p); assert im is not None,p
     h,w=im.shape[:2]; u=k/max(q['n']-1,1); e=u+(u*u*(3-2*u)-u)*.5; A,Z=q.get('from',[1.02,0,0]),q.get('to',[1.02,0,0]); s,x,y=[A[i]+(Z[i]-A[i])*e for i in range(3)]; s=max(s,H/h*1.0005)*1.
     m=max(W/w,1.)*s; rx,ry=(w*m-W)/2,(h*m-H)/2; M=np.float32([[m,0,-rx-rx*x+(m-1)/2],[0,m,-ry-ry*y+(m-1)/2]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
 def picture(n):
@@ -23,7 +24,7 @@ def picture(n):
     b=min(1,(n+1)/14,(N-n)/24); return np.clip(o*b*b*(3-2*b)+.5,0,255).astype(np.uint8)
 def raw(n): return picture(n).tobytes()
 if __name__=='__main__':
-    miss=[(q['clip'],f) for q in L for f in range(q['f0'],q['f0']+q['n']) if not os.path.exists(B+f"out/cut/{q.get('dir',q['clip'])}/{f:04d}.jpg")]; print('film',N,'pictures',round(N/FPS,1),'s','missing',len(miss),miss[:4]); 
+    miss=[(q['clip'],f) for q in L for f in range(q['f0'],q['f0']+q['n']) if not os.path.exists(B+f"out/cut/{q.get('dir',q['clip'])}/{no(f):04d}.jpg")]; print('film',N,'pictures',round(N/FPS,1),'s','missing',len(miss),miss[:4]); 
     for q in L: print(f"  {q['at']/FPS:5.1f} s  {q['clip']}  pictures {q['f0']} to {q['f0']+q['n']-1}")
     if 'only' in kv:                                                                                                        # a sheet of what is seen every two seconds
         P=[cv2.resize(picture(n),(480,270),interpolation=cv2.INTER_AREA) for n in range(0,N,int(kv.get('every',50)))]; P+=[np.zeros_like(P[0])]*(-len(P)%5); cv2.imwrite(kv['only'],np.concatenate([np.concatenate(P[i:i+5],1) for i in range(0,len(P),5)],0),[1,90]); sys.exit()

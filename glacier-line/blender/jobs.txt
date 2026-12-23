@@ -1,3 +1,6 @@
+V1w_a|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1w 1920 16 0 378 what=village clip=s1 catch=near keep=26 ad=.04 seed=7 spot=body who=root_w2,root_w4 big=8 only=1,5,9,13,17,21,25,29,33,37,41,45,49,53,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121,123,125,127,129,131,133,135,137,139,141,143,145,147,149,151,153,155,157,159,161,163,165,169,173,177,181,185,189,193,197,201,205,209,213,217,221,225,229,233,237,241,245,249,253,257,261,265,269,273,277,281,285,289,293,297,301,305,309,313,317,321,325,329,333,337,341,345,349,353,357,361,365,369,373,377
+V1w_c|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1w 1920 16 93 205 what=village clip=s1 catch=near keep=26 ad=.04 seed=7 spot=body who=root_w2,root_w4 big=8 only=94,96,98,100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,132,134,136,138,140,142,144,146,148,150,152,154,156,158,160,162,164,166,167,168,170,171,172,174,175,176,178,179,180,182,183,184,186,187,188,190,191,192,194,195,196,198,199,200,202,203,204
+V1w_b|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1w 1920 16 900 1000 what=village clip=s1 catch=near keep=26 ad=.04 seed=7 spot=body who=root_w2,root_w4 big=8 only=949,950,951,952,953,954,955,956,957,958,959,960,961,962,963,964,965,966,967,968,969,970,971,972,973,974,975,976,977,978,979,980,981,982,983,984,985,986,987,988,989,990,991,992,993,994,995,996,997,998,999
 VO_body|blender -b --disable-autoexec -P py/motion.py -- vfilm VOp 1920 32 0 350 what=village clip=ov cover=village catch=near keep=26 ad=.03 spot=body who=root_ big=60 seed=7 drop=w1,w5,w6,w7 prof=1 only=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262
 VO_bodyp|blender -b --disable-autoexec -P py/motion.py -- vfilm VOp 1920 32 900 1000 what=village clip=ov cover=village catch=near keep=26 ad=.03 spot=body who=root_ big=60 seed=7 drop=w1,w5,w6,w7 prof=1
 V1_cars_b|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 16 88 164 what=village clip=s1 catch=near split=1 keep=26 ad=.04 seed=7 empty=32 odd=1
@@ -11,6 +14,12 @@ S1_plate|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 64 0 54
 S1_sun|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 0 540 what=none sun=20
 S1_a|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 16 162 what=train d0=-21.2 seed=7 v=.6 keep=60 near=20 step=8
 S1_b|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 162 324 what=train d0=-21.2 seed=7 v=.6 keep=60 near=20 step=4
+S1_cut|[ -e out/mo/S1/flow.png ] || venv/bin/python py/flow.py stream out/mo/S1/plate.exr out/mo/S1/flow.png full; venv/bin/python py/cut.py stream 0 540 workers=4 new=1
+L1_plate|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 what=none plate=64
+L1_sun|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 400 what=none sun=20
+L1_a|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 176 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 step=4
+L1_b|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 18 96 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 only=19,23,27,31,35,39,43,47,51,55,59,63,67,71,75,79,83,87,91,95
+L1_cut|venv/bin/python py/cut.py loco 0 400 workers=4 new=1
 C4_k|mkdir -p out/mo/C4; SKYRES=16k blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 8 0 1 what=sky skyw=9600
 C4_t|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 48 60 61 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py C4
 C4_r0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36
@@ -23,11 +32,13 @@ C4_w1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png
 C4_w2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.66,1,1
 C4_w|venv/bin/python py/strips.py out/mo/C4/w0060.exr out/mo/C40/w0060.exr 0 0.36 out/mo/C41/w0060.exr 0.34 0.68 out/mo/C42/w0060.exr 0.66 1
 C4_m|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 32 60 61 what=mast only=60 ad=0
+C4_cut|venv/bin/python py/ridecut.py coach C4 60 61 workers=1 out=coach4k
 RC_t|mkdir -p out/mo/RC; ln -f out/mo/RP/k0000.exr out/mo/RC/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 64 0 201 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py RC
 RC_r|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 24 0 201 what=rest crew=2 cover=0 libs=via,cliff only=0,60,100,150,200 && ln -f out/mo/C4/r0060.exr out/mo/RC/fine_r.exr
 RC_u|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=sunny crew=2 step=5
-RC_w|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=world crew=3,4,5,6 step=5 ad=.05
+RC_w|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=world crew=3,4,5,6 step=10 ad=.05
 RC_m|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 24 0 201 what=mast step=1 ad=0
+RC_cut|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach new=1
 W4_k|mkdir -p out/mo/W4; SKYRES=16k blender -b --disable-autoexec -P py/ride.py -- window W4 3840 8 0 1 what=sky skyw=9600
 W4_t|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 48 60 61 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py W4 land=WP name=window run=1
 W4_r0|mkdir -p out/mo/W40; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W40/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W40 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36
@@ -41,20 +52,19 @@ W4_w2|mkdir -p out/mo/W42; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png
 W4_w|venv/bin/python py/strips.py out/mo/W4/w0060.exr out/mo/W40/w0060.exr 0 0.36 out/mo/W41/w0060.exr 0.34 0.68 out/mo/W42/w0060.exr 0.66 1
 W4_q|blender -b --disable-autoexec -P py/ride.py -- window W4 1280 24 60 61 what=mirror only=60
 W4_m|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 32 60 61 what=mast only=60 ad=0
+W4_cut|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k
 RW_t|mkdir -p out/mo/RW; ln -f out/mo/WP/k0000.exr out/mo/RW/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- window RW 1920 64 0 201 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py RW land=WP name=window run=5
-RW_w|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=world step=5 ad=.05
+RW_w|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=world step=10 ad=.05
 RW_r|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=rest crew=2,3 cover=0 libs=via,cliff only=0,60,100,150,200 && ln -f out/mo/W4/r0060.exr out/mo/RW/fine_r.exr
 RW_u|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=sunny crew=2,3 step=5
 RW_q|blender -b --disable-autoexec -P py/ride.py -- window RW 640 8 0 201 what=mirror step=2
 RW_m|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=mast step=1 ad=0
-L1_plate|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 what=none plate=64
-L1_sun|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 400 what=none sun=20
-L1_a|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 176 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 step=4
-L1_b|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 18 96 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 only=19,23,27,31,35,39,43,47,51,55,59,63,67,71,75,79,83,87,91,95
+RW_cut|venv/bin/python py/ridecut.py window RW 0 201 workers=3 out=window new=1
 FL_b|mkdir -p out/mo/FL; ln -f out/mo/FP/k0000.exr out/mo/FL/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=bare step=7 gap=7 ad=.05
 FL_w|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=world step=7 near=12 ad=.05
 FL_v|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 16 0 176 what=train crew=0,1,2,3,4 near=12 ad=.04 only=0,3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48,51,54,57,60,64,68,72,76,80,84,88,92,96,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175
 FL_m|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 24 0 176 what=mast step=1 ad=0
+FL_cut|venv/bin/python py/ridecut.py fly FL 0 170 workers=3 out=fly new=1
 V4K_fix|bash py/part4k.sh vfilm village 3840 24 .03 v4a:0.322,0.553,0.578,0.890 v4b:0.280,0.550,0.326,0.608 v4c:0.940,0.450,0.992,0.500 v4d:0.000,0.585,0.028,0.742 v4e:0.000,0.410,0.128,0.540
 S24K|HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03
 S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03

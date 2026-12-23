@@ -67,7 +67,9 @@ def dress(L):
             d,j=T.query(v,k=8); g=1/np.maximum(d,.0015)**2; g/=g.sum(1,keepdims=True); A=np.zeros((len(v),W.shape[1]),np.float32)
             for m_ in range(8): A+=W[j[:,m_]]*g[:,m_,None]
             if 'skin' not in o.name:                                                    # cloth never sticks to a hand that swings past it
-                low=v[:,2].min()<.45; no=[i for i,n in enumerate(DATA['bn']) if n.startswith(('finger','metacarpal')+(('upperarm','lowerarm','wrist','clavicle','shoulder') if low else ()))]; A[:,no]=0; z_=A.sum(1)<.15
+                from scipy.sparse import coo_matrix as cm_; from scipy.sparse.csgraph import connected_components as cc_; e_=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',e_); e_=e_.reshape(-1,2)
+                lb=cc_(cm_((np.ones(len(e_)),(e_[:,0],e_[:,1])),shape=(len(v),)*2),directed=False)[1]; bz,tz=np.full(lb.max()+1,9.),np.full(lb.max()+1,-9.); np.minimum.at(bz,lb,v[:,2]); np.maximum.at(tz,lb,v[:,2]); low=((bz<.45)&(tz<.80*v[:,2].max()+.12))[lb]      # a suit is one mesh of trousers and jacket: only the trousers never follow an arm
+                nm_=DATA['bn']; A[:,[i for i,n in enumerate(nm_) if n.startswith(('finger','metacarpal'))]]=0; A[np.ix_(np.nonzero(low)[0],[i for i,n in enumerate(nm_) if n.startswith(('upperarm','lowerarm','wrist','clavicle','shoulder'))])]=0; z_=A.sum(1)<.15; print('  cloth',o.name,'pieces',[(int((lb==c_).sum()),round(float(bz[c_]),2),round(float(tz[c_]),2),bool(low[lb==c_][0])) for c_ in np.argsort(-np.bincount(lb))[:5]])
                 if z_.any(): ok_=np.nonzero(~z_)[0]; A[z_]=A[ok_[cKDTree(v[ok_]).query(v[z_])[1]]]
                 A/=np.maximum(A.sum(1,keepdims=True),1e-6)
             e=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',e); e=e.reshape(-1,2); dg_=np.maximum(np.bincount(e.ravel(),minlength=len(v)),1)[:,None]; at_=me.attributes.get('free')

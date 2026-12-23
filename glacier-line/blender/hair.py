@@ -135,6 +135,13 @@ def cloth_mat(o,asset_,hue=.5,sat=1.,val=1.,col=None,k=1.,rough=.86,weave=1400.,
     kw['Normal']=b
     if p and Image.open(p).mode in('RGBA','LA'): kw['Alpha']=im.outputs[1]
     t.surf(t('BsdfPrincipled',kw)); o.data.materials.clear(); o.data.materials.append(m)
+def pique(m,w=.0031,h=.0024,dark=.34,deep=.00042,wash=.10):
+    """polo shirts are knitted in small raised lozenges: w across and h along the cloth in metres, laid along the threads of the shirt (attribute cloth, see drape.fabric)"""
+    nt=m.node_tree; b=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'); t=NT.__new__(NT); t.t=nt; t.n=nt.nodes; P=OBJ(t); at=t('Attribute'); at.attribute_name='cloth'; sx=t('SeparateXYZ',{0:at.outputs['Vector']}); jit=t.math('MULTIPLY',t.math('SUBTRACT',noise(t,P,190.,2.),.5),.0011)
+    wave=lambda q,per:t.math('COSINE',t.math('MULTIPLY',t.math('ADD',q,jit),6.28319/per)); k=t.math('MULTIPLY',wave(sx.outputs[0],w),wave(sx.outputs[1],h)); up=t.math('ADD',.5,t.math('MULTIPLY',k,.5)); up=t.math('POWER',up,.7)
+    ci,ni=b.inputs['Base Color'],b.inputs['Normal']; c=ci.links[0].from_socket; n=ni.links[0].from_socket if ni.links else None
+    c=t.mix(1,c,t.ramp(up,[(0.,(1-dark,)*3),(.55,(1.,)*3),(1.,(1+dark*.42,)*3)]),'MULTIPLY'); c=t.mix(1,c,t.ramp(noise(t,P,17.,5.,.6),[(.30,(1-wash,)*3),(.70,(1+wash,)*3)]),'MULTIPLY')
+    q={'Height':up,'Strength':.85,'Distance':deep}; q.update({'Normal':n} if n else {}); nt.links.new(c.outputs[0] if hasattr(c,'outputs') else c,ci); bu=t('Bump',q); nt.links.new(bu.outputs[0],ni); m['pique']=1
 def middle_of(o,dg,uv,r=.03):
     """where on the head a point of the hair picture lies, for instance the knot of a pony tail"""
     V,N,T,UV=surface(o,dg); c=UV.mean(1); d=np.linalg.norm((c%1)-np.asarray(uv),axis=1); k=d<max(r,np.sort(d)[min(12,len(d)-1)]); return V[T[k]].mean((0,1))

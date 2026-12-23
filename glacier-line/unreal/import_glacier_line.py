@@ -2,8 +2,9 @@
 
 Run it inside the Unreal Editor (Tools > Execute Python Script) with the plugin
 "Python Editor Script Plugin" switched on. It imports the models that lie next to
-this file, makes a few materials, builds a level with light, sky and fog, sets four
-cameras and writes a sequence in which the train crosses the bridge.
+this file, makes a few materials, builds a level with light, sky and fog, sets six
+cameras and writes a sequence in which the train crosses the bridge while the post bus
+and the cars drive through the village.
 
 Written for Unreal Engine 5.3 and later. See README.md beside this file.
 """
@@ -16,7 +17,7 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = "/Game/GlacierLine"
 DATA = json.load(open(os.path.join(HERE, "scene.json"), encoding="utf-8"))
-for packed, first in (("models.zip", "viaduct"), ("people.zip", "driver")):    # the models travel packed
+for packed, first in (("models.zip", "bus"), ("people.zip", "half_p12")):    # the models travel packed
     if not os.path.isfile(os.path.join(HERE, "models", first + ".glb")) and os.path.isfile(os.path.join(HERE, packed)):
         with zipfile.ZipFile(os.path.join(HERE, packed)) as pack:
             pack.extractall(HERE)
@@ -128,7 +129,14 @@ def cut_out(m):
 
 
 # -------------------------------------------------------------------- models
+READY = {}
+
+
 def model(name, nanite=True):
+    """the mesh of a model; brought in once and then kept"""
+    if name in READY:
+        return READY[name]
+    READY[name] = None
     folder = f"{ROOT}/Models/{name}"
     if not assets.does_directory_exist(folder):
         task = unreal.AssetImportTask()
@@ -161,6 +169,7 @@ def model(name, nanite=True):
         settings.set_editor_property("enabled", True)
         meshes.set_nanite_settings(found, settings, apply_changes=True)
     assets.save_loaded_asset(found)
+    READY[name] = found
     return found
 
 
@@ -172,8 +181,15 @@ def place(mesh, p, label, folder):
     a.set_folder_path(folder)
     if len(p) > 4:
         a.set_actor_scale3d(unreal.Vector(p[4], p[4], p[4]))
-    a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE if folder == "Train" else unreal.ComponentMobility.STATIC)
+    a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE if folder in ("Train", "Traffic") else unreal.ComponentMobility.STATIC)
     return a
+
+
+def fasten(a, parent, p, turn):
+    """a rides along with parent. p: place inside it, turn: how it is turned there"""
+    a.attach_to_actor(parent, "", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
+    a.set_actor_relative_location(location(p), False, False)
+    a.set_actor_relative_rotation(turn, False, False)
 
 
 def scatter(mesh, points, name):
@@ -239,8 +255,49 @@ def cameras():
         a.get_cine_camera_component().set_field_of_view(c["fov"])
 
 
-def crossing(cars):
-    """a sequence: the train leaves the tunnel and crosses the bridge"""
+def vehicles():
+    """the post bus and the cars, parked and under way: a body, four wheels and the people inside.
+    Returns what moves, each with its place and turn for every frame"""
+    moving = []
+    for v in DATA.get("traffic", []):
+        x, y, z, roll, pitch, yaw = v["keys"][0]          # the turns are already the ones Unreal uses
+        body = place(model(v["body"]), [x, y, z, 0.0, 1.0], v["name"], "Traffic")
+        if body is None:
+            continue
+        body.set_actor_rotation(unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw), False)
+        under_way = len(v["keys"]) > 1
+        if under_way:
+            spots = [location(k[:3]) for k in v["keys"]]
+            moving.append((body, [(p.x, p.y, p.z, *k[3:6]) for p, k in zip(spots, v["keys"])]))
+        for i, (wx, wy, radius, side, steers) in enumerate(v["wheels"]):
+            wheel = place(model(v["wheel"]), [0.0, 0.0, 0.0, 0.0, 1.0], f"{v['name']} wheel {i + 1}", "Traffic")
+            if wheel is None:
+                continue
+            p, keys = location((wx, wy, radius)), []
+            for spin, steer in zip(v["spin"], v["steer"]):       # a wheel on the left is the right one turned round
+                keys.append((p.x, p.y, p.z, -spin * side, 0.0, -steer * steers + (180.0 if side < 0 else 0.0)))
+            fasten(wheel, body, (wx, wy, radius), unreal.Rotator(roll=keys[0][3], pitch=0.0, yaw=keys[0][5]))
+            if under_way:
+                moving.append((wheel, keys))
+        for who, seat in v["people"]:
+            person = place(model(who), [0.0, 0.0, 0.0, 0.0], who, "Traffic")
+            if person is not None:
+                fasten(person, body, seat[:3], rotation(seat[3]))
+    return moving
+
+
+def train_keys(car):
+    """place and turn of one car of the train for every frame"""
+    out, yaw = [], None
+    for x, y, z, turn in car:
+        v = location((x, y, z))
+        yaw = -turn if yaw is None else yaw + ((-turn - yaw + 180.0) % 360.0 - 180.0)
+        out.append((v.x, v.y, v.z, 0.0, 0.0, yaw))
+    return out
+
+
+def crossing(moving):
+    """a sequence: the train leaves the tunnel and crosses the bridge, the bus and the cars are on the road"""
     path, n = f"{ROOT}/Crossing", len(DATA["run"][0])
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
@@ -248,20 +305,16 @@ def crossing(cars):
     seq.set_display_rate(unreal.FrameRate(25, 1))
     seq.set_playback_start(0)
     seq.set_playback_end(n)
-    for car, keys in zip(cars, DATA["run"]):
-        if car is None:
+    for actor, keys in moving:
+        if actor is None:
             continue
-        section = seq.add_possessable(car).add_track(unreal.MovieScene3DTransformTrack).add_section()
+        section = seq.add_possessable(actor).add_track(unreal.MovieScene3DTransformTrack).add_section()
         section.set_start_frame_bounded(0)
         section.set_end_frame_bounded(0)
         section.set_range(0, n)
         channel = section.get_all_channels()              # location x y z, rotation roll pitch yaw, scale x y z
-        yaw = None
-        for f, (x, y, z, turn) in enumerate(keys):
-            v = location((x, y, z))
-            t = -turn if yaw is None else yaw + ((-turn - yaw + 180.0) % 360.0 - 180.0)
-            yaw = t
-            for i, value in ((0, v.x), (1, v.y), (2, v.z), (5, t)):
+        for f, key in enumerate(keys):
+            for i, value in enumerate(key):
                 channel[i].add_key(unreal.FrameNumber(f), value)
         for i in (6, 7, 8):
             channel[i].add_key(unreal.FrameNumber(0), 1.0)
@@ -296,12 +349,12 @@ def build():
         for who, seat in DATA["riders"]:                  # driver and passengers ride along
             mesh, car = model(who), cars[seat[0]]
             if mesh and car:
-                a = place(mesh, [0, 0, 0, 0], who, "Train")
-                a.attach_to_actor(car, "", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
-                a.set_actor_relative_location(location(seat[1:4]), False, False)
-                a.set_actor_relative_rotation(rotation(seat[4]), False, False)
+                fasten(place(mesh, [0, 0, 0, 0], who, "Train"), car, seat[1:4], rotation(seat[4]))
+        moving = [(car, train_keys(keys)) for car, keys in zip(cars, DATA["run"])]
+        task.enter_progress_frame(1, "Bus and cars")
+        moving += vehicles()
         task.enter_progress_frame(1, "Sequence")
-        crossing(cars)
+        crossing(moving)
         levels.save_current_level()
     unreal.log("Glacier Line: done. Open the sequence /Game/GlacierLine/Crossing and press Play.")
 

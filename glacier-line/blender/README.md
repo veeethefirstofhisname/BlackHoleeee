@@ -59,5 +59,6 @@ as an installer.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
     and `sound.py` makes its sound.
 12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
-13. Unreal: `x_all.sh` exports the models and `x_people.py` the people. `x_places.py` and `x_pack.py`
-    write the rest of what is in the `unreal` folder.
+13. Unreal: `x_all.sh` exports the models, `x_people.py` the people and `x_bust.py` the half figures
+    behind the car doors. `x_places.py` and `x_pack.py` write the rest of what is in the `unreal`
+    folder.

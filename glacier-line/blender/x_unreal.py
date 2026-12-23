@@ -45,6 +45,8 @@ for q in dg.object_instances:
     if o.type not in('MESH','CURVE') or root not in names or any(k in o.name or k in root for k in skip) or (keep and not any(k in o.name for k in keep)): continue
     me=bpy.data.meshes.new_from_object(o.original if False else o,preserve_all_data_layers=True,depsgraph=dg)
     if me is None or not len(me.polygons): continue
+    for i,sl in enumerate(o.original.material_slots):                                    # paints that belong to the object and not to its mesh
+        if sl.link=='OBJECT' and sl.material and i<len(me.materials): me.materials[i]=bpy.data.materials[sl.material.name]
     me.transform(q.matrix_world)
     if q.matrix_world.determinant()<0: me.flip_normals()
     parts.append((o.name,me))

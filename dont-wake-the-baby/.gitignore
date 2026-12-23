@@ -4,3 +4,4 @@ build/
 out/frames/
 *.blend1
 out/*.blend*
+out/*.zip

@@ -483,9 +483,13 @@ class Film:
     # pieces that would stand between the lens and the point of a shot wait that shot out
     EXITS = {'14': ('loop_stand', *(f'track_{i}' for i in range(12, 18))), '24': ('block_41_1', 'shock_stand_main_14')}
 
+    # the referee's flag stays down behind the rail until the arm has swung it clear
+    TUCKED = {'robot_flag': (1665, 1700.4)}
+
     def bake_exits(self):
-        for shot, names in self.EXITS.items():
-            on = np.array([TL.SHOTS[i].name.startswith(shot) for i in self.S])
+        away = [(np.array([TL.SHOTS[i].name.startswith(shot) for i in self.S]), names) for shot, names in self.EXITS.items()]
+        away += [((self.F >= a) & (self.F <= b), (n,)) for n, (a, b) in self.TUCKED.items()]
+        for on, names in away:
             for n in names:
                 o = bpy.data.objects[n]
                 fc = bl._bag(o, 'OBJECT').fcurves.find('hide_render', index=0)

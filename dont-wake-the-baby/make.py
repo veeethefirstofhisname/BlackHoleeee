@@ -7,6 +7,7 @@
   python make.py finish                    grade, encode and mux out/dont_wake_the_baby.mp4
   python make.py all                       every step above, in order
   python make.py pack                      one self-contained .blend with textures and sound inside
+  python make.py unreal                    USD stage, soundtrack and import script in one zip for Unreal Engine
 
   python make.py check                     camera clearance, track geometry and baby safety report
   python make.py still 212 640             render film frame 212 at 640 px wide
@@ -130,7 +131,7 @@ def _grade(a):
     return post.frame(src, f, size).tobytes()
 
 
-def finish(src=FR, out=None, size=(1920, 1080), crf=16, step=1):
+def finish(src=FR, out=None, size=(1920, 1080), crf=20, step=1):
     """Grade every frame in parallel and stream it straight into the encoder with the soundtrack."""
     from multiprocessing import Pool
     from dwb import timeline as TL
@@ -199,6 +200,23 @@ def pack():
     out = os.path.join(ROOT, 'out', 'dont_wake_the_baby.blend')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True, copy=True)
+    print(out, round(os.path.getsize(out) / 1e6, 1), 'MB')
+
+
+def unreal():
+    """Everything Unreal needs, zipped to carry to the machine that has it. Unzip and follow unreal/README.md."""
+    import zipfile
+    subprocess.check_call([sys.executable, os.path.join(ROOT, 'unreal', 'export_usd.py')])
+    out = os.path.join(ROOT, 'out', 'dont_wake_the_baby_unreal.zip')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        for base in ('unreal', os.path.join('build', 'unreal')):
+            for d, _, names in os.walk(os.path.join(ROOT, base)):
+                for n in names:
+                    if not n.endswith('.pyc'):
+                        p = os.path.join(d, n)
+                        z.write(p, os.path.join('dont-wake-the-baby', os.path.relpath(p, ROOT)))
+        z.write(os.path.join(BUILD, 'soundtrack.wav'), 'dont-wake-the-baby/build/soundtrack.wav')
     print(out, round(os.path.getsize(out) / 1e6, 1), 'MB')
 
 
@@ -292,6 +310,8 @@ if __name__ == '__main__':
         finish()
     elif c == 'pack':
         pack()
+    elif c == 'unreal':
+        unreal()
     elif c == 'check':
         check()
     elif c == 'all':

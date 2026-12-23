@@ -27,7 +27,7 @@ python make.py all
 | `python make.py build` | Generates assets, solves the destruction, bakes 1800 frames to `build/film.blend` | 2 min first time, 40 s after |
 | `python make.py audio` | Synthesises `build/soundtrack.wav` | 30 s |
 | `python make.py render` | Renders 1770 frames with Cycles (resumable; stop and restart freely) | about 6 h |
-| `python make.py finish` | Grades, adds sound and encodes the MP4 | 5 min |
+| `python make.py finish` | Grades, adds sound and encodes the MP4 | 10 min |
 
 Fast, motion-blurred shots render at 1600x900 and are conformed to 1080p in the grade. Everything slow
 enough to study renders at a native 1920x1080. Both live in one table, `SHOTS` in `dwb/render.py`.
@@ -41,7 +41,8 @@ half size.
 the soundtrack inside. Open it in Blender 5.3 or newer and press Play, or F12 to render the current frame. The
 timeline has a marker for every shot.
 
-**Unreal Engine:** see [`unreal/`](unreal/) for the USD export and the import script.
+**Unreal Engine:** `python make.py unreal` writes `out/dont_wake_the_baby_unreal.zip`: the animated USD stage, the
+soundtrack and the import script. Unzip it on a machine with Unreal and follow [`unreal/README.md`](unreal/README.md).
 
 ## How it is made
 

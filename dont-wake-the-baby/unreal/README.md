@@ -11,13 +11,13 @@ value on first run.
 
 ## Steps
 
-1. Build the Blender scene and soundtrack, then export the stage:
+1. If you have `dont_wake_the_baby_unreal.zip`, unzip it and skip to step 2. To make it yourself:
 
    ```bash
-   python make.py build && python make.py audio && python unreal/export_usd.py
+   python make.py build && python make.py audio && python make.py unreal
    ```
 
-   This writes `build/unreal/dont_wake_the_baby.usda` and its textures.
+   Either way the stage is `build/unreal/dont_wake_the_baby.usda`, next to its textures.
 
 2. Create a blank Unreal 5.3+ project. Enable **Python Editor Script Plugin**, **USD Importer** and
    **Movie Render Queue** (plus **Groom** for the hair), then restart the editor.

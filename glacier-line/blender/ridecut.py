@@ -104,6 +104,7 @@ class Ride:
     def __init__(s,name,tag):
         s.name=name; s.V=V=VIEWS[name]; s.dir=B+f'out/mo/{tag}/'; s.kv={k:num(v) for k,v in (x.split('=',1) for x in open(B+'looks/'+name).read().split() if '=' in x)}
         s.keys=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'w[0-9][0-9][0-9][0-9].exr')); s.trains=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'v[0-9][0-9][0-9][0-9].exr')); s.C={}; a,b=np.radians(V.get('sun',152)),np.radians(V.get('el',37)); s.L=np.array([np.sin(a)*np.cos(b),np.cos(a)*np.cos(b),np.sin(b)]); s.nose=lambda f:V['d']+RIDES[name]['v']*(f-RIDES[name]['still'])+6.75; q=rd(s.dir+f'w{s.keys[0]:04d}.exr'); s.H,s.W=q[pick(q,'Combined.A')].shape; s.FL=s.W/2/np.tan(np.radians(V['fov']/2)); s.yy,s.xx=np.mgrid[0:s.H,0:s.W].astype(np.float32); s.S={}; s.T=None
+        p=s.dir+'mask.png'; m=cv2.imread(p,0) if os.path.exists(p) else None; s.hid=None if m is None else cv2.dilate((cv2.resize(m,(s.W,s.H),interpolation=cv2.INTER_NEAREST)>127).astype(np.uint8),np.ones((5,5),np.uint8))>0      # behind the own coach nothing was rendered: that is unknown, not sky
         p=s.dir+'k0000.exr'; s.SKY=np.stack([rd(p)[pick(rd(p),f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32) if os.path.exists(p) else None
         q=sorted(glob.glob(s.dir+'t[0-9]*.exr'))
         if q: P=rd(q[0]); s.T=np.clip(s.big(np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32)),0,1)
@@ -127,19 +128,25 @@ class Ride:
         if ('v',g) not in s.C:
             P=rd(s.dir+f'v{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=np.clip(C[...,3],0,1); on=(C[...,3]>.02)&(P[zk]>0)&(P[zk]<FAR); d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); Z=np.where(d<60*s.W/1920,P[zk].ravel()[ix[l]],FAR).astype(np.float32); K=np.ones(Z.shape,np.int8); v=np.zeros((*Z.shape,3),np.float32); m=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C['v',g]=dict(C=C,Z=Z,K=K,m=m,v=v)
         return s.C['v',g]
+    def seen(s,C):
+        """what lies behind the own coach takes the colour of the nearest ground beside it"""
+        if s.hid is None: return C
+        if not hasattr(s,'hj'): d,l=cv2.distanceTransformWithLabels(s.hid.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); on=~s.hid; ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); s.hj=ix[l].ravel()
+        return C.reshape(-1,C.shape[-1])[s.hj].reshape(C.shape)
     def key(s,g):
         """one rendered picture of the land: light, coverage, haze distance, leaves; place in depth; what goes with the camera"""
         if isinstance(g,tuple): return s.wagon(g[1])
         if g not in s.C:
             P=rd(s.dir+f'w{g:04d}.exr'); A=np.clip(P[pick(P,'Combined.A')],0,1); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; mk=[k for k in P if 'Mist' in k][0]; ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); Z=np.where((A>.35)&(P[zk]<FAR),P[zk],FAR).astype(np.float32); M=np.clip((P[mk]-(1-A))/np.maximum(A,.02),0,1)*60.; M=np.where(A>.03,M,0); far_=cv2.dilate(np.minimum(Z,6e4),np.ones((5,5),np.uint8)); M=np.where(far_<1200,Z/1000.,M); M=cv2.medianBlur(cv2.medianBlur(M.astype(np.float32),5),5)
-            C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB']+[A,M,(ix==9).astype(np.float32),(ix==8).astype(np.float32)],-1).astype(np.float32); Z=np.where(P[zk]>0,Z,FAR); v=s.running(g,Z,ix) if (ix==7).any() else np.zeros((*Z.shape,3),np.float32); K=np.where((ix==5)&(Z<FAR),1,np.where((ix==7)&(Z<FAR),2,0)).astype(np.int8); Z,K=halo(Z,K,max(2.,4.5*s.W/1920)); mixed=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C[g]=dict(C=C,Z=Z,K=K,m=mixed,v=v)
+            C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB']+[A,M,(ix==9).astype(np.float32),(ix==8).astype(np.float32)],-1).astype(np.float32); C=s.seen(C); Z=np.where(P[zk]>0,Z,FAR); v=s.running(g,Z,ix) if (ix==7).any() else np.zeros((*Z.shape,3),np.float32); K=np.where((ix==5)&(Z<FAR),1,np.where((ix==7)&(Z<FAR),2,0)).astype(np.int8); Z,K=halo(Z,K,max(2.,4.5*s.W/1920)); mixed=fatten(Z,K,v).astype(np.float32); Z=Z if s.hid is None else np.where(s.hid,0,Z).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C[g]=dict(C=C,Z=Z,K=K,m=mixed,v=v)
             q=s.dir+f'b{g:04d}.exr'
             if os.path.exists(q): P=rd(q); C2=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); s.C[g]['bare']=np.dstack([C2[...,:3],C[...,3:]]).astype(np.float32); s.C[g]['bare_a']=(cv2.erode((C2[...,3]>.5).astype(np.uint8),np.ones((3,3),np.uint8))).astype(np.float32)
         return s.C[g]
     def carry(s,g,f):
-        Q=s.key(g); g=g[1] if isinstance(g,tuple) else g; H,W=Q['Z'].shape; ZB=np.full((H,W),1e9,np.float32); DX,DY=np.zeros((2,H,W),np.float32); KB=np.zeros((H,W),np.int8); FL=s.FL; splat(Q['Z'].astype(np.float64),Q['K'],both(s.name,g),both(s.name,f),Q['v'].astype(np.float64)*(f-g),FL,ZB,DX,DY,KB); tidy(ZB,DX,DY,KB); G=extend(ZB,DX,DY,KB,max(6,int(40*W/1920))); on=(ZB<1e8)&(G==0); yy,xx=np.mgrid[0:H,0:W].astype(np.float32); mx,my=xx-DX,yy-DY
+        Q=s.key(g); g=g[1] if isinstance(g,tuple) else g; H,W=Q['Z'].shape; ZB=np.full((H,W),1e9,np.float32); DX,DY=np.zeros((2,H,W),np.float32); KB=np.zeros((H,W),np.int8); FL=s.FL; splat(Q['Z'].astype(np.float64),Q['K'],both(s.name,g),both(s.name,f),Q['v'].astype(np.float64)*(f-g),FL,ZB,DX,DY,KB); tidy(ZB,DX,DY,KB); G=extend(ZB,DX,DY,KB,max(6,int((40 if s.hid is None else 90)*W/1920))); on=(ZB<1e8)&(G==0); yy,xx=np.mgrid[0:H,0:W].astype(np.float32); mx,my=xx-DX,yy-DY
         if (abs(f-g)<1e-6): return Q['C'],Q['Z'],np.ones((H,W),np.float32),Q['K']
         R_=cv2.remap(Q['C'],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE) if Q['C'].shape[-1]<=4 else np.dstack([cv2.remap(Q['C'][...,:4],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),cv2.remap(Q['C'][...,4:],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)]); mi=cv2.remap(Q['m'],mx,my,cv2.INTER_LINEAR); w=np.where(on,1.,np.where(G>0,.003,0.))*(1-.5*np.clip(mi,0,1)); w=np.where((mx<-.5)|(my<-.5)|(mx>W-.5)|(my>H-.5),.002*w,w)
+        if s.hid is not None: R_[ZB>1e8]=np.float32((.012,.012,.012,1.,0,0,0))[:R_.shape[-1]]                     # what no picture has seen is dark: it lies under the coaches
         if 'bare' in Q:                                                                     # the shadow of the train is where the train is now, not where it was in the key picture
             e,F_,X_,U_=basis(s.name,f); dn=nose_line(ZB.astype(np.float64),e,F_,X_,U_,FL,s.L,float(CC[0]),float(CC[1]),float(R),float(np.radians(TH_P)),float(RZ)); S=lambda k:np.clip((s.nose(k)-dn)/.35+.5,0,1); up=np.clip(S(g)-S(f),0,1).astype(np.float32); down=np.clip(S(f)-S(g),0,1)
             if up.max()>.01: q=cv2.remap(Q['bare_a'],mx,my,cv2.INTER_LINEAR); C2=np.dstack([cv2.remap(Q['bare'][...,:4],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),cv2.remap(Q['bare'][...,4:],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)]); k=(up*q)[...,None]; R_=R_*(1-k)+C2*k; w=w*(1-.97*up*(1-q))
@@ -187,7 +194,20 @@ class Ride:
         if not K: return None
         lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]; a=lo[-1] if lo else hi[0]; b=hi[0] if hi else lo[-1]
         if a==b: return s.layer(g,a)
-        t=(f-a)/(b-a); return s.layer(g,a)*(1-t)+s.layer(g,b)*t
+        t=(f-a)/(b-a); return s.mirrored(a,b,t) if g=='q' and b-a>1 else s.layer(g,a)*(1-t)+s.layer(g,b)*t
+    def mirrored(s,a,b,t):
+        """the mirror image in the panes between two rendered ones: the panes stay where they are, the picture in them glides on"""
+        def raw(k): P=rd(s.dir+f'q{k:04d}.exr'); return np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32)
+        def fill(X,m):
+            """the picture goes on behind frames and posts"""
+            o=X*m[...,None]; w=m.copy(); O,W_=o.copy(),w.copy()
+            for q in(3.,8.,20.,50.): g=cv2.GaussianBlur(w,(0,0),q); c=cv2.GaussianBlur(o,(0,0),q)/np.maximum(g,1e-4)[...,None]; k=(W_<.5)&(g>.02); O[k]=c[k]; W_[k]=1.
+            return O
+        if not hasattr(s,'MI'):
+            q=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'q[0-9]*.exr')); I=[raw(k).max(-1) for k in q[::max(1,len(q)//6)]]; hi=np.max(I,0); on=(hi>2e-4).astype(np.uint8); s.MI=cv2.erode(on,np.ones((3,3),np.uint8)).astype(np.float32); av=np.mean([raw(k) for k in q[::max(1,len(q)//6)]],0); s.MC=np.clip(av.max(-1)/np.maximum(fill(av,s.MI).max(-1),1e-5),0,1)*(cv2.dilate(on,np.ones((3,3),np.uint8))>0); s.MC=np.where(s.MI>0,1.,s.MC).astype(np.float32); s.MF={}
+        if (a,b) not in s.MF:
+            A,B_=fill(raw(a),s.MI),fill(raw(b),s.MI); L=lambda X:(np.clip(np.log1p(lum(X)[...,0]*400)/6.,0,1)*255).astype(np.uint8); d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(0); s.MF={(a,b):(A,B_,cv2.GaussianBlur(d.calc(L(A),L(B_),None),(0,0),2.),cv2.GaussianBlur(d.calc(L(B_),L(A),None),(0,0),2.))}
+        A,B_,u,v=s.MF[a,b]; h,w=A.shape[:2]; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); W=lambda X,g,k:cv2.remap(X,xx-g[...,0]*k,yy-g[...,1]*k,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); X=np.maximum(W(A,u,t)*(1-t)+W(B_,v,1-t)*t,0)*s.MC[...,None]; return s.big(np.dstack([X,np.ones((h,w),np.float32)]).astype(np.float32))
     def mast(s,f):
         """masts and wires: the nearest rendered picture of them, carried to this moment by their own distance"""
         if not s.masts: return None

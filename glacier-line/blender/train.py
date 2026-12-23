@@ -39,7 +39,7 @@ def seat_plan(k):
 def pose(d,h):
     """vehicle on two pivots at +h and -h of rail distance d"""
     a,b=rail(d+h)[0][0],rail(d-h)[0][0]; a=np.array([a[0],a[1]]); b=np.array([b[0],b[1]]); y=a-b; y/=np.linalg.norm(y); c=(a+b)/2; return Matrix.Translation((c[0],c[1],RZ))@Matrix(((y[1],y[0],0,0),(-y[0],y[1],0,0),(0,0,1,0),(0,0,0,1)))
-def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None):
+def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None,crew=None):
     C=bpy.data.collections.new('train'); bpy.context.scene.collection.children.link(C); L=inst(get(ROOT+'lib/loco.blend','loco'),'loco',C); L.matrix_world=pose(d0,3.10); V=[L]; eye=np.array(eye if eye is not None else (0,0,RZ+12))
     if people: inst(person('driver',True),'driver',C,L,(-.42,4.62,1.398),math.pi)
     if people:                                                                       # soft fill in the cab, so the driver can be made out behind the glass
@@ -49,11 +49,12 @@ def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None):
     for k in range(coaches):
         c=inst(get(ROOT+'lib/coach.blend','coach'),f'coach{k}',C); M=pose(d,6.5); c.matrix_world=M; V.append(c); d-=18.9
         if people:
-            for q,(who,p,rz) in enumerate(plan[k] if plan and k in plan else seat_plan(k)): w=M@Vector(p); nr=np.linalg.norm(np.array(w)-eye)<near; inst(person(who,nr),f'c{k}_{q}_{who}',C,c,p,rz); n+=1
-            if TB and np.linalg.norm(np.array(M.translation)-eye)<near+9: inst(get(TB[0],'wall'),f'c{k}_wall',C,c)
+            on=crew is None or k in crew                                                 # crew: only these coaches have people in them, the others are out of sight
+            for q,(who,p,rz) in enumerate((plan[k] if plan and k in plan else seat_plan(k)) if on else []): w=M@Vector(p); nr=np.linalg.norm(np.array(w)-eye)<near; inst(person(who,nr),f'c{k}_{q}_{who}',C,c,p,rz); n+=1
+            if on and TB and np.linalg.norm(np.array(M.translation)-eye)<near+9: inst(get(TB[0],'wall'),f'c{k}_wall',C,c)
             for i in range(8 if TB else 0):                                          # laid tables where somebody sits
                 for sx in(-1,1):
                     y0=-(WB[i]+.80); p=(sx*.80,y0,FL+.7392); sit=[a for a in(plan[k] if plan and k in plan else seat_plan(k)) if abs(a[1][1]-y0)<.7 and a[1][0]*sx>0]
                     if not sit or np.linalg.norm(np.array(M@Vector(p))-eye)>=near: continue
-                    j=rt.choice([q for q in range(6) if q not in lt[-3:]]); lt.append(j); inst(get(TB[0],f'set{j}'),f'c{k}_table{i}_{sx}',C,c,p,0. if sx>0 else math.pi)
+                    j=rt.choice([q for q in range(6) if q not in lt[-3:]]); lt.append(j); on and inst(get(TB[0],f'set{j}'),f'c{k}_table{i}_{sx}',C,c,p,0. if sx>0 else math.pi)
     print('TRAIN vehicles',len(V),'people',n,flush=True); return V

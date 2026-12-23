@@ -61,7 +61,8 @@ class Scene:
             m=s.cl==i; n=int(m.sum())
             if n<30: continue
             y,x=np.nonzero(m); z=float(np.median(s.Z[m])); k=s.FL/z; p=int(.10*k+5); y0,y1,x0,x1=max(y.min()-3,0),min(y.max()+p,s.H),max(x.min()-p,0),min(x.max()+p,s.W); sl=np.s_[y0:y1,x0:x1]; q=m[sl]; w=np.clip((s.yy[sl]-y.min())/k,0,1.5)**1.25
-            wide=cv2.dilate(q.astype(np.uint8),np.ones((3,3),np.uint8))>0; s.WL.append(dict(z=z,k=k,sl=sl,w=w,a=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),l=near(q),g=near(~wide) if (~wide).any() else np.arange(q.size),b=wide,f=(s.Z[sl]<z-.22)&~q,x=(s.xx[sl]-x.mean())/k,ph=.9*(int(i)%7)+.35*x.mean()/k))
+            f=(s.Z[sl]<z-.22)&~q; u=q|(f&(cv2.morphologyEx(q.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((9,9),np.uint8))>0)); c=q&(cv2.dilate(f.astype(np.uint8),np.ones((3,3),np.uint8))==0); c=c if c.sum()>20 else q    # a stalk in front of a sheet is no hole in the sheet
+            wide=cv2.dilate(u.astype(np.uint8),np.ones((3,3),np.uint8))>0; s.WL.append(dict(z=z,k=k,sl=sl,w=w,a=cv2.GaussianBlur(u.astype(np.float32),(0,0),.55),l=np.where(q.ravel()&~u.ravel()|c.ravel(),np.arange(q.size),near(c)),g=near(~wide) if (~wide).any() else np.arange(q.size),b=wide,f=f,x=(s.xx[sl]-x.mean())/k,ph=.9*(int(i)%7)+.35*x.mean()/k))
         s.WL.sort(key=lambda q:-q['z']); len(s.WL) and print(s.name,'pieces of washing',len(s.WL),[round(q['z'],1) for q in s.WL][:12])
     def dry(s,C,t):
         """the washing at the moment t: it swings on its pegs, and the wind runs through the folds"""

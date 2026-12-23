@@ -120,6 +120,15 @@ def scene(q,stems=None):
     return O
 def hash_(s): return sum(ord(c)*(i+7) for i,c in enumerate(s))
 GAIN=3.
+def kweigh(y):
+    """weighed as loudness meters do (ITU-R BS.1770)"""
+    from scipy.signal import freqz
+    n=len(y); w=np.fft.rfftfreq(n)*2*np.pi; H=freqz([1.53512485958697,-2.69169618940638,1.19839281085285],[1,-1.69065929318241,.73248077421585],worN=w)[1]*freqz([1,-2,1],[1,-1.99004745483398,.99007225036621],worN=w)[1]; return np.fft.irfft(np.fft.rfft(y,axis=0)*H[:,None],n,axis=0)
+def loudness(y,win=.4): return -.691+10*np.log10(uniform_filter1d((kweigh(y)**2).sum(1),int(win*SR),mode='nearest')+1e-12)
+def whole(y): L=loudness(y)[::SR//10]; L=L[L>-70]; m=lambda q:10*np.log10((10**(q/10)).mean()); return m(L[L>m(L)-10])
+def level(O,aim=-16.,knee=-26.,ratio=2.6):
+    """a hand on the fader: what is loud for a while is turned down slowly, so that quiet places stay audible and nothing distorts; then the whole gets the usual loudness"""
+    L=loudness(O); g=-np.maximum(L-knee,0)*(1-1/ratio); g=uniform_filter1d(uniform_filter1d(g,int(.9*SR),mode='nearest'),int(.6*SR),mode='nearest'); O=O*dB(g)[:,None]; O=O*dB(aim-whole(O)); m=.62; return np.where(np.abs(O)>m,np.sign(O)*(m+(.89-m)*np.tanh((np.abs(O)-m)/(.89-m))),O)
 def mix(shots,total,cross=.8,fade=1.2):
     """scenes one after the other, each fading softly into the next"""
     O=np.zeros((int(total*SR),2),np.float32)
@@ -128,7 +137,7 @@ def mix(shots,total,cross=.8,fade=1.2):
         if i: w*=np.sin(np.clip(t/cross,0,1)*np.pi/2)
         if i<len(shots)-1: w*=np.sin(np.clip((d-t)/cross,0,1)*np.pi/2)
         put(O,(y*w[:,None]).astype(np.float32),q['t'])
-    t=np.arange(len(O))/SR; O*=(np.clip(t/fade,0,1)*np.clip((total-t)/(fade*1.6),0,1))[:,None]; O=O*dB(GAIN); O=np.where(np.abs(O)>.5,np.sign(O)*(.5+.48*np.tanh((np.abs(O)-.5)/.48)),O); return O.astype(np.float32)
+    t=np.arange(len(O))/SR; O*=(np.clip(t/fade,0,1)*np.clip((total-t)/(fade*1.6),0,1))[:,None]; O=level(O*dB(GAIN)); O*=(np.clip(t/.05,0,1)*np.clip((total-t)/.2,0,1))[:,None]; return O.astype(np.float32)
 if __name__=='__main__':                                                                  # one scene: clip f0 n out.wav; tells how loud its parts are for the ear, second by second
     import wave,time; n_,f0,n,o=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; t=time.time(); Q=dict(clip=n_,f0=f0,n=n,t=0.,horn=(1.2,) if n_=='bridge' else ()); y=mix([Q],n/FPS); w=wave.open(o,'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y*32767).astype('<i2').tobytes()); w.close(); T={}; scene(Q,T); T['ALL']=y/dB(GAIN)
     print(n_,'seconds',round(len(y)/SR,1),'made in',round(time.time()-t,1),'s, peak',round(float(np.abs(y).max()),2))

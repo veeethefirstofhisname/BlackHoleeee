@@ -47,7 +47,7 @@ if what=='mast':
 c=camera(e0,(e0[0]+math.sin(math.radians(y0)),e0[1]+math.cos(math.radians(y0)),e0[2]),fov=V['fov'],fstop=V.get('fstop') if inside else None,focus=V.get('focus')); c.rotation_mode='QUATERNION'; UPD=[]; T=[]
 D=lambda f:V['d']+Q['v']*(f-Q['still'])                                                                                      # place of the locomotive
 if near_ and what!='bare' or what in('tint','sunny'):
-    T=train(D(Q['still']),eye=tuple(e0),near=float(kv.get('near',V.get('near',12.))),plan=V.get('plan')); own=T[1+OWN]
+    T=train(D(Q['still']),eye=tuple(e0),near=float(kv.get('near',V.get('near',12.))),plan=V.get('plan'),people=not(what in('world','mirror') and name in('window','fly')),crew=[int(q) for q in kv['crew'].split(',')] if 'crew' in kv else None); own=T[1+OWN]          # nobody can be seen in these two: only the shadow of the coaches counts, or their panes
     if what=='world' and name=='coach':
         for o in[own,*own.children_recursive]: o.hide_render=True                                                             # its place in the picture is taken by the layer "seat"
     if what=='world' and name in('window','fly'):
@@ -139,7 +139,7 @@ for o,fn in MOV:
 r.use_motion_blur=what in('mast','mirror'); r.motion_blur_shutter=.5; r.use_persistent_data=True                    # the land gets its smear from the composer, which knows every distance
 if 'region' in kv: x_=[float(q) for q in kv['region'].split(',')]; r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]
 if what in('tint','sky'): r.film_transparent=False
-s.cycles.debug_use_compact_bvh=what in('world','train')                                            # a little slower, needs much less memory
+s.cycles.debug_use_compact_bvh=what in('world','train','rest','mirror')                                            # a little slower, needs much less memory
 print('SCENE ready',round(time.time()-t0,1),'pictures',len(F),flush=True)
 def round_nose(f):
     """the part of the picture that shows the track where the nose arrives until the next key picture"""

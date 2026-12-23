@@ -10,7 +10,7 @@ animation curve, collision and note of music comes out of the Python in [`dwb/`]
 
 ## Reproduce it
 
-You need Python 3.13, `ffmpeg`, about 8 GB of RAM and 8 GB of free disk. Blender itself installs from PyPI.
+You need Python 3.13, `ffmpeg`, about 10 GB of free RAM and 8 GB of free disk. Blender itself installs from PyPI.
 
 ```bash
 pip install -r requirements.txt
@@ -28,6 +28,9 @@ python make.py all
 | `python make.py audio` | Synthesises `build/soundtrack.wav` | 30 s |
 | `python make.py render` | Renders 1770 frames with Cycles (resumable; stop and restart freely) | about 6 h |
 | `python make.py finish` | Grades, adds sound and encodes the MP4 | 5 min |
+
+Fast, motion-blurred shots render at 1600x900 and are conformed to 1080p in the grade. Everything slow
+enough to study renders at a native 1920x1080. Both live in one table, `SHOTS` in `dwb/render.py`.
 
 With a supported GPU, `DWB_GPU=1 python make.py render 1` is far faster. `DWB_SCALE=0.5` renders at
 half size. To look around the scene, open `build/film.blend` in Blender 5.3 or newer: the timeline has
@@ -63,9 +66,9 @@ near any debris gets to the baby. It never makes contact.
 | 0:05 | Launch, bumper camera through the loop, the jump across the sleeping face | 21, 18, 30 mm |
 | 0:11 | Wheel-level duel along the headboard, aerial reveal, spiral chase | 30, 28, 26 mm |
 | 0:15 | Over the breathing blanket, a held breath, door to door | 27, 62, 25 mm |
-| 0:20 | Crash, teetering tower, the big red button, a horrified crowd | 28, 23, 35 mm |
+| 0:20 | Crash, teetering tower, the big red button, a horrified crowd | 28, 20, 35 mm |
 | 0:23 | Silence. An eyelid twitches, then opens | 100 mm |
 | 0:26 | Every toy freezes; a giant rises over the track | 33, 20 mm |
-| 0:29 | The stretch, then one continuous chase through the collapse | 29, 23 to 30 mm |
-| 0:39 | The yawn, the hurricane, a slow orbit of the airborne car, a cry | 50, 24, 30, 62 mm |
+| 0:29 | The stretch, one continuous chase through the collapse, a skid short of the line | 29, 23 to 30, 31 to 26 mm |
+| 0:39 | The yawn, the hurricane, a slow orbit of the airborne car, a cry | 50, 24, 28, 62 mm |
 | 0:48 | Peace. The last car running crosses the line. The referee makes it official | 30, 33, 37 mm |

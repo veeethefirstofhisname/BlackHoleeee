@@ -290,17 +290,17 @@ def drawers(x0, x1, y0, y1, top, cols=3, rows=2, face='x', wood_='walnut', knob=
 def armchair():
     """Button-tufted wing chair; the seat faces -Y, origin at floor centre."""
     ms = []
-    # tufted back
-    nu, nv = 90, 90
+    # tufted back: plump diamonds, soft valleys between them and a dimple under every button
+    nu, nv = 210, 260
     u, v = np.linspace(-1, 1, nu), np.linspace(0, 1, nv)
     U, V = np.meshgrid(u, v, indexing='ij')
     w = 2.45 + .35 * V - .75 * ramp(V, .78, 1.) * np.abs(U) ** 3
     x, z = U * w, 2.6 + V * 6.3 * (1 - .10 * U ** 4)
     lat = 1.12
-    a, b = (x + z) / lat, (x - z) / lat
-    tuft = (np.abs(np.sin(a * pi)) * np.abs(np.sin(b * pi))) ** .35
+    a, b = np.sin((x + z) / lat * pi) ** 2, np.sin((x - z) / lat * pi) ** 2
+    tuft = (1 - .50 * np.exp(-a / .16)) * (1 - .50 * np.exp(-b / .16)) * (.55 + .45 * np.sqrt(a * b)) - .10 * np.exp(-(a + b) / .06)
     edge = ramp(1 - np.abs(U), 0, .14) * ramp(1 - V, 0, .10)
-    y = -(.40 + .42 * tuft) * edge - .12 * edge + .55 * np.abs(U) ** 3 * -1 + V * .75
+    y = -(.42 + .36 * tuft) * edge - .12 * edge + .55 * np.abs(U) ** 3 * -1 + V * .75
     ms.append(grid(np.stack([x, y, z], -1), mat='tuft', flip=False))
     ms.append(grid(np.stack([x, np.where(edge < 1, y, y) * 0 + V * .75 + .75 * edge ** .4, z], -1), mat='tuft', flip=True))
     for i in range(-5, 6):
@@ -309,7 +309,7 @@ def armchair():
                 xx, zz = (i + k) * lat, 2.6 + (j + k) * lat
                 hw = 2.45 + .35 * (zz - 2.6) / 6.3
                 if abs(xx) < hw * .86 and 3. < zz < 8.2:
-                    ms.append(ball(.085, 10, 'tuft_dark', sz=(1, .6, 1)).at(xx, (zz - 2.6) / 6.3 * .75 - .50, zz))
+                    ms.append(ball(.095, 16, 'tuft_dark', sz=(1, .55, 1)).at(xx, (zz - 2.6) / 6.3 * .75 - .53 - .55 * abs(xx / hw) ** 3, zz))
     # wings, arms, seat
     for s in (-1, 1):
         wing = np.array([(0, 5.0), (-1.6, 5.1), (-1.95, 6.3), (-1.55, 8.0), (-.2, 8.75), (.75, 8.4), (.75, 5.0)])

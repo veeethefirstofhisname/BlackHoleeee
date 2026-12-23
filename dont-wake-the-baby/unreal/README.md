@@ -35,3 +35,4 @@ Expect to adjust an option name or an exposure value on first run.
 | Every baked transform, including the destruction | Dust, wind streaks and light beams are omitted (use Niagara) |
 | The single `Director` camera: lens, focus, cuts | Hair arrives as curves; enable the Groom plugin to render it |
 | Sun and window lights | Lumen replaces Cycles bounce light, so exposure needs a look |
+| | A Blender shader keeps the neck and collar out of the wide-open mouth. Unreal needs a masked material for that in the yawn and the cry (frames 1170 to 1440) |

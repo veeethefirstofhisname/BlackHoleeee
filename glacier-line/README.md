@@ -11,18 +11,21 @@ The bridge takes after the Landwasser Viaduct, the water and the mountains after
 
 **https://badboyvee.github.io/BlackHoleeee/glacier-line/**
 
-The page shows the Blender pictures at up to 3840 pixels wide. Move the pointer and you look a
-little past the things in front. Water runs, clouds drift and leaves sway.
+The bridge, the village, its street and the lakeside are moving scenes: the train crosses, cars and
+the post bus drive, people walk and boats sail. They start by themselves and run in a loop. The
+other places are pictures so far, in which water runs, clouds drift and leaves sway. Their moving
+scenes are being rendered.
 
 | Input | Action |
 | --- | --- |
 | Pointer or finger | Look round |
 | Scroll, pinch, or `+` / `-` | Come closer, step back |
-| `1`, `2`, `3` and so on, or the stops in the strip | Change the place |
-| `M` / `S` / `F` | Motion, sound, full screen |
+| `1` to `8`, or the stops in the strip | Change the place |
+| `Space` | Pause and play |
+| `S` / `F` | Sound, full screen |
 
 To see it from your own disk, run `python3 -m http.server` in this folder and open the address it
-prints. Opened directly, `index.html` shows the pictures without movement and zoom.
+prints. Opened directly, `index.html` plays the scenes too, but without the zoom and the depth.
 
 ## What's in it
 
@@ -36,27 +39,34 @@ prints. Opened directly, `index.html` shows the pictures without movement and zo
   The snow peaks behind the lake belong to the same Bernese Alps, moved closer for the picture.
   The gorge and the near slopes are built for this scene. About 450,000 trees stand in the main
   picture.
-- **The village.** Chalets, town houses, a white church, a landing stage with boats, gardens,
-  washing lines, bicycles and people on the lanes.
+- **The village.** Chalets, town houses, a white church, a café by the lake, a landing stage with
+  boats, gardens, washing lines and bicycles.
+- **The traffic.** A yellow post bus, cars and a 4x4 with turning wheels and drivers keep to their
+  side of the road and slow down in the bends.
 - **The water.** The stream was simulated as shallow water running round the boulders. The lake
   has gusts and calm patches, and mirrors the peaks where it is still.
 - **Light.** Blender's Cycles follows the light the way a camera sees it. Sky and clouds come from
   a real sky capture.
 
+The scenes were rendered on a processor without a graphics card. So part of the
+pictures were rendered in full, and the ones between them were worked out from the exact way
+every train, car and person takes through the scene.
+
 ## Unreal Engine
 
 [`unreal/`](unreal/) holds the scene as separate models with a script that puts it together in
-Unreal Engine 5. It has **not been tried in Unreal yet**, because the machine this was made on
-cannot run it. See the [notes there](unreal/README.md).
+Unreal Engine 5. The train crosses the bridge there while the post bus and the cars drive through
+the village. It has **not been tried in Unreal yet**, because the machine this was made on cannot
+run it. See the [notes there](unreal/README.md).
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
 | `index.html` | the viewer, one file without a build step |
-| `img/` | the finished pictures |
+| `img/`, `clip/` | the finished pictures and the moving scenes |
 | `blender/` | the scripts that build and render the scene in Blender 5.2 |
-| `unreal/` | models, scene description and import script |
+| `unreal/` | the models for Unreal Engine 5 |
 
 The scripts expect the height data and the scans from the credits next to them. `blender/README.md`
 gives the order.
@@ -70,3 +80,5 @@ gives the order.
 - People: [MakeHuman](http://www.makehumancommunity.org) base mesh with clothes, hair and skins
   shared as CC0 by its community, posed and dressed for this scene. Thanks to MargaretToigo,
   namuhekam, Cortu, jujube, culturalibre, RehmanPolanski, Mindfront, OnlyTheGhosts and CutOff3D.
+- The coupe comes from a Blender demo file by Mike Pan. The bus, the 4x4 and everything else on the
+  road were built for this scene.

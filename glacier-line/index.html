@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Glacier Line</title>
-<meta name="claude:search" content="Photorealistic pictures of a Swiss Alpine railway, built and rendered in Blender. A red locomotive pulls panorama coaches over a curved stone viaduct into a tunnel in the cliff, above a turquoise glacier lake with a village, forest and snow peaks. You can walk through six places, zoom in to the passengers and the stonework and watch the water move.">
+<meta name="claude:search" content="Photorealistic moving pictures of a Swiss Alpine railway, built and rendered in Blender. A red locomotive pulls panorama coaches out of a tunnel and over a curved stone viaduct, above a turquoise glacier lake with a village, forest and snow peaks. The train, cars, boats and people are on the move in four of eight places. Zoom in to the passengers and the stonework.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="A Swiss Alpine railway built and rendered in Blender: a stone viaduct, a turquoise glacier lake, a village, passengers and snow peaks.">
 <style>
@@ -20,14 +20,15 @@ a { color: inherit; }
 [hidden] { display: none !important; }
 
 #stage { position: relative; min-height: 0; background: #10161a; overflow: hidden; }
-#view, #plain, #film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#view, #plain, #film, .clip { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #view { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #view.held { cursor: grabbing; }
 #view:focus-visible { outline-offset: -4px; }
-#plain { object-fit: cover; }
-#film { object-fit: cover; background: #10161a; transition: opacity .7s; }
+#plain, .clip { object-fit: cover; }
+.clip { opacity: 0; transition: opacity .12s; pointer-events: none; }
+.clip.on { opacity: 1; }
+#film { object-fit: contain; background: #0b0f11; transition: opacity .7s; }
 #film.off { opacity: 0; pointer-events: none; }
-@media (max-aspect-ratio: 1/1) { #film { object-fit: contain; } }
 #load { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.25); transition: opacity .3s; }
 #load i { display: block; height: 100%; width: 0; background: var(--red); }
 #load.off { opacity: 0; }
@@ -93,10 +94,10 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
 <main id="stage">
   <img id="plain" alt="" hidden>
   <canvas id="view" tabindex="0" role="img" aria-label="Picture"></canvas>
-  <video id="film" class="off" controls playsinline muted preload="none" aria-label="Film: the train comes out of the tunnel and crosses the bridge" hidden></video>
+  <video id="film" class="off" controls playsinline preload="none" aria-label="Film with sound: the train, the village, the cars and the lake" hidden></video>
   <div id="load" role="progressbar" aria-label="Loading the picture" aria-valuemin="0" aria-valuemax="100"><i></i></div>
   <p id="say" class="off" role="status"></p>
-  <button id="watch" hidden><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Watch the train cross</span></button>
+  <button id="watch" hidden><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Watch the film</span></button>
   <div id="zoom">
     <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="out" aria-label="Zoom out" disabled><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -104,20 +105,20 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
   <section id="about" hidden aria-label="About these pictures">
     <button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2>About these pictures</h2>
-    <p>Everything here was modelled and lit in Blender and rendered with Cycles, which follows light the way a camera sees it. The water, the clouds and the depth you see when you move the pointer are added by this page.</p>
+    <p>Everything here was modelled and lit in Blender and rendered with Cycles, which follows light the way a camera sees it. In Bridge, Village, Street and Lakeside everything moves in films that were rendered picture by picture. In the other places this page moves the water, the clouds and the leaves. It also adds the depth you see when you move the pointer.</p>
     <h3>What is real</h3>
     <p>The mountains are the real relief around Lake Brienz, taken from satellite height data. The snow peaks behind the lake belong to the same Bernese Alps, moved closer for the picture. The gorge, the bridge and the village were built for this scene. The bridge takes after the Landwasser Viaduct.</p>
     <h3>Keys</h3>
-    <dl><dt>1 to 6</dt><dd>Places</dd><dt>+ and -</dt><dd>Zoom</dd><dt>Arrows</dt><dd>Look round</dd><dt>M, S, F</dt><dd>Motion, sound, full screen</dd></dl>
+    <dl><dt>1 to 8</dt><dd>Places</dd><dt>+ and -</dt><dd>Zoom</dd><dt>Arrows</dt><dd>Look round</dd><dt>Space</dt><dd>Pause and play</dd><dt>S, F</dt><dd>Sound, full screen</dd></dl>
     <h3>Credits</h3>
-    <p class="fine">Height data: Copernicus DEM, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA, all rights reserved. Ground colour far away: contains modified Copernicus Sentinel data. Sky, rock and surface scans: Poly Haven, CC0. People: MakeHuman base mesh and community clothes, posed and dressed for this scene. The people are invented.</p>
+    <p class="fine">Height data: Copernicus DEM, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA, all rights reserved. Ground colour far away: contains modified Copernicus Sentinel data. Sky, rock and surface scans: Poly Haven, CC0. People: MakeHuman base mesh and community clothes, posed and dressed for this scene. The people are invented. The coupe comes from a Blender demo file by Mike Pan; the bus and the 4x4 were built for this scene.</p>
   </section>
 </main>
 <footer id="bar">
   <div><h1>Glacier Line</h1><p id="note" aria-live="polite"></p></div>
   <nav id="route" aria-label="Places"></nav>
   <div id="tools">
-    <button id="motion" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 16c3-3 6 3 9 0s6-3 9 0"/></svg><span>Motion</span></button>
+    <button id="motion"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pause</span></button>
     <button id="sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></svg><span>Sound</span></button>
     <button id="full"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
     <button id="more" aria-expanded="false" aria-controls="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span>About</span></button>
@@ -126,13 +127,16 @@ h1 { font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em
 <script>
 {
 const PLACES = [
-  {"id": "bridge", "name": "Bridge", "note": "Out of the tunnel and over the stone viaduct, 60 metres above the stream.", "alt": "A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind", "pivot": 0.16, "x": 0.27, "mix": {"wind": 0.1, "water": 0.05, "fall": 0.1, "roll": 0.1, "joint": 0.05}, "src": "img/bridge.jpg", "depth": "img/bridge-near.jpg", "flowSrc": "img/bridge-flow.png", "size": 950223, "sharp": "img/bridge-4k.jpg", "sharpWidth": 3840},
-  {"id": "loco", "name": "Locomotive", "note": "Engine 614 comes off the bridge. Zoom in on the corner window to find the driver.", "alt": "The red locomotive 614 seen from beside the track, with panorama coaches behind it and the lake on the left", "pivot": 0.47, "x": 0.34, "mix": {"wind": 0.05, "roll": 0.35, "hum": 0.3, "joint": 0.16}, "src": "img/loco.jpg", "depth": "img/loco-near.jpg", "flowSrc": "img/loco-flow.png", "size": 667174, "sharp": "img/loco-4k.jpg", "sharpWidth": 3840},
-  {"id": "window", "name": "Passengers", "note": "Travellers at the panorama windows, halfway across the bridge.", "alt": "Passengers behind the large windows of a red and white panorama coach, with the rest of the train curving away along the viaduct", "pivot": 0.45, "x": 0.45, "mix": {"roll": 0.32, "joint": 0.16, "wind": 0.06}, "src": "img/window.jpg", "depth": "img/window-near.jpg", "flowSrc": "img/window-flow.png", "size": 474181, "sharp": "img/window-4k.jpg", "sharpWidth": 3840},
-  {"id": "coach", "name": "Coach", "note": "Inside a panorama coach on the way over the bridge.", "alt": "Passengers in a panorama coach with mountains and the lake outside", "pivot": 0.4, "mix": {"roll": 0.3, "hum": 0.1, "joint": 0.12}, "src": "img/coach.jpg", "depth": "img/coach-near.jpg", "flowSrc": "img/coach-flow.png", "size": 395720, "sharp": "img/coach-4k.jpg", "sharpWidth": 3840},
-  {"id": "village", "name": "Village", "note": "Chalets, the church and the landing stage by the lake.", "alt": "A Swiss village of wooden chalets with a white church at a turquoise lake below snow peaks", "pivot": 0.32, "x": 0.5, "mix": {"wind": 0.05, "lap": 0.1, "birds": 0.35, "bells": 0.5}, "src": "img/village.jpg", "depth": "img/village-near.jpg", "flowSrc": "img/village-flow.png", "size": 750837, "sharp": "img/village-4k.jpg", "sharpWidth": 3840},
-  {"id": "stream", "name": "Stream", "note": "Under the arches, where meltwater runs down to the lake.", "alt": "A mountain stream running between boulders under the tall arches of the viaduct", "pivot": 0.3, "mix": {"water": 0.22, "fall": 0.22, "birds": 0.12}, "src": "img/stream.jpg", "depth": "img/stream-near.jpg", "flowSrc": "img/stream-flow.png", "size": 1048268, "sharp": "img/stream-4k.jpg", "sharpWidth": 3840}
+  {"id": "bridge", "name": "Bridge", "note": "Out of the tunnel and over the stone viaduct, 60 metres above the stream.", "alt": "A red locomotive and eight panorama coaches on a curved stone viaduct above a gorge, with a turquoise lake and snow peaks behind", "pivot": 0.16, "x": 0.27, "mix": {"wind": 0.1, "water": 0.05, "fall": 0.1, "roll": 0.46, "joint": 0.17, "hum": 0.26}, "src": "img/bridge.jpg", "size": 950715, "depth": "img/bridge-near.jpg", "flowSrc": "img/bridge-flow.png", "sharp": "img/bridge-4k.jpg", "sharpWidth": 3840, "clip": "clip/bridge.mp4", "clipSize": 27771252, "clipSmall": "clip/bridge-small.mp4", "clipSmallSize": 8224578, "start": 10.576, "path": [[0.0, 0.8],[0.32, 0.799],[0.64, 0.796],[0.96, 0.789],[1.28, 0.777],[1.6, 0.76],[1.92, 0.74],[2.24, 0.72],[2.56, 0.7],[2.88, 0.68],[3.2, 0.661],[3.52, 0.642],[3.84, 0.622],[4.16, 0.603],[4.48, 0.585],[4.8, 0.566],[5.12, 0.547],[5.44, 0.528],[5.76, 0.51],[6.08, 0.491],[6.4, 0.472],[6.72, 0.453],[7.04, 0.434],[7.36, 0.414],[7.68, 0.394],[8.0, 0.374],[8.32, 0.354],[8.64, 0.332],[8.96, 0.31],[9.28, 0.287],[9.6, 0.263],[9.92, 0.241],[10.24, 0.224],[10.56, 0.214],[10.88, 0.212],[11.2, 0.218],[11.52, 0.229],[11.84, 0.243],[12.16, 0.255],[12.48, 0.264],[12.8, 0.268],[13.12, 0.27],[13.44, 0.27],[13.76, 0.27],[14.08, 0.27],[14.4, 0.27],[14.72, 0.27],[15.04, 0.27],[15.36, 0.27],[15.68, 0.27],[16.0, 0.27],[16.32, 0.27],[16.64, 0.27],[16.96, 0.27],[17.28, 0.27],[17.6, 0.27],[17.92, 0.27],[18.24, 0.27],[18.56, 0.27],[18.88, 0.27],[19.2, 0.27],[19.52, 0.271],[19.84, 0.275],[20.16, 0.288],[20.48, 0.316],[20.8, 0.356],[21.12, 0.401],[21.44, 0.449],[21.76, 0.496],[22.08, 0.544],[22.4, 0.592],[22.72, 0.639],[23.04, 0.697],[23.36, 0.767],[23.68, 0.798],[23.84, 0.8]], "loud": {"train": [[0.0, 0.015],[0.24, 0.034],[0.48, 0.061],[0.72, 0.08],[0.96, 0.094],[1.2, 0.107],[1.44, 0.115],[1.68, 0.12],[1.92, 0.125],[2.16, 0.13],[2.4, 0.135],[2.64, 0.141],[2.88, 0.146],[3.12, 0.15],[3.36, 0.155],[3.6, 0.16],[3.84, 0.166],[4.08, 0.171],[4.32, 0.176],[4.56, 0.18],[4.8, 0.186],[5.04, 0.191],[5.28, 0.197],[5.52, 0.203],[5.76, 0.208],[6.0, 0.214],[6.24, 0.22],[6.48, 0.227],[6.72, 0.234],[6.96, 0.241],[7.2, 0.248],[7.44, 0.256],[7.68, 0.264],[7.92, 0.273],[8.16, 0.282],[8.4, 0.292],[8.64, 0.303],[8.88, 0.315],[9.12, 0.327],[9.36, 0.341],[9.6, 0.356],[9.84, 0.374],[10.08, 0.394],[10.32, 0.416],[10.56, 0.442],[10.8, 0.473],[11.04, 0.51],[11.28, 0.555],[11.52, 0.612],[11.76, 0.684],[12.0, 0.773],[12.24, 0.875],[12.48, 0.97],[12.72, 1.0],[12.96, 1.0],[13.2, 1.0],[13.44, 1.0],[13.68, 1.0],[13.92, 0.982],[14.16, 0.971],[14.4, 0.967],[14.64, 0.962],[14.88, 0.955],[15.12, 0.949],[15.36, 0.949],[15.6, 0.953],[15.84, 0.955],[16.08, 0.95],[16.32, 0.946],[16.56, 0.946],[16.8, 0.95],[17.04, 0.953],[17.28, 0.95],[17.52, 0.945],[17.76, 0.944],[18.0, 0.947],[18.24, 0.951],[18.48, 0.949],[18.72, 0.943],[18.96, 0.94],[19.2, 0.942],[19.44, 0.946],[19.68, 0.946],[19.92, 0.939],[20.16, 0.935],[20.4, 0.934],[20.64, 0.937],[20.88, 0.936],[21.12, 0.929],[21.36, 0.921],[21.6, 0.916],[21.84, 0.914],[22.08, 0.909],[22.32, 0.893],[22.56, 0.87],[22.8, 0.84],[23.04, 0.729],[23.28, 0.449],[23.52, 0.166],[23.76, 0.019],[23.84, 0.015]]}},
+  {"id": "loco", "name": "Locomotive", "note": "Engine 614 comes off the bridge. Zoom in on the corner window to find the driver.", "alt": "The red locomotive 614 seen from beside the track, with panorama coaches behind it and the lake on the left", "pivot": 0.47, "x": 0.34, "mix": {"wind": 0.05, "roll": 0.35, "hum": 0.3, "joint": 0.16}, "src": "img/loco.jpg", "size": 667174, "depth": "img/loco-near.jpg", "flowSrc": "img/loco-flow.png", "sharp": "img/loco-4k.jpg", "sharpWidth": 3840},
+  {"id": "window", "name": "Passengers", "note": "Travellers at the panorama windows, halfway across the bridge.", "alt": "Passengers behind the large windows of a red and white panorama coach, with the rest of the train curving away along the viaduct", "pivot": 0.45, "x": 0.45, "mix": {"roll": 0.32, "joint": 0.16, "wind": 0.06}, "src": "img/window.jpg", "size": 474181, "depth": "img/window-near.jpg", "flowSrc": "img/window-flow.png", "sharp": "img/window-4k.jpg", "sharpWidth": 3840},
+  {"id": "coach", "name": "Coach", "note": "Inside a panorama coach on the way over the bridge.", "alt": "Passengers in a panorama coach with mountains and the lake outside", "pivot": 0.4, "mix": {"roll": 0.3, "hum": 0.1, "joint": 0.12}, "src": "img/coach.jpg", "size": 395720, "depth": "img/coach-near.jpg", "flowSrc": "img/coach-flow.png", "sharp": "img/coach-4k.jpg", "sharpWidth": 3840},
+  {"id": "village", "name": "Village", "note": "The post bus drives down between the chalets to the lake.", "alt": "A Swiss village of wooden chalets with a white church at a turquoise lake below snow peaks, with hikers, cars and a yellow post bus", "pivot": 0.4, "x": 0.5, "mix": {"wind": 0.05, "lap": 0.1, "birds": 0.35, "bells": 0.5}, "src": "img/village.jpg", "size": 758553, "depth": "img/village-near.jpg", "flowSrc": "img/village-flow.png", "sharp": "img/village-4k.jpg", "sharpWidth": 3840, "clip": "clip/village.mp4", "clipSize": 17187233, "clipSmall": "clip/village-small.mp4", "clipSmallSize": 4894870, "start": 11.216, "path": [[0.0, 0.549],[0.32, 0.55],[0.64, 0.55],[0.96, 0.55],[1.28, 0.55],[1.6, 0.55],[1.92, 0.55],[2.24, 0.55],[2.56, 0.55],[2.88, 0.55],[3.2, 0.551],[3.52, 0.559],[3.84, 0.568],[4.16, 0.577],[4.48, 0.577],[4.8, 0.577],[5.12, 0.577],[5.44, 0.577],[5.76, 0.577],[6.08, 0.577],[6.4, 0.577],[6.72, 0.577],[7.04, 0.577],[7.36, 0.576],[7.68, 0.571],[8.0, 0.565],[8.32, 0.559],[8.64, 0.553],[8.96, 0.547],[9.28, 0.541],[9.6, 0.535],[9.92, 0.529],[10.24, 0.525],[10.56, 0.523],[10.88, 0.522],[11.2, 0.524],[11.52, 0.525],[11.84, 0.526],[12.16, 0.528],[12.48, 0.529],[12.8, 0.531],[13.12, 0.532],[13.44, 0.533],[13.76, 0.535],[14.08, 0.536],[14.4, 0.538],[14.72, 0.539],[15.04, 0.541],[15.36, 0.542],[15.68, 0.543],[16.0, 0.545],[16.32, 0.546],[16.64, 0.548],[16.96, 0.549],[17.0, 0.549]], "loud": {"motor": [[0.0, 0.047],[0.24, 0.046],[0.48, 0.046],[0.72, 0.045],[0.96, 0.045],[1.2, 0.044],[1.44, 0.044],[1.68, 0.044],[1.92, 0.043],[2.16, 0.043],[2.4, 0.042],[2.64, 0.042],[2.88, 0.042],[3.12, 0.041],[3.36, 0.052],[3.6, 0.066],[3.84, 0.08],[4.08, 0.093],[4.32, 0.098],[4.56, 0.097],[4.8, 0.095],[5.04, 0.094],[5.28, 0.093],[5.52, 0.093],[5.76, 0.092],[6.0, 0.091],[6.24, 0.09],[6.48, 0.089],[6.72, 0.088],[6.96, 0.087],[7.2, 0.085],[7.44, 0.084],[7.68, 0.083],[7.92, 0.082],[8.16, 0.081],[8.4, 0.079],[8.64, 0.078],[8.88, 0.077],[9.12, 0.075],[9.36, 0.074],[9.6, 0.073],[9.84, 0.072],[10.08, 0.07],[10.32, 0.069],[10.56, 0.068],[10.8, 0.067],[11.04, 0.066],[11.28, 0.064],[11.52, 0.063],[11.76, 0.062],[12.0, 0.061],[12.24, 0.061],[12.48, 0.06],[12.72, 0.059],[12.96, 0.058],[13.2, 0.057],[13.44, 0.056],[13.68, 0.056],[13.92, 0.055],[14.16, 0.054],[14.4, 0.054],[14.64, 0.053],[14.88, 0.052],[15.12, 0.052],[15.36, 0.051],[15.6, 0.05],[15.84, 0.05],[16.08, 0.049],[16.32, 0.048],[16.56, 0.048],[16.8, 0.047],[17.0, 0.047]], "tyre": [[0.0, 0.009],[0.24, 0.009],[0.48, 0.009],[0.72, 0.009],[0.96, 0.009],[1.2, 0.009],[1.44, 0.009],[1.68, 0.009],[1.92, 0.009],[2.16, 0.009],[2.4, 0.009],[2.64, 0.009],[2.88, 0.009],[3.12, 0.009],[3.36, 0.01],[3.6, 0.013],[3.84, 0.015],[4.08, 0.017],[4.32, 0.018],[4.56, 0.018],[4.8, 0.018],[5.04, 0.018],[5.28, 0.017],[5.52, 0.017],[5.76, 0.017],[6.0, 0.017],[6.24, 0.017],[6.48, 0.016],[6.72, 0.016],[6.96, 0.016],[7.2, 0.016],[7.44, 0.016],[7.68, 0.015],[7.92, 0.015],[8.16, 0.015],[8.4, 0.015],[8.64, 0.015],[8.88, 0.014],[9.12, 0.014],[9.36, 0.014],[9.6, 0.014],[9.84, 0.014],[10.08, 0.013],[10.32, 0.013],[10.56, 0.013],[10.8, 0.013],[11.04, 0.013],[11.28, 0.012],[11.52, 0.012],[11.76, 0.012],[12.0, 0.012],[12.24, 0.012],[12.48, 0.012],[12.72, 0.011],[12.96, 0.011],[13.2, 0.011],[13.44, 0.011],[13.68, 0.011],[13.92, 0.011],[14.16, 0.011],[14.4, 0.011],[14.64, 0.01],[14.88, 0.01],[15.12, 0.01],[15.36, 0.01],[15.6, 0.01],[15.84, 0.01],[16.08, 0.01],[16.32, 0.01],[16.56, 0.01],[16.8, 0.01],[17.0, 0.009]]}},
+  {"id": "street", "name": "Street", "note": "The street down to the lake, with cars and people on foot.", "alt": "A village street between white houses with green shutters, with cars and people on foot, a lake and snow peaks behind", "pivot": 0.46, "x": 0.5, "mix": {"wind": 0.04, "birds": 0.3, "bells": 0.35}, "src": "img/street.jpg", "size": 618570, "depth": "img/street-near.jpg", "flowSrc": "img/street-flow.png", "clip": "clip/street.mp4", "clipSize": 14366873, "clipSmall": "clip/street-small.mp4", "clipSmallSize": 3416073, "start": 6.816, "path": [[0.0, 0.5],[0.32, 0.5],[0.64, 0.5],[0.96, 0.491],[1.28, 0.475],[1.6, 0.459],[1.92, 0.451],[2.24, 0.451],[2.56, 0.451],[2.88, 0.451],[3.2, 0.452],[3.52, 0.453],[3.84, 0.454],[4.16, 0.456],[4.48, 0.457],[4.8, 0.459],[5.12, 0.461],[5.44, 0.464],[5.76, 0.468],[6.08, 0.474],[6.4, 0.487],[6.72, 0.516],[7.04, 0.562],[7.36, 0.603],[7.68, 0.617],[8.0, 0.602],[8.32, 0.576],[8.64, 0.556],[8.96, 0.547],[9.28, 0.542],[9.6, 0.538],[9.92, 0.533],[10.24, 0.529],[10.56, 0.525],[10.88, 0.52],[11.2, 0.516],[11.52, 0.512],[11.84, 0.507],[12.16, 0.504],[12.48, 0.501],[12.8, 0.5],[13.12, 0.5],[13.44, 0.5],[13.76, 0.5],[14.08, 0.5],[14.4, 0.5],[14.72, 0.5],[15.04, 0.5],[15.36, 0.5],[15.68, 0.5],[16.0, 0.5]], "loud": {"motor": [[0.0, 0.071],[0.24, 0.069],[0.48, 0.068],[0.72, 0.066],[0.96, 0.068],[1.2, 0.073],[1.44, 0.08],[1.68, 0.089],[1.92, 0.096],[2.16, 0.099],[2.4, 0.103],[2.64, 0.108],[2.88, 0.112],[3.12, 0.117],[3.36, 0.123],[3.6, 0.129],[3.84, 0.136],[4.08, 0.144],[4.32, 0.152],[4.56, 0.162],[4.8, 0.172],[5.04, 0.185],[5.28, 0.2],[5.52, 0.216],[5.76, 0.236],[6.0, 0.259],[6.24, 0.287],[6.48, 0.322],[6.72, 0.365],[6.96, 0.419],[7.2, 0.485],[7.44, 0.56],[7.68, 0.6],[7.92, 0.6],[8.16, 0.6],[8.4, 0.579],[8.64, 0.492],[8.88, 0.417],[9.12, 0.359],[9.36, 0.314],[9.6, 0.279],[9.84, 0.251],[10.08, 0.229],[10.32, 0.21],[10.56, 0.194],[10.8, 0.18],[11.04, 0.168],[11.28, 0.157],[11.52, 0.148],[11.76, 0.14],[12.0, 0.133],[12.24, 0.126],[12.48, 0.12],[12.72, 0.115],[12.96, 0.11],[13.2, 0.105],[13.44, 0.101],[13.68, 0.097],[13.92, 0.094],[14.16, 0.09],[14.4, 0.087],[14.64, 0.084],[14.88, 0.082],[15.12, 0.079],[15.36, 0.077],[15.6, 0.075],[15.84, 0.072],[16.0, 0.071]], "tyre": [[0.0, 0.016],[0.24, 0.016],[0.48, 0.016],[0.72, 0.015],[0.96, 0.016],[1.2, 0.017],[1.44, 0.018],[1.68, 0.02],[1.92, 0.022],[2.16, 0.023],[2.4, 0.024],[2.64, 0.025],[2.88, 0.026],[3.12, 0.027],[3.36, 0.028],[3.6, 0.029],[3.84, 0.031],[4.08, 0.033],[4.32, 0.035],[4.56, 0.037],[4.8, 0.039],[5.04, 0.042],[5.28, 0.046],[5.52, 0.049],[5.76, 0.054],[6.0, 0.059],[6.24, 0.066],[6.48, 0.074],[6.72, 0.084],[6.96, 0.096],[7.2, 0.112],[7.44, 0.131],[7.68, 0.151],[7.92, 0.165],[8.16, 0.164],[8.4, 0.146],[8.64, 0.123],[8.88, 0.103],[9.12, 0.088],[9.36, 0.076],[9.6, 0.067],[9.84, 0.06],[10.08, 0.054],[10.32, 0.05],[10.56, 0.046],[10.8, 0.042],[11.04, 0.039],[11.28, 0.037],[11.52, 0.035],[11.76, 0.033],[12.0, 0.031],[12.24, 0.029],[12.48, 0.028],[12.72, 0.027],[12.96, 0.025],[13.2, 0.024],[13.44, 0.023],[13.68, 0.022],[13.92, 0.022],[14.16, 0.021],[14.4, 0.02],[14.64, 0.019],[14.88, 0.019],[15.12, 0.018],[15.36, 0.018],[15.6, 0.017],[15.84, 0.017],[16.0, 0.016]]}},
+  {"id": "quay", "name": "Lakeside", "note": "The post bus comes along the quay.", "alt": "A road along a turquoise lake with a yellow post bus, people on foot and mountains behind", "pivot": 0.55, "x": 0.4, "mix": {"wind": 0.05, "lap": 0.16, "birds": 0.22, "bells": 0.25}, "src": "img/quay.jpg", "size": 637552, "depth": "img/quay-near.jpg", "flowSrc": "img/quay-flow.png", "clip": "clip/quay.mp4", "clipSize": 18145079, "clipSmall": "clip/quay-small.mp4", "clipSmallSize": 4781042, "start": 8.416, "path": [[0.0, 0.58],[0.32, 0.58],[0.64, 0.58],[0.96, 0.58],[1.28, 0.58],[1.6, 0.58],[1.92, 0.58],[2.24, 0.58],[2.56, 0.58],[2.88, 0.58],[3.2, 0.58],[3.52, 0.58],[3.84, 0.58],[4.16, 0.58],[4.48, 0.58],[4.8, 0.575],[5.12, 0.493],[5.44, 0.411],[5.76, 0.329],[6.08, 0.328],[6.4, 0.335],[6.72, 0.343],[7.04, 0.352],[7.36, 0.364],[7.68, 0.379],[8.0, 0.398],[8.32, 0.417],[8.64, 0.436],[8.96, 0.45],[9.28, 0.457],[9.6, 0.46],[9.92, 0.46],[10.24, 0.459],[10.56, 0.454],[10.88, 0.444],[11.2, 0.43],[11.52, 0.416],[11.84, 0.405],[12.16, 0.403],[12.48, 0.416],[12.8, 0.447],[13.12, 0.488],[13.44, 0.529],[13.76, 0.559],[14.08, 0.575],[14.4, 0.579],[14.72, 0.58],[15.0, 0.58]], "loud": {"motor": [[0.0, 0.512],[0.24, 0.44],[0.48, 0.384],[0.72, 0.34],[0.96, 0.305],[1.2, 0.276],[1.44, 0.252],[1.68, 0.232],[1.92, 0.215],[2.16, 0.201],[2.4, 0.188],[2.64, 0.177],[2.88, 0.167],[3.12, 0.159],[3.36, 0.151],[3.6, 0.144],[3.84, 0.138],[4.08, 0.132],[4.32, 0.127],[4.56, 0.122],[4.8, 0.117],[5.04, 0.111],[5.28, 0.108],[5.52, 0.109],[5.76, 0.112],[6.0, 0.115],[6.24, 0.117],[6.48, 0.12],[6.72, 0.122],[6.96, 0.125],[7.2, 0.128],[7.44, 0.132],[7.68, 0.135],[7.92, 0.138],[8.16, 0.142],[8.4, 0.146],[8.64, 0.151],[8.88, 0.156],[9.12, 0.161],[9.36, 0.167],[9.6, 0.174],[9.84, 0.183],[10.08, 0.193],[10.32, 0.206],[10.56, 0.22],[10.8, 0.237],[11.04, 0.256],[11.28, 0.278],[11.52, 0.304],[11.76, 0.336],[12.0, 0.375],[12.24, 0.423],[12.48, 0.486],[12.72, 0.568],[12.96, 0.6],[13.2, 0.6],[13.44, 0.6],[13.68, 0.6],[13.92, 0.6],[14.16, 0.6],[14.4, 0.6],[14.64, 0.6],[14.88, 0.557],[15.0, 0.512]], "tyre": [[0.0, 0.084],[0.24, 0.073],[0.48, 0.064],[0.72, 0.057],[0.96, 0.051],[1.2, 0.047],[1.44, 0.043],[1.68, 0.04],[1.92, 0.037],[2.16, 0.035],[2.4, 0.033],[2.64, 0.031],[2.88, 0.029],[3.12, 0.028],[3.36, 0.026],[3.6, 0.025],[3.84, 0.024],[4.08, 0.023],[4.32, 0.022],[4.56, 0.022],[4.8, 0.021],[5.04, 0.02],[5.28, 0.02],[5.52, 0.02],[5.76, 0.02],[6.0, 0.021],[6.24, 0.022],[6.48, 0.022],[6.72, 0.023],[6.96, 0.023],[7.2, 0.024],[7.44, 0.024],[7.68, 0.025],[7.92, 0.026],[8.16, 0.026],[8.4, 0.027],[8.64, 0.028],[8.88, 0.029],[9.12, 0.03],[9.36, 0.031],[9.6, 0.032],[9.84, 0.034],[10.08, 0.035],[10.32, 0.037],[10.56, 0.039],[10.8, 0.042],[11.04, 0.045],[11.28, 0.048],[11.52, 0.052],[11.76, 0.057],[12.0, 0.063],[12.24, 0.071],[12.48, 0.081],[12.72, 0.093],[12.96, 0.111],[13.2, 0.134],[13.44, 0.161],[13.68, 0.184],[13.92, 0.184],[14.16, 0.161],[14.4, 0.133],[14.64, 0.109],[14.88, 0.091],[15.0, 0.084]]}},
+  {"id": "stream", "name": "Stream", "note": "Under the arches, where meltwater runs down to the lake.", "alt": "A mountain stream running between boulders under the tall arches of the viaduct", "pivot": 0.3, "mix": {"water": 0.22, "fall": 0.22, "birds": 0.12}, "src": "img/stream.jpg", "size": 1048268, "depth": "img/stream-near.jpg", "flowSrc": "img/stream-flow.png", "sharp": "img/stream-4k.jpg", "sharpWidth": 3840}
 ];
+const FILM = null;
 const $ = s => document.querySelector(s), stage = $('#stage'), cv = $('#view'), film = $('#film'), plain = $('#plain'), note = $('#note'), say = $('#say'), load = $('#load'), bar = $('#load i'), watch = $('#watch');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -146,9 +150,9 @@ const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 const FS = `#version 300 es
 precision highp float;
-uniform sampler2D A, F, D;            // picture, movement, nearness
+uniform sampler2D A, F, D, W;         // still picture, movement, nearness, moving picture
 uniform vec2 res, mid, span, step_;   // canvas, centre and size of the part in view, sidestep of the viewer
-uniform float t, lod, alpha, pivot, live;
+uniform float t, lod, alpha, pivot, live, run, lodw, base;
 out vec4 o;
 float hash(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 float soft(vec2 q){ vec2 i = floor(q), f = fract(q); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -160,8 +164,15 @@ vec2 look(vec2 q){                    // near things slide further than far ones
   for (int i = 0; i < N; i++) { s = q + step_ * (d - pivot); h = textureLod(D, s, 0.).r; if (h >= d) break; pd = d; ph = h; d -= 1. / float(N); }
   float a = h - d, b = pd - ph, k = a / max(a + b, 1e-4); return q + step_ * (mix(d, pd, clamp(k, 0., 1.)) - pivot);
 }
+vec3 film(vec2 q){                    // the moving picture; what stands still in it takes the finer detail of the 4K still
+  vec3 m = textureLod(W, q, lodw).rgb; if (lod > base - .05) return m;
+  vec3 d = abs(textureLod(W, q, 1.).rgb - textureLod(A, q, base + 1.).rgb), e = abs(m - textureLod(A, q, base).rgb); float g = max(max(d.r, max(d.g, d.b)), .6 * max(e.r, max(e.g, e.b))), code = textureLod(F, q, 0.).b * 255.;
+  float w = (1. - smoothstep(.035, .10, g)) * (code > 204.5 && code < 234. ? .35 : 1.) * (1. - inside(q));
+  return m + w * (pic(q) - textureLod(A, q, base).rgb);
+}
 void main(){
   vec2 q = mid + (vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / res - .5) * span; q = look(q);
+  if (run >= 1.) { o = vec4(film(q), alpha); return; }
   vec3 c = pic(q);
   if (live > 0.) {
     vec3 f = textureLod(F, q, 0.).rgb; float code = texelFetch(F, ivec2(clamp(q, 0., .9999) * vec2(textureSize(F, 0))), 0).b * 255.; vec2 v = (f.rg * 255. - 127.5) / 127.5 * vec2(.0625, .0625 * ${(1280 / 716).toFixed(4)});
@@ -186,6 +197,9 @@ void main(){
       }
     }
   }
+  if (run > 0.) {                     // the scene starts: what moves comes from the moving picture at once, so nothing is seen twice; the rest blends over
+    vec3 m = film(q), d = abs(m - c), e = abs(textureLod(W, q, 2.).rgb - textureLod(A, q, base + 2.).rgb); c = mix(c, m, max(run, smoothstep(.03, .10, max(max(d.r, max(d.g, d.b)) * .8, max(e.r, max(e.g, e.b))))));
+  }
   o = vec4(c, alpha);
 }`;
 let U = null, maxTex = 4096;
@@ -193,50 +207,56 @@ if (gl) {
   const sh = (k, s) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-  U = {}; for (const n of ['A', 'F', 'D', 'res', 'mid', 'span', 'step_', 't', 'lod', 'alpha', 'pivot', 'live']) U[n] = gl.getUniformLocation(pr, n);
-  gl.uniform1i(U.A, 0); gl.uniform1i(U.F, 1); gl.uniform1i(U.D, 2); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  U = {}; for (const n of ['A', 'F', 'D', 'W', 'res', 'mid', 'span', 'step_', 't', 'lod', 'alpha', 'pivot', 'live', 'run', 'lodw', 'base']) U[n] = gl.getUniformLocation(pr, n);
+  gl.uniform1i(U.A, 0); gl.uniform1i(U.F, 1); gl.uniform1i(U.D, 2); gl.uniform1i(U.W, 3); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
 }
 const tex = (im, kind) => {
   const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-  if (kind === 'picture') gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, kind === 'picture' ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (kind) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, kind ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return x;
 };
 
 /* ---------- where you look ---------- */
-const V = { m: .982, x: .5, y: .5, z: 1, tx: .5, ty: .5, tz: 1, sx: 0, sy: 0, mx: 0, my: 0, vx: 0, vy: 0 }, ZMAX = 9;
+const V = { touched: -1e9, m: .982, x: .5, y: .5, z: 1, tx: .5, ty: .5, tz: 1, sx: 0, sy: 0, mx: 0, my: 0, vx: 0, vy: 0 }, ZMAX = 9;
 const fit = () => { const w = cv.clientWidth, h = cv.clientHeight, a = 1280 / 716, r = w / h, m = PLACES[at]?.depth ? V.m : 1; return r > a ? [m, m * a / r] : [m * r / a, m]; };       // part of the picture that fills the stage
 const keep = () => { const [w, h] = fit(); V.tz = clamp(V.tz, 1, ZMAX); const a = w / V.tz / 2, b = h / V.tz / 2; V.tx = clamp(V.tx, a, 1 - a); V.ty = clamp(V.ty, b, 1 - b); $('#in').disabled = V.tz > ZMAX - .01; $('#out').disabled = V.tz < 1.01; dirty = true; };
+const mine = () => { V.touched = performance.now(); };       // the visitor looks round: the view stays where they put it
 const zoom = (k, px, py) => {                                                                                                                   // towards the pointer
   const [w, h] = fit(), r = cv.getBoundingClientRect(), fx = px === undefined ? 0 : (px - r.left) / r.width - .5, fy = py === undefined ? 0 : (py - r.top) / r.height - .5, z0 = V.tz; V.tz = clamp(V.tz * k, 1, ZMAX);
-  V.tx += fx * w * (1 / z0 - 1 / V.tz); V.ty += fy * h * (1 / z0 - 1 / V.tz); keep();
+  V.tx += fx * w * (1 / z0 - 1 / V.tz); V.ty += fy * h * (1 / z0 - 1 / V.tz); keep(); mine();
 };
 const size = () => { const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; } keep(); };
 new ResizeObserver(size).observe(stage);
 
 const draw = (p, alpha) => {
-  const [w, h] = fit(), sp = [w / V.z, h / V.z]; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.flow); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, p.near);
+  const [w, h] = fit(), sp = [w / V.z, h / V.z]; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.flow); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, p.near); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.mov || none);
+  if (p.vid && p.fresh) { p.fresh = false; p.up = true; p.vw = p.vid.videoWidth; gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.vid); gl.generateMipmap(gl.TEXTURE_2D); }
   gl.uniform2f(U.res, cv.width, cv.height); gl.uniform2f(U.mid, V.x, V.y); gl.uniform2f(U.span, ...sp); const k = moving && p.depth ? 1 / (1 + (V.z - 1) * .6) : 0; gl.uniform2f(U.step_, V.sx * .0085 * k, V.sy * .005 * k); gl.uniform1f(U.t, clock);
-  gl.uniform1f(U.lod, Math.max(0, Math.log2(sp[0] * p.w / cv.width) - .25)); gl.uniform1f(U.alpha, alpha); gl.uniform1f(U.pivot, p.pivot ?? .5); gl.uniform1f(U.live, moving && p.flow !== none ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.uniform1f(U.lod, Math.max(0, Math.log2(sp[0] * p.w / cv.width) - .25)); gl.uniform1f(U.alpha, alpha); gl.uniform1f(U.pivot, p.pivot ?? .5); gl.uniform1f(U.live, moving && p.flow !== none ? 1 : 0);
+  const run = p.run || 0; gl.uniform1f(U.run, run * run * (3 - 2 * run)); if (run) { const vw = p.vw || p.vid.videoWidth; gl.uniform1f(U.lodw, Math.max(0, Math.log2(sp[0] * vw / cv.width) - .25)); gl.uniform1f(U.base, Math.max(0, Math.log2(p.w / vw))); } gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 const none = gl ? tex(new ImageData(1, 1), '') : null;
 const frame = now => {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000), p = PLACES[at]; if (!p || !p.tex || document.hidden || playing === 2) { last = now; return; }
-  const wide = playing ? 1 : .982, busy = Math.abs(wide - V.m) > 2e-4 || Math.abs(V.tx - V.x) + Math.abs(V.ty - V.y) + Math.abs(V.tz - V.z) * .1 > 1e-4 || Math.abs(V.mx - V.sx) + Math.abs(V.my - V.sy) > .002 || fade < 1 || dirty; if (!busy && !moving) { last = now; return; }
+  for (const x of [p, fade < 1 ? PLACES[old] : null]) if (x?.vid && x.going) { if (!x.vid.requestVideoFrameCallback && x.vid.currentTime !== x.seen) { x.seen = x.vid.currentTime; x.fresh = dirty = true; } if (x.run < 1 && x.up) { x.run = Math.min(1, x.run + dt / .9); dirty = true; } }
+  if (p.path && p.vid && p.going && moving && V.tz < 1.02 && !held.size && now - V.touched > 6000 && fit()[0] < .8) { const a = fit()[0] / V.tz / 2; V.tx = clamp(at_(p.path, p.vid.currentTime), a, 1 - a); V.vx = V.vy = 0; }       // a narrow screen shows a part of the picture: it goes along with the train
+  const wide = .982, busy = Math.abs(wide - V.m) > 2e-4 || Math.abs(V.tx - V.x) + Math.abs(V.ty - V.y) + Math.abs(V.tz - V.z) * .1 > 1e-4 || Math.abs(V.mx - V.sx) + Math.abs(V.my - V.sy) > .002 || fade < 1 || dirty; if (!busy && !moving) { last = now; return; }
   if (!busy && now - last < 30) return; last = now; if (moving) clock += dt;
   const k = calm.matches ? 1 : 1 - Math.exp(-dt * 11), j = 1 - Math.exp(-dt * 3.2);
   if (Math.abs(V.vx) + Math.abs(V.vy) > 1e-5 && !held.size) { V.tx += V.vx * dt; V.ty += V.vy * dt; const q = Math.exp(-dt * 4.5); V.vx *= q; V.vy *= q; keep(); }
-  V.m += (wide - V.m) * (calm.matches ? 1 : 1 - Math.exp(-dt * 5)); V.x += (V.tx - V.x) * k; V.y += (V.ty - V.y) * k; V.z += (V.tz - V.z) * k; V.sx += (V.mx - V.sx) * j; V.sy += (V.my - V.sy) * j; fade = Math.min(1, fade + dt / .7); dirty = false;
+  V.m += (wide - V.m) * (calm.matches ? 1 : 1 - Math.exp(-dt * 5)); const g = now - V.touched < 6000 || held.size ? k : Math.min(k, 1 - Math.exp(-dt * 3)); V.x += (V.tx - V.x) * g; V.y += (V.ty - V.y) * k; V.z += (V.tz - V.z) * k; V.sx += (V.mx - V.sx) * j; V.sy += (V.my - V.sy) * j; fade = Math.min(1, fade + dt / .7); dirty = false;
   gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); draw(p, 1); const q = PLACES[old]; if (fade < 1 && q && q.tex) { gl.enable(gl.BLEND); draw(q, 1 - fade * fade * (3 - 2 * fade)); }
 };
 
 /* ---------- hands ---------- */
 const held = new Map(); let gap = 0, moved = 0, lastMove = 0;
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; moved = 0; V.vx = V.vy = 0; cv.classList.add('held'); hush(); });
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; moved = 0; V.vx = V.vy = 0; cv.classList.add('held'); hush(); if (asked) run(PLACES[at]); });
+plain.addEventListener('click', () => { if (asked) run(PLACES[at]); });
 cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(); if (e.pointerType === 'mouse') { V.mx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); V.my = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1); }
   const a = held.get(e.pointerId); if (!a) return; const [w, h] = fit(), n = held.size, dx = (e.clientX - a[0]) / r.width * w / V.tz / n, dy = (e.clientY - a[1]) / r.height * h / V.tz / n; held.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(e.clientX - a[0]) + Math.abs(e.clientY - a[1]);
-  const now = performance.now(), dt = Math.max(8, now - lastMove) / 1000; lastMove = now; V.vx = V.vx * .6 - dx / dt * .4; V.vy = V.vy * .6 - dy / dt * .4; V.tx -= dx; V.ty -= dy; if (e.pointerType !== 'mouse') { V.mx = clamp(V.mx - dx * 3, -1, 1); V.my = clamp(V.my - dy * 3, -1, 1); }
+  const now = performance.now(), dt = Math.max(8, now - lastMove) / 1000; lastMove = now; if (moved > 4) mine(); V.vx = V.vx * .6 - dx / dt * .4; V.vy = V.vy * .6 - dy / dt * .4; V.tx -= dx; V.ty -= dy; if (e.pointerType !== 'mouse') { V.mx = clamp(V.mx - dx * 3, -1, 1); V.my = clamp(V.my - dy * 3, -1, 1); }
   if (n === 2) { const [p, q] = [...held.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (gap) zoom(d / gap, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); gap = d; }
   keep();
 });
@@ -250,7 +270,7 @@ $('#in').onclick = () => zoom(1.7); $('#out').onclick = () => zoom(1 / 1.7);
 let told = 0; const tell = (s, ms) => { clearTimeout(told); say.textContent = s; say.classList.remove('off'); if (ms) told = setTimeout(hush, ms); }, hush = () => say.classList.add('off');
 const bytes = async (url, seen) => {                                                                                                          // file with real progress
   const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); if (!r.body) { const b = await r.blob(); seen(b.size); return b; }
-  const g = r.body.getReader(), parts = []; for (;;) { const { done, value } = await g.read(); if (done) break; parts.push(value); seen(value.length); } return new Blob(parts, { type: r.headers.get('content-type') || 'image/jpeg' });
+  const g = r.body.getReader(), parts = []; for (;;) { const { done, value } = await g.read(); if (done) break; parts.push(value); seen(value.length); } return new Blob(parts, { type: /\.mp4$/.test(url) ? 'video/mp4' : r.headers.get('content-type') || 'image/jpeg' });
 };
 const picture = async blob => { try { return await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); } catch { const i = new Image(); i.src = URL.createObjectURL(blob); await i.decode(); return i; } };
 const place = b => { const t0 = performance.now(); return new Promise(ok => { const wait = () => performance.now() - t0 > 4000 || fade >= 1 ? ok(b) : setTimeout(wait, 120); wait(); }); };       // never swap in the middle of a fade
@@ -258,7 +278,35 @@ const sharpen = p => p.fine ||= (async () => {                                  
   if (!gl || !p.sharp || maxTex < p.sharpWidth) return; const b = await place(await picture(await bytes(p.sharp, () => {}))); if (!p.tex) return;
   const o = p.tex; p.tex = tex(b, 'picture'); p.w = b.width; b.close?.(); gl.deleteTexture(o); dirty = true;
 })().catch(() => { p.fine = null; });
-const forget = p => { if (!gl || !p.tex) return; for (const k of ['tex', 'near', 'flow']) { if (p[k] && p[k] !== none) gl.deleteTexture(p[k]); p[k] = null; } p.job = p.fine = null; };       // phones have little memory: keep three places
+/* ---------- moving scenes: a film of every place, laid over its still ---------- */
+const phone = Math.min(screen.width, screen.height) < 600 || !!navigator.connection?.saveData;
+const reel = (p, small) => (p.reels ||= {})[small ? 'small' : 'big'] ||= (async () => {
+  const url = small ? p.clipSmall : p.clip, all = small ? p.clipSmallSize : p.clipSize; let got = 0;
+  const b = local ? null : await bytes(url, n => { got += n; if (PLACES[at] === p && p.tex && !p.vid) meter(got / all, 'Loading the moving picture'); });
+  const v = document.createElement('video'); v.className = 'clip'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.src = b ? URL.createObjectURL(b) : url; gl ? stage.prepend(v) : plain.after(v);
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(v.error || Error('film')); v.load(); }); await seek(v, p.start || 0); return v;
+})().catch(e => { if (p.reels) delete p.reels[small ? 'small' : 'big']; throw e; });
+const seek = (v, t) => new Promise(ok => { if (Math.abs(v.currentTime - t) < .002) return ok(); const end = setTimeout(ok, 1500); v.onseeked = () => { clearTimeout(end); ok(); }; v.currentTime = t; });
+const drop = v => { v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); v.remove(); };
+const take = (p, v) => { p.vid = v; const next = () => { if (p.vid !== v) return; p.fresh = dirty = true; v.requestVideoFrameCallback(next); }; if (gl) v.requestVideoFrameCallback?.(next); };
+const better = async p => {                          // the light version starts at once, the fine one takes over at the same moment of the scene
+  if (phone || !gl || !p.clipSmall || p.best || p.wait) return; p.wait = true; let v; try { v = await reel(p, false); } catch { p.wait = false; return; }
+  const a = p.vid; if (!a || !p.reels?.big) { p.wait = false; return; } const away = () => { let d = a.currentTime - v.currentTime; if (Math.abs(d) > v.duration / 2) d -= Math.sign(d) * v.duration; return d; };
+  for (let i = 0, lead = .12; i < 6 && PLACES[at] === p && !a.paused; i++) { await seek(v, (a.currentTime + lead) % v.duration); try { await v.play(); } catch { break; } await new Promise(ok => setTimeout(ok, 140)); const d = away(); if (Math.abs(d) < .025) break; lead = clamp(lead + d, 0, .9); }
+  p.wait = false; if (p.vid !== a) return; if (a.paused) { v.pause(); await seek(v, a.currentTime); if (p.vid !== a) return; } p.best = true; take(p, v); p.fresh = dirty = true; delete p.reels.small; drop(a);
+  const n = PLACES[at + 1]; if (PLACES[at] === p && n?.clipSmall) fetchPlace(n).then(() => reel(n, true)).catch(() => {});       // and the next place is ready to move
+};
+let asked = false;                                   // the browser wants a touch before anything may play
+const run = async p => {                             // start or go on
+  if (!p?.clip || !p.tex || !moving || playing || document.hidden) return;
+  let v; try { v = p.vid || await reel(p, !!p.clipSmall && (phone || !!gl)); } catch { if (PLACES[at] === p) { load.classList.add('off'); tell('The moving picture did not load, so this place stands still. Choose it again to retry.', 6000); } return; }
+  if (PLACES[at] === p) load.classList.add('off'); if (!p.vid) { p.run = 0; if (gl) p.mov = tex(new ImageData(1, 1), 'film'); take(p, v); }
+  if (PLACES[at] !== p || !moving || playing || document.hidden) return; v = p.vid;
+  try { await v.play(); p.going = true; if (!gl) v.classList.add('on'); if (asked) { asked = false; hush(); } mix(); better(p); } catch (e) { if (e.name === 'NotAllowedError' && PLACES[at] === p) { asked = true; tell('Tap the picture to start the scene'); } }
+};
+const rest = p => { if (p?.vid) p.vid.pause(); };     // hold the picture as it is
+const shut = p => { const r = p.reels; p.vid = p.reels = null; p.run = 0; p.going = p.up = p.fresh = p.best = p.wait = false; for (const k in r) r[k].then(drop, () => {}); if (p.mov) { gl.deleteTexture(p.mov); p.mov = null; } };
+const forget = p => { shut(p); if (!gl || !p.tex) return; for (const k of ['tex', 'near', 'flow']) { if (p[k] && p[k] !== none) gl.deleteTexture(p[k]); p[k] = null; } p.job = p.fine = null; };       // phones have little memory: keep three places
 let seenOrder = []; const tidy = i => { seenOrder = [i, ...seenOrder.filter(k => k !== i)]; for (const k of seenOrder.slice(3)) if (k !== at && k !== old) forget(PLACES[k]); };
 const fetchPlace = p => p.job ||= (async () => {
   if (local) { p.url = p.src; p.tex = true; return; }
@@ -267,65 +315,74 @@ const fetchPlace = p => p.job ||= (async () => {
   if (!gl) { p.url = URL.createObjectURL(a); p.tex = true; return; }
   const [ia, fi, di] = await Promise.all([picture(a), f && picture(f), d && picture(d)]); p.w = ia.width; p.tex = tex(ia, 'picture'); p.flow = fi ? tex(fi, '') : none; p.near = di ? tex(di, '') : none; ia.close?.();
 })().catch(e => { p.job = null; throw e; });
-const show = p => { const k = clamp(p.got / p.size, 0, 1); bar.style.width = k * 100 + '%'; load.setAttribute('aria-valuenow', Math.round(k * 100)); };
-const home = p => ({ tx: cv.clientWidth < cv.clientHeight ? p.x ?? .5 : .5, ty: p.y ?? .5, tz: 1, vx: 0, vy: 0 });
+const meter = (k, what) => { k = clamp(k, 0, 1); load.classList.toggle('off', k >= 1); bar.style.width = k * 100 + '%'; load.setAttribute('aria-valuenow', Math.round(k * 100)); load.setAttribute('aria-label', what); }, show = p => { meter(p.got / p.size, 'Loading the picture'); if (p.got < p.size) load.classList.remove('off'); };
+const home = p => ({ touched: -1e9, tx: fit()[0] < .8 ? p.path && moving ? at_(p.path, p.start || 0) : p.x ?? .5 : .5, ty: p.y ?? .5, tz: 1, vx: 0, vy: 0 });
 const go = async i => {
-  if (i === at) return; if (playing) stop(true); const p = PLACES[i], was = at; at = i; [...$('#route').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('#route').children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); note.textContent = p.note; cv.setAttribute('aria-label', p.alt || p.name); history.replaceState(null, '', '#' + p.id); mix(); watch.hidden = !p.film;
+  if (i === at) return; if (playing) stop(true); const p = PLACES[i], was = at; at = i; [...$('#route').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('#route').children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); note.textContent = p.note; cv.setAttribute('aria-label', p.alt || p.name); history.replaceState(null, '', '#' + p.id); mix(); rest(PLACES[was]); if (!gl) PLACES[was]?.vid?.classList.remove('on');
   cv.hidden = false; $('#zoom').hidden = false;
   if (!p.tex) { load.classList.remove('off'); show(p.got ? p : { got: 0, size: 1 }); try { await fetchPlace(p); } catch { if (at === i) tell('This picture did not load. Check your connection and choose the place again.'); at = at === i ? -1 : at; return; } }
   if (at !== i) return; load.classList.add('off'); old = was; fade = calm.matches || !PLACES[old]?.tex ? 1 : 0; Object.assign(V, home(p)); if (fade === 1) Object.assign(V, { x: V.tx, y: V.ty, z: 1 }); size(); V.x = V.tx; V.y = V.ty; V.z = V.tz;
   if (!gl) { plain.src = p.url; plain.alt = p.alt; plain.hidden = false; cv.hidden = true; $('#zoom').hidden = true; }
-  tidy(i); setTimeout(() => { if (at === i) sharpen(p).then(() => { const n = PLACES[i + 1]; if (at === i && n) fetchPlace(n).catch(() => {}); }); }, 900);
+  tidy(i); if (p.vid) { p.vid.currentTime = p.start || 0; p.run = 0; p.going = p.up = p.fresh = false; }
+  setTimeout(async () => { if (at !== i) return; await Promise.all([run(p), sharpen(p)]); const n = PLACES[i + 1]; if (at === i && n) fetchPlace(n).catch(() => {}); }, 700);
 };
 PLACES.forEach((p, i) => { const b = document.createElement('button'); b.innerHTML = '<i></i><span></span>'; b.lastChild.textContent = p.name; b.onclick = () => go(i); $('#route').append(b); });
 
-/* ---------- the film: it starts and ends in the picture of the bridge ---------- */
-const button = back => { watch.classList.toggle('back', back); watch.lastElementChild.textContent = back ? 'Back to the picture' : 'Watch the train cross'; watch.querySelector('path').setAttribute('d', back ? 'M15 5l-7 7 7 7' : 'M8 5l11 7-11 7z'); };
+/* ---------- the film, with sound ---------- */
+const button = back => { watch.classList.toggle('back', back); watch.lastElementChild.textContent = back ? 'Back to the places' : 'Watch the film'; watch.querySelector('path').setAttribute('d', back ? 'M15 5l-7 7 7 7' : 'M8 5l11 7-11 7z'); };
 const stop = now => {
   if (!playing) return; playing = 1; dirty = true; film.classList.add('off'); film.pause(); if (document.fullscreenElement === film) document.exitFullscreen(); button(false); $('#zoom').hidden = !gl; load.classList.add('off');
-  const done = () => { film.hidden = true; playing = 0; dirty = true; mix(); }; now ? done() : setTimeout(done, calm.matches ? 0 : 750);
+  const done = () => { film.hidden = true; playing = 0; dirty = true; mix(); run(PLACES[at]); }; now ? done() : setTimeout(done, calm.matches ? 0 : 750);
 };
+let roll = null;
 const start = async () => {
-  const p = PLACES[at]; if (!p?.film || playing) return; playing = 1; Object.assign(V, home(p)); keep(); hush(); button(true); $('#zoom').hidden = true;
+  if (playing) return; playing = 1; rest(PLACES[at]); mix(); hush(); button(true); $('#zoom').hidden = true;
   try {
     if (!film.src) {
-      let got = 0; bar.style.width = 0; load.classList.remove('off');
-      p.reel ||= local ? Promise.resolve(p.film) : bytes(p.film, n => { got += n; if (playing) show({ got, size: p.filmSize }); }).then(b => URL.createObjectURL(b)); film.src = await p.reel;
+      let got = 0; meter(0, 'Loading the film'); load.classList.remove('off'); const small = phone && FILM.small, all = small ? FILM.smallSize : FILM.size;
+      roll ||= local ? Promise.resolve(small || FILM.src) : bytes(small || FILM.src, n => { got += n; if (playing) meter(got / all, 'Loading the film'); }).then(b => URL.createObjectURL(b)); film.src = await roll;
     }
-    if (!playing) return; load.classList.add('off'); film.hidden = false; film.currentTime = 0; await film.play(); if (!playing) return film.pause(); film.classList.remove('off'); mix(); setTimeout(() => { if (playing && !film.classList.contains('off')) playing = 2; }, 800);
-  } catch (e) { if (!playing || e.name === 'AbortError') return; p.reel = null; film.removeAttribute('src'); stop(true); tell('The film did not load. Check your connection and try again.', 6000); }
+    if (!playing) return; load.classList.add('off'); film.hidden = false; film.currentTime = 0; await film.play(); if (!playing) return film.pause(); film.classList.remove('off'); setTimeout(() => { if (playing && !film.classList.contains('off')) playing = 2; }, 800);
+  } catch (e) {
+    if (!playing || e.name === 'AbortError') return; if (e.name === 'NotAllowedError') { film.classList.remove('off'); playing = 2; return; }       // the play button of the film is there
+    roll = null; film.removeAttribute('src'); stop(true); tell('The film did not load. Check your connection and try again.', 6000);
+  }
 };
-watch.onclick = () => playing ? stop() : start(); film.addEventListener('ended', () => stop()); film.addEventListener('timeupdate', () => { if (playing && on) mix(); });
+watch.hidden = !FILM; watch.onclick = () => playing ? stop() : start(); film.addEventListener('ended', () => stop());
 
 /* ---------- buttons and keys ---------- */
-const motion = $('#motion'), setMotion = on => { moving = on; motion.setAttribute('aria-pressed', on); dirty = true; }; motion.onclick = () => setMotion(!moving); setMotion(moving); calm.addEventListener?.('change', () => setMotion(!calm.matches));
+const motion = $('#motion'), setMotion = on => { moving = on; motion.lastElementChild.textContent = on ? 'Pause' : 'Play'; motion.querySelector('path').setAttribute('d', on ? 'M8 5v14M16 5v14' : 'M8 5l11 7-11 7z'); dirty = true; if (on) { hush(); run(PLACES[at]); } else rest(PLACES[at]); mix(); }; motion.onclick = () => setMotion(!moving); calm.addEventListener?.('change', () => setMotion(!calm.matches));
 const about = $('#about'), more = $('#more'), panel = on => { about.hidden = !on; more.setAttribute('aria-expanded', on); if (on) about.querySelector('.x').focus(); else more.focus(); }; more.onclick = () => panel(about.hidden); about.querySelector('.x').onclick = () => panel(false);
 const full = $('#full'); if (!document.documentElement.requestFullscreen) full.hidden = true; full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key, n = +k; if (n >= 1 && n <= PLACES.length) return void go(n - 1);
-  if (k === 'Escape') return about.hidden ? stop() : panel(false); if (k === 'm' || k === 'M') return setMotion(!moving); if (k === 's' || k === 'S') return $('#sound').click(); if (k === 'f' || k === 'F') return full.click(); if (playing) return;
+  if (k === 'Escape') return about.hidden ? stop() : panel(false); if (k === 'm' || k === 'M' || k === ' ' && !e.target.closest('button, a, video, #about')) { e.preventDefault(); return playing ? undefined : setMotion(!moving); } if (k === 's' || k === 'S') return $('#sound').click(); if (k === 'f' || k === 'F') return full.click(); if (playing) return;
   if (k === '+' || k === '=') return zoom(1.5); if (k === '-') return zoom(1 / 1.5); if (e.target.closest('button, a, #about')) return;
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (d) { e.preventDefault(); V.tx += d[0] * .12 / V.tz; V.ty += d[1] * .12 / V.tz; keep(); }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (d) { e.preventDefault(); V.tx += d[0] * .12 / V.tz; V.ty += d[1] * .12 / V.tz; keep(); mine(); }
 });
 
 /* ---------- sound, made on the spot ---------- */
-let C = null, G = {}, on = false, tick = 0;
+let C = null, G = {}, on = false, tick = 0, follow = 0;
 const tune = () => {
   C = new (window.AudioContext || window.webkitAudioContext)(); const r = C.sampleRate, out = C.createDynamicsCompressor(), master = G.master = C.createGain(); master.gain.value = 0; master.connect(out).connect(C.destination);
   const noise = (s, brown) => { const n = r * s | 0, b = C.createBuffer(2, n, r); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let a = 0, x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (brown) { a = (a + .02 * w) / 1.02; d[i] = a * 3.2; } else { x = .99765 * x + w * .099; y = .963 * y + w * .2965; z = .57 * z + w * 1.0527; d[i] = (x + y + z + w * .1848) * .16; } } const f = r * .1 | 0; for (let i = 0; i < f; i++) d[i] = d[i] * i / f + d[n - f + i] * (1 - i / f); } return b; };
   const pink = noise(7), low = G.low = noise(6, true), voice = (n, b, type, f, q, rate = 1) => { const s = C.createBufferSource(), k = C.createBiquadFilter(), g = C.createGain(); s.buffer = b; s.loop = true; s.loopEnd = b.duration - .1; s.playbackRate.value = rate; k.type = type; k.frequency.value = f; k.Q.value = q; g.gain.value = 0; s.connect(k).connect(g).connect(master); s.start(0, Math.random() * 3); G[n] = g; return k; };
-  const w = voice('wind', pink, 'bandpass', 420, .5, .6), l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .09; lg.gain.value = 190; l.connect(lg).connect(w.frequency); l.start(); voice('water', pink, 'highpass', 520, .4); voice('fall', low, 'lowpass', 900, .3); voice('lap', pink, 'bandpass', 760, .8, .5); voice('roll', low, 'lowpass', 170, .9); voice('hum', low, 'bandpass', 96, 6);
+  const w = voice('wind', pink, 'bandpass', 420, .5, .6), l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .09; lg.gain.value = 190; l.connect(lg).connect(w.frequency); l.start(); voice('water', pink, 'highpass', 520, .4); voice('fall', low, 'lowpass', 900, .3); voice('lap', pink, 'bandpass', 760, .8, .5); voice('roll', low, 'lowpass', 170, .9); voice('hum', low, 'bandpass', 96, 6); voice('motor', low, 'bandpass', 118, 1.6, 1.3); voice('tyre', pink, 'bandpass', 850, .6);
 };
 const ping = (f, d, g, pan) => { const t = C.currentTime + .02; for (const [m, a, q] of [[1, 1, 1], [2.76, .45, .5], [5.4, .22, .25]]) { const o = C.createOscillator(), e = C.createGain(), p = C.createStereoPanner(); o.frequency.value = f * m; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * a, t + .004); e.gain.exponentialRampToValueAtTime(1e-4, t + d * q); p.pan.value = pan; o.connect(e).connect(p).connect(G.master); o.start(t); o.stop(t + d * q + .05); } };
 const joint = g => { for (const q of [0, .17]) { const t = C.currentTime + .02 + q, s = C.createBufferSource(), k = C.createBiquadFilter(), e = C.createGain(); s.buffer = G.low; k.type = 'bandpass'; k.frequency.value = 190 + 50 * Math.random(); k.Q.value = 1.2; e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(1e-4, t + .1); s.connect(k).connect(e).connect(G.master); s.start(t, Math.random() * 4, .14); } };
 const bird = () => { const t0 = C.currentTime + .02, p = C.createStereoPanner(), n = 3 + Math.random() * 5 | 0, b = 3100 + Math.random() * 1500; p.pan.value = Math.random() * 1.6 - .8; p.connect(G.master); for (let i = 0; i < n; i++) { const t = t0 + i * .13, o = C.createOscillator(), e = C.createGain(); o.frequency.setValueAtTime(b * (1 + .12 * Math.random()), t); o.frequency.exponentialRampToValueAtTime(b * (.8 + .3 * Math.random()), t + .08); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.022, t + .015); e.gain.exponentialRampToValueAtTime(1e-4, t + .1); o.connect(e).connect(p); o.start(t); o.stop(t + .12); } };
-const near = () => { const p = PLACES[at]?.mix || {}, k = playing && film.duration ? film.currentTime / film.duration : 0; return playing ? { ...p, roll: film.paused ? 0 : .02 + .33 * k * k, hum: film.paused ? 0 : .16 * k * k * k, joint: film.paused ? 0 : .02 + .13 * k * k } : p; };       // in the film the train grows louder
-const mix = () => { if (!C) return; const m = near(), t = C.currentTime; for (const k of ['wind', 'water', 'fall', 'lap', 'roll', 'hum']) G[k].gain.setTargetAtTime(m[k] || 0, t, .5); G.master.gain.setTargetAtTime(on ? .9 : 0, t, .25); };
-$('#sound').onclick = e => { if (!C) tune(); on = !on; if (on) C.resume(); $('#sound').setAttribute('aria-pressed', on); mix(); clearInterval(tick); if (on) tick = setInterval(() => { const m = near(); if (document.hidden) return; if (m.joint && Math.random() < .75) joint(m.joint); if (m.birds && Math.random() < m.birds) bird(); if (m.bells && Math.random() < m.bells) ping([523, 587, 659, 784][Math.random() * 4 | 0], .5, .02, Math.random() * 1.8 - .9); }, 1150); };
-document.addEventListener('visibilitychange', () => { if (C) document.hidden ? C.suspend() : on && C.resume(); });
+const at_ = (K, t) => { let i = 0; while (i < K.length - 1 && K[i + 1][0] <= t) i++; const a = K[i], b = K[i + 1] || a, k = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0; return a[1] + (b[1] - a[1]) * k; };
+const near = () => {                                  // train and cars are as loud as they are near in the scene; the film brings its own sound
+  if (playing) return {}; const p = PLACES[at], m = { ...p?.mix }, run_ = p?.vid && p.going, t = run_ ? p.vid.currentTime : 0; if (!run_ && !p?.loud) return m; const still = run_ ? p.vid.paused : !moving;
+  for (const [k, K] of Object.entries(p.loud || {})) if (k === 'train') for (const q of ['roll', 'hum', 'joint']) m[q] = still ? 0 : (m[q] || 0) * at_(K, t); else m[k] = still ? 0 : at_(K, t); return m;
+};
+const mix = () => { if (!C) return; const m = near(), t = C.currentTime; for (const k of ['wind', 'water', 'fall', 'lap', 'roll', 'hum', 'motor', 'tyre']) G[k].gain.setTargetAtTime(m[k] || 0, t, .5); G.master.gain.setTargetAtTime(on ? .9 : 0, t, .25); };
+$('#sound').onclick = e => { if (!C) tune(); on = !on; if (on) C.resume(); $('#sound').setAttribute('aria-pressed', on); mix(); clearInterval(tick); clearInterval(follow); if (on) follow = setInterval(mix, 250); if (on) tick = setInterval(() => { const m = near(); if (document.hidden) return; if (m.joint && Math.random() < .75) joint(m.joint); if (m.birds && Math.random() < m.birds) bird(); if (m.bells && Math.random() < m.bells) ping([523, 587, 659, 784][Math.random() * 4 | 0], .5, .02, Math.random() * 1.8 - .9); }, 1150); };
+document.addEventListener('visibilitychange', () => { document.hidden ? rest(PLACES[at]) : run(PLACES[at]); if (C) document.hidden ? C.suspend() : on && C.resume(); });
 
-size(); if (gl) requestAnimationFrame(frame); else motion.hidden = true; const h = location.hash.slice(1), i0 = Math.max(0, PLACES.findIndex(p => p.id === h));
-go(i0).then(() => { if (gl && !playing) tell(matchMedia('(pointer: coarse)').matches ? 'Pinch or double tap to come closer' : 'Scroll to come closer, drag to look round', 5000); });
+setMotion(moving); size(); if (gl) requestAnimationFrame(frame); const h = location.hash.slice(1), i0 = Math.max(0, PLACES.findIndex(p => p.id === h));
+go(i0).then(() => { if (playing) return; if (!moving && PLACES[at]?.clip) return tell('Your device asks for less motion, so the scene waits. Press Play to start it.', 12000); if (gl) tell(matchMedia('(pointer: coarse)').matches ? 'Pinch or double tap to come closer' : 'Scroll to come closer, drag to look round', 5000); });
 }
 </script>
 </body>

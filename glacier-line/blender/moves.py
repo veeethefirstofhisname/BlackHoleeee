@@ -60,11 +60,39 @@ ALL=[]
 def load(clip):
     if isinstance(clip,tuple): return [Car(k,*clip) for k in range(9)]                     # the train: where it is at picture 0, metres per picture
     global ALL; T=types.ModuleType('traffic'); T.Drive,T.Stroll=Drive,Stroll; sys.modules['traffic']=T; ALL.clear(); g=dict(kv=dict(clip=clip),MOV=[],UPD=[],np=np,math=math); exec(open(B+'py/mv_village.py').read(),g); return list(ALL)
+def probe(A,u,v,out):
+    """values of a picture at a list of places (the list folded, because a picture may not be higher than 32766 rows)"""
+    n=len(u); m=-n%1024; q=lambda w:np.r_[w,np.zeros(m,np.float32)].astype(np.float32).reshape(-1,1024); return cv2.remap(A,q(u),q(v),interpolation=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=out).ravel()[:n]
 class Moves:
     def __init__(s,S,clip,sun=160.,el=37.):
         s.S=S; s.O=load(clip); az,e=np.radians(sun),np.radians(el); s.L=np.array([-np.sin(az),-np.cos(az),0])/np.tan(e)                                    # way of a shadow per metre of height
         s.L[2]=-1.; s.M={}
     def world(s,sl,z): S=s.S; X=S.D[sl].astype(np.float64)*np.minimum(z,3e4)[...,None]; return X+S.E
+    def zone(s,o,f,X,m=.35):
+        """ground and grass that the shadow of a vehicle can reach: from there towards the sun the way meets its box, or it lies close beside it. Also where that is in the frame of the vehicle"""
+        M=o.at(f); q=(X-M[:3,3])@M[:3,:3]; v=(-s.L)@M[:3,:3]; hx,hy,hz=o.h; hit=(np.abs(q[:,0])<hx+1.)&(np.abs(q[:,1])<hy+1.)&(np.abs(q[:,2])<.8); near=np.flatnonzero(~hit&(np.hypot(q[:,0],q[:,1])<hy+hz*1.6+2.)&(q[:,2]<hz)&(q[:,2]>-1.5)); w=q[near]; h=np.zeros(len(near),bool)
+        for t in np.linspace(.03,hz+1.,30): u=w+v*t; h|=(np.abs(u[:,0])<hx+m)&(np.abs(u[:,1])<hy+m)&(u[:,2]<hz+m)&(u[:,2]>-.3)
+        hit[near[h]]=True; return hit,q
+    def place(s,X):
+        """where a point of the world is in the picture"""
+        S=s.S; q=X-S.E; z=np.maximum(q@S.F,.2); return (S.W/2+S.FL*(q@S.R)/z-.5).astype(np.float32),(S.H/2-S.FL*(q@S.U)/z-.5).astype(np.float32)
+    def under(s,o,f,g0,g1,sl,A,B_,so):
+        """shadows of the vehicles at f: every point of the ground looks up what lay at the same place beside the vehicle in the two rendered pictures. Grass and other things that stand up keep their place and fade from one to the other"""
+        S=s.S; t=(tm(f)-tm(g0))/(tm(g1)-tm(g0)); X=s.world(sl,S.Z[sl]).reshape(-1,3); free=np.flatnonzero(~so.ravel()); H,W=so.shape; a=o[...,3].ravel().copy(); c=o[...,:3].reshape(-1,3).copy(); y0,x0=sl[0].start,sl[1].start
+        for n in s.O:
+            if not isinstance(n,Drive): continue
+            M=n.at(f); j=free[np.hypot(X[free,0]-M[0,3],X[free,1]-M[1,3])<n.h[1]+n.h[2]*1.6+3.]
+            if not len(j): continue
+            hit,q=s.zone(n,f,X[j]); j,q=j[hit],q[hit]
+            if not len(j): continue
+            num=np.zeros(len(j)); den=np.zeros(len(j)); ns=np.zeros(len(j)); ds=np.zeros(len(j))
+            for (L,V),g,w in((A,g0,1-t),(B_,g1,t)):
+                N=n.at(g); u,v=s.place(q@N[:3,:3].T+N[:3,3]); l=probe(L*V,u-x0,v-y0,0.); e=probe(V,u-x0,v-y0,1.); e=np.where(e<.35,0.,e); num+=w*np.where(e>0,l,0); den+=w*e; ns+=w*(L*V).ravel()[j]; ds+=w*V.ravel()[j]
+            flat=(np.abs(q[:,2])<.16)|(S.ix[sl].ravel()[j]!=9)&(np.abs(q[:,2])<.7); sure=flat&(den>.02); moved=num/np.maximum(den,1e-6); still=ns/np.maximum(ds,1e-6); r=np.where(sure,moved,np.where(ds>.02,still,np.where(den>.02,moved,a[j]))); lost=np.flatnonzero(flat&~sure)
+            if len(lost) and sure.any():                                                       # right beside the body neither picture shows the ground: it takes the value of the ground next to it
+                m=np.ones(H*W,np.uint8); m[j[sure]]=0; d,lb=cv2.distanceTransformWithLabels(m.reshape(H,W),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); u=np.zeros(lb.max()+1); u[lb.ravel()[j[sure]]]=moved[sure]; k=d.ravel()[j[lost]]<14; r[lost[k]]=u[lb.ravel()[j[lost[k]]]]
+            a[j]=r; c[j]=0.
+        return np.dstack([c.reshape(H,W,3),a.reshape(H,W)]).astype(np.float32)
     def cls(s,g,f,sl,T,c,z):
         """for the pixels of a rendered piece: what they belong to (0 nothing, n vehicle or person, 100+n its shadow) and where they are at f"""
         S=s.S; a=1-T; lu=c.max(-1); on=(a>.02)|(lu>1e-3); h,w=a.shape; K=np.zeros((h,w),np.int16); P=np.zeros((h,w,3),np.float64); X=s.world(sl,z); I=np.flatnonzero(on.ravel()); x=X.reshape(-1,3)[I]; k=np.zeros(len(I),np.int16); y=x.copy(); best=np.full(len(I),1e9)
@@ -80,13 +108,10 @@ class Moves:
         if len(r):
             xs=x[r]; bs=np.full(len(r),1e9); ks=np.zeros(len(r),np.int16); ys=xs.copy()
             for n,o in enumerate(s.O,1):
-                M,N=o.at(g),o.at(f); nr=np.hypot(*(xs[:,:2]-M[:2,3]).T)<(12. if isinstance(o,Drive) else 5.)
+                M,N=o.at(g),o.at(f); nr=np.hypot(*(xs[:,:2]-M[:2,3]).T)<(o.h[1]+o.h[2]*1.6+3. if isinstance(o,Drive) else 5.)
                 if not nr.any(): continue
                 j=np.flatnonzero(nr)
-                if isinstance(o,Drive):
-                    q=(xs[j]-M[:3,3])@M[:3,:3]; v=(-s.L)@M[:3,:3]; hx,hy,hz=o.h; hit=np.zeros(len(j),bool)
-                    for t in np.linspace(.03,hz,24): u=q+v*t; hit|=(np.abs(u[:,0])<hx+.1)&(np.abs(u[:,1])<hy+.1)&(u[:,2]<hz+.1)
-                    j=j[hit]; ks[j]=100+n; bs[j]=0; ys[j]=((xs[j]-M[:3,3])@M[:3,:3])@N[:3,:3].T+N[:3,3]
+                if isinstance(o,Drive): hit,q=s.zone(o,g,xs[j]); j=j[hit]; ks[j]=100+n; bs[j]=0; ys[j]=q[hit]@N[:3,:3].T+N[:3,3]
                 else:
                     A,B_=o.points(g),o.points(f); z0,z1=M[2,3],N[2,3]; pa=A[:,:2]+s.L[:2]*(A[:,2:]-z0); pb=B_[:,:2]+s.L[:2]*(B_[:,2:]-z1); d,i=cKDTree(pa).query(xs[j][:,:2]-s.L[:2]*(z0-xs[j][:,2:])*0,distance_upper_bound=.25); t=np.isfinite(d)&(d<bs[j]); j,i,d=j[t],i[t],d[t]; ks[j]=100+n; bs[j]=d; ys[j,:2]=xs[j,:2]+(pb[i]-pa[i]); ys[j,2]=xs[j,2]
             k[r]=ks; y[r]=ys
@@ -97,9 +122,9 @@ class Moves:
         left=on&(K==0); dx[left]=dy[left]=0.; K[left]=99; K,dx,dy,zf=calm(K,dx,dy,zf,on); return on,K,dx,dy,zf
     def carry(s,g,f,sl):
         """the piece of picture g as it looks at f: light, what comes through, depth, trust"""
-        S=s.S; y0,y1,x0,x1=sl[0].start,sl[0].stop,sl[1].start,sl[1].stop; H,W=y1-y0,x1-x0; C=np.zeros((H,W,4),np.float32); KS=np.zeros((H,W),np.int16); ZB=np.full((H,W),1e9,np.float32); DX=np.zeros((H,W),np.float32); DY=np.zeros((H,W),np.float32); KT=np.zeros((H,W),np.int16)
+        S=s.S; y0,y1,x0,x1=sl[0].start,sl[0].stop,sl[1].start,sl[1].stop; H,W=y1-y0,x1-x0; C=np.zeros((H,W,4),np.float32); KS=np.zeros((H,W),np.int16); ZB=np.full((H,W),1e9,np.float32); DX=np.zeros((H,W),np.float32); DY=np.zeros((H,W),np.float32); KT=np.zeros((H,W),np.int16); cars=[100+n for n,o in enumerate(s.O,1) if type(o) is Drive]
         for q,T,c,z in s.parts(g):
-            on,K,dx,dy,zf=s.cls(g,f,q,T,c,z); o=(slice(q[0].start-y0,q[0].stop-y0),slice(q[1].start-x0,q[1].stop-x0)); C[o][...,:3]=c; C[o][...,3]=1-T; KS[o]=np.where(on,K,KS[o]); I=np.flatnonzero(on.ravel()); w=q[1].stop-q[1].start; yy,xx=np.divmod(I,w); tx=xx+o[1].start+dx.ravel()[I]; ty=yy+o[0].start+dy.ravel()[I]; k=K.ravel()[I]; zz=zf.ravel()[I]+np.where(k>=99,2.e3,0.)
+            on,K,dx,dy,zf=s.cls(g,f,q,T,c,z); o=(slice(q[0].start-y0,q[0].stop-y0),slice(q[1].start-x0,q[1].stop-x0)); C[o][...,:3]=c; C[o][...,3]=1-T; KS[o]=np.where(on,K,KS[o]); I=np.flatnonzero((on&~np.isin(K,cars)).ravel()); w=q[1].stop-q[1].start; yy,xx=np.divmod(I,w); tx=xx+o[1].start+dx.ravel()[I]; ty=yy+o[0].start+dy.ravel()[I]; k=K.ravel()[I]; zz=zf.ravel()[I]+np.where(k>=99,2.e3,0.)
             for ox,oy in((0,0),(.5,0),(0,.5),(-.5,0),(0,-.5)):                                                              # nearest thing wins; half steps close the gaps
                 ix,iy=np.round(tx+ox).astype(int),np.round(ty+oy).astype(int); m=(ix>=0)&(ix<W)&(iy>=0)&(iy<H); r=np.flatnonzero(m); r=r[np.argsort(-zz[r],kind='stable')]; a,b=iy[r],ix[r]; e=zz[r]+(0 if ox==oy==0 else .02); u=e<ZB[a,b]; r,a,b,e=r[u],a[u],b[u],e[u]; ZB[a,b]=e; DX[a,b]=dx.ravel()[I][r]; DY[a,b]=dy.ravel()[I][r]; KT[a,b]=k[r]; u=ZB[a,b]!=e.astype(np.float32); a,b,r=a[~u],b[~u],r[~u]; DX[a,b]=dx.ravel()[I][r]; DY[a,b]=dy.ravel()[I][r]; KT[a,b]=k[r]
         for _ in range(2):                                                                         # single stray points take the way of their neighbours
@@ -114,13 +139,13 @@ class Moves:
             on=ZB<1e8; n=sum(shift(on.astype(np.uint8),*q) for q in N8); a,b=np.nonzero(~on&(n>=5))
             if not len(a): break
             z8=np.stack([ZB[np.clip(a+oy,0,H-1),np.clip(b+ox,0,W-1)] for oy,ox in N8]); j=np.argsort(z8,0)[1]; oy,ox=np.array(N8).T; ia,ib=np.clip(a+oy[j],0,H-1),np.clip(b+ox[j],0,W-1); ZB[a,b],DX[a,b],DY[a,b],KT[a,b]=ZB[ia,ib].copy(),DX[ia,ib].copy(),DY[ia,ib].copy(),KT[ia,ib].copy()
-        yy,xx=np.mgrid[0:H,0:W].astype(np.float32); on=ZB<1e8; mx,my=xx-DX,yy-DY; R=cv2.remap(C,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); ks=KS[np.clip(np.round(my),0,H-1).astype(int),np.clip(np.round(mx),0,W-1).astype(int)]; same=(ks%100)==(KT%100); w=np.where(on,np.where(same,1.,.08),0.).astype(np.float32); out=(mx+x0<.6)|(mx+x0>S.W-1.6)|(my+y0<.6)|(my+y0>S.H-1.6); w=np.where(out,w*.01,w).astype(np.float32); R=dots(np.maximum(R,0)*on[...,None]); return R,np.where(ZB>1e3,np.where(on,ZB-2e3,1e10),ZB),w,KT,on
+        yy,xx=np.mgrid[0:H,0:W].astype(np.float32); on=ZB<1e8; mx,my=xx-DX,yy-DY; R=cv2.remap(C,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); ks=KS[np.clip(np.round(my),0,H-1).astype(int),np.clip(np.round(mx),0,W-1).astype(int)]; same=(ks%100)==(KT%100); w=np.where(on,np.where(same,1.,.08),0.).astype(np.float32); out=(mx+x0<.6)|(mx+x0>S.W-1.6)|(my+y0<.6)|(my+y0>S.H-1.6); w=np.where(out,w*.01,w).astype(np.float32); R=dots(np.maximum(R,0)*on[...,None]); body=cv2.dilate(((KS>0)&(KS<99)).astype(np.uint8),np.ones((3,3),np.uint8))>0; s.low=(np.where(body,0,C[...,3]).astype(np.float32),(~body).astype(np.float32)); return R,np.where(ZB>1e3,np.where(on,ZB-2e3,1e10),ZB),w,KT,on
     def make(s,f,g0,g1,parts):
         S=s.S; s.parts=parts; Q=parts(g0)+parts(g1)
         if not Q: return []
         y0=max(min(q[0][0].start for q in Q)-2,0); y1=min(max(q[0][0].stop for q in Q)+2,S.H); x0=max(min(q[0][1].start for q in Q)-2,0); x1=min(max(q[0][1].stop for q in Q)+2,S.W); sl=np.s_[y0:y1,x0:x1]
-        A,za,wa,ka,oa=s.carry(g0,f,sl); B_,zb,wb,kb,ob=s.carry(g1,f,sl); t=(tm(f)-tm(g0))/(tm(g1)-tm(g0)); solid=lambda k:(k>0)&(k<99); wa=wa*(1-t); wb=wb*t; sa,sb=solid(ka),solid(kb); wa=np.where(sb&~sa,wa*.02,wa); wb=np.where(sa&~sb,wb*.02,wb); near=np.abs(za-zb)<.045+.0035*np.minimum(za,300.); wa=np.where(sa&sb&~near&(za>zb),wa*.05,wa); wb=np.where(sa&sb&~near&(zb>za),wb*.05,wb)
-        n=wa+wb; k=n[...,None]>1e-6; o=np.where(k,(A*wa[...,None]+B_*wb[...,None])/np.maximum(n,1e-6)[...,None],0); only=(oa^ob); z=np.where(wa>=wb,za,zb); so=np.where(wa>=wb,sa,sb); o=s.seams(dots(o.astype(np.float32)),g0,g1,sl); Zs=S.Z[sl]; vis=np.where(so&(Zs<z-np.maximum(.22,.006*z)),0.,1.).astype(np.float32); vis=cv2.GaussianBlur(vis,(0,0),.55); vis=np.where(vis>.98,1.,vis); o=o*vis[...,None]; al=np.clip(o[...,3],0,1); return [(sl,(1-al).astype(np.float32),o[...,:3].astype(np.float32),np.where(so&(al>.3),z,1e10).astype(np.float32))]
+        A,za,wa,ka,oa=s.carry(g0,f,sl); la=s.low; B_,zb,wb,kb,ob=s.carry(g1,f,sl); lb=s.low; t=(tm(f)-tm(g0))/(tm(g1)-tm(g0)); solid=lambda k:(k>0)&(k<99); wa=wa*(1-t); wb=wb*t; sa,sb=solid(ka),solid(kb); wa=np.where(sb&~sa,wa*.02,wa); wb=np.where(sa&~sb,wb*.02,wb); near=np.abs(za-zb)<.045+.0035*np.minimum(za,300.); wa=np.where(sa&sb&~near&(za>zb),wa*.05,wa); wb=np.where(sa&sb&~near&(zb>za),wb*.05,wb)
+        n=wa+wb; k=n[...,None]>1e-6; o=np.where(k,(A*wa[...,None]+B_*wb[...,None])/np.maximum(n,1e-6)[...,None],0); only=(oa^ob); z=np.where(wa>=wb,za,zb); so=np.where(wa>=wb,sa,sb); o=dots(o.astype(np.float32)); o=s.under(o,f,g0,g1,sl,la,lb,so) if any(type(q) is Drive for q in s.O) else o; o=s.seams(o,g0,g1,sl); Zs=S.Z[sl]; vis=np.where(so&(Zs<z-np.maximum(.22,.006*z)),0.,1.).astype(np.float32); vis=cv2.GaussianBlur(vis,(0,0),.55); vis=np.where(vis>.98,1.,vis); o=o*vis[...,None]; al=np.clip(o[...,3],0,1); return [(sl,(1-al).astype(np.float32),o[...,:3].astype(np.float32),np.where(so&(al>.3),z,1e10).astype(np.float32))]
     def seams(s,o,g0,g1,sl):
         """a thin gap in the thing (between two legs, say) that is in neither rendered picture is closed with what is beside it"""
         k5=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)); H,W=o.shape[:2]; have=np.zeros((H,W),np.float32); al=np.clip(o[...,3],0,1)

@@ -139,6 +139,7 @@ if kv.get('spot')=='body':                                                      
             if n<4: continue
             P=np.array(P); a_=12/W; b=[max(0,P[:,0].min()-a_),max(0,P[:,1].min()-a_*W/H),min(1,P[:,0].max()+a_),min(1,P[:,1].max()+a_*W/H)]
             if (P[:,1].max()-P[:,1].min())*H<BIG or b[2]-b[0]<8/W or b[3]-b[1]<8/H: continue
+            b[0]=max(0,b[0]-float(kv.get('cast',0))*(P[:,1].max()-P[:,1].min())*H/W)                   # cast=.7: room for the shadow on the left, in heights of the body
             B_.append(b)
         ch=True
         while ch:
@@ -148,6 +149,7 @@ if kv.get('spot')=='body':                                                      
                     p_,q_=B_[i],B_[j]
                     if min(p_[2],q_[2])>max(p_[0],q_[0]) and min(p_[3],q_[3])>max(p_[1],q_[1]): B_[i]=[min(p_[0],q_[0]),min(p_[1],q_[1]),max(p_[2],q_[2]),max(p_[3],q_[3])]; B_.pop(j); ch=True; break
                 if ch: break
+        if 'one' in kv and B_: B_=[[min(q[0] for q in B_),min(q[1] for q in B_),max(q[2] for q in B_),max(q[3] for q in B_)]]   # one=1: a single frame round all of them costs less than several
         return B_
 def order(n0,n1):
     L=[]

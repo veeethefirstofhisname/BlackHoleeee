@@ -66,7 +66,7 @@ class Between:
         """the same, learned from all rendered pictures; only what hides the body of the train counts, and above the roof what stands nearer than the middle of the track"""
         S=s.S; p=S.dir+'open3.npz'
         if getattr(s,'V3',None) is not None: return s.V3
-        if os.path.exists(p): s.V3=np.load(p)['V'].astype(np.float32); return s.V3
+        if os.path.exists(p): s.V3=s.exact(np.load(p)['V'].astype(np.float32)); return s.V3
         import glob; frames=sorted(int(os.path.basename(q)[:4]) for q in glob.glob(S.dir+'[0-9][0-9][0-9][0-9].npy')); few=[q for q in frames if q<240 and q%4==1 or q>=240 and q%2==1]; frames=few if len(few)>=20 else frames; A=[np.zeros((S.H,S.W),np.float32) for _ in range(4)]; N=np.zeros((S.H,S.W),np.int32); OC=np.zeros((S.H,S.W),np.uint8)
         for f in frames:
             for sl,T,c,z in S.real(f):
@@ -74,7 +74,14 @@ class Between:
                 if pr is None: continue
                 ok=pr[3]; zt=pr[0].reshape(ok.shape); up=S.E[2]+S.D[sl][...,2]*zt-RZ>3.7; OC[sl]|=((S.Z[sl]<zt-.35-.004*zt)&ok&((up&~pr[4])|s.true)).astype(np.uint8); inn=cv2.erode((pr[4]&~pr[5] if s.true else pr[4]).astype(np.uint8),np.ones((5,5),np.uint8))>0; a=np.where(inn,1-T,0); N[sl]+=inn
                 for i in range(4): m=np.maximum(A[i][sl],a); a=np.minimum(A[i][sl],a); A[i][sl]=m
-        V=np.where(N>=12,A[3],np.where(N>=5,A[2],np.where(N>=2,A[1],np.where(N>=1,A[0],1-cv2.GaussianBlur(OC.astype(np.float32),(0,0),.7))))); V=np.where(V>.985,1.,V); V=np.where(cv2.dilate(OC,np.ones((7,7),np.uint8))>0,V,1.) if s.true else V; np.savez_compressed(p,V=V.astype(np.float16),N=N.astype(np.int16)); print('map: pictures',len(frames),'occluded',round(float((V<.5).mean()),4),flush=True); s.V3=V.astype(np.float32); return s.V3
+        V=np.where(N>=12,A[3],np.where(N>=5,A[2],np.where(N>=2,A[1],np.where(N>=1,A[0],1-cv2.GaussianBlur(OC.astype(np.float32),(0,0),.7))))); V=np.where(V>.985,1.,V); V=np.where(cv2.dilate(OC,np.ones((7,7),np.uint8))>0,V,1.) if s.true else V; np.savez_compressed(p,V=V.astype(np.float16),N=N.astype(np.int16)); print('map: pictures',len(frames),'occluded',round(float((V<.5).mean()),4),flush=True); s.V3=s.exact(V.astype(np.float32)); return s.V3
+    def exact(s,V):
+        """where a twig hangs in front of the train and there is only open sky behind, the still picture itself knows how much the twig hides"""
+        S=s.S; ZT=np.full((S.H,S.W),1e9,np.float32)
+        for f in range(20,561,60):
+            pr=s.proxy(f,np.s_[0:S.H,0:S.W])
+            if pr is not None: ZT=np.minimum(ZT,np.where(pr[3],pr[0].reshape(S.H,S.W),1e9).astype(np.float32))
+        lf=(S.ix==9)&(S.Z<ZT-.35-.004*ZT)&(ZT<1e8); k=np.ones((3,3),np.uint8); pure=cv2.erode((lf|(S.Z>3e4)).astype(np.uint8),k)>0; m=pure&(cv2.dilate(lf.astype(np.uint8),np.ones((5,5),np.uint8))>0)&(ZT<1e8); print('twigs before the open sky',int(m.sum()),'pixels, the learned map was off by',round(float(np.abs(V-(1-S.PC[...,3]))[m].mean()) if m.any() else 0.,3),flush=True); return np.where(m,1-S.PC[...,3],V).astype(np.float32)
     def got(s,g):
         """a rendered picture, taken apart (the last ones are kept)"""
         if not hasattr(s,'K'): s.K={}

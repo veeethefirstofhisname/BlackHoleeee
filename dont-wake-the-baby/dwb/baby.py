@@ -75,7 +75,6 @@ def define_materials():
                                                'Sheen Roughness': .45, 'Normal': n.bump(h, .35, .012)})
         n.t.links.new(b.outputs[0], out.inputs[0])
     D('pajama', custom=pajama)
-    D('tear', color=(.9, .95, 1.), rough=.02, trans=1., ior=1.33)
 
     def cornea(n, out):
         f = n.add('ShaderNodeFresnel', {'IOR': 1.42})
@@ -87,6 +86,17 @@ def define_materials():
         n.t.links.new(g.outputs[0], mx.inputs[2])
         n.t.links.new(mx.outputs[0], out.inputs[0])
     D('cornea', custom=cornea)
+
+    def tear(n, out):          # bright water: mostly clear, with a strong rim and highlight
+        f = n.add('ShaderNodeFresnel', {'IOR': 1.9})
+        t = n.add('ShaderNodeBsdfTransparent', {'Color': (.97, .98, 1.)})
+        g = n.add('ShaderNodeBsdfAnisotropic', {'Color': (1, 1, 1), 'Roughness': .06})
+        mx = n.add('ShaderNodeMixShader')
+        n.set(mx.inputs[0], n.math('MULTIPLY_ADD', f, 1.5, .10, clamp=True))
+        n.t.links.new(t.outputs[0], mx.inputs[1])
+        n.t.links.new(g.outputs[0], mx.inputs[2])
+        n.t.links.new(mx.outputs[0], out.inputs[0])
+    D('tear', custom=tear)
 
     def hair(n, out):
         at = n.add('ShaderNodeAttribute', attribute_name='tone')

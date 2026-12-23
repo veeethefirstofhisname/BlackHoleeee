@@ -10,7 +10,7 @@ from .timeline import SHOTS, TC, film_to_story as FS
 
 def _final_robot():
     from .geo import mtx
-    return mtx(rot('z', .18) @ rot('y', -.16) @ rot('x', -.06), (2.42, -4.62, -.42))
+    return mtx(rot('z', .62) @ rot('y', -.13) @ rot('x', -.05), (2.20, -4.42, .16))
 
 
 FINAL_ROBOT = _final_robot()
@@ -140,11 +140,18 @@ def piano(film):
     tb = film.sim.t_button
     on = (sec >= tb) & (sec < 22.98)
     b = st.button
-    press = np.where(on, np.exp(-(sec - tb) * 5.) * .10 + .035, 0)
-    bl.curve(b.obj, 'location', 2, F, b.X[2, 3] - press)
+    fin = dict(film.dressing[-1][1])
+    end = sec >= 48.
+
+    def put(p, dz):
+        pos, R = p.X[:3, 3] - np.outer(dz, [0, 0, 1.]), np.tile(p.X[:3, :3], (len(F), 1, 1))
+        pos[end], R[end] = fin[p.name][:3, 3], fin[p.name][:3, :3]
+        bl.animate(p.obj, F, pos, R)
+    put(b, np.where(on, np.exp(-(sec - tb) * 5.) * .10 + .035, 0))
     for i, k in enumerate(st.keys):
-        hit = np.where(on, np.clip(np.sin((sec - tb) * 27. - i * .95), 0, 1) ** 2 * .055, 0)
-        bl.curve(k.obj, 'location', 2, F, k.X[2, 3] - hit)
+        put(k, np.where(on, np.clip(np.sin((sec - tb) * 27. - i * .95), 0, 1) ** 2 * .055, 0))
+    for u in st.bulbs:
+        put(u, np.zeros(len(F)))
     for i, u in enumerate(st.bulbs):
         m = bl.MATS.get(f'bulb_{i}')
         node = m.node_tree.nodes['Principled BSDF']
@@ -156,7 +163,9 @@ def piano(film):
     k = np.where(on, np.abs(np.sin((sec - tb) * 21)) * .05 * np.exp(-(sec - tb) * .7), 0)
     w = np.where(on, np.sin((sec - tb) * 21) * .022, 0)
     R = np.array([p.X[:3, :3] @ rot('y', x) for x in w])
-    bl.animate(p.obj, F, p.X[:3, 3] + np.outer(k, [0, 0, 1.]), R)
+    pos = p.X[:3, 3] + np.outer(k, [0, 0, 1.])
+    pos[end], R[end] = fin['piano'][:3, 3], fin['piano'][:3, :3]
+    bl.animate(p.obj, F, pos, R)
 
 
 def mobile(film):

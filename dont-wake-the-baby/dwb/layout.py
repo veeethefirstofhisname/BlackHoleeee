@@ -17,4 +17,4 @@ SUN_DIR = SUN_DIR / np.linalg.norm(SUN_DIR)
 BABY = (0., 1.95, .98)                         # pelvis when asleep
 RECLINE = 21.                                  # torso angle above horizontal, degrees
 PILLOW = (0., 5.75, 6.6, 4.5, 1.55)            # centre x, y, width, depth, crown height
-QUILT = (-4.45, 4.45, -2.55, 4.05)             # x0, x1, y0, y1 before draping
+QUILT = (-4.45, 4.45, -2.55, 3.42)             # x0, x1, y0, y1 before draping

@@ -22,9 +22,9 @@ CRASH = 19.9
 TOPPLE = 21.02                      # tower lets go
 FLEE = 30.25                        # yellow restarts
 LAUNCH = 35.12                      # yellow leaves the crest of the kicking blanket
-LAND = 36.12
-GUST = 40.42                        # the yawn turns into wind
-LIFT = 42.25                        # yellow is picked up
+LAND = 35.98
+GUST = 40.95                        # the yawn turns into wind
+LIFT = 42.35                        # yellow is picked up
 
 
 def m2q(R):
@@ -210,7 +210,7 @@ class Sim:
                     tt = when(g['s1']) + d + r.uniform(0, .10)
                 else:
                     tt = 31.0 + .10 * (g['s0'] - 66.) / 1.7
-                out = A(0, .8, .3) if t in ('turn5', 'head') else A(1.8, .4, .2)
+                out = A(0, .9, .3) if t in ('turn5', 'head') else unit(g['prop'].X[:3, 3] * (1, 1, 0) - A(5.4, 7.1, 0)) * 3.6 + A(.8, 0, .6) if t == 'helix' else A(2.2, .2, .2)
                 rel(k, tt, out + r.uniform(-.7, .7, 3), r.uniform(-1.9, 1.9, 3))
             elif t in ('belly', 'turn7'):
                 x = g['prop'].X[0, 3]
@@ -239,7 +239,7 @@ class Sim:
                 self.orel[i] = r.uniform(-2., 2., 3)
         for i in range(6):
             rel(f'helixcol_{i}', 34.35 - .09 * i, A(.9 + .75 * i, -.2 + .1 * i, .2) + r.uniform(-.3, .3, 3), (r.uniform(-.4, .4), 1.0, r.uniform(-1, 1)))
-        rel('helixcap', 30.40, (4.6, 1.0, 5.0), (-2, 5, 3))
+        rel('helixcap', 30.40, (6.5, 2.6, 6.5), (-2, 5, 3))
         # the bed jolts: light things hop
         for k, p in st.props.items():
             if p.kind == 'peg' and p.info['group'] == 'stand_dresser' and r.random() < .55:
@@ -370,14 +370,14 @@ class Sim:
         """Amplitude, front radius, mouth position and direction of the yawn."""
         out = np.zeros((len(T), 8))
         t0 = FS(GUST)
-        amp = 34. * ramp(T, t0, t0 + .55) * (1 - ramp(T, FS(45.6), FS(46.25)))
+        amp = 36. * ramp(T, t0, t0 + .45) * (1 - ramp(T, FS(45.6), FS(46.25)))
         amp = amp * (1 + .10 * np.sin(T * 9.))
         for i in np.nonzero(amp > .01)[0][::4]:
             m, d = self.X.mouth(T[i])
             d = unit(d * (1, 1, .25) + A(0, 0, -.14))
             out[i:i + 4, 2:5], out[i:i + 4, 5:8] = m, d
         out[:, 0] = amp
-        out[:, 1] = np.maximum(T - t0, 0) * 13.
+        out[:, 1] = .6 + np.maximum(T - t0, 0) * 9.5
         return out
 
     def _run(self, rest):

@@ -194,8 +194,8 @@ def s14(u, T, f, X):
 
 def s15(u, T, f, X):
     """Bleachers full of dread, lit by the chasing bulbs."""
-    eye = lerp(A(.55, -7.05, 1.18), A(.15, -6.45, 1.12), smooth01(u))
-    return cam(eye + shake(f, .010, 3.2, 6), A(-1.05, -4.0, .98), 40, fstop=.9, focus=A(-.8, -4.35, .8), roll=2)
+    eye = lerp(A(-1.35, -6.55, 1.42), A(-1.10, -6.15, 1.30), smooth01(u))
+    return cam(eye + shake(f, .010, 3.2, 6), A(-.98, -4.0, .90), 35, fstop=1.0, focus=A(-.95, -4.35, .8), roll=2)
 
 
 # ---------------------------------------------------------------- awakening
@@ -214,9 +214,9 @@ def s16(u, T, f, X):
 def s17(u, T, f, X):
     """What the baby sees: a room full of toys caught in the act."""
     e = smooth01(u)
-    eye = lerp(A(-1.75, 2.95, 2.62), A(-2.10, 2.80, 2.50), e)
+    eye = lerp(A(-1.35, .72, 2.52), A(-1.75, .80, 2.40), e)
     r = X.robot_pos()
-    return cam(eye, lerp(A(-6.0, 1.95, 1.72), A(-5.9, 1.95, 1.75), e), 35, fstop=.8, focus=lerp(np.linalg.norm(r + A(0, 0, 1.2) - eye), np.linalg.norm(A(-8.3, 2.5, 1.9) - eye), ramp(u, .45, .8)))
+    return cam(eye, lerp(A(-6.0, 1.75, 1.72), A(-5.9, 1.78, 1.75), e), 35, fstop=.8, focus=lerp(np.linalg.norm(r + A(0, 0, 1.2) - eye), np.linalg.norm(A(-8.3, 2.5, 1.9) - eye), ramp(u, .45, .8)))
 
 
 def s18(u, T, f, X):
@@ -239,50 +239,39 @@ def s19(u, T, f, X):
     return cam(eye + _jolt(s, 30.36, .13, 3.2, f) + shake(f, .012, 2.4, 9), at, 29, fstop=2.0, focus=X.head(T), roll=lerp(-1, 4, e))
 
 
+_CHASE = np.array([   # film second, eye x, y, z
+    (32.45, 6.9, 2.9, 5.7), (33.05, 6.35, 1.9, 5.0), (33.7, 5.9, .65, 3.7), (34.25, 6.15, .35, 2.80), (34.72, 5.25, .80, 2.70), (35.1, 3.2, -1.3, 3.05), (35.5, .8, -4.2, 3.0),
+    (35.9, -1.45, -6.2, 2.55), (36.3, -2.70, -6.95, 1.65), (36.8, -2.85, -7.30, 1.28), (37.3, -2.50, -7.55, 1.08)])
+
+
 def s20(u, T, f, X):
     """One continuous take with the fleeing yellow car.
 
-    Four rigs - leading, outboard, chasing, ground - are cross-faded so the camera never cuts:
-    it backs away from the collapse, swings wide for the gap, dives down the spiral behind the car,
-    climbs the heaving blanket and pans under the leap.
+    The camera backs away along the headboard while the track falls behind him, cranes out as he
+    drops into the spiral and clears the gap, falls in behind him over the heaving blanket, then
+    swings under the leap with the waking giant filling the frame, and is waiting when he lands.
     """
+    from scipy.interpolate import CubicSpline
     s = f / 30.
-    y = X.sim.yellow
-    c = y.state(s)
+    c = X.sim.yellow.state(s)
     P = X.P
-
-    def lead():
-        p, t, l, n = X.track(min(c['s'] + 2.55, P.length - .5))
-        return p + n * .62 - l * .30, c['p'] + A(0, 0, .22)
-
-    def outboard():
-        t, l = c['R'][:, 0], c['R'][:, 1]
-        o = unit(c['p'] * (1, 1, 0) - A(5.4, 7.1, 0) * 1.)
-        return c['p'] + o * 2.45 + t * .75 + A(0, 0, .62), c['p'] + t * .25 + A(0, 0, .12)
-
-    def chase():
-        p, t, l, n = X.track(max(c['s'] - 2.05, 0))
-        q = X.track(min(c['s'] + 1.6, P.length))[0]
-        z = float(X.sim.lift(np.array([c['s'] - 2.05]), np.array([T]))[0])
-        return p + n * .80 + A(0, 0, z + .08), lerp(c['p'], q, .30) + A(0, 0, .28)
-
-    def ground():
-        e = lerp(A(1.55, -1.45, 2.05), A(-1.55, -3.05, 1.55), smooth01((s - 35.0) / 1.5))
-        return e, c['p'] + A(0, 0, .15)
-
-    def tail():
-        return lerp(A(-1.35, -4.35, 1.55), A(-.55, -4.75, 1.35), smooth01((s - 36.2) / 1.0)), c['p'] + A(0, 0, .15)
-    k = [(31.2, lead), (32.05, lead), (32.62, outboard), (32.95, outboard), (33.45, chase), (34.72, chase), (35.22, ground), (36.10, ground), (36.62, tail), (37.3, tail)]
-    for (a, ra), (b, rb) in zip(k[:-1], k[1:]):
-        if s < b:
-            break
-    w = smooth01((s - a) / (b - a))
-    (e0, a0), (e1, a1) = ra(), rb()
-    eye, at = lerp(e0, e1, w), lerp(a0, a1, w)
-    j = .014 + .030 * np.exp(-((s - 35.1) / .16) ** 2) + .05 * np.exp(-((s - 36.16) / .10) ** 2)
-    lens = np.interp(s, [31.2, 32.2, 32.8, 33.6, 35.0, 35.8, 37.2], [24, 24, 27, 23, 23, 27, 30])
-    bank = 0 if c['air'] else float(np.clip(P.scalar(P.curv, c['s']) * 14., -8, 8))
-    return cam(eye + shake(f, j, 3.0, 10), at, lens, fstop=1.9, focus=c['p'], roll=-bank)
+    p, t, l, n = X.track(min(c['s'] + 2.55, P.length - .5))
+    lead = p + n * .62 - l * .30
+    global _CS
+    try:
+        _CS
+    except NameError:
+        _CS = CubicSpline(_CHASE[:, 0], _CHASE[:, 1:], bc_type='natural')
+    w = smooth01((s - 31.85) / .72)
+    eye = lerp(lead, _CS(max(s, 32.2)), w) + A(0, 0, .5 * sin(pi * w))
+    q = X.track(min(c['s'] + 1.4, P.length))[0]
+    drive = c['p'] + (q - c['p']) * .22 + A(0, 0, .18)
+    face = X.head(T)
+    k = ramp(s, 34.95, 35.25) * (1 - ramp(s, 35.75, 36.05))
+    at = lerp(drive if not c['air'] or s < 35 else c['p'], lerp(c['p'], face, .42), k)
+    j = .012 + .030 * np.exp(-((s - 35.1) / .16) ** 2) + .05 * np.exp(-((s - 36.02) / .10) ** 2)
+    lens = np.interp(s, [31.2, 32.0, 32.7, 33.5, 34.3, 35.0, 35.5, 36.1, 37.2], [24, 24, 28, 30, 25, 23, 21, 25, 30])
+    return cam(eye + shake(f, j, 3.0, 10), at, lens, fstop=2.2, focus=c['p'], roll=5 * sin((s - 31.2) * 1.4) * ramp(s, 31.2, 32.))
 
 
 def s21(u, T, f, X):
@@ -310,8 +299,8 @@ def s22(u, T, f, X):
 def s23(u, T, f, X):
     """Over the shoulder of the storm."""
     e = smooth01(u)
-    eye = lerp(A(2.55, 6.15, 5.55), A(2.95, 6.55, 6.05), e)
-    return cam(eye + shake(f, .022, 4.0, 12), lerp(A(-.7, -5.2, 1.0), A(-.4, -6.4, .9), e), 25, fstop=2.6, focus=8.5, roll=lerp(-3, 3, e))
+    eye = lerp(A(-2.75, 6.35, 5.75), A(-3.35, 6.95, 6.35), e)
+    return cam(eye + shake(f, .022, 4.0, 12), lerp(A(.9, -4.4, 1.5), A(.7, -5.6, 1.5), e), 24, fstop=2.6, focus=8.5, roll=lerp(3, -3, e))
 
 
 def s24(u, T, f, X):
@@ -346,7 +335,7 @@ def s27(u, T, f, X):
     """Three good wheels and a wobble: the last car running takes the flag."""
     c = X.car('yellow', T)['p']
     e = smooth01(u)
-    eye = lerp(A(3.75, -7.55, 1.02), A(3.45, -7.70, .98), e)
+    eye = lerp(A(4.05, -7.85, 1.06), A(3.80, -7.95, 1.00), e)
     at = lerp(A(-.55, -4.9, 1.28), c + A(.30, .85, .52), .25 + .55 * ramp(u, .15, .85))
     return cam(eye, at, 29, fstop=.85, focus=np.linalg.norm(c - eye) - .25)
 
@@ -354,10 +343,11 @@ def s27(u, T, f, X):
 def s28(u, T, f, X):
     """The referee makes it official."""
     e = smooth01(u)
-    eye = lerp(A(.80, -8.05, 1.28), A(1.02, -7.70, 1.22), e)
-    r = A(2.42, -4.62, .95)
+    eye = lerp(A(4.75, -8.35, 1.36), A(4.45, -7.95, 1.32), e)
+    r = X.finale_robot + A(0, 0, .95)
     c = X.car('yellow', T)['p']
-    return cam(eye, lerp(A(1.35, -4.6, 1.25), A(1.38, -4.6, 1.38), e), 38, fstop=.75, focus=lerp(np.linalg.norm(c - eye), np.linalg.norm(r - eye), ramp(u, .10, .32)))
+    at = lerp(r, c + A(0, 0, .3), .30) + A(-.10, .35, .12 + .12 * ramp(u, .3, .6))
+    return cam(eye, at, 37, fstop=.75, focus=lerp(np.linalg.norm(c - eye), np.linalg.norm(r - eye), ramp(u, .10, .32)))
 
 
 SHOT_FN = {k[1:]: v for k, v in list(globals().items()) if k.startswith('s') and k[1:].isdigit()}

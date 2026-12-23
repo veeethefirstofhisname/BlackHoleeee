@@ -74,14 +74,17 @@ def dressing(film):
     fin['cushion_base'] = P_['cushion_base'].X
     fin['cushion'] = mtx(rot('z', .35) @ rot('x', .06), (3.72, -5.95, .30))
     # rubble that half buries the robot, and a block under the fallen beam
-    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.72, -4.30, .0, .5, 0, 0), (3.02, -4.36, .0, -.3, 0, 0), (2.30, -3.92, .0, .2, 0, 0), (2.86, -4.98, .0, .9, 0, 0), (1.98, -5.02, -.18, .2, .5, 0),
-            (2.72, -4.10, .60, 1.1, .35, .1), (1.92, -4.22, .58, -.5, 0, .3), (3.10, -4.95, .55, .3, .2, -.2), (2.36, -3.70, .72, .8, -.4, .2), (3.55, -4.25, .0, 1.3, 0, 0), (1.18, -3.95, .0, .8, 0, 0)]
+    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.55, -4.28, .0, .5, 0, 0), (2.92, -4.10, .0, -.3, 0, 0), (2.16, -3.72, .0, .2, 0, 0), (2.62, -4.86, .0, .9, 0, 0), (1.80, -4.84, .0, .2, 0, 0),
+            (2.74, -3.92, .62, 1.1, .35, .1), (1.60, -3.98, .60, -.5, 0, .3), (2.96, -4.58, .30, .3, .55, -.3), (2.12, -3.58, .70, .8, -.4, .2), (3.45, -3.95, .0, 1.3, 0, 0), (1.05, -3.75, .0, .8, 0, 0)]
     names = [k for k, p in P_.items() if k.startswith('block_') and k not in fin and p.half.max() < .55 and p.half.min() > .15]
     for (x, y, z, yw, rx, ry), k in zip(pile, names[3::4]):
         h = P_[k].half[2]
         fin[k] = mtx(rot('z', yw) @ rot('x', rx) @ rot('y', ry), (x, y, z))
     pegs = [k for k, p in P_.items() if p.kind == 'peg']
-    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (2.00, -4.66, .62, .1, .25), (2.95, -4.62, .60, -.3, -.2), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
+    fin['piano'] = mtx(rot('z', 1.1) @ rot('x', .0), (-4.6, -10.4, 0))
+    for q in list(st.keys) + [st.button] + st.bulbs:
+        fin[q.name] = fin['piano'] @ np.linalg.inv(P_['piano'].X) @ q.X
+    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (1.72, -4.72, .62, .1, .25), (2.72, -4.72, .62, -.3, -.2), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
              (.9, -7.25, .1, 1.2, 1.5)]
     for (x, y, z, yw, tl), k in zip(spots, pegs[::5]):
         fin[k] = mtx(rot('z', yw - pi) @ rot('x', tl), (x, y, z))
@@ -92,7 +95,7 @@ def dressing(film):
             continue
         c, m = sim.body(k, T1)
         road = -4.4 < c[0] < 3.4 and -7.0 < c[1] < -4.75 and c[2] > .35
-        lens = -3.2 < c[0] < 4.6 and -9.4 < c[1] < -6.7 and c[2] > .55
+        lens = -3.2 < c[0] < 5.6 and -9.6 < c[1] < -6.5 and c[2] > .42
         if road or lens:
             fin[k] = mtx(m, A(c[0] * 1.25 + (3.2 if c[0] > 0 else -3.4), -10.9 + r.uniform(-.9, .6), max(p.half.min(), .15) + .02) - m @ p.off)
     return [((o.f0, o.f1), cloud), ((TL.BY['26'].f0, TL.FRAMES + 1), fin)]
@@ -107,6 +110,11 @@ class World:
         self._pose = {}
 
     sim = None
+
+    @property
+    def finale_robot(self):
+        from .acting import FINAL_ROBOT
+        return FINAL_ROBOT[:3, 3]
 
     def car(self, k, T):
         """State of a car at any story time, whoever is driving it."""

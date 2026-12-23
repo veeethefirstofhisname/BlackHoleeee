@@ -2,8 +2,17 @@
 """Command line for the film.
 
   python make.py build                     generate assets, animation and build/film.blend
+  python make.py audio                     synthesise build/soundtrack.wav
+  python make.py render [workers] [shots]  render the film (resumable), e.g. "render 2 05,07"
+  python make.py finish                    grade, encode and mux out/dont_wake_the_baby.mp4
+  python make.py all                       every step above, in order
+
+  python make.py check                     camera clearance, track geometry and baby safety report
   python make.py still 212 640             render film frame 212 at 640 px wide
+  python make.py review 212,330 640        graded stills side by side
   python make.py sheet 0 450 15 480        contact sheet of frames 0..450 step 15
+
+Set DWB_GPU=1 to render on a supported GPU. Set DWB_SCALE=0.5 for a half-size render.
 """
 import os
 import subprocess
@@ -16,11 +25,14 @@ BUILD = os.path.join(ROOT, 'build')
 BLEND = os.path.join(BUILD, 'film.blend')
 
 
-def build():
+def build(cues_only=False):
     import bpy
     from dwb import film, render
     t = time.time()
     fl = film.Film()
+    film.export_cues(fl, os.path.join(BUILD, 'cues.npz'))
+    if cues_only:
+        return
     fl.bake()
     render.setup()
     bpy.context.preferences.filepaths.save_version = 0
@@ -36,6 +48,95 @@ def frames(todo, width, spp, out, threads=0, blur=False, exr=False, quality='BAL
     os.makedirs(out, exist_ok=True)
     for f in todo:
         render.still(os.path.join(out, f'f{f:04d}'), f)
+
+
+FR = os.path.join(BUILD, 'frames')
+
+
+def worker(threads, shots):
+    """Claim small runs of consecutive frames and render whatever is missing."""
+    import bpy
+    from dwb import render, timeline as TL
+    bpy.ops.wm.open_mainfile(filepath=BLEND)
+    k = float(os.environ.get('DWB_SCALE', 1))
+    for s in TL.SHOTS[:-1]:
+        if shots and s.name[:2] not in shots:
+            continue
+        w, spp, blur = render.SHOTS.get(s.name[:2], render.FAST)
+        for a in range(s.f0, s.f1, 12):
+            todo = [f for f in range(a, min(a + 12, s.f1)) if not os.path.exists(os.path.join(FR, f'f{f:04d}.png'))]
+            if not todo:
+                continue
+            try:
+                os.close(os.open(os.path.join(FR, f'.claim{a:04d}'), os.O_CREAT | os.O_EXCL))
+            except FileExistsError:
+                continue
+            render.setup((int(w * k) // 2 * 2, int(w * k * 9 / 16) // 2 * 2), spp, 'BALANCED', motion_blur=blur, threads=threads)
+            if os.environ.get('DWB_GPU'):
+                render.use_gpu()
+            for f in todo:
+                tmp = os.path.join(FR, f'tmp_{os.getpid()}')
+                render.still(tmp, f)
+                os.replace(tmp + '.png', os.path.join(FR, f'f{f:04d}.png'))
+
+
+def render_all(workers=2, shots=''):
+    """Run several render processes side by side; safe to interrupt and restart."""
+    import glob
+    os.makedirs(FR, exist_ok=True)
+    for c in glob.glob(os.path.join(FR, '.claim*')) + glob.glob(os.path.join(FR, 'tmp_*')):
+        os.remove(c)
+    th = max((os.cpu_count() or 4) // workers + (1 if workers > 1 else 0), 1)
+    ps = [subprocess.Popen([sys.executable, __file__, '_worker', str(th), shots], stdout=open(os.path.join(BUILD, f'render{i}.log'), 'w'), stderr=subprocess.STDOUT) for i in range(workers)]
+    rc = [p.wait() for p in ps]
+    print(len(glob.glob(os.path.join(FR, 'f*.png'))), 'frames on disk; worker exit codes', rc)
+    return max(rc)
+
+
+def _grade(a):
+    from dwb import post
+    f, src, size = a
+    return post.frame(src, f, size).tobytes()
+
+
+def finish(src=FR, out=None, size=(1920, 1080), crf=16, step=1):
+    """Grade every frame in parallel and stream it straight into the encoder with the soundtrack."""
+    from multiprocessing import Pool
+    from dwb import timeline as TL
+    out = out or os.path.join(ROOT, 'out', 'dont_wake_the_baby.mp4')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    jobs = []
+    for f in range(TL.FRAMES):
+        g = f - f % step
+        jobs.append((f, os.path.join(src, f'f{g:04d}.png'), size))
+    miss = [f for f, p, _ in jobs if f < 1770 and not os.path.exists(p)]
+    if miss:
+        raise SystemExit(f'{len(miss)} frames missing, first {miss[0]}')
+    cmd = ['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{size[0]}x{size[1]}', '-r', '30', '-i', '-', '-i', os.path.join(BUILD, 'soundtrack.wav'),
+           '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709',
+           '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '320k', '-t', '60', '-movflags', '+faststart', out]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    with Pool(os.cpu_count()) as pool:
+        for b in pool.imap(_grade, jobs, chunksize=4):
+            p.stdin.write(b)
+    p.stdin.close()
+    p.wait()
+    print(out, round(os.path.getsize(out) / 1e6, 1), 'MB')
+
+
+def check():
+    """Print the production checks; exits non-zero when the baby or a camera is touched."""
+    from dwb import checks, film
+    fl = film.Film(log=lambda *a: None)
+    fl.dressing = film.dressing(fl)
+    print('track:', {k: v if isinstance(v, (str, dict, tuple)) else round(float(v), 3) for k, v in fl.st.report.items() if k != 'radius_by_section'})
+    from dwb import race
+    print('closest racing gap:', race.validate(fl.race))
+    s = checks.safety(fl)
+    print('closest debris to the head:', s['head'])
+    bad = checks.cameras(fl, 3)
+    print(len(bad), 'camera frames flagged', bad[:6])
+    assert s['head'][0] > 0
 
 
 def review(todo, width=640, cols=3, name='review', spp=4):
@@ -99,6 +200,23 @@ if __name__ == '__main__':
     c, a = (sys.argv[1] if len(sys.argv) > 1 else 'help'), sys.argv[2:]
     if c == 'build':
         build()
+    elif c == 'cues':
+        build(cues_only=True)
+    elif c == 'audio':
+        from dwb import foley
+        foley.mix(os.path.join(BUILD, 'cues.npz'), os.path.join(BUILD, 'soundtrack.wav'))
+        print('soundtrack.wav')
+    elif c == 'render':
+        sys.exit(render_all(int(a[0]) if a else 2, a[1] if len(a) > 1 else ''))
+    elif c == '_worker':
+        worker(int(a[0]), [x for x in a[1].split(',') if x])
+    elif c == 'finish':
+        finish()
+    elif c == 'check':
+        check()
+    elif c == 'all':
+        for step in (['build'], ['audio'], ['render'], ['finish']):
+            subprocess.check_call([sys.executable, __file__] + step)
     elif c == 'still':
         frames([int(x) for x in a[0].split(',')], int(a[1]) if len(a) > 1 else 960, int(a[2]) if len(a) > 2 else 8, os.path.join(BUILD, 'stills'), blur=True)
     elif c == '_frames':

@@ -225,6 +225,55 @@ def belly_lift(path, rest):
     return lift
 
 
+def impacts(film):
+    """Every audible knock in the simulation: (film second, strength, x, y, z, kind, size)."""
+    sim, st = film.sim, film.st
+    kinds = dict(block=0, track=1, frame=2, peg=3, toy=4, trophy=5, cloth=6, flag=6)
+    rows = []
+    for k, i in sim.idx.items():
+        if k not in sim.track or sim.pin[i] == 3:
+            continue
+        p = sim.pos[:, i].astype(float)
+        v = np.diff(p, axis=0) * 120.
+        dv = np.linalg.norm(np.diff(v, axis=0), axis=1)
+        dv[(sim.T[1:-1] < sim.trel[i] + .02)] = 0
+        kind = 7 if k.startswith('car') else 4 if k == 'robot' else kinds.get(st.props[k].kind, 0) if k in st.props else 0
+        size = float(np.cbrt(np.prod((film.st.props[k].half if k in st.props else np.array([.5, .25, .2])) * 2)))
+        last = -9.
+        for j in np.nonzero(dv > 5.5)[0]:
+            t = sim.T[j + 1]
+            if t - last < .07:
+                continue
+            w = j + int(np.argmax(dv[j:j + 4]))
+            rows.append((TL.story_to_film(sim.T[w + 1]), float(dv[w]), *p[w + 1], kind, size))
+            last = t
+    return np.array(rows) if rows else np.zeros((0, 7))
+
+
+def export_cues(film, path):
+    """Per-frame facts the soundtrack is built from."""
+    n = TL.FRAMES - 30
+    f = np.arange(n)
+    T = np.array([TL.story(i) for i in f])
+    cam = [director.solve(TL.shot_at(i), i, t, film.X)[0] for i, t in zip(f, T)]
+    out = dict(T=T, eye=np.array([m[:3, 3] for m in cam]), right=np.array([m[:3, 0] for m in cam]))
+    for k in race.ORDER:
+        s = [film.X.car(k, t) for t in T]
+        out[f'{k}_p'] = np.array([x['p'] for x in s])
+        out[f'{k}_v'] = np.array([x['v'] for x in s])
+        out[f'{k}_s'] = np.array([x['s'] for x in s])
+        out[f'{k}_air'] = np.array([x['air'] for x in s])
+    out['breath'] = np.array([P.breath(t) for t in T])
+    out['head'] = np.array([film.X.head(t) for t in T])
+    out['impacts'] = impacts(film)
+    P_ = film.st.path
+    out['jump'] = np.array(P_.rng('jump'))
+    out['marks'] = np.array([film.sim.t_button, disaster.LAUNCH, disaster.LAND, disaster.GUST, disaster.LIFT])
+    out['cuts'] = np.array([s.f0 for s in TL.SHOTS])
+    np.savez_compressed(path, **out)
+    return out
+
+
 class Film:
     def __init__(self, log=print, low=False):
         t0 = time.time()
@@ -474,3 +523,7 @@ class Film:
         bl.curve(cd, 'dof.aperture_fstop', 0, self.F, [d['fstop'] for d in D], idname='CAMERA')
         self.cam = cam
         self.cam_mats, self.cam_data = M_, D
+        # printer lights: exposure per shot, stored on the scene so any render of the file matches
+        from .render import EXPOSURE
+        ev = [2. ** EXPOSURE.get(TL.SHOTS[i].name[:2], 0.) for i in self.S]
+        bl.curve(sc, 'cycles.film_exposure', 0, self.F, ev, interp='CONSTANT', idname='SCENE')

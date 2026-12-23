@@ -67,11 +67,33 @@ def setup(res=(1920, 1080), spp=8, denoise='FAST', exr=False, motion_blur=False,
 EXPOSURE = {'06': .30, '09': .10, '11': -.35, '14': .15, '15': .10, '16': -1.05, '18': -.15, '19': -.25, '22': -.35, '23': -.05, '25': -.40}
 
 
+# (width, samples, motion blur) per shot. Fast shots are blurred and rendered at 900 lines, then
+# conformed to 1080 with a light sharpen; everything a viewer can study is native 1080p.
+FAST, HERO = (1600, 4, True), (1920, 4, False)
+SHOTS = {'01': (1920, 4, True), '02': HERO, '03': (1920, 4, True), '05': (1600, 5, True), '06': (1600, 5, True), '07': (1600, 5, True), '11': FAST, '15': HERO, '16': (1920, 5, False),
+         '17': HERO, '18': HERO, '21': HERO, '22': HERO, '24': HERO, '25': HERO, '26': HERO, '27': HERO, '28': HERO}
+
+
+def use_gpu():
+    """Render on the first GPU backend that works; returns its name or None."""
+    p = bpy.context.preferences.addons['cycles'].preferences
+    for kind in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):
+        try:
+            p.compute_device_type = kind
+            p.get_devices()
+        except Exception:
+            continue
+        on = [d for d in p.devices if d.type == kind]
+        if on:
+            for d in p.devices:
+                d.use = d.type == kind
+            bpy.context.scene.cycles.device = 'GPU'
+            return kind
+    return None
+
+
 def still(path, frame=None):
-    from . import timeline
     sc = bpy.context.scene
-    if frame is not None:
-        sc.view_settings.exposure = EXPOSURE.get(timeline.shot_at(frame).name[:2], 0.)
     if frame is not None:
         i = int(frame // 1)
         sc.frame_set(i, subframe=frame - i)

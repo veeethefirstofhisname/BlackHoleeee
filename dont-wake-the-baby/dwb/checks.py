@@ -15,7 +15,7 @@ def boxes_at(film, f, T):
         if k in st.props:
             p = st.props[k]
             H[i] = p.half
-            if p.kind == 'string':
+            if p.kind == 'string' or k == 'loop_stand':   # hollow or hair-thin: their boxes are mostly air
                 H[i] = 0
             X = None
             for (a, b), table in film.dressing:

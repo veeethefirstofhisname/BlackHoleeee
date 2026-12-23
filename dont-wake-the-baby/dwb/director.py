@@ -143,8 +143,8 @@ def s10(u, T, f, X):
     """Beside the track as the belly swells: cars burst over the crest beneath a mountainous cheek."""
     eye = lerp(A(-3.55, -.95, 2.10), A(-3.05, -1.30, 1.78), smooth01(u))
     crest = X.belly_point(0., T)
-    c = X.car('red' if T < 7.42 else 'green', T)['p']
-    w = ramp(-c[0], -1.8, 1.9) * .72                       # stay with the scenery, then swing with the cars
+    c = X.car('red', T)['p']
+    w = ramp(-c[0], -1.8, 1.9) * .62 * (1 - ramp(T, 7.36, 7.70))   # stay with the scenery, swing with the cars, settle
     at = lerp(crest + A(.15, 1.05, .10), c + A(0, .25, .15), w)
     return cam(eye + shake(f, .008, 1.6, 4), at, 27, fstop=1.15, focus=lerp(np.linalg.norm(crest - eye), np.linalg.norm(c - eye), .75), roll=-3)
 

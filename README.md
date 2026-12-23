@@ -1,7 +1,7 @@
 # BlackHoleeee
 
-A sandbox of single-file, browser-native 3D experiments built with Three.js. No build step in
-any of them — every project is an `index.html` you can open directly.
+A sandbox of 3D experiments. Most are single-file, browser-native Three.js projects with no build
+step: an `index.html` you can open directly. One is an animated film rendered from Python.
 
 ## Projects
 
@@ -35,6 +35,14 @@ turn from dawn to night. Synthesised music and sound, ships, gulls and fireworks
 A procedural BMW M5 CS model rendered in a studio lighting setup.
 
 **▶ [View it](https://badboyvee.github.io/BlackHoleeee/bmw-m5-cs/)** · [source](bmw-m5-cs/)
+
+### 🍼 [Don't Wake the Baby](dont-wake-the-baby/)
+
+A 60-second animated short made entirely by code: a secret toy-car championship around a sleeping
+baby, and the miniature disaster when he wakes. Python generates every mesh, texture, animation,
+collision and sound, and Blender renders it. Unlike the other projects, this one is a film with a build step.
+
+**▶ [Watch it](dont-wake-the-baby/out/dont_wake_the_baby.mp4)** · [source & how to render](dont-wake-the-baby/)
 
 ## Hosting
 

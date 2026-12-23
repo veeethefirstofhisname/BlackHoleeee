@@ -26,7 +26,7 @@ python make.py all
 | --- | --- | --- |
 | `python make.py build` | Generates assets, solves the destruction, bakes 1800 frames to `build/film.blend` | 2 min first time, 40 s after |
 | `python make.py audio` | Synthesises `build/soundtrack.wav` | 30 s |
-| `python make.py render` | Renders 1770 frames with Cycles (resumable; stop and restart freely) | about 6 h |
+| `python make.py render` | Renders 1770 frames with Cycles (resumable; stop and restart freely) | about 7 h |
 | `python make.py finish` | Grades, adds sound and encodes the MP4 | 10 min |
 
 Fast, motion-blurred shots render at 1600x900 and are conformed to 1080p in the grade. Everything slow

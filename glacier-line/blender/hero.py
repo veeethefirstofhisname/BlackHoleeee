@@ -15,6 +15,7 @@ for l in ([] if SKY else kv.get('libs',V.get('libs','via,cliff,water,train')).sp
     elif l: place(l); l=='cliff' and plugs()
 if V.get('extra') and not SKY: exec(V['extra'])
 bpy.context.scene.cycles_curves.shape='RIBBONS'
+if kv.get('guide')=='1': c_=bpy.context.scene.cycles; c_.use_guiding=True; c_.use_surface_guiding=True; c_.use_volume_guiding=False
 SKY or light_images()
 if 'crop' in kv:                                                                     # x0,y0,x1,y1 as parts of the picture, from the top left
     r_=bpy.context.scene.render; x0,y0,x1,y1=(float(v) for v in kv['crop'].split(',')); r_.use_border=True; r_.use_crop_to_border=True; r_.border_min_x,r_.border_max_x,r_.border_min_y,r_.border_max_y=x0,x1,1-y1,1-y0

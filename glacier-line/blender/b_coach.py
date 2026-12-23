@@ -9,8 +9,12 @@ def shell_mat(name):
 import glob
 have={os.path.basename(p) for p in glob.glob(A+'textures/*')}; pick=lambda *n:next((x for x in n if x in have),None)
 fab=pick('velour_velvet','poly_wool_herringbone'); lea=pick('fabric_leather_01','fabric_leather_02','brown_leather','leather_red_02','leather_white'); print('fabrics',fab,lea)
-MN=['white','red','black','roof','rubber','chrome','under','galv','spring','tyre','lettering','pane','rpane','wall','ceiling','floor','fabric','leather','shell','table','led','alu','bellows','cable','yellow','glasspane']
+MN=['white','red','black','roof','rubber','chrome','under','galv','spring','tyre','lettering','pane','rpane','wall','ceiling','floor','fabric','leather','shell','table','led','alu','bellows','cable','yellow','glasspane','side','wood','edge']
 MT=[paint('coach_white',(.56,.63,.67),.26,.7,dirt=.22,z0=.6,z1=1.9),paint('coach_red',(.52,.012,.010),.26,.7,dirt=.28,z0=.5,z1=1.6),plain('frit',(.010,.011,.012),.10,coat=.9),paint('coach_roof',(.50,.53,.54),.42,.1,dirt=.75,z0=3.2,z1=4.2,dust=(.17,.15,.13),streak=.4),plain('rubber',(.012,.012,.012),.55,spec=.35),steel('chrome',(.70,.70,.69),.16),grime('under'),steel('galv_part',(.46,.47,.47),.42),grime('spring',(.10,.105,.11),amt=.22,rough=.42,metal=.3),steel('tyre',(.42,.40,.38),.34),plain('lettering',(.80,.79,.76),.45),pane('side_glass',(.66,.78,.72),1.0,.012),pane('roof_glass',(.44,.55,.58),1.10,.02),plain('wall_panel',(.52,.50,.45),.5,var=.04),plain('ceiling_panel',(.66,.66,.63),.5),plain('carpet',(.055,.060,.070),.95,bump=.5,scale=400.,var=.25),cloth('seat_fabric',fab,13.,(.30,.40,.66),.6,.75,sheen=.18),cloth('seat_leather',lea or 'brown_leather',3.,(.50,.12,.10),.9,.9,.45,.1),shell_mat('seat_shell'),plain('table_top',(.40,.27,.16),.28,coat=.4,var=.2,scale=60.),glow('led',(1.,.93,.82),10.),steel('alu',(.62,.63,.63),.35),plain('bellows',(.020,.020,.021),.7),plain('hose',(.018,.018,.018),.48),plain('yellow',(.62,.42,.02),.5),pane('door_glass',(.92,.96,.95),.8,.02)]
+NEW=not os.environ.get('LIGHT')                                                          # the light version for far away and for Unreal keeps the simple seats
+import seats as ST
+MT+=[ST.side_mat('seat_side'),ST.wood_mat('table_wood','white_oak_veneer'),plain('table_edge',(.020,.019,.018),.42,spec=.4)]
+if NEW: MT[MN.index('floor')]=cloth('carpet_woven','dirty_carpet',2.2,(.78,.92,1.35),.45,1.15,.95,.10); MT[MN.index('fabric')]=ST.moq_mat('seat_moquette'); MT[MN.index('leather')]=ST.leather_mat('seat_red_leather')
 MI={n:i for i,n in enumerate(MN)}; mi=MI.__getitem__; K=Kit()
 LC=18.2; H=LC/2; pr=bend([(1.300,.60),(1.345,1.05),(1.345,2.985),(.80,3.500),(0,3.590)],.0,2); 
 def fil(P,R,n=9):
@@ -99,7 +103,16 @@ def seat(K,x,y,f):
         for zz in(-.385,.30): c=on(sx_*.150,zz,0.); n_=(R@np.array([0,-1.,0]))*[1,f,1]; K.lathe(c-n_*.001,n_,[(0,.0062),(.0022,.0062),(.0030,.0050),(.0022,.0026),(.0022,0)],14,mi('chrome'))          # screws
     v,q,w=text2d(str(10+seat.n),.0185,BOLD,1.,res=3); u=(v[:,0]-w/2)*f; K.add(on(u,v[:,1]+.335-.009,.0034),q,mi('black')); b=np.array([(-.030,-.017),(.030,-.017),(.030,.017),(-.030,.017)]); K.add(np.concatenate([on(b[:,0],b[:,1]+.335,.0028),on(b[:,0],b[:,1]+.335,0.)]),[[0,1,2,3],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],mi('lettering'))          # seat number
 seat.n=0
-for i in range(8):
+NR=10
+for i in range(8 if NEW else 0):
+    y0=-(WB[i]+.80)
+    for sx in(-1,1):
+        for f in(1,-1):
+            for x in(.52,1.005): NR+=1; ST.seat(K,mi,sx*x,y0-f*.545,f,NR)
+            for x in(.275,.765): ST.arm(K,mi,sx*x,y0-f*.545,f)
+            ST.legs(K,mi,sx,y0-f*.545,f)
+        ST.table(K,mi,sx*.80,y0)
+for i in range(0 if NEW else 8):
     y0=-(WB[i]+.80+0)   # bay centre; the panes are shifted by OFF on both flanks in opposite directions
     for sx in(-1,1):
         for x in(.52,1.005):
@@ -117,7 +130,7 @@ for s in(1,-1):
         K.box((sx*.43,s*6.78,FL+1.05),(.05,.07,2.10),bev=.01,m=mi('alu')); K.box((sx*.86,s*6.74,FL+1.55),(.56,.012,.40),bev=.004,m=mi('table'))
     K.box((0,s*6.78,FL+2.24),(.92,.07,.30),bev=.01,m=mi('wall')); K.box((0,s*6.78,FL+1.04),(.82,.012,2.04),m=mi('glasspane')); K.cyl((.33,s*6.75,FL+.85),(.33,s*6.75,FL+1.25),.012,10,m=mi('chrome')); K.box((0,s*6.735,FL+2.22),(.55,.02,.12),bev=.003,m=mi('black')); v,f,w=text2d('Tirano   15:06' if s>0 else 'St. Moritz   15:06',.045,REG); v3=np.stack([(v[:,0]-w/2)*(-s*-1 if s<0 else -1)*(1 if s>0 else 1)*1.,np.full(len(v),s*6.722),FL+2.20+v[:,1]],1); v3[:,0]=(v[:,0]-w/2)*(1 if s>0 else -1); K.add(v3,f,mi('led'))
 o=kitmesh('coach_parts',K.arrays(),MT,C,sharp=36); print('coach',len(o.data.vertices),len(o.data.polygons))
-bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/coach'+('_light' if os.environ.get('LIGHT') else '')+'.blend')
+bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/coach'+('_light' if os.environ.get('LIGHT') else os.environ.get('NAME',''))+'.blend')
 if 'test' in args():
     cycles(1000,680,24,threads=int(args()[2]) if len(args())>2 else 4,bounces=(10,4,4,8,32)); world(az=328); m,t=material('g'); t.surf(t('BsdfPrincipled',{'Base Color':(.10,.09,.07,1),'Roughness':1.})); bpy.ops.mesh.primitive_plane_add(size=300,location=(0,0,-.15)); bpy.context.object.data.materials.append(m)
     V={'a':((-4.6,H+4.6,1.95),(-1.3,H-6.5,1.95),52),'i':((.0,-6.3,FL+1.62),(.0,3.0,FL+1.02),80),'t':((-9,H+9,9.),(0,0,2.4),58)}

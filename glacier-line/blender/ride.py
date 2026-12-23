@@ -76,7 +76,7 @@ if what=='tint':                                                                
             for n in m.node_tree.nodes:
                 if n.type=='EMISSION': n.inputs['Strength'].default_value=0.
 if what=='sky':                                                                        # the whole sky the ride passes, unrolled
-    c.data.type='PANO'; c.data.panorama_type='EQUIRECTANGULAR'; c.data.latitude_min,c.data.latitude_max=math.radians(-15),math.radians(75); c.data.longitude_min,c.data.longitude_max=math.radians(-100),math.radians(100); W,H=6000,2700; r.resolution_x,r.resolution_y=W,H; c.matrix_world=Matrix.Translation(Vector(e0))@Vector((0,1,0)).to_track_quat('-Z','Y').to_matrix().to_4x4(); s.cycles.samples=8; s.cycles.use_denoising=False; s.cycles.use_adaptive_sampling=False
+    c.data.type='PANO'; c.data.panorama_type='EQUIRECTANGULAR'; c.data.latitude_min,c.data.latitude_max=math.radians(-15),math.radians(75); c.data.longitude_min,c.data.longitude_max=math.radians(-100),math.radians(100); W=int(kv.get('skyw',6000)); H=W*9//20; r.resolution_x,r.resolution_y=W,H; c.matrix_world=Matrix.Translation(Vector(e0))@Vector((0,1,0)).to_track_quat('-Z','Y').to_matrix().to_4x4(); s.cycles.samples=8; s.cycles.use_denoising=False; s.cycles.use_adaptive_sampling=False
     for o in s.objects:
         if o.type not in('CAMERA','LIGHT'): o.hide_render=True
 if what=='train':                                                                      # the land lights the train and is mirrored in it, the camera does not see it
@@ -139,6 +139,7 @@ for o,fn in MOV:
 r.use_motion_blur=what in('mast','mirror'); r.motion_blur_shutter=.5; r.use_persistent_data=True                    # the land gets its smear from the composer, which knows every distance
 if 'region' in kv: x_=[float(q) for q in kv['region'].split(',')]; r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]
 if what in('tint','sky'): r.film_transparent=False
+if kv.get('guide')=='1': s.cycles.use_guiding=True; s.cycles.use_surface_guiding=True; s.cycles.use_volume_guiding=False          # learns where the light inside the coach comes from
 s.cycles.debug_use_compact_bvh=what in('world','train','rest','mirror')                                            # a little slower, needs much less memory
 print('SCENE ready',round(time.time()-t0,1),'pictures',len(F),flush=True)
 def round_nose(f):

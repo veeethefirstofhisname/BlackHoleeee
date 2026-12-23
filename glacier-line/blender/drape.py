@@ -7,6 +7,8 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 # spare fabric, bending stiffness, mass, stretch stiffness
 KIND=[(('fisherman_sweater',),(1.065,2.4,.42,14.)),(('suit_3','tie_and_jacket','female_suit'),(1.018,6.0,.45,30.)),(('t-shirt','polo'),(1.075,.22,.20,16.)),(('pants',),(1.050,1.1,.36,22.)),(('casualsuit','elegantsuit'),(1.072,.5,.24,17.))]
+# people close to the camera: finer mesh, a little more spare fabric that bends more easily, more time to settle
+FX,FB,FF=float(os.environ.get('FX',.015)),float(os.environ.get('FB',.30)),int(os.environ.get('FF',40))
 def kind(k):
     for names,v in KIND:
         if any(q in k for q in names): return v
@@ -111,7 +113,7 @@ def bridge(R,skin,zs,wd,s=.92):
 def tree_of(P,F):
     from mathutils.bvhtree import BVHTree
     return BVHTree.FromPolygons(P.tolist(),F)
-def settle(V,E,layers,rounds=4,border=None):
+def settle(V,E,layers,rounds=4,border=None,bend=.0045):
     """the fabric stays outside of every layer below it, without spikes. layers: tree, distance"""
     n=len(V); dg=np.maximum(np.bincount(E.ravel(),minlength=n),1)[:,None]
     for r in range(rounds):
@@ -123,7 +125,7 @@ def settle(V,E,layers,rounds=4,border=None):
         for _ in range(2): a=np.zeros((n,3)); np.add.at(a,E[:,0],V[E[:,1]]); np.add.at(a,E[:,1],V[E[:,0]]); V=np.where(near[:,None],V+(a/dg-V)*.5,V)
     b=np.zeros(n,bool) if border is None else border
     for _ in range(8):                                                                # no sharp corners: fabric bends in a radius
-        a=np.zeros((n,3)); np.add.at(a,E[:,0],V[E[:,1]]); np.add.at(a,E[:,1],V[E[:,0]]); d=a/dg-V; bad=(np.linalg.norm(d,axis=1)>.0045)&~b
+        a=np.zeros((n,3)); np.add.at(a,E[:,0],V[E[:,1]]); np.add.at(a,E[:,1],V[E[:,0]]); d=a/dg-V; bad=(np.linalg.norm(d,axis=1)>bend)&~b
         if not bad.any(): break
         V=V+d*(.6*bad)[:,None]
     return V
@@ -136,14 +138,14 @@ def hems(V,R,be,rounds=14):
     w=bad[k][:,None]*.5; V=V.copy()
     for _ in range(rounds): V[k]+=w*((V[n[:,0]]+V[n[:,1]])/2-V[k])
     return V,m0
-def drape(f,R0,cols,k,body,zs=None):
+def drape(f,R0,cols,k,body,zs=None,fine=0.):
     """f: garment as laid on the posed body, R0: the same points on the standing figure, cols: what lies underneath"""
     t=time.time(); me=f.data; P=coords(me); n=len(P)
     if len(R0)!=n: print('   no drape, points differ',k,len(R0),n); return False
     e=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',e); e=e.reshape(-1,2); L=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(n,n)),directed=False)[1]
     lp=np.empty(len(me.loops),np.int64); me.loops.foreach_get('edge_index',lp); bd=np.zeros(n,bool); be=e[np.bincount(lp,minlength=len(e))<2]; bd[be.ravel()]=True
     size=np.bincount(L); big=[c for c in range(len(size)) if size[c]>.06*n and np.ptp(R0[L==c],0).max()>.32 and np.sort(np.ptp(R0[L==c],0))[1]>.16]; B=cKDTree(coords(body)); far={c:B.query(P[L==c][::5])[0].mean() for c in big}; H=R0[:,2].max(); foot=0. if R0[:,2].min()>-.05 else R0[:,2].min()
-    low=lambda c:R0[L==c][:,2].max()<foot+1.18*(.9 if H<1.45 else 1.); order=sorted(big,key=lambda c:(not low(c),far[c])); out=P.copy(); done=[]; S=kind(k); tmp=[]; drape.ties=[]; LAY=[(tree_of(coords(q),[tuple(p.vertices) for p in q.data.polygons]),.0018 if q is body else .0035) for q in cols]
+    low=lambda c:R0[L==c][:,2].max()<foot+1.18*(.9 if H<1.45 else 1.); order=sorted(big,key=lambda c:(not low(c),far[c])); out=P.copy(); done=[]; S=kind(k); S=(S[0]+FX,S[1]*FB,S[2],S[3]) if fine else S; tmp=[]; drape.ties=[]; LAY=[(tree_of(coords(q),[tuple(p.vertices) for p in q.data.polygons]),.0018 if q is body else .0035) for q in cols]
     for c in order:
         ix=np.nonzero(L==c)[0]; re=np.full(n,-1); re[ix]=np.arange(len(ix)); F=[[int(re[v]) for v in p.vertices] for p in me.polygons if L[p.vertices[0]]==c]; r=R0[ix]; top=r[:,2].max(); b=bd[ix]
         # what holds it: the waistband, or the collar
@@ -151,9 +153,9 @@ def drape(f,R0,cols,k,body,zs=None):
         else: w=np.where(np.abs(r[:,0])<.14,np.clip((r[:,2]-(top-.19))/.10,0,1),0.); w=np.maximum(w,np.where((np.abs(r[:,0])<.045)&(P[ix][:,1]<np.median(P[ix][:,1])),np.clip((r[:,2]-(top-.30))/.10,0,1),0.)*.9)         # collar and button band keep their shape
         ax=np.abs(r[:,0])
         if not low(c) and ax.max()>.44: q_=b&(ax>ax.max()-.10); d_=cKDTree(r[q_]).query(r)[0]; w=np.maximum(w,np.where(ax>.30,np.clip((.085-d_)/.045,0,1),0.)*.97)         # so do the cuffs of long sleeves
-        pin=(np.nonzero(w>0)[0],w[w>0]); tie=[] if low(c) else buttons(r,[(re[i],re[j]) for i,j in be if L[i]==c],zs or r[:,2].max()-.08,under=.0 if 'casualsuit' in k else .055); V=simulate(P[ix],F,r,pin,cols+tmp,S if not(low(c) and 'suit' in k) else (1.03,1.6,.4,22.),ties=tie); drape.ties+=[(int(ix[i]),int(ix[j])) for i,j in tie]; T_=np.array(tie).reshape(-1,2); gp=lambda Q:(np.linalg.norm(Q[T_[:,0]]-Q[T_[:,1]],axis=1)*1000) if len(T_) else np.zeros(1); gs=[gp(Q) for Q in(r,P[ix],V)]; d=np.linalg.norm(V-P[ix],axis=1); ok=np.isfinite(V).all() and np.percentile(d,99)<(.17 if low(c) and 'suit' in k else .11) and d.max()<.30
+        pin=(np.nonzero(w>0)[0],w[w>0]); tie=[] if low(c) else buttons(r,[(re[i],re[j]) for i,j in be if L[i]==c],zs or r[:,2].max()-.08,under=.0 if 'casualsuit' in k else .055); V=simulate(P[ix],F,r,pin,cols+tmp,S if not(low(c) and 'suit' in k) else (1.03,1.6,.4,22.),ties=tie,**(dict(frames=FF,quality=8) if fine else {})); drape.ties+=[(int(ix[i]),int(ix[j])) for i,j in tie]; T_=np.array(tie).reshape(-1,2); gp=lambda Q:(np.linalg.norm(Q[T_[:,0]]-Q[T_[:,1]],axis=1)*1000) if len(T_) else np.zeros(1); gs=[gp(Q) for Q in(r,P[ix],V)]; d=np.linalg.norm(V-P[ix],axis=1); ok=np.isfinite(V).all() and np.percentile(d,99)<(.17 if low(c) and 'suit' in k else .11) and d.max()<.30
         print(f'   draped {k} part {c}: {len(ix)} points, {len(tie)} button points apart {'/'.join(f'{q.max():.0f}' for q in gs)} mm, moved median {np.median(d)*1000:.0f} mm, 99% {np.percentile(d,99)*1000:.0f} mm, max {d.max()*1000:.0f} mm, {"ok" if ok else "NOT USED"} {time.time()-t:.0f}s',flush=True)
-        ed=re[e[(L[e[:,0]]==c)]]; q_=settle(V if ok else P[ix],ed,LAY,border=b); q_,m0=hems(q_,r,re[be[L[be[:,0]]==c]]); print('      teeth in the hems',m0); out[ix]=q_ if not m0 else settle(q_,ed,LAY,rounds=2,border=b); LAY.append((tree_of(out[ix],F),.0035))
+        ed=re[e[(L[e[:,0]]==c)]]; q_=settle(V if ok else P[ix],ed,LAY,border=b,bend=.0045*(fine/.0125 if fine else 1.)); q_,m0=hems(q_,r,re[be[L[be[:,0]]==c]]); print('      teeth in the hems',m0); out[ix]=q_ if not m0 else settle(q_,ed,LAY,rounds=2,border=b,bend=.0045*(fine/.0125 if fine else 1.)); LAY.append((tree_of(out[ix],F),.0035))
         m2=bpy.data.meshes.new('done'); m2.from_pydata(out[ix].tolist(),[],F); o2=bpy.data.objects.new('done',m2); tmp.append(o2); done.append(ix)
     if done:
         a=np.concatenate(done); rest=np.setdiff1d(np.arange(n),a)

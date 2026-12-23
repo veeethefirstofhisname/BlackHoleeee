@@ -172,7 +172,8 @@ LOOSE={'toigo_fisherman_sweater':(16,.012),'female_casualsuit01':(9,.006),'male_
 # name: gender, age, race(af,cau,as), weight, height, muscle, face seed, smile, skin, tint, hair, melanin, red, grey, length, lift, eyes, brow, clothes [(asset, settings)], pose
 S=lambda **k:k
 # spectacles and beards
-FACE={'p02':S(specs='round'),'p08':S(specs='thin'),'p17':S(specs='square',beard=.0022),'p01':S(specs='thin'),'p14':S(beard=.011,hairs=13000),'p09':S(beard=.0020,hairs=8000),'p12':S(beard=.0010,hairs=6000),'driver':S(beard=.0018,hairs=8000),'p15':S(beard=.0095,hairs=5200,only=True),'p10':S(beard=.0016,hairs=7000)}
+FACE={'p02':S(specs='round'),'p08':S(specs='thin'),'p17':S(specs='square',beard=.0022,hairs=15000),'p01':S(specs='thin'),'p14':S(beard=.011,hairs=13000),'p09':S(beard=.0014,hairs=17000),'p12':S(beard=.0008,hairs=11000),'driver':S(beard=.0016,hairs=14000),'p15':S(beard=.0095,hairs=5200,only=True),'p10':S(beard=.0013,hairs=13000)}
+FINE={'p09':52000,'p12':42000,'p00':42000,'p04':36000,'p10':34000,'p02':36000,'p08':36000}          # close to the camera: more and finer hair, as thick as it grows
 TWEAK={'p09':{'nose/nose-volume-incr':.05,'nose/nose-scale-horiz-decr':.15}}                       # single features set by hand
 def hat_arm(cl): return not any('polo' in c or 't-shirt' in c for c,_ in cl)                       # long sleeves cover the arms
 def SPEC(style):
@@ -184,7 +185,7 @@ CAST={
 'p01':(.98,.80,(0,1,0),.62,.55,.50,11,.40,'old_caucasian_male',T1,'short02',.72,.15,.6,.045,.008,'blue','eyebrow006',[('male_casualsuit05',S(tex='p01b')),('shoes02',{})],S(armL='lap',armR='table',yaw=-.55,pitch=.02,ey=-.12)),
 'p02':(.03,.80,(0,1,0),.60,.40,.40,21,.55,'old_caucasian_female',T1,'toigo_curled_under_bob',.12,.1,.7,.12,.004,'grey','eyebrow002',[('toigo_fisherman_sweater',S(col=(.055,.12,.13),k=.92)),('toigo_wool_pants',{}),('shoes04',{})],S(armL='lap',armR='lap',yaw=.45,pitch=-.08,ey=.1)),
 'p03':(.02,.50,(0,.1,.9),.42,.42,.42,33,.30,'young_asian_female',TA,'long01',1.0,.1,0,.16,.003,'brown','eyebrow009',[('female_casualsuit01',S(tex='p03')),('shoes05',{})],S(armL='phone',armR='phone',yaw=0.0,pitch=-.38,ey=0)),
-'p04':(.02,.60,(1,0,0),.55,.50,.45,41,.40,'middleage_african_female',TD,'afro01',1.0,.1,0,.05,.010,'brown','eyebrow004',[('female_elegantsuit01',S(tex='p04')),('shoes03',{})],S(armL='clasp',armR='clasp',yaw=-.65,pitch=-.03,ey=-.15)),
+'p04':(.02,.60,(1,0,0),.55,.50,.45,41,.40,'middleage_african_female',TD,'afro01',1.0,.1,0,.05,.010,'brown','eyebrow010',[('female_elegantsuit01',S(tex='p04')),('shoes03',{})],S(armL='clasp',armR='clasp',yaw=-.65,pitch=-.03,ey=-.15)),
 'p05':(.02,.54,(.15,.45,.4),.45,.45,.42,52,.45,'cutoff3d_indian_female_skin',TA,'braid01',1.0,.2,0,.15,.003,'brown','eyebrow008',[('toigo_fisherman_sweater',S(col=(.42,.21,.035),k=.92)),('cortu_cargo_pants',{}),('shoes06',{})],S(armL='map',armR='map',yaw=.20,pitch=-.12,ey=.05)),
 'p06':(.02,.47,(0,1,0),.44,.58,.45,63,.45,'young_caucasian_female2',T0,'toigo_blunt_bob',.19,.42,0,.145,.0075,'lightblue','eyebrow001',[('toigo_fisherman_sweater',S(col=(.52,.47,.38),k=.95)),('toigo_wool_pants',{}),('shoes05',{})],S(armL='lap',armR='phone',yaw=-.15,pitch=-.30,ey=0)),
 'p07':(.02,.68,(0,.6,.4),.50,.48,.42,72,.45,'onlytheghosts_middle_aged_eurasian_female',T0,'toigo_inverted_bob',.80,.25,.1,.13,.003,'brown','eyebrow007',[('toigo_female_suit',S(hue=.5,sat=.6,val=1.4)),('shoes03',{})],S(armL='clasp',armR='clasp',yaw=.85,pitch=-.02,ey=.2)),
@@ -242,7 +243,9 @@ def brochure(n,c,x,u,f):
     a,b=('assets/map_hike.png','assets/map_back.png') if own else('assets/map_back.png','assets/map_hike.png'); p=t.mix(1,t.mix(bk,side(a,False),side(b,True)),(.86,.85,.83),'MULTIPLY')
     t.surf(t('AddShader',{0:t('BsdfPrincipled',{'Base Color':p,'Roughness':.42,'Specular IOR Level':.35}),1:t('BsdfTranslucent',{'Color':(.05,.05,.045,1)})})); return m
 def steel_(n): return plain(n,(.25,.26,.27),.35,1.)
-HOOK=None
+HOOK=None; PPDIR=os.environ.get('PPDIR',ROOT+'lib/pp')
+FOLD={k:.0066 for k in('p09','p04','p10')}          # clothes seen from close by: distance of the points of the fabric
+if 'FOLD' in os.environ: FOLD={q.split(':')[0]:float(q.split(':')[1]) for q in os.environ['FOLD'].split(',') if q}
 def make(name):
     ex={}; kind='sit'
     if name in EXTRA: b,kind,ps,ex=EXTRA[name]; d=list(CAST[b]); d[18]=ex.get('clothes',d[18]); 
@@ -262,13 +265,13 @@ def make(name):
     (sit(rig,r,ctx=ctx,**ps) if kind=='sit' else stand(rig,r,kind,**ps))
     for q in allm: [setattr(m,'show_viewport',v) for m,v in zip(q.modifiers,st[q.name])]
     upd(); dg=bpy.context.evaluated_depsgraph_get(); C=bpy.data.collections.new(name); PR=ctx.get('pr',{}); bpy.context.scene.collection.children.link(C); skin_mat(o,sk,tint,age=max(.2,min((age-.4)*2,1.))); eye_mat(W['eyes'],eye); hp=image_of(W['hair']); hx=image_of(W['eyebrows'])
-    n=int(ex.get('hairs',20000)); M=hair_mat('hair_'+name,mel,red,grey=gr,var=.42 if mel<.4 and not gr else .25); hat=any('fedora' in c or 'cap' in c for _,c,_ in G)
+    n=int(ex.get('hairs',FINE.get(name,20000))); M=hair_mat('hair_'+name,mel,red,grey=gr,var=.42 if mel<.4 and not gr else .25); hat=any('fedora' in c or 'cap' in c for _,c,_ in G)
     sk_=whole(o); LN=Hairline(W['hair'],dg,sk_,hp); bpy.data.objects.remove(sk_,do_unlink=True); dg=bpy.context.evaluated_depsgraph_get()
-    X,e=strands(W['hair'],dg,n,L,step=.0055 if L>.06 else .0035,lift=lf*(.3 if hat else 1),curl={'afro01':.004,'toigo_blunt_bob':.0036}.get(hn,.0017),seed=face,path=hp,line=None if hat else LN,knot=middle_of(W['hair'],dg,KNOT[hn]) if hn in KNOT and not hat else None); X2,e2=strands(W['eyebrows'],dg,700,.0085,step=.0014,lift=.0012,base=.0003,curl=.0003,over=.001,seed=5,path=hx)
+    X,e=strands(W['hair'],dg,n,L,step=.0055 if L>.06 else .0035,lift=lf*(.3 if hat else 1),curl={'afro01':.004,'toigo_blunt_bob':.0036}.get(hn,.0017),seed=face,path=hp,line=None if hat else LN,knot=middle_of(W['hair'],dg,KNOT[hn]) if hn in KNOT and not hat else None); nb_=(3600 if g>.5 else 2400)*(.55 if mel>.9 else 1.); X2,e2=strands(W['eyebrows'],dg,int(nb_),.0085,step=.0014,lift=.0012,base=.0003,curl=.0003,over=.001,seed=5,path=hx)
     if hat: ho=[c for c,k,_ in G if 'fedora' in k or 'cap' in k][0]; hz=min((ho.evaluated_get(dg).matrix_world@v.co).z for v in ho.evaluated_get(dg).data.vertices); k=X[:,:,2].max(1)<hz+.035; X,e=X[k],e[k]; fh=freeze(ho,'h_',bpy.context.scene.collection,dg); th_=bvh_of([fh]); bpy.data.objects.remove(fh,do_unlink=True); k=np.array([not any(th_.ray_cast(Vector(p)+Vector((0,0,.002)),Vector((0,0,-1.)),.10)[0] is not None for p in x_[np.unique(np.linspace(0,max(int(n_)-1,0),5).astype(int))]) for x_,n_ in zip(X,e)],bool); X,e=X[k],e[k]          # no hair comes through the brim
     W['hair'].data.materials.clear(); W['hair'].data.materials.append(cap_mat('cap_'+name,mel,red,gr,hp)); alpha_mat(W['eyebrows'],(.05,.035,.025),.35)
     for c,k,s in G:
-        cloth_mat(c,k,**s)
+        cloth_mat(c,k,**({**s,'crease':s.get('crease',.9)} if name in FOLD else s))          # real folds need no painted ones
     F=[freeze(q,q.name+'_f',C,dg) for q in allm if q is not o and q is not (W['hair'] if hat else None)]; [LN.soften(q) for q in F if q.name.startswith(W['hair'].name+'_f')]; full=whole(o); full.name=name+'_skin_f'; full.data.materials.clear(); full.data.materials.append(o.data.materials[0]); full.data.polygons.foreach_set('material_index',np.zeros(len(full.data.polygons),np.int32)); C.objects.link(full); F.insert(0,full)
     for c,k,_ in G:
         pass
@@ -282,12 +285,12 @@ def make(name):
         zs_,wd_=bn['upperarm01.L'].head_local.z,abs(bn['upperarm01.L'].head_local.x); PK=peaks(RS_,zs_,wd_); form=bpy.data.objects.new('form',full.data.copy()); C.objects.link(form); e_=edges_of(form.data); form.data.vertices.foreach_set('co',calm(cov(form),RS_,e_,PK,.07,90).ravel()); form.data.update(); done=[form]
         for f,(c,k,_) in sorted(zip(gm,G),key=lambda q:'pants' not in q[1][1]):
             if 'shoe' in k or 'fedora' in k or 'cap' in k: continue
-            Rf=densify(f,REST[c.name]); v=cov(f)
+            fi=FOLD.get(name,0.) if any(q in k for q in('polo','casualsuit','elegantsuit','t-shirt','sweater')) else 0.; Rf=densify(f,REST[c.name],*([fi] if fi else [])); v=cov(f)
             if 'pants' not in k:
                 fabric(f.data,Rf,RS_,*[np.array(bn[q].head_local) for q in('upperarm01.L','lowerarm01.L','wrist.L')]); e_=edges_of(f.data); h_=np.min([np.linalg.norm(Rf-c,axis=1) for c in PK],0)<.11; a_,b_=Rf[h_]-Rf[h_].mean(0),v[h_]-v[h_].mean(0); u_,_,w_=np.linalg.svd(a_.T@b_); r_=(u_@np.diag([1,1,np.sign(np.linalg.det(u_@w_))])@w_).T; f_=np.array([0,-1.,0]); v=calm(v,Rf,e_,PK,.075,60,r_@f_); Rf=calm(Rf,Rf,e_,PK,.075,60,f_)                 # upper garments span the chest, on the standing and on the posed figure
                 D_=bridge(Rf,RS_,zs_,wd_,.90 if 'sweater' in k else .96); h_=D_>.002
                 if h_.sum()>60: Rf=Rf+D_[:,None]*f_; v=v+D_[:,None]*(r_@f_)
-            v=push(v,bvh_of(done),.003); f.data.vertices.foreach_set('co',v.ravel()); f.data.update(); drape(f,Rf,done,k,form,zs_); done.append(f)
+            v=push(v,bvh_of(done),.003); f.data.vertices.foreach_set('co',v.ravel()); f.data.update(); drape(f,Rf,done,k,form,zs_,fine=fi); done.append(f)
             if len(getattr(drape,'ties',()))>8 and any(q in k for q in('casualsuit','elegantsuit')): close_front(f,drape.ties,Rf,bvh_of(done[:-1])); F+=placket(f,drape.ties,Rf,C,col=(.045,.03,.02) if 'casualsuit03' in k else (.80,.79,.75))
             if 'elegantsuit' in k: m_=finer(f,1); ms=list(f.data.materials); mo=f.data; f.data=m_; m_.materials.clear(); [m_.materials.append(x) for x in ms]; m_.polygons.foreach_set('use_smooth',np.ones(len(m_.polygons),bool)); bpy.data.meshes.remove(mo); f.data.vertices.foreach_set('co',push(cov(f),bvh_of([form]),.0045).ravel()); f.data.update()          # a smooth skirt, no facets
         me_=form.data; bpy.data.objects.remove(form,do_unlink=True); bpy.data.meshes.remove(me_)
@@ -305,16 +308,16 @@ def make(name):
     [hatband(name,f,C) for f,(_,k,_) in zip(gm,G) if 'fedora' in k]
     if 'beard' in fc: beard(name,RH,mm[0],fc['beard'],full,fc.get('hairs',9000),mk,hair_mat('beard_'+name,min(mel*1.15+.02,1.),min(red+.12,1.),grey=max(gr-.05,0)),C,seed=face,**{a:b for a,b in fc.items() if a in('lip','only')})
     if g>.5 and not hat_arm(cl): armhair(name,full,rig,C,hair_mat('arm_'+name,min(mel*.8+.02,1.),red),np.array(sh),n=5200 if mel<.9 else 3600)
-    curves('strands_'+name,X+np.array(sh,np.float32),e,M,.00010,.00003,C); curves('brows_'+name,X2+np.array(sh,np.float32),e2,M,.00007,.00002,C); props(name,rig,C,ps,ex,sh,PR)
+    k_=(20000/max(n,20000))**.5; curves('strands_'+name,X+np.array(sh,np.float32),e,M,.00010*k_,.00003*k_,C); curves('brows_'+name,X2+np.array(sh,np.float32),e2,hair_mat('brow_'+name,min(mel*1.3+.06,.88),red,grey=gr*.6),.00008 if mel<.9 else .000062,.00002,C); props(name,rig,C,ps,ex,sh,PR)
     HOOK and HOOK[0](locals())                                                        # walkers.py reads the bones here
     for q in list(bpy.context.scene.collection.objects): bpy.data.objects.remove(q,do_unlink=True)
     fz=allv[:,2].min()+sh[2]; print('MADE',name,round(time.time()-t0,1),'s verts',sum(len(f.data.vertices) for f in F),'strands',len(e),'height',round(float(allv[:,2].max()+sh[2]),2),'lowest',round(float(fz),3),flush=True)
     # light copy for people far from the camera: same body, a sixth of the hair in thicker strands
-    CF=bpy.data.collections.new(name+'f'); [CF.objects.link(q) for q in C.objects if not q.name.startswith('strands_')]; pk=np.arange(len(e))%6==0; bpy.context.scene.collection.children.link(CF); curves('far_'+name,X[pk][:,::2]+np.array(sh,np.float32),np.maximum((e[pk]+1)//2,2),M,.00026,.00010,CF)
+    CF=bpy.data.collections.new(name+'f'); [CF.objects.link(q) for q in C.objects if not q.name.startswith('strands_')]; pk=np.arange(len(e))%max(6,round(n/3333))==0; bpy.context.scene.collection.children.link(CF); curves('far_'+name,X[pk][:,::2]+np.array(sh,np.float32),np.maximum((e[pk]+1)//2,2),M,.00026,.00010,CF)
     mi_=np.empty(len(full.data.polygons),np.int32); full.data.polygons.foreach_get('material_index',mi_); assert (mi_==1).sum()>1500 and full.data.materials[1].name.startswith('underlayer'),'underlayer missing on '+name          # nobody leaves this workshop without it
-    HOOK[1](locals()) if HOOK else bpy.data.libraries.write(f'{ROOT}lib/pp/{name}.blend',{C,CF},fake_user=True); bpy.data.collections.remove(C); bpy.data.collections.remove(CF); bpy.data.orphans_purge(do_recursive=True); PM.clear()
+    HOOK[1](locals()) if HOOK else bpy.data.libraries.write(f'{PPDIR}/{name}.blend',{C,CF},fake_user=True); bpy.data.collections.remove(C); bpy.data.collections.remove(CF); bpy.data.orphans_purge(do_recursive=True); PM.clear()
 if __name__=='__main__':
-    os.makedirs(ROOT+'lib/pp',exist_ok=True); log=io.StringIO()
+    os.makedirs(PPDIR,exist_ok=True); log=io.StringIO()
     with contextlib.redirect_stdout(log): start()
     for n in args():
         try: make(n)

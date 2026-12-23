@@ -2,7 +2,7 @@
 from lib import *
 from layout import *
 from mathutils import Vector,Matrix
-import random,glob
+import random,glob,os
 LEFT=['p00','p02','p07','p10','p12','p05','p14','p17']; RIGHT=['p01','p04','p08','p09','p15','p06','p16','p13','p11']; WINDOW={'p13','p11','p05'}
 FL=1.02; WB=[-6.40+i*1.60 for i in range(9)]; PP={}
 def thin_skin(c):
@@ -15,10 +15,10 @@ def get(path,name):
     if k not in PP:
         with bpy.data.libraries.load(path,link=False) as (a,b): b.collections=[name]
         PP[k]=b.collections[0]
-        if '/pp/' in path: thin_skin(PP[k])
+        if '/pp/' in path or '/pt/' in path: thin_skin(PP[k]); from complexion import renew; renew(PP[k])          # real skin colours, see complexion.py
     return PP[k]
 def person(n,near):
-    n_=n+('' if near else 'f'); return get(f'{ROOT}lib/pp/{n}.blend',n_)
+    n_=n+('' if near else 'f'); q=f"{os.environ.get('PPDIR',ROOT+'lib/pp')}/{n}.blend"; return get(q if os.path.exists(q) else f'{ROOT}lib/pp/{n}.blend',n_)
 def inst(c,name,coll,parent=None,loc=(0,0,0),rz=0.):
     o=bpy.data.objects.new(name,None); o.instance_type='COLLECTION'; o.instance_collection=c; o.empty_display_size=.1; coll.objects.link(o); o.parent=parent; o.location=loc; o.rotation_euler=(0,0,rz); return o
 def seat_plan(k):
@@ -47,7 +47,7 @@ def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None,crew=None):
     d=d0-6.45-9.45; n=0
     TB=sorted(glob.glob(ROOT+'lib/table.blend')); rt=random.Random(41); lt=[]
     for k in range(coaches):
-        c=inst(get(ROOT+'lib/coach.blend','coach'),f'coach{k}',C); M=pose(d,6.5); c.matrix_world=M; V.append(c); d-=18.9
+        c=inst(get(ROOT+'lib/'+os.environ.get('COACH','coach.blend'),'coach'),f'coach{k}',C); M=pose(d,6.5); c.matrix_world=M; V.append(c); d-=18.9
         if people:
             on=crew is None or k in crew                                                 # crew: only these coaches have people in them, the others are out of sight
             for q,(who,p,rz) in enumerate((plan[k] if plan and k in plan else seat_plan(k)) if on else []): w=M@Vector(p); nr=np.linalg.norm(np.array(w)-eye)<near; inst(person(who,nr),f'c{k}_{q}_{who}',C,c,p,rz); n+=1

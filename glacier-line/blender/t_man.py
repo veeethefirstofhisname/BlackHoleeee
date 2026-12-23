@@ -9,4 +9,7 @@ if 'seat' in a:
     seat=plain('s',(.10,.14,.30),.8)
     for loc,sc in(((0,.0,.21),(.47,.50,.42)),((0,.26,.62),(.47,.12,1.1))): bpy.ops.mesh.primitive_cube_add(size=1,location=loc); q=bpy.context.object; q.scale=sc; q.data.materials.append(seat)
 g=plain('w',(.30,.31,.28),.9); bpy.ops.mesh.primitive_plane_add(size=30,location=(0,0,0)); bpy.context.object.data.materials.append(g)
+if 'skin=new' in a: from complexion import renew; renew(c)
+if 'side=1' in a:                                                                    # lit like inside the coach: daylight from the window on the far side, a dim room on the near side
+    for loc,sc,cl in(((2.6,-.2,1.2),(.02,4,2.4),(.30,.30,.29)),((0,-.2,2.35),(2.7,4,.02),(.55,.54,.50)),((-.2,1.9,1.2),(2.6,.02,2.4),(.40,.40,.38))): bpy.ops.mesh.primitive_cube_add(size=1,location=loc); q=bpy.context.object; q.scale=sc; q.data.materials.append(plain('room%d'%(loc[0]*10),cl,.8))
 s=cycles(W,H,int(a[7]),threads=int(dict(q.split('=') for q in a if '=' in q).get('t',2))); s.cycles_curves.shape='RIBBONS'; world(az=float(dict(q.split('=') for q in a if '=' in q).get('az',222))); camera(E,T,fov=float(a[4])); render(OUT+a[1]+'.jpg')

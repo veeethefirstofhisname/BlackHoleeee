@@ -195,6 +195,13 @@ class Ride:
         lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]; a=lo[-1] if lo else hi[0]; b=hi[0] if hi else lo[-1]
         if a==b: return s.layer(g,a)
         t=(f-a)/(b-a); return s.mirrored(a,b,t) if g=='q' and b-a>1 else s.layer(g,a)*(1-t)+s.layer(g,b)*t
+    def room(s,f):
+        """the inside of the coach without the sun: one very clean picture (fine_r.exr) carries every detail, the few others only tell how the light changes"""
+        p=s.dir+'fine_r.exr'; X=s.between('r',f)
+        if X is None or not os.path.exists(p): return X
+        if not hasattr(s,'FI'):
+            P=rd(p); q=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); s.FI=q if q.shape[:2]==(s.H,s.W) else cv2.resize(q,(s.W,s.H),interpolation=cv2.INTER_AREA); k=RIDES[s.name]['still']; g=lambda A:cv2.GaussianBlur(A[...,:3],(0,0),7.*s.W/1920); s.FB=g(s.FI); s.F0=g(s.between('r',k)); s.FG=g
+        w=np.clip((s.FG(X)+2e-3)/(s.F0+2e-3),.25,4.); return np.dstack([s.FI[...,:3]*w,s.FI[...,3]]).astype(np.float32)
     def mirrored(s,a,b,t):
         """the mirror image in the panes between two rendered ones: the panes stay where they are, the picture in them glides on"""
         def raw(k): P=rd(s.dir+f'q{k:04d}.exr'); return np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32)
@@ -229,7 +236,7 @@ class Ride:
             C,z,_=s.land(f,own=True); T=np.exp(-np.minimum(z,3e3)[...,None]/1000*np.array([.0150,.0205,.0330])*.62); C=np.dstack([C[...,:3]*T+C[...,3:4]*np.array(s.kv.get('air',(.47,.60,.80)))*.80*(1-T),C[...,3]]).astype(np.float32); front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+1.,0,1).astype(np.float32),(0,0),.6)[...,None]; C=s.smear(C*front,z,np.ones(z.shape,np.int8),f); a=np.clip(C[...,3:4],0,1); X=X*(1-a)+C[...,:3]; gr=gr*(1-a[...,0]); Z=np.where(a[...,0]>.5,z,Z)
         if m is not None: M,z=m; front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+.5,0,1).astype(np.float32),(0,0),.6)[...,None]; a=np.clip(M[...,3:4],0,1)*front; X=X*(1-a)+M[...,:3]*front; gr=gr*(1-a[...,0])
         if s.V.get('fstop'): X=cv2.GaussianBlur(X,(0,0),.62*s.W/1920)
-        r=s.between('s',f) if s.seat['s'] else s.between('r',f); u=s.between('u',f)
+        r=s.between('s',f) if s.seat['s'] else s.room(f); u=s.between('u',f)
         if s.name!='fly': X,gr=s.jolt(X,f),s.jolt(gr,f)
         G_=s.between('q',f)                                                                 # what the outer side of the panes mirrors: it lies over the people
         if not outside and r is not None:

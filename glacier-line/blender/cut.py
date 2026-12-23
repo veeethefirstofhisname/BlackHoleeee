@@ -39,7 +39,7 @@ def standing(s,names):
     return O
 class Scene:
     def __init__(s,name):
-        s.name=name; s.c=c=CLIPS[name]; s.dir=MO(c['mo']); P=rd(B+c['plate'] if 'plate' in c else s.dir+'plate.exr'); s.P=P; s.CK=[pick(P,f'Combined.{q}') for q in 'RGBA']; s.PC=xyz(P,'Combined','RGBA'); s.H,s.W=H,W=s.PC.shape[:2]; s.zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; s.mk=[k for k in P if 'Mist' in k][0]; s.Z=P[s.zk]; s.ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); s.k=W/1280.
+        s.name=name; s.c=c=CLIPS[name]; s.dir=MO(c['mo']); P=rd(B+c['plate'] if 'plate' in c else s.dir+'plate.exr'); s.P=P; s.CK=[pick(P,f'Combined.{q}') for q in 'RGBA']; s.PC=xyz(P,'Combined','RGBA'); s.H,s.W=H,W=s.PC.shape[:2]; s.zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; s.mk=[k for k in P if 'Mist' in k][0]; s.Z=P[s.zk]; s.ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); s.cl=np.where(s.ix>=60,s.ix,0); s.ix=np.where(s.ix>=60,0,s.ix).astype(np.int16); P[[k for k in P if 'Index' in k][0]]=s.ix.astype(np.float32); s.k=W/1280.
         sk=B+c['sky'] if 'sky' in c else s.dir+'sky.exr'; s.SKY=fit(xyz(rd(sk),'Combined').astype(np.float32),W,H) if os.path.exists(sk) else None
         s.pad=0
         if os.path.exists(B+s.c.get('wide','-')): s.SKY=xyz(rd(B+s.c['wide']),'Combined').astype(np.float32); s.pad=((s.SKY.shape[1]-W)/2,(s.SKY.shape[0]-H)/2)                     # more sky at the sides for clouds that wander further
@@ -50,10 +50,27 @@ class Scene:
         s.VY=.012; e=np.clip(np.minimum(np.minimum(s.xx,W-1-s.xx),np.minimum(s.yy,H-1-s.yy))/(26.*s.k),0,1); s.brd=e*e*(3-2*e)                                                              # at the edge of the picture nothing sways: there is nothing beyond it that could come in
         if s.c.get('stalks',1):                                                             # grass and twigs close to the camera bend as a whole, they do not wriggle
             q=cv2.resize(cv2.GaussianBlur(g.random((8,13)).astype(np.float32),(0,0),.9),(W,H),interpolation=cv2.INTER_CUBIC); q=(q-q.min())/np.ptp(q)*4.5+np.mgrid[0:H,0:W][1].astype(np.float32)*.0045; w=cv2.GaussianBlur(np.clip((np.minimum(s.Z,200)-28.)/60.,0,1).astype(np.float32),(0,0),14.); s.PH=q*(1-w)+s.PH*w; s.VY=.002+.010*w
-        s.T=c['n']/FPS; s.leaves(); s.stream(); s.lake(); s.boats(); s.empty(); s.stalks()
+        s.T=c['n']/FPS; s.leaves(); s.stream(); s.lake(); s.boats(); s.empty(); s.stalks(); s.washing()
         from alive import Stand
         s.men=[Stand(s.Z,T=s.T,ix=s.ix,**q) for q in(standing(s,s.c['stand']) if isinstance(s.c.get('stand'),str) else s.c.get('stand',()))]
         if 'train' in c: s.rails()
+    # ------------------------------------------------ washing on the line: object numbers from 60 on, one for each piece
+    def washing(s):
+        s.WL=[]; near=lambda m:(lambda lb:(lambda u,r:(u.__setitem__(lb.ravel()[r],r),u[lb.ravel()])[1])(np.zeros(lb.max()+1,np.int64),np.flatnonzero(m.ravel())))(cv2.distanceTransformWithLabels((~m).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1])
+        for i in np.unique(s.cl)[1:]:
+            m=s.cl==i; n=int(m.sum())
+            if n<30: continue
+            y,x=np.nonzero(m); z=float(np.median(s.Z[m])); k=s.FL/z; p=int(.10*k+5); y0,y1,x0,x1=max(y.min()-3,0),min(y.max()+p,s.H),max(x.min()-p,0),min(x.max()+p,s.W); sl=np.s_[y0:y1,x0:x1]; q=m[sl]; w=np.clip((s.yy[sl]-y.min())/k,0,1.5)**1.25
+            wide=cv2.dilate(q.astype(np.uint8),np.ones((3,3),np.uint8))>0; s.WL.append(dict(z=z,k=k,sl=sl,w=w,a=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),l=near(q),g=near(~wide) if (~wide).any() else np.arange(q.size),b=wide,f=(s.Z[sl]<z-.22)&~q,x=(s.xx[sl]-x.mean())/k,ph=.9*(int(i)%7)+.35*x.mean()/k))
+        s.WL.sort(key=lambda q:-q['z']); len(s.WL) and print(s.name,'pieces of washing',len(s.WL),[round(q['z'],1) for q in s.WL][:12])
+    def dry(s,C,t):
+        """the washing at the moment t: it swings on its pegs, and the wind runs through the folds"""
+        g=.62+.38*np.sin(t*.55+.8)
+        for q in s.WL:
+            k,w,ph=q['k'],q['w'],q['ph']; v=q['x']*6.283/.42-2.3*t+ph; dx=k*w*(g*(.034*np.sin(1.35*t+ph)+.013*np.sin(3.1*t+1.7*ph))+.006*np.sin(v)); dy=-k*w*g*(.006+.006*np.sin(1.35*t+ph+1.)); O=C[q['sl']].copy(); h,W_,n=O.shape; F=O.reshape(-1,n)
+            L=F[q['l']].reshape(O.shape); L[...,:3]*=(1+.055*g*np.cos(v)*np.minimum(w*1.6,1))[...,None]; yy,xx=np.mgrid[0:h,0:W_].astype(np.float32); mx,my=(xx-dx).astype(np.float32),(yy-dy).astype(np.float32); G=np.where(q['b'][...,None],F[q['g']].reshape(O.shape),O)
+            a=cv2.remap(q['a'],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[...,None]; C[q['sl']]=np.where(q['f'][...,None],O,np.maximum(cv2.remap(L,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),0)*a+G*(1-a))
+        return C
     # ------------------------------------------------ leaves and grass in a light wind
     def leaves(s):
         k=s.k; am=np.where(s.ix==9,np.clip(.075*914/np.maximum(s.Z,1.),0,4.5)/4.5,0).astype(np.float32); am[am<.06]=0; am=cv2.GaussianBlur(cv2.dilate(cv2.medianBlur(am,3),np.ones((9,9),np.uint8)),(0,0),3.*k); so=cv2.morphologyEx(((s.ix==0)&(s.PC[...,3]>.5)).astype(np.uint8),cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(5,5))); so=cv2.GaussianBlur(cv2.dilate(so,np.ones((7,7),np.uint8)).astype(np.float32),(0,0),2.); s.leaf=np.where(s.ix==7,0,am*np.clip(1-so*1.15,0,1)); s.leaf[s.leaf<.03]=0
@@ -315,6 +332,7 @@ class Scene:
         if s.MB: q=C[s.MB['sl']]; q[...,:3]*=1+(s.MB['r']-1)*s.MB['g']                         # mirror image in the water
         if s.lk is not None: C[...,:3]=s.waves(C[...,:3],t)
         if s.MB: C=s.rock(C,t)
+        if s.WL: C=s.dry(C,t)
         C=s.sway(s.flow(C,t),t,calm); C=np.maximum(C,0)
         if 'train' in s.c: C=s.shade(C,f)
         if 'train' in s.c:                                                                  # where a twig hangs in front of the train, only the twig may shine through, not the ground behind the train

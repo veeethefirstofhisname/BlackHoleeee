@@ -15,6 +15,8 @@ V2_even|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2p 1920 16 0 20
 V2_ext|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2 1920 16 200 378 what=village clip=s2 catch=near split=1 keep=26 ad=.04 empty=32 step=4
 V2_pre|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2 1920 16 975 1000 what=village clip=s2 catch=near split=1 keep=26 ad=.04 empty=32 odd=1
 VO_plate|blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64
+V2_200|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2p 1920 16 0 202 what=village clip=s2 catch=near keep=26 ad=.04 spot=body only=200
+V1_fix|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64 part=0,0.655,0.165,0.87 name=fix
 V1_boats|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64 sail=1 part=0,0.50,0.45,0.74
 VO_boats|blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64 sail=1 part=0,0.26,1,0.70
 VO_cars_odd|blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 16 0 250 what=village clip=ov cover=village catch=near split=1 keep=26 ad=.04 empty=32 step=4

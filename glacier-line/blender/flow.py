@@ -7,7 +7,7 @@ def rd(p):
     f=OpenEXR.File(p,separate_channels=True); d={}
     for q in f.parts: d.update({k:v.pixels.astype(np.float32) for k,v in q.channels.items()})
     return d
-S=rd(exr); K=lambda s:S[[k for k in S if k.endswith(s)][0]]; A=np.clip(K('Combined.A'),0,1); Z=K('Depth.Z') if any(k.endswith('Depth.Z') for k in S) else K('Depth.V'); H,W=A.shape; sc=1 if 'full' in sys.argv else max(1,round(W/1280)); ix_=[k for k in S if 'IndexOB' in k or 'Object Index' in k]; IX=np.round(S[ix_[0]][sc//2::sc,sc//2::sc]).astype(int) if ix_ else None; Z=Z[sc//2::sc,sc//2::sc]; A=A[sc//2::sc,sc//2::sc]; h,w=Z.shape
+S=rd(exr); K=lambda s:S[[k for k in S if k.endswith(s)][0]]; A=np.clip(K('Combined.A'),0,1); Z=K('Depth.Z') if any(k.endswith('Depth.Z') for k in S) else K('Depth.V'); H,W=A.shape; sc=1 if 'full' in sys.argv else max(1,round(W/1280)); ix_=[k for k in S if 'IndexOB' in k or 'Object Index' in k]; IX=np.round(S[ix_[0]][sc//2::sc,sc//2::sc]).astype(int) if ix_ else None; IX=np.where(IX>=60,0,IX) if ix_ else None; Z=Z[sc//2::sc,sc//2::sc]; A=A[sc//2::sc,sc//2::sc]; h,w=Z.shape
 E=np.array(V['eye']); ya,pi=np.radians(V['yaw']),np.radians(V['pitch']); F=np.array([np.sin(ya)*np.cos(pi),np.cos(ya)*np.cos(pi),np.sin(pi)]); R=np.array([np.cos(ya),-np.sin(ya),0.]); U=np.cross(R,F); f=w/2/np.tan(np.radians(V['fov']/2))
 def proj(P): q=P-E; z=q@F; return np.stack([w/2+f*(q@R)/z,h/2-f*(q@U)/z],-1),z
 u,v=np.meshgrid(np.arange(w)+.5,np.arange(h)+.5); D=F+R*((u-w/2)/f)[...,None]+U*((h/2-v)/f)[...,None]; X=E+D*np.minimum(Z,6e4)[...,None]            # Depth is measured along the axis of the lens

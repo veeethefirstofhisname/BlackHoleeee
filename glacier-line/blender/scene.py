@@ -259,7 +259,7 @@ def village_props():
     for k,x,y,t,s_,c in P:
         z=gz(x,y)
         for o in C['pr_'+k].objects:
-            e=bpy.data.objects.new('prop_'+k,o.data); e.location=(x,y,z+(.23 if k=='wooden_axe' else -.012)); e.rotation_euler=(math.radians(62) if k=='wooden_axe' else 0,0,math.radians(t)); e.scale=(s_,)*3; e.color=(*c,1); H.objects.link(e); n+=1
+            e=bpy.data.objects.new('prop_'+k,o.data); e.location=(x,y,z+(.23 if k=='wooden_axe' else -.012)); e.rotation_euler=(math.radians(62) if k=='wooden_axe' else 0,0,math.radians(t)); e.scale=(s_,)*3; e.color=(*c,1); e.pass_index=60+o['cloth'] if k=='washing_0' and 'cloth' in o else 0; H.objects.link(e); n+=1
             if k=='water_manhole_cover':
                 from mathutils import Vector; N_=Vector((gz(x-.4,y)-gz(x+.4,y),gz(x,y-.4)-gz(x,y+.4),.8)).normalized(); e.rotation_mode='QUATERNION'; e.rotation_quaternion=Vector((0,0,1)).rotation_difference(N_); e.location=Vector((x,y,z))-N_*.060
     print('village things',len(P),n)

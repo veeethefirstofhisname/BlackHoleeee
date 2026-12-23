@@ -111,7 +111,7 @@ class Ride:
         if q and name!='fly':                                                             # who sits where: index and distance come with the picture of the panes
             from alive import Alive
             nn=lambda A:cv2.resize(A.astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_NEAREST); s.alive=Alive(nn(P[[k for k in P if 'Index' in k][0]]),nn(P[[k for k in P if k.endswith('Depth.Z')][0]]),s.FL,mm=9. if name=='coach' else 7.); print('people who move',len(s.alive.P))
-        s.masts=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'m[0-9][0-9][0-9][0-9].exr')); s.seat={g:sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+g+'[0-9][0-9][0-9][0-9].exr')) for g in 'sru'}
+        s.masts=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'m[0-9][0-9][0-9][0-9].exr')); s.seat={g:sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+g+'[0-9][0-9][0-9][0-9].exr')) for g in 'sruq'}
     def running(s,g,Z,ix):
         """how fast the water runs at every point, metres per picture"""
         if not hasattr(s,'wt'):
@@ -211,10 +211,11 @@ class Ride:
         if s.V.get('fstop'): X=cv2.GaussianBlur(X,(0,0),.62*s.W/1920)
         r=s.between('s',f) if s.seat['s'] else s.between('r',f); u=s.between('u',f)
         if s.name!='fly': X,gr=s.jolt(X,f),s.jolt(gr,f)
+        G_=s.between('q',f)                                                                 # what the outer side of the panes mirrors: it lies over the people
         if not outside and r is not None:
             I_=r[...,:3]+(u[...,:3] if u is not None else 0); T=s.T
             if s.alive is not None: Q=s.alive.move(np.dstack([I_,T]),f/25.); I_,T=Q[...,:3],Q[...,3:6]
-            X=I_+T*X; gr=gr*T.mean(-1)
+            X=I_+T*X+(G_[...,:3] if G_ is not None else 0.); gr=gr*T.mean(-1)
         S={'Combined.R':X[...,0],'Combined.G':X[...,1],'Combined.B':X[...,2],'Combined.A':np.ones((s.H,s.W),np.float32),'Mist':np.zeros((s.H,s.W),np.float32),'Depth.Z':np.ones((s.H,s.W),np.float32)}
         Y,_=compose(S,None,s.V.get('ev',.72),.62,**{k:v for k,v in s.kv.items() if k not in GK+DK}); return develop(Y,seed=f,leaves=cv2.GaussianBlur(np.clip(gr,0,1),(0,0),.6),**{k:v for k,v in s.kv.items() if k in GK+DK})
 _S=None

@@ -36,7 +36,7 @@ as an installer.
 6. Prints: `tableart.py` and `mk_map.py` draw the maps, menus and labels, `tee.py` the clothes
    patterns. Libraries inside Blender: every `b_*.py`. The train is `b_loco.py`, `b_coach.py` and
    `b_table.py`, the houses `b_house.py`, the small things of the village `b_village.py` and
-   `b_props.py`.
+   `b_props.py`, then `b_wash.py` (the washing on the lines, draped by the cloth simulation).
 7. People: `cast_all.sh 4 p00 p01 ...` dresses them with a cloth simulation (`drape.py`) and
    combs real strands of hair (`hair.py`). Passengers are p00 to p17, walkers s00 to s07, and
    there is a driver.

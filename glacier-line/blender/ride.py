@@ -1,13 +1,14 @@
 """the camera rides with the train. What belongs to the coach stays where it is in the picture and is rendered a few times only; the world outside is rendered as key pictures, masts and wires on a layer of their own.
-args: view tag width samples first last what=world|mast|seat|rest|sunny|tint|sky|train [step=5 only= ad= region=x0,y0,x1,y1 libs= near=]
+args: view tag width samples first last what=world|mast|seat|rest|sunny|tint|sky|train|mirror [step=5 only= ad= region=x0,y0,x1,y1 libs= near=]
 world: landscape, bridge and the other coaches, without the own coach (what the own coach hides is left out, mask file mask.png)
 seat: the own coach and the people in it, everything outside cut out; rest: the same without the sun on it, sunny: only what the sun does in it; tint: how much of each colour the panes let through
 mast: masts and wires alone, on nothing
+mirror: only what the outer panes mirror, a picture for every moment, may be smaller; then rest and sunny leave it out (view window)
 bare: the few metres of track round the nose of the locomotive as they look before it comes (gap=pictures between two world pictures)
 view fly: beside the train over the viaduct, the camera also moves along the train. There the world pictures hold the land with the shadow of the train, train: the train alone, lit by the land round it; the railings go with the masts"""
 import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from scene import *; from train import *; from mathutils import Matrix,Vector
-a=args(); name,tag,W,spp,f0,f1=a[0],a[1],*map(int,a[2:6]); kv=dict(x.split('=',1) for x in a[6:]); V=dict(VIEWS[name]); Q=RIDES[name]; what=kv.get('what','world'); H=W*716//1280; MO=OUT+f'mo/{tag}/'; os.makedirs(MO,exist_ok=True); PRE=dict(world='w',mast='m',seat='s',tint='t',sky='k',rest='r',sunny='u',train='v',bare='b')[what]
+a=args(); name,tag,W,spp,f0,f1=a[0],a[1],*map(int,a[2:6]); kv=dict(x.split('=',1) for x in a[6:]); V=dict(VIEWS[name]); Q=RIDES[name]; what=kv.get('what','world'); H=W*716//1280; MO=OUT+f'mo/{tag}/'; os.makedirs(MO,exist_ok=True); PRE=dict(world='w',mast='m',seat='s',tint='t',sky='k',rest='r',sunny='u',train='v',bare='b',mirror='q')[what]
 reset(); cycles(W,H,spp,threads=4,adaptive=float(kv.get('ad',.03))); SUN=daylight(az=float(V.get('sun',152)),el=float(V.get('el',37)),view=float(V.get('sky',90)),up=V.get('up',(6.,1.6))); t0=time.time(); s=bpy.context.scene; r=s.render; OWN=Q['k']
 F=[int(q) for q in kv['only'].split(',')] if 'only' in kv else [f for f in range(f0,f1) if (f-f0)%int(kv.get('step',5))==0]; F=[f for f in F if not os.path.exists(MO+f'{PRE}{f:04d}.exr')]
 def exr(depth='16'):
@@ -15,7 +16,7 @@ def exr(depth='16'):
     if hasattr(im,'media_type'): im.media_type='MULTI_LAYER_IMAGE'
     im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth=depth; im.exr_codec='ZIP'; v=s.view_layers[0]; v.use_pass_mist=True; v.use_pass_z=True; v.use_pass_object_index=True; mark_water(); s.world.mist_settings.start=0; s.world.mist_settings.depth=60000; s.world.mist_settings.falloff='LINEAR'; r.film_transparent=True
 def look(f): e,y,p,dc=ridecam(name,f); y,p=math.radians(y),math.radians(p); d=Vector((math.sin(y)*math.cos(p),math.cos(y)*math.cos(p),math.sin(p))); return Matrix.Translation(Vector(e))@d.to_track_quat('-Z','Y').to_matrix().to_4x4()
-e0,y0,p0,dc0=ridecam(name,Q['still']); near_=what in('world','seat','rest','train','bare'); inside=what in('seat','tint','rest','sunny')
+e0,y0,p0,dc0=ridecam(name,Q['still']); near_=what in('world','seat','rest','train','bare','mirror'); inside=what in('seat','tint','rest','sunny','mirror')
 libs=[l for l in kv.get('libs',V.get('libs','via,cliff,water')).split(',') if l and l!='train']
 if near_ and kv.get('bare')!='1':
     landscape(near=True,vil='vil' in libs)
@@ -94,9 +95,34 @@ if what=='sunny':                                                               
             if n.type=='BSDF_PRINCIPLED' and 'Emission Strength' in n.inputs: n.inputs['Emission Strength'].default_value=0.
     for o in bpy.data.objects:
         if o.type=='LIGHT' and o.data.type!='SUN': o.hide_render=True
+PANES=[m for m in bpy.data.materials if m.node_tree and m.name.split('.')[0] in('side_glass','roof_glass')]
+if what in('rest','sunny') and name=='window':                                         # what the outer side of the panes mirrors comes from the layer "mirror"
+    for m in PANES:
+        t=m.node_tree; lp=t.nodes.new('ShaderNodeLightPath'); ge=t.nodes.new('ShaderNodeNewGeometry')
+        def ma(op,a,b): n=t.nodes.new('ShaderNodeMath'); n.operation=op; [t.links.new(q,n.inputs[i]) if hasattr(q,'links') else setattr(n.inputs[i],'default_value',q) for i,q in enumerate((a,b))]; return n.outputs[0]
+        first=ma('MULTIPLY',ma('MULTIPLY',lp.outputs['Is Camera Ray'],ma('LESS_THAN',lp.outputs['Transparent Depth'],.5)),ma('SUBTRACT',1.,ge.outputs['Backfacing'])); c_=ma('SUBTRACT',1.,first)
+        for n in t.nodes:
+            if n.type in('BSDF_GLOSSY','BSDF_ANISOTROPIC'): t.links.new(c_,n.inputs['Color'])
+if what=='mirror':
+    tr={o for q in T for o in[q,*q.children_recursive]}; blk,t=material('nothing'); t.surf(t('Emission',{'Color':(0,0,0,1),'Strength':0.}))
+    for o in s.objects:
+        if o.type not in('CAMERA','LIGHT') and o not in tr: o.visible_camera=False
+    for o in bpy.data.objects:
+        if o.type=='LIGHT' and o.data.type!='SUN': o.hide_render=True
+    own_={me for k,c_ in PP.items() for me in(o.data for o in c_.all_objects) if hasattr(me,'materials')}|{o.data for o in tr if hasattr(o.data,'materials')}
+    for m in PANES:
+        t=m.node_tree
+        for n in t.nodes:
+            if n.type=='BSDF_TRANSPARENT' or n.type=='BSDF_DIFFUSE': n.inputs['Color'].default_value=(0,0,0,1); [t.links.remove(l) for l in list(n.inputs['Color'].links)]
+    for me in own_:
+        for i,m in enumerate(me.materials):
+            if m not in PANES: me.materials[i]=blk
+    s.cycles.max_bounces=3; s.cycles.diffuse_bounces=1; print('mirror: panes',[m.name for m in PANES],'meshes made black',len(own_))
 if what=='rest':                                                                       # a box round the coach that only the sun notices
-    s.world.cycles.sampling_method='NONE'; me=bpy.data.meshes.new('hood'); x_,y_,z0_,z1_=1.75,9.9,.2,4.6; me.from_pydata([(a_*x_,b_*y_,h_) for h_ in(z0_,z1_) for a_,b_ in((-1,-1),(1,-1),(1,1),(-1,1))],[],[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]); o=bpy.data.objects.new('hood',me); s.collection.objects.link(o); o.parent=own; m,t=material('hood'); t.surf(t('BsdfDiffuse',{'Color':(0,0,0,1)})); me.materials.append(m)
-    for q in('camera','diffuse','glossy','transmission','volume_scatter'): setattr(o,'visible_'+q,False)
+    s.world.cycles.sampling_method='NONE'; me=bpy.data.meshes.new('hood'); x_,y_,z0_,z1_=1.75,9.9,.2,4.6; me.from_pydata([(a_*x_,b_*y_,h_) for h_ in(z0_,z1_) for a_,b_ in((-1,-1),(1,-1),(1,1),(-1,1))],[],[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]);  m,t=material('hood'); t.surf(t('BsdfDiffuse',{'Color':(0,0,0,1)})); me.materials.append(m)
+    for w_ in(T[1:] if name=='window' else[own]):
+        o=bpy.data.objects.new('hood',me); s.collection.objects.link(o); o.parent=w_
+        for q in('camera','diffuse','glossy','transmission','volume_scatter'): setattr(o,'visible_'+q,False)
 MOV=([(c,look)] if what!='sky' else [])+[(q,(lambda f,k=k:pose(D(f)-(0 if k==0 else 15.9+18.9*(k-1)),3.10 if k==0 else 6.5))) for k,q in enumerate(T)]
 s.cycles_curves.shape='RIBBONS'; light_images(); exr()
 if what=='world' and os.path.exists(MO+'mask.png') and kv.get('mask')!='0':                                                    # what the own coach hides anyway costs no time
@@ -110,7 +136,7 @@ for o,fn in MOV:
         q0=q; o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_quaternion',frame=f)
     for fc in(o.animation_data.action.layers[0].strips[0].channelbag(o.animation_data.action_slot).fcurves if hasattr(o.animation_data.action,'layers') and o.animation_data.action.layers else o.animation_data.action.fcurves):
         for kp in fc.keyframe_points: kp.interpolation='LINEAR'
-r.use_motion_blur=what=='mast'; r.motion_blur_shutter=.5; r.use_persistent_data=True                    # the land gets its smear from the composer, which knows every distance
+r.use_motion_blur=what in('mast','mirror'); r.motion_blur_shutter=.5; r.use_persistent_data=True                    # the land gets its smear from the composer, which knows every distance
 if 'region' in kv: x_=[float(q) for q in kv['region'].split(',')]; r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]
 if what in('tint','sky'): r.film_transparent=False
 s.cycles.debug_use_compact_bvh=what in('world','train')                                            # a little slower, needs much less memory

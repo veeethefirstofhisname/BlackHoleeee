@@ -241,6 +241,9 @@ class Baby:
             add(p['sleeve'], f'baby_sleeve_{t}', B.weights('sleeve', p['sleeve'].v), mir)
             add(p['hand'].at(*wrist), f'baby_hand_{t}', hw, mir)
             add(p['nails'].at(*wrist), f'baby_nails_{t}', nw, mir)
+        self.throat = [o for o in self.meshes if o.name in ('baby_neck', 'baby_torso')]
+        for o in self.throat:
+            open_throat(o)
         # the head hangs off its bone
         self.head = bl.empty('baby_head', coll)
         self.head.parent = self.rig
@@ -299,6 +302,66 @@ class Baby:
             for n, v in vals.items():
                 if n in kb:
                     kb[n].value = v
+
+
+def open_throat(o):
+    """Cut a body part away wherever it would poke into the open mouth.
+
+    The object's throat_* properties hold the map from world space to head units with the lower jaw turned
+    back to rest (see jaw_frame). The trough tested there lies wholly inside the head, so nothing seen
+    from outside ever changes.
+    """
+    for k in 'xyzo':
+        o['throat_' + k] = (0., 0., 0.)
+    for slot in o.material_slots:
+        m = slot.material.copy()
+        m.name = slot.material.name + '@throat'
+        slot.material = m
+        t = m.node_tree
+        n = bl.Nodes(t)
+        out = next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL')
+        src = out.inputs[0].links[0].from_socket
+        pos = n.add('ShaderNodeNewGeometry').outputs['Position']
+
+        def held(k):
+            return n.add('ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='throat_' + k).outputs['Vector']
+        off = n.add('ShaderNodeSeparateXYZ', {'Vector': held('o')})
+        q = []
+        for i, k in enumerate('xyz'):
+            d = n.add('ShaderNodeVectorMath', operation='DOT_PRODUCT')
+            n.set(d.inputs[0], pos)
+            n.set(d.inputs[1], held(k))
+            q.append(n.math('ADD', d.outputs['Value'], off.outputs[i]))
+        # a trough under the tongue: round floor, front edge curving back behind the lower lip
+        xx = n.math('MULTIPLY', q[0], q[0])
+        lo = n.math('DIVIDE', n.math('MINIMUM', n.math('ADD', q[2], .505), 0.), .105)
+        tests = (n.math('LESS_THAN', n.math('MULTIPLY_ADD', lo, lo, n.math('DIVIDE', xx, .0576)), 1.),
+                 n.math('GREATER_THAN', n.math('MULTIPLY_ADD', xx, -1.4, q[1]), -.90),
+                 n.math('LESS_THAN', q[1], -.05), n.math('LESS_THAN', q[2], -.05))
+        inside = 1.
+        for a in tests:
+            inside = n.math('MULTIPLY', inside, a)
+        mx = n.add('ShaderNodeMixShader')
+        n.set(mx.inputs[0], inside)
+        t.links.new(src, mx.inputs[1])
+        t.links.new(n.add('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2])
+        t.links.new(mx.outputs[0], out.inputs[0])
+
+
+def jaw_frame(W, face):
+    """4x4 map from world space to head units, with the lower jaw turned back to rest."""
+    def shift(v):
+        m = np.eye(4)
+        m[:3, 3] = v
+        return m
+    v, eye = face_values(face), np.eye(3)
+    q = eye.copy()
+    for k, a in (('jaw1', 16), ('jaw2', 32)):
+        c, s = np.cos(np.radians(a)), np.sin(np.radians(a))
+        q += v[k] * (np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) - eye)
+    Q = np.eye(4)
+    Q[:3, :3] = np.linalg.inv(q)
+    return shift(H.JAW) @ Q @ shift(-H.JAW) @ np.linalg.inv(W['head'] @ shift(B.HEADC - B.REST['head']) @ np.diag([HS, HS, HS, 1.]))
 
 
 def face_values(k):

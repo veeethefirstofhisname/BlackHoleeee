@@ -72,7 +72,7 @@ EXPOSURE = {'07': .05, '09': .10, '11': -.35, '14': .15, '15': .10, '16': -1.05,
 # conformed to 1080 with a light sharpen; everything a viewer can study is native 1080p.
 FAST, HERO = (1600, 4, True), (1920, 4, False)
 SHOTS = {'01': (1920, 4, True), '02': HERO, '03': (1920, 4, True), '05': (1600, 5, True), '06': (1600, 5, True), '07': (1600, 5, True), '11': FAST, '15': HERO, '16': (1920, 5, False),
-         '17': HERO, '18': HERO, '21': HERO, '22': HERO, '24': HERO, '25': HERO, '26': HERO, '27': HERO, '28': HERO}
+         '17': HERO, '18': HERO, '21': (1920, 4, True), '22': HERO, '24': HERO, '25': HERO, '26': HERO, '27': HERO, '28': HERO}
 
 
 def use_gpu():

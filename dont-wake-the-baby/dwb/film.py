@@ -367,7 +367,7 @@ class Film:
         n = len(F)
         names = list(B.ORDER)
         loc, quat = np.zeros((len(names), n, 3)), np.zeros((len(names), n, 3, 3))
-        face, quilt, gaze = {}, {}, np.zeros((n, 2))
+        face, quilt, gaze, jaw = {}, {}, np.zeros((n, 2)), np.zeros((n, 4, 4))
         for i, t in enumerate(T):
             c, W = self.X.pose(t)
             for j, k in enumerate(names):
@@ -381,6 +381,7 @@ class Film:
             for k, v in c['quilt'].items():
                 quilt.setdefault(k, np.zeros(n))[i] = v
             gaze[i] = c['gaze']
+            jaw[i] = babymod.jaw_frame(W, c['face'])
         rig = self.baby.rig
         for j, k in enumerate(names):
             rig.pose.bones[k].rotation_mode = 'QUATERNION'
@@ -391,6 +392,11 @@ class Film:
                 for a in range(3):
                     bl.curve(rig, f'pose.bones["{k}"].location', a, F, loc[j][:, a])
         self.face = face
+        for o in self.baby.throat:
+            for b in range(3):
+                for i, k in enumerate('xyz'):
+                    bl.curve(o, f'["throat_{k}"]', b, F, jaw[:, i, b])
+                bl.curve(o, '["throat_o"]', b, F, jaw[:, b, 3])
         for o in self.baby.keyed:
             have = o.data.shape_keys.key_blocks
             for k, v in face.items():

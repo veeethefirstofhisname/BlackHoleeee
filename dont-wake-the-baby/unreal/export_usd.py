@@ -26,7 +26,7 @@ FLAT = {
     'curtain': ('#a0386e', .7, 0), 'sheer': ('#fff3e2', .7, 0), 'valance': ('#6b2f73', .7, 0), 'globe': ('#5b9aa8', .25, 0), 'baby_hair': ('#a8784a', .45, 0), 'puff': ('#ffe9d2', 1., 0),
     'cloth_red': ('#e23b33', .8, 0), 'cloth_yellow': ('#ffc72e', .8, 0), 'cloth_teal': ('#25b0a6', .8, 0), 'cloth_orange': ('#ff7d26', .8, 0), 'cloth_blue': ('#3a7be0', .8, 0), 'cloth_pink': ('#f57fa8', .8, 0),
     'cloth_white': ('#fbf5e9', .8, 0)}
-GLASS = {'car_glass': ((.10, .13, .15), .04, .45), 'cornea': ((1, 1, 1), .02, .06)}
+GLASS = {'car_glass': ((.10, .13, .15), .04, .45), 'cornea': ((1, 1, 1), .02, .06), 'tear': ((.95, .97, 1.), .03, .28), 'tear_track': ((.95, .97, 1.), .05, .06)}
 DROP = ('beam_', 'streak_', 'puff_', 'motes_')     # camera-facing cards: replace with Niagara if wanted
 
 
@@ -69,8 +69,9 @@ def simplify():
             c, r, a = GLASS[m.name]
             b.inputs['Base Color'].default_value = (*c, 1)
             b.inputs['Roughness'].default_value, b.inputs['Alpha'].default_value = r, a
-        if m.name in tex:
-            img = bpy.data.images.load(tex[m.name], check_existing=True)
+        base = m.name.split('@')[0]                          # body parts carry a clipped copy of their cloth
+        if base in tex:
+            img = bpy.data.images.load(tex[base], check_existing=True)
             b.inputs['Roughness'].default_value = .85
         if m.name.startswith('paint_'):
             b.inputs['Metallic'].default_value = .15 if 'yellow' in m.name else .65

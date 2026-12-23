@@ -23,55 +23,55 @@ L1_plate|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 
 L1_sun|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 400 what=none sun=20
 L1_a|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 176 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 step=4
 L1_b|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 18 96 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 only=19,23,27,31,35,39,43,47,51,55,59,63,67,71,75,79,83,87,91,95
-L1_cut|venv/bin/python py/cut.py loco 0 400 workers=4 new=1
+L1_cut|venv/bin/python py/cut.py loco 0 375 workers=4 new=1 && venv/bin/python py/cut.py loco 975 1000 workers=4 new=1 # long 2400
 C4_k|mkdir -p out/mo/C4; SKYRES=16k blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 8 0 1 what=sky skyw=9600
-C4_t|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 48 60 61 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py C4
-C4_r0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36
-C4_r1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C41/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C41 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.34,1,0.68
-C4_r2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.66,1,1
+C4_t|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 48 60 61 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py C4 # long 1500
+C4_r0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36 # long 3300
+C4_r1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C41/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C41 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.34,1,0.68 # long 3300
+C4_r2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.66,1,1 # long 3300
 C4_r|venv/bin/python py/strips.py out/mo/C4/r0060.exr out/mo/C40/r0060.exr 0 0.36 out/mo/C41/r0060.exr 0.34 0.68 out/mo/C42/r0060.exr 0.66 1
-C4_u|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 32 60 61 what=sunny crew=2 only=60
-C4_w0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0,1,0.36
-C4_w1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C41/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C41 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.34,1,0.68
-C4_w2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.66,1,1
+C4_u|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 32 60 61 what=sunny crew=2 only=60 # long 1500
+C4_w0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0,1,0.36 # long 1500
+C4_w1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C41/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C41 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.34,1,0.68 # long 1500
+C4_w2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.66,1,1 # long 1500
 C4_w|venv/bin/python py/strips.py out/mo/C4/w0060.exr out/mo/C40/w0060.exr 0 0.36 out/mo/C41/w0060.exr 0.34 0.68 out/mo/C42/w0060.exr 0.66 1
 C4_m|blender -b --disable-autoexec -P py/ride.py -- coach C4 3840 32 60 61 what=mast only=60 ad=0
-C4_cut|venv/bin/python py/ridecut.py coach C4 60 61 workers=1 out=coach4k
-RC_t|mkdir -p out/mo/RC; ln -f out/mo/RP/k0000.exr out/mo/RC/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 64 0 201 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py RC
+C4_cut|venv/bin/python py/ridecut.py coach C4 60 61 workers=1 out=coach4k # long 900
+RC_t|mkdir -p out/mo/RC; ln -f out/mo/RP/k0000.exr out/mo/RC/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 64 0 201 what=tint crew=2 only=60 && venv/bin/python py/mkmask.py RC # long 900
 RC_r|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 24 0 201 what=rest crew=2 cover=0 libs=via,cliff only=0,60,100,150,200 && ln -f out/mo/C4/r0060.exr out/mo/RC/fine_r.exr
 RC_u|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=sunny crew=2 step=5
 RC_w|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=world crew=3,4,5,6 step=10 ad=.05
 RC_m|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 24 0 201 what=mast step=1 ad=0
-RC_cut|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach new=1
+RC_cut|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach new=1 # long 2400
 W4_k|mkdir -p out/mo/W4; SKYRES=16k blender -b --disable-autoexec -P py/ride.py -- window W4 3840 8 0 1 what=sky skyw=9600
-W4_t|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 48 60 61 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py W4 land=WP name=window run=1
-W4_r0|mkdir -p out/mo/W40; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W40/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W40 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36
-W4_r1|mkdir -p out/mo/W41; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W41/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W41 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.34,1,0.68
-W4_r2|mkdir -p out/mo/W42; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W42/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W42 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.66,1,1
+W4_t|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 48 60 61 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py W4 land=WP name=window run=1 # long 1500
+W4_r0|mkdir -p out/mo/W40; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W40/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W40 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0,1,0.36 # long 3300
+W4_r1|mkdir -p out/mo/W41; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W41/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W41 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.34,1,0.68 # long 3300
+W4_r2|mkdir -p out/mo/W42; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W42/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W42 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.66,1,1 # long 3300
 W4_r|venv/bin/python py/strips.py out/mo/W4/r0060.exr out/mo/W40/r0060.exr 0 0.36 out/mo/W41/r0060.exr 0.34 0.68 out/mo/W42/r0060.exr 0.66 1
-W4_u|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 32 60 61 what=sunny crew=2,3 only=60
-W4_w0|mkdir -p out/mo/W40; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W40/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W40 3840 24 60 61 what=world  only=60 region=0,0,1,0.36
-W4_w1|mkdir -p out/mo/W41; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W41/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W41 3840 24 60 61 what=world  only=60 region=0,0.34,1,0.68
-W4_w2|mkdir -p out/mo/W42; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W42/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W42 3840 24 60 61 what=world  only=60 region=0,0.66,1,1
+W4_u|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 32 60 61 what=sunny crew=2,3 only=60 # long 1500
+W4_w0|mkdir -p out/mo/W40; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W40/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W40 3840 24 60 61 what=world  only=60 region=0,0,1,0.36 # long 1500
+W4_w1|mkdir -p out/mo/W41; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W41/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W41 3840 24 60 61 what=world  only=60 region=0,0.34,1,0.68 # long 1500
+W4_w2|mkdir -p out/mo/W42; [ -e out/mo/W4/mask.png ] && ln -f out/mo/W4/mask.png out/mo/W42/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W42 3840 24 60 61 what=world  only=60 region=0,0.66,1,1 # long 1500
 W4_w|venv/bin/python py/strips.py out/mo/W4/w0060.exr out/mo/W40/w0060.exr 0 0.36 out/mo/W41/w0060.exr 0.34 0.68 out/mo/W42/w0060.exr 0.66 1
-W4_q|blender -b --disable-autoexec -P py/ride.py -- window W4 1280 24 60 61 what=mirror only=60
+W4_q|blender -b --disable-autoexec -P py/ride.py -- window W4 1280 24 60 61 what=mirror only=60 # long 900
 W4_m|blender -b --disable-autoexec -P py/ride.py -- window W4 3840 32 60 61 what=mast only=60 ad=0
-W4_cut|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k
-RW_t|mkdir -p out/mo/RW; ln -f out/mo/WP/k0000.exr out/mo/RW/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- window RW 1920 64 0 201 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py RW land=WP name=window run=5
+W4_cut|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k # long 900
+RW_t|mkdir -p out/mo/RW; ln -f out/mo/WP/k0000.exr out/mo/RW/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- window RW 1920 64 0 201 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py RW land=WP name=window run=5 # long 900
 RW_w|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=world step=10 ad=.05
 RW_r|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=rest crew=2,3 cover=0 libs=via,cliff only=0,60,100,150,200 && ln -f out/mo/W4/r0060.exr out/mo/RW/fine_r.exr
 RW_u|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=sunny crew=2,3 step=5
 RW_q|blender -b --disable-autoexec -P py/ride.py -- window RW 640 8 0 201 what=mirror step=2
 RW_m|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=mast step=1 ad=0
-RW_cut|venv/bin/python py/ridecut.py window RW 0 201 workers=3 out=window new=1
+RW_cut|venv/bin/python py/ridecut.py window RW 0 201 workers=3 out=window new=1 # long 2400
 FL_b|mkdir -p out/mo/FL; ln -f out/mo/FP/k0000.exr out/mo/FL/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=bare step=7 gap=7 ad=.05
 FL_w|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=world step=7 near=12 ad=.05
 FL_v|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 16 0 176 what=train crew=0,1,2,3,4 near=12 ad=.04 only=0,3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48,51,54,57,60,64,68,72,76,80,84,88,92,96,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175
 FL_m|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 24 0 176 what=mast step=1 ad=0
-FL_cut|venv/bin/python py/ridecut.py fly FL 0 170 workers=3 out=fly new=1
-V4K_fix|bash py/part4k.sh vfilm village 3840 24 .03 v4a:0.322,0.553,0.578,0.890 v4b:0.280,0.550,0.326,0.608 v4c:0.940,0.450,0.992,0.500 v4d:0.000,0.585,0.028,0.742 v4e:0.000,0.410,0.128,0.540
-S24K|HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03
-S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03
+FL_cut|venv/bin/python py/ridecut.py fly FL 0 170 workers=3 out=fly new=1 # long 2400
+V4K_fix|bash py/part4k.sh vfilm village 3840 24 .03 v4a:0.322,0.553,0.578,0.890 v4b:0.280,0.550,0.326,0.608 v4c:0.940,0.450,0.992,0.500 v4d:0.000,0.585,0.028,0.742 v4e:0.000,0.410,0.128,0.540 # long 3000
+S24K|HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03 # long 3000
+S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03 # long 3000
 V2_arch|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2x 1920 16 1 75 what=village clip=s2 catch=near split=1 keep=26 ad=.04 odd=1 spot=wheels
 hero_near|blender -b --disable-autoexec -P py/motion.py -- hero B 1920 24 288 406 what=train d0=-22 v=.6 keep=90 libs=via,cliff,water step=4
 hero_sun|blender -b --disable-autoexec -P py/motion.py -- hero B 1920 16 0 288 what=none sun=20

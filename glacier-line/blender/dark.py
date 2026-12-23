@@ -47,11 +47,11 @@ def clarity(Y,k,fill=0.,hold=0.):
     if k: g=g+k*np.clip(l0-smooth(11,.06),-.7,.7)*(1-.55*ss(-.45,-.02,l0))
     if fill or hold: b=smooth(26,.25); g=g+fill*(1-ss(-3.1,-1.35,b))-hold*ss(-.55,-.02,b)
     return np.clip(Y*np.exp(g)[...,None],0,1)
-def develop(X,look='AgX - Medium High Contrast',view='AgX',sharp=.35,grain=.012,seed=1,graded=True,leaves=None,clar=0.,fill=0.,hold=0.,**kw):
+def develop(X,look='AgX - Medium High Contrast',view='AgX',sharp=.35,grain=.012,seed=1,graded=True,leaves=None,clar=0.,fill=0.,hold=0.,soft=None,**kw):
     h,w=X.shape[:2]; Y=film(X,look,view)
     if graded: Y=grade(Y,leaves=leaves,**kw)
     if clar or fill or hold: Y=clarity(Y,clar,fill,hold)
-    L=cv2.GaussianBlur(Y.astype(np.float32),(0,0),max(w/1900.,.6)); Y=np.clip(Y+(Y-L)*sharp,0,1); n=cv2.GaussianBlur(np.random.default_rng(seed).normal(0,1,(h,w)).astype(np.float32),(0,0),.65)[...,None]; q=Y.mean(-1,keepdims=True); return np.clip(Y+n*grain*(.35+1.3*q*(1-q)*2),0,1)
+    L=cv2.GaussianBlur(Y.astype(np.float32),(0,0),max(w/1900.,.6)); Y=np.clip(Y+(Y-L)*(sharp if soft is None else sharp*(1-soft[...,None])),0,1); n=cv2.GaussianBlur(np.random.default_rng(seed).normal(0,1,(h,w)).astype(np.float32),(0,0),.65)[...,None]; q=Y.mean(-1,keepdims=True); return np.clip(Y+n*grain*(.35+1.3*q*(1-q)*2),0,1)
 def num(v):
     try: return eval(v,{})
     except Exception: return v

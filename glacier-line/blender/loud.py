@@ -20,7 +20,7 @@ def cars(clip,eye,F):
     return O
 def keys(name,c,V,F):
     """what the page needs for one place"""
-    if 'train' in c: d0,v=c['train']; return {'train':np.clip(train(V['eye'],d0,v,F)**.8*.55,0,1)}
+    if 'train' in c: d0,v=c['train']; F=np.where(np.asarray(F)>=900,np.asarray(F)-1000,F); return {'train':np.clip(train(V['eye'],d0,v,F)**.8*.55,0,1)}
     if 'clip' in c:
         L=cars(c['clip'],V['eye'],F); return {'motor':np.clip(np.sqrt(sum(m**2 for _,m,_,_ in L))*.42,0,.6),'tyre':np.clip(np.sqrt(sum(t**2 for _,_,t,_ in L))*.13,0,.22)}
     return {}

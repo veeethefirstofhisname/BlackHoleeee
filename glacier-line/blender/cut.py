@@ -1,15 +1,16 @@
 """a moving scene from its parts: still plate, layers of all that moves, shadows, water, boats, clouds, leaves; then the darkroom.
 args: clip [first last] [workers=2 only=12,40 out=folder w=1920] -> out/cut/<clip>/NNNN.jpg"""
 import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1'); os.environ.setdefault('NUMBA_NUM_THREADS','1')
+import OpenEXR
 import numpy as np,cv2,time; from multiprocessing import Pool
-from dark import *; from layout import *; import oidn
+from dark import *; from layout import *; import oidn,blades
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
  bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0),
  street=dict(more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=2.3),
- loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1),
+ loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1,soft=.75,blades=16.),
  stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,mist=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
@@ -62,6 +63,8 @@ class Scene:
         from alive import Stand
         s.men=[Stand(s.Z,T=s.T,ix=s.ix,**q) for q in(standing(s,s.c['stand']) if isinstance(s.c.get('stand'),str) else s.c.get('stand',()))]
         if 'train' in c: s.rails()
+        s.BL=None
+        if c.get('blades'): s.BL=blades.learn(s,float(c['blades']),cutpx)                             # single stalks of grass in front of the train
     # ------------------------------------------------ washing on the line: object numbers from 60 on, one for each piece
     def washing(s):
         s.WL=[]; near=lambda m:(lambda lb:(lambda u,r:(u.__setitem__(lb.ravel()[r],r),u[lb.ravel()])[1])(np.zeros(lb.max()+1,np.int64),np.flatnonzero(m.ravel())))(cv2.distanceTransformWithLabels((~m).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1])
@@ -353,6 +356,7 @@ class Scene:
             np.savez(p,I=I,LO=LO,HI=HI,LB=LB,HB=HB,J=J,dj=d.astype(np.float32),ao=ao.astype(np.float32)); print(s.name,'shadow pixels',len(I),'near the rails',len(J))
         q=np.load(p); s.SH={k:q[k] for k in q.files}
         k_=np.ones((7,7),np.uint8); lo=cv2.erode(s.Z,k_); s.mix_=cv2.dilate(((lo<20)&(cv2.dilate(np.minimum(s.Z,500),k_)>lo*1.4)).astype(np.uint8),np.ones((5,5),np.uint8))>0                    # blurred twigs close to the camera: leaf and ground share the pixel
+        if s.c.get('blades'): s.mix_=np.zeros_like(s.mix_)                                          # single stalks have their own way, see blades.py
         w=((s.Z<20)&(s.ix==9)&s.mix_).astype(np.float32); g=cv2.GaussianBlur(w,(0,0),4.); s.leafc=np.where(g[...,None]>.02,cv2.GaussianBlur(s.PC[...,:3]*w[...,None],(0,0),4.)/np.maximum(g,1e-3)[...,None],s.PC[...,:3]).astype(np.float32)
     def shade(s,C,f):
         """vehicles as intervals on the line; the picture is open a quarter of a frame before and after. The sun's share goes with the shadow, the light of the sky with the piece of sky that is hidden"""
@@ -364,7 +368,7 @@ class Scene:
                 for c_,w_ in(((-3.1,1.7),(3.1,1.7)) if i==0 else ((-6.5,1.25),(6.5,1.25))): occ|=ob&(Q['HB']>m+c_-w_)&(Q['LB']<m+c_+w_)
                 gear|=ob&(Q['HB']>m-4.)&(Q['LB']<m+4.)
             sh+=np.maximum(occ,gear*.55)/4.
-        def clean(M): a=M.reshape(s.H,s.W); b=np.where(s.Z>30,cv2.GaussianBlur(cv2.medianBlur(a,5),(0,0),.8),a); return np.where(s.mix_,cv2.GaussianBlur(a,(0,0),3.),b).ravel()                                                    # rails of a railing are thinner than a pixel far away
+        def clean(M): a=M.reshape(s.H,s.W); b=np.where(s.Z>30,cv2.GaussianBlur(cv2.medianBlur(a,5),(0,0),.8),cv2.GaussianBlur(a,(0,0),.7)); return np.where(s.mix_,cv2.GaussianBlur(a,(0,0),3.),b).ravel()                                                    # rails of a railing are thinner than a pixel far away
         m_=np.zeros(s.H*s.W,np.float32); m_[Q['I']]=sh.mean(1); m_=clean(m_); a,b=d0+v*f+6.75,d0+v*f-15.9-18.9*7-9.4; w=np.clip((a+1.-Q['dj'])/2.,0,1)*np.clip((Q['dj']-b+1.)/2.,0,1); n_=np.zeros(s.H*s.W,np.float32); n_[Q['J']]=Q['ao']*w; n_=clean(n_)
         F=C.reshape(-1,C.shape[-1]); I=np.flatnonzero((m_>.004)|(n_>.004)); A=F[I,:3]; SU=np.minimum(s.SUN.reshape(-1,3)[I],A); F[I,:3]=SU*(1-m_[I])[:,None]+(A-SU)*(1-n_[I])[:,None]; return F.reshape(C.shape)
     def afar(s):
@@ -400,7 +404,9 @@ class Scene:
             for sl,m,z in mz: M[sl]=np.where(m,z/6e4,M[sl])
         else: C=s.sway(s.flow(C,t),t,calm)
         C=np.maximum(C,0)
+        if s.BL is not None and L: b0=blades.plain(s.BL,C)
         if 'train' in s.c: C=s.shade(C,f)
+        if s.BL is not None and L: L,C=blades.clear(s.BL,L,C,b0)
         if 'train' in s.c:                                                                  # where a twig hangs in front of the train, only the twig may shine through, not the ground behind the train
             TW=[s.twigs(C[sl],T,c,z,sl) for sl,T,c,z in L]
             for (sl,T,c,z),tw in zip(L,TW):
@@ -420,7 +426,12 @@ class Scene:
         for i,k in enumerate(s.CK): S[k]=C[...,i]
         S[s.zk]=Z; S[s.mk]=M; ik=[k for k in S if 'Index' in k][0]; S[ik]=np.where((near>0)&~s.afar(),0,S[ik]); sky=None
         if s.SKY is not None: g=1.02; o=-1.4*s.k*(t-s.T/2); sky=cv2.warpAffine(s.SKY,np.float32([[g,0,(1-g)*s.W/2+o-g*s.pad[0]],[0,g,(1-g)*s.H/2-g*s.pad[1]]]) if s.pad else np.float32([[g,0,(1-g)*s.W/2+o],[0,g,(1-g)*s.H/2]]),(s.W,s.H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
-        kv={**s.kv,**{k:v for k,v in s.c.items() if k in GK+DK and k not in('look','view')}}; X,_=compose(S,sky,s.c['ev'],.62,over=over,**{k:v for k,v in kv.items() if k not in GK+DK}); gr=np.where(near>0,0,s.green); Y=develop(X,seed=f,leaves=gr if s.c.get('leaves') else None,**{k:v for k,v in kv.items() if k in GK+DK});
+        kv={**s.kv,**{k:v for k,v in s.c.items() if k in GK+DK and k not in('look','view')}}; X,_=compose(S,sky,s.c['ev'],.62,over=over,**{k:v for k,v in kv.items() if k not in GK+DK}); gr=np.where(near>0,0,s.green); mv=None
+        if s.c.get('soft') and L:                                                           # what rushes past close to the camera gets less of the final sharpening
+            mv=np.zeros((s.H,s.W),np.float32)
+            for sl,T,c,z in L: mv[sl]=np.maximum(mv[sl],1-T)
+            mv=cv2.GaussianBlur(cv2.dilate(mv,np.ones((5,5),np.uint8)),(0,0),1.5)*s.c['soft']
+        Y=develop(X,seed=f,soft=mv,leaves=gr if s.c.get('leaves') else None,**{k:v for k,v in kv.items() if k in GK+DK});
         if raw: return X
         for m in s.men: Y=m(Y,t,near)
         return Y

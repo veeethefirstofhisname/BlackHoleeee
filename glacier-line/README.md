@@ -11,10 +11,10 @@ The bridge takes after the Landwasser Viaduct, the water and the mountains after
 
 **https://badboyvee.github.io/BlackHoleeee/glacier-line/**
 
-The bridge, the stream below it, the village, its street and the lakeside are moving scenes: the
-train crosses, cars and the post bus drive, people walk and boats sail. They start by themselves and
-run in a loop. The other places are pictures so far, in which water runs, clouds drift and leaves
-sway. Their moving scenes are being rendered.
+The bridge, the engine close up, the stream below, the village, its street and the lakeside are
+moving scenes: the train crosses and rushes past, cars and the post bus drive, people walk and boats
+sail. They start by themselves and run in a loop. The two places inside the train are pictures so
+far. Their moving scenes are being rendered.
 
 | Input | Action |
 | --- | --- |

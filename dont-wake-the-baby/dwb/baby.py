@@ -87,7 +87,37 @@ def define_materials():
         n.t.links.new(mx.outputs[0], out.inputs[0])
     D('cornea', custom=cornea)
 
-    D('tear', color=(.62, .80, .95), rough=.03, coat=1., alpha=.36, spec=1., emit=(.6, .8, 1.), estr=.05)
+    def water(track):
+        def f(n, out):
+            # clear film over the skin: dark at the rim, mirror-bright highlights, a warm caustic away from the sun
+            face = n.add('ShaderNodeLayerWeight', {'Blend': .5}).outputs['Facing']
+            t = n.add('ShaderNodeBsdfTransparent', {'Color': n.mix(n.math('POWER', face, 1.7), (.96, .95, .95), (.50, .34, .30))})
+            g = n.add('ShaderNodeBsdfAnisotropic', {'Color': (1, 1, 1), 'Roughness': .045 if track else .025})
+            mx = n.add('ShaderNodeMixShader')
+            n.set(mx.inputs[0], n.math('MULTIPLY', n.add('ShaderNodeFresnel', {'IOR': 1.45}), 1.5, clamp=True))
+            n.t.links.new(t.outputs[0], mx.inputs[1])
+            n.t.links.new(g.outputs[0], mx.inputs[2])
+            if track:      # only where the bead has been
+                v = n.add('ShaderNodeSeparateXYZ', {'Vector': n.add('ShaderNodeTexCoord').outputs['UV']}).outputs[0]
+                grow = n.add('ShaderNodeAttribute', attribute_type='OBJECT', attribute_name='grow').outputs['Fac']
+                m2 = n.add('ShaderNodeMixShader')
+                n.set(m2.inputs[0], n.math('MULTIPLY', n.math('SUBTRACT', grow, v), 30., clamp=True))
+                n.t.links.new(n.add('ShaderNodeBsdfTransparent').outputs[0], m2.inputs[1])
+                n.t.links.new(mx.outputs[0], m2.inputs[2])
+                n.t.links.new(m2.outputs[0], out.inputs[0])
+                return
+            d = n.add('ShaderNodeVectorMath', operation='DOT_PRODUCT')
+            n.set(d.inputs[0], n.add('ShaderNodeTexCoord').outputs['Normal'])
+            d.inputs[1].default_value = (.45, -.72, .53)
+            k = n.math('POWER', n.math('MULTIPLY_ADD', d.outputs['Value'], 2.4, -1.35, clamp=True), 1.6)
+            e = n.add('ShaderNodeEmission', {'Color': (1., .66, .46), 'Strength': n.math('MULTIPLY', k, .55)})
+            ad = n.add('ShaderNodeAddShader')
+            n.t.links.new(mx.outputs[0], ad.inputs[0])
+            n.t.links.new(e.outputs[0], ad.inputs[1])
+            n.t.links.new(ad.outputs[0], out.inputs[0])
+        return f
+    D('tear', custom=water(False))
+    D('tear_track', custom=water(True))
 
     def hair(n, out):
         at = n.add('ShaderNodeAttribute', attribute_name='tone')

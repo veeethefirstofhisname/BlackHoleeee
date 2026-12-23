@@ -234,17 +234,58 @@ def wind_streaks(film, n=64):
 
 
 def tears(film):
-    """Two glassy tears that swell and slip down the cheeks during the cry."""
+    """Water on the cheeks during the cry: a bead gathers under each lid, runs down and leaves a wet track.
+
+    Both parts ride the same expression field as the skin, so they stay on the cheek while the face works.
+    """
     from . import babyhead as H
     from .geo import ramp as rp
-    for s, t0 in ((1, 46.75), (-1, 46.95)):
-        z = np.linspace(-.20, -.62, 40)
-        x = s * (.52 + .05 * np.sin(np.linspace(0, pi, 40)))
-        p = H.surface_point(x, z, .012)
-        o = bl.obj(ball(1, 20, 'tear', sz=(.046, .034, .062)), f'tear_{"L" if s > 0 else "R"}', bl.coll('baby'), parent=film.baby.head)
-        u = np.clip((film.T - FS(t0)) / 1.05, 0, 1)
-        k = u ** 1.6 * 39
-        pos = np.stack([np.interp(k, np.arange(40), p[:, a]) for a in range(3)], 1)
-        size = rp(film.T, FS(t0 - .25), FS(t0 + .1)) * (1 - rp(film.T, FS(t0 + .95), FS(t0 + 1.1))) + 1e-4
-        bl.animate(o, film.F, pos, None, size)
-        on_during(o, film.F, size > .01)
+    F, sec = film.F, film.F / 30.
+    c, n, e = bl.coll('baby'), 48, .012
+    keys = [k for k in H.KEYS if not k.startswith('open')]
+
+    def moved(q):
+        """Offset of points on the resting face under each expression key."""
+        w = H.jaw_field(q)
+        return {k: H.deform(q, q, w, H.KEYS[k]) - q for k in keys}
+
+    # the bead: a taller-than-wide dome, tapered towards the lid; X across, Y up the cheek, Z out of the skin
+    a, r = np.linspace(0, tau, 40, endpoint=False)[:, None], np.linspace(0, 1, 14)[None]
+    up = np.maximum(np.sin(a), 0)
+    dome = grid(np.stack([.039 * r * np.cos(a) * (1 - .45 * up ** 1.3), .049 * r * np.sin(a) * (1 + .45 * up), .027 * (1 - r ** 2) ** .55 - .003 + 0 * a], -1), cu=True, mat='tear')
+    for s, t0 in ((1, 46.50), (-1, 46.72)):
+        side = 'L' if s > 0 else 'R'
+        z = np.linspace(-.180, -.63, n)
+        x = s * (.495 + .075 * np.sin(np.linspace(0, pi * .85, n)))
+        p, px, pz = H.surface_point(x, z), H.surface_point(x + e, z), H.surface_point(x, z + e)
+        on = (sec > t0 - .3) & (sec < 1440 / 30.)
+        k = np.clip((sec - t0) / 1.50, 0, 1) ** 1.35 * (n - 1)
+        dp, dx, dz = moved(p), moved(px), moved(pz)
+        pos, R = np.zeros((len(F), 3)), np.tile(np.eye(3), (len(F), 1, 1))
+        for f in np.nonzero(on)[0]:
+            q, qx, qz = (b + sum(film.face[m][f] * d[m] for m in keys if m in film.face) for b, d in ((p, dp), (px, dx), (pz, dz)))
+            i, w = min(int(k[f]), n - 2), k[f] - min(int(k[f]), n - 2)
+            at = lambda y: y[i] * (1 - w) + y[i + 1] * w
+            o, ax, az = at(q), unit(at(qx) - at(q)), at(qz) - at(q)
+            nz = unit(np.cross(ax, az)) * 1.
+            nz = nz if nz[1] < 0 else -nz                # out of the face
+            ay = unit(az - nz * (az @ nz))
+            pos[f], R[f] = o, np.stack([np.cross(ay, nz), ay, nz], 1)
+        o = _quiet(bl.obj(dome, f'tear_{side}', c, parent=film.baby.head))
+        bl.animate(o, F, pos, R, rp(sec, t0 - .3, t0 + .12) * (1 + .12 * np.sin(sec * 19.)) + 1e-4)
+        on_during(o, F, on)
+        # the wet track it leaves behind, revealed by the bead's own progress
+        ac = np.linspace(-1, 1, 7)[None, :, None]
+        out = unit(np.cross(px - p, pz - p))
+        out = np.where(out[:, 1:2] < 0, out, -out)[:, None]
+        rib = p[:, None] + unit(px - p)[:, None] * ac * .0165 + out * (.0050 * (1 - ac ** 2) - .0008)
+        t = grid(rib, mat='tear_track')
+        o = _quiet(bl.obj(t, f'tear_track_{side}', c, parent=film.baby.head))
+        d = moved(t.v)
+        bl.shape_keys(o, t.v, {m: t.v + d[m] for m in keys if np.abs(d[m]).max() > 1e-5})
+        for m in o.data.shape_keys.key_blocks.keys()[1:]:
+            if m in film.face:
+                bl.animate_key(o, m, F, film.face[m])
+        o['grow'] = 0.
+        bl.curve(o, '["grow"]', 0, F, k / (n - 1))
+        on_during(o, F, on)

@@ -186,10 +186,10 @@ def s14(u, T, f, X):
     s = f / 30.
     hit = X.sim.t_button
     e = smooth01(u)
-    eye = lerp(A(4.28, -7.92, 1.52), A(4.05, -8.08, 1.44), e)
+    eye = lerp(A(3.92, -7.86, 1.50), A(3.66, -7.98, 1.42), e)
     fall = X.sim.prop_matrix('tower_4', T)[:3, 3] if s > hit else X.sim.tower_pose('tower_4', s)[:3, 3]
-    at = lerp(fall + A(.1, 0, .1), A(2.45, -7.25, 1.02), ramp(s, 20.95, hit - .02))
-    return cam(eye + _jolt(s, hit, .07, 4., f), at, 23, fstop=1.7, focus=np.linalg.norm(at - eye), roll=lerp(-5, 3, e))
+    at = lerp(fall + A(.1, .45, .0), A(2.36, -7.16, 1.00), ramp(s, 20.95, hit - .02))
+    return cam(eye + _jolt(s, hit, .07, 4., f), at, 20, fstop=1.7, focus=np.linalg.norm(at - eye), roll=lerp(-5, 3, e))
 
 
 def s15(u, T, f, X):
@@ -275,14 +275,15 @@ def s20(u, T, f, X):
 
 
 def s21(u, T, f, X):
-    """The little car stops short of the line; focus travels up to what is about to happen."""
+    """The little car stops short of the line; the camera backs away until we see what it has not."""
     c = X.car('yellow', T)['p']
     h = X.head(T)
     e = smooth01(u)
-    eye = lerp(A(-2.30, -7.62, 1.02), A(-2.12, -7.42, .92), e)
-    w = ramp(u, .50, .82)
-    at = lerp(c + A(.55, .4, .75), lerp(c, h, .50) + A(.25, 0, .25), ramp(u, .25, .85))
-    return cam(eye, at, 30, fstop=.75, focus=lerp(np.linalg.norm(c - eye), np.linalg.norm(h - eye), w))
+    eye = lerp(A(-1.62, -7.80, 1.26), A(-.92, -8.42, 1.50), e)
+    p, q = unit(c + A(.32, 0, .42) - eye), unit(h + A(0, 0, .10) - eye)
+    at = eye + unit(lerp(p, q, lerp(.06, .36, ramp(u, .10, .78)))) * 4.
+    w = ramp(u, .48, .78)
+    return cam(eye, at, lerp(31, 26, e), fstop=.85, focus=lerp(np.linalg.norm(c - eye) - .15, np.linalg.norm(h - eye) - 1., w), roll=lerp(-3., 0, e))
 
 
 # ---------------------------------------------------------------- hurricane
@@ -307,12 +308,13 @@ def s24(u, T, f, X):
     """Around the weightless car while the yawn hangs open behind it."""
     c = X.car('yellow', T)['p']
     m, _ = X.mouth(T)
-    a = np.radians(lerp(-46, 34, smooth01(u) * .75 + u * .25))
-    r = lerp(2.65, 2.30, smooth01(u))
-    eye = c + r * A(sin(a), -cos(a), lerp(-.26, .10, u))
-    v, w = unit(c - eye), unit(m - eye)
-    at = eye + unit(lerp(v, w, .36)) * r
-    return cam(eye, at, 30, fstop=.95, focus=r - .18, roll=lerp(-7, 6, smooth01(u)))
+    e = smooth01(u)
+    a = np.radians(lerp(-33, 31, e * .75 + u * .25))
+    # from below and far enough back that the whole car floats clear above the face
+    eye = c + lerp(3.5, 3.0, e) * A(sin(a), -cos(a), lerp(-.34, -.24, u))
+    r = np.linalg.norm(c - eye)
+    at = eye + unit(lerp(unit(c - eye), unit(m + A(0, 0, .12) - eye), .45)) * r
+    return cam(eye, at, 28, fstop=.95, focus=r - .18, roll=lerp(-6, 5, e))
 
 
 def s25(u, T, f, X):

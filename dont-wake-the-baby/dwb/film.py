@@ -314,7 +314,7 @@ class Film:
 
     def bake(self):
         t0 = time.time()
-        for n in ('camera', 'cars', 'baby', 'props', 'cast', 'effects'):
+        for n in ('camera', 'cars', 'baby', 'props', 'cast', 'effects', 'exits'):
             getattr(self, 'bake_' + n)()
             self.log(f'  bake {n:<8s} {time.time() - t0:5.1f}s')
             t0 = time.time()
@@ -390,6 +390,7 @@ class Film:
             if np.ptp(loc[j], axis=0).max() > 1e-4 or np.abs(loc[j]).max() > 1e-4:
                 for a in range(3):
                     bl.curve(rig, f'pose.bones["{k}"].location', a, F, loc[j][:, a])
+        self.face = face
         for o in self.baby.keyed:
             have = o.data.shape_keys.key_blocks
             for k, v in face.items():
@@ -472,6 +473,18 @@ class Film:
     def bake_cast(self):
         from . import acting
         acting.bake(self)
+
+    # pieces that would stand between the lens and the point of a shot wait that shot out
+    EXITS = {'14': ('loop_stand', *(f'track_{i}' for i in range(12, 18))), '24': ('block_41_1', 'shock_stand_main_14')}
+
+    def bake_exits(self):
+        for shot, names in self.EXITS.items():
+            on = np.array([TL.SHOTS[i].name.startswith(shot) for i in self.S])
+            for n in names:
+                o = bpy.data.objects[n]
+                fc = bl._bag(o, 'OBJECT').fcurves.find('hide_render', index=0)
+                was = np.array([fc.evaluate(f) for f in self.F]) if fc else np.zeros(len(self.F))
+                bl.curve(o, 'hide_render', 0, self.F, np.where(on, 1., was), interp='CONSTANT')
 
     def bake_effects(self):
         """Dust, sparks, wind and tears, fired from the same clocks as the action."""

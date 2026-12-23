@@ -23,7 +23,7 @@ C0 = A(0, -.05, -.05)        # projection centre of the skull
 JAW = A(0, -.02, -.10)       # jaw hinge
 MZ = -.500                   # height of the closed mouth
 MW = .142                    # half width of the closed mouth
-NA, NT = 144, 40             # samples around and across an eye patch
+NA, NT = 184, 60             # samples around and across an eye patch
 MA, MT = 144, 46             # samples around and across the mouth patch
 
 
@@ -91,7 +91,7 @@ _UP = np.sin(_A) >= 0
 _BX = np.where(np.cos(_A) > 0, 1.12, .835)
 _BY = np.where(np.sin(_A) > 0, .93, .84)
 _B = np.stack([_BX * np.sign(np.cos(_A)) * np.abs(np.cos(_A)) ** .92, _BY * np.sign(np.sin(_A)) * np.abs(np.sin(_A)) ** .92], 1)
-_T = np.linspace(0, 1, NT) ** 1.35
+_T = np.linspace(0, 1, NT) ** 1.18
 
 
 def skin_field(s):
@@ -99,8 +99,18 @@ def skin_field(s):
     return lambda p: smin(head_sdf(p), sdf.sphere(p, e, RL), .050)
 
 
-def _keep_off_midline(B, limit=.045):
-    """Pull the outer ring back so the left and right patches never meet on the nose bridge."""
+def skin_all(p):
+    """The whole skin: the skull with both lid globes swelling under it."""
+    return smin(smin(head_sdf(p), sdf.sphere(p, _eye(1), RL), .050), sdf.sphere(p, _eye(-1), RL), .050)
+
+
+def _nose_line(z):
+    """How close to the midline an eye patch may come: clear of the bridge, wider around the nose wings."""
+    return .050 + .150 * np.exp(-((z + .235) / .115) ** 2)
+
+
+def _keep_off_midline(B):
+    """Pull the outer ring back so patches never meet on the bridge or ride up the side of the nose."""
     M0 = np.stack([_TH, np.where(_UP, lid_line(_TH, True, 0.), lid_line(_TH, False, 0.))], 1)
     lo, hi = np.zeros(NA), np.ones(NA)
     f = skin_field(1)
@@ -108,13 +118,16 @@ def _keep_off_midline(B, limit=.045):
         k = np.where(hi == 1, 1., (lo + hi) / 2) if _ == 0 else (lo + hi) / 2
         q = M0 + (B - M0) * k[:, None]
         d = eye_dir(q[:, 0], q[:, 1], 1)
-        x = EYE[0] + d[:, 0] * _ray(f, _eye(1), d, .20)
-        good = x > limit
+        p = _eye(1) + d * _ray(f, _eye(1), d, .20)[:, None]
+        good = p[:, 0] > _nose_line(p[:, 2])
         lo = np.where(good, k, lo)
         hi = np.where(good, hi, k)
         if _ == 0:
             lo = np.where(good, 1., 0.)
-    return M0 + (B - M0) * lo[:, None]
+    # shrink to the tightest neighbour, then smooth, so the ring stays an even curve
+    from scipy.ndimage import gaussian_filter1d, minimum_filter1d
+    k = gaussian_filter1d(minimum_filter1d(lo, 15, mode='wrap'), 4.5, mode='wrap')
+    return M0 + (B - M0) * k[:, None]
 
 
 _B = _keep_off_midline(_B)
@@ -132,12 +145,15 @@ def eye_patch(s, o):
     up = _UP[:, None]
     gap = ph - m[:, None]
     # crease above the open lid, soft fold when shut, slight pouch under the eye
-    arch = _arch(np.clip(th, TC - TW, TC + TW))
-    r = r - np.where(up, .030 * o * np.exp(-((gap - .135) / .042) ** 2) * arch ** .5, 0)
-    r = r + np.where(up, .014 * o * np.exp(-((gap - .27) / .10) ** 2) * arch ** .5, 0)
+    # (relief fades out past the corners and before the seam with the rest of the face)
+    arch = np.clip(1 - ((th - TC) / (TW * 1.35)) ** 2, 0, 1) ** 2 * (1 - ramp(_T[None], .62, .95))
+    r = r - np.where(up, .030 * o * np.exp(-((gap - .135) / .042) ** 2) * arch, 0)
+    r = r + np.where(up, .014 * o * np.exp(-((gap - .27) / .10) ** 2) * arch, 0)
     r = r - np.where(up, .007 * (1 - o) * np.exp(-((ph - .40) / .05) ** 2) * arch, 0)
     r = r + np.where(~up, .010 * np.exp(-((gap + .16) / .09) ** 2) * arch, 0)
-    r = RL + (r - RL) * ramp(_T[None], .0, .30)     # margins always ride on the globe
+    # margins ride on the globe, but rise with the skin into the corners, where the lids meet and never part
+    corner = 1 - ramp(np.abs(np.sin(_A)), .10, .62)[:, None]
+    r = RL + (r - RL) * lerp(ramp(_T[None], .0, .30), 1., corner)
     r = r + .0050 * np.exp(-(_T[None] / .05) ** 2)  # rounded lid rim
     V = e + eye_dir(th, ph, s) * r[..., None]
     dm = eye_dir(M0[:, 0], M0[:, 1], s)
@@ -235,7 +251,7 @@ class Head:
         # radial projection of the fill points
         o = C0 + d * 1.6
         for _ in range(70):
-            o -= d * (head_sdf((o[:, 0], o[:, 1], o[:, 2])) * .85)[:, None]
+            o -= d * (skin_all((o[:, 0], o[:, 1], o[:, 2])) * .85)[:, None]
         fill = o
         alld = np.concatenate([d] + dirs)
         P2 = stereo(alld)
@@ -406,7 +422,7 @@ def deform(P, R, wj, k):
         add(0, -.040 * v, 0, g(0, MZ, .13, .11))
     v = k.get('lipUp', 0)
     if v:
-        up = np.where(R[:, 2] > MZ, 1, 0) * (1 - wj)
+        up = np.clip(1 - wj / .44, 0, 1)     # everything that hangs from the upper lip, inside and out
         add(0, -.010 * v, .065 * v, g(0, MZ + .04, .17, .07) * up)
     v = k.get('puff', 0)
     if v:
@@ -485,7 +501,7 @@ def lash_specs(seed=4):
             for i in range(n):
                 u = (i + .5) / n * 2 - 1 + rng.uniform(-.3, .3) / n
                 th = TC + TW * u * .965
-                if not up and u < -.5:
+                if u < (-.84 if up else -.5) or u > .90:     # none in the corners, where the skin folds over the roots
                     continue
                 L = (.068 + .046 * ramp(u, -.5, .85)) * (1 if up else .42) * rng.uniform(.84, 1.12)
                 out.append((s, th, up, L, u, rng.uniform(-1, 1)))
@@ -588,8 +604,8 @@ def mouth_inside():
     ms.append(m)
     a = np.linspace(pi * 1.08, pi * 1.92, 24)
     for up in (1, 0):
-        g = np.stack([.185 * np.cos(a), -.60 + .235 * np.sin(a), np.full(24, MZ + (.060 if up else -.055))], 1)
-        t = tube(g, .040, 14, 'gum', up=(0, 0, 1))
+        g = np.stack([.185 * np.cos(a), (-.565 if up else -.60) + .235 * np.sin(a), np.full(24, MZ + (.098 if up else -.055))], 1)
+        t = tube(g, .034 if up else .040, 14, 'gum', up=(0, 0, 1))
         t = t.at(0, 0, 0)
         t.attr['jaw'] = np.full(len(t.v), 0. if up else 1.)
         ms.append(t)

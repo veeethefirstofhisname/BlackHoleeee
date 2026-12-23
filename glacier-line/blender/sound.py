@@ -49,7 +49,7 @@ def one(y,win=None):
     w=weigh(y)**2; r=w.mean() if win is None else uniform_filter1d(w,max(int(win*SR),1),mode='constant').max(); return (y/np.sqrt(r+1e-14)).astype(np.float32)
 dB=lambda v:10**(v/20.)
 # ---------------------------------------------------------------- what is heard in every scene, in decibels below full
-BED=dict(bridge=dict(wind=-43,stream=-41,fall=-47,birds=-34),loco=dict(wind=-42,birds=-35,stream=-50),stream=dict(stream=-27,fall=-31,birds=-36,wind=-50),village=dict(lap=-45,wind=-46,birds=-33,bells=-27),street=dict(wind=-46,birds=-33,bells=-35),quay=dict(lap=-36,wind=-46,birds=-35),coach=dict(inside=-30),window=dict(wind=-42),fly=dict(wind=-38,stream=-43,fall=-46))
+BED=dict(bridge=dict(wind=-43,stream=-41,fall=-47,birds=-34),loco=dict(wind=-42,birds=-35,stream=-50),stream=dict(stream=-27,fall=-31,birds=-36,wind=-50),village=dict(lap=-45,wind=-46,birds=-33,bells=-27),street=dict(wind=-46,birds=-33,bells=-35),quay=dict(lap=-36,wind=-46,birds=-35),coach=dict(inside=-30),window=dict(wind=-36,birds=-46),fly=dict(wind=-38,stream=-43,fall=-46))
 def scene(q,stems=None):
     from cut import CLIPS
     name,f0,n=q['clip'],q['f0'],q['n']; S=int(round(n/FPS*SR)); O=np.zeros((S,2),np.float32); b={**BED[name],**q.get('bed',{})}; g=np.random.default_rng(hash_(name)); F=np.arange(f0,f0+n+1)
@@ -86,15 +86,15 @@ def scene(q,stems=None):
         add('joints',Y); Y=np.zeros_like(O)
         for t in q.get('horn',()): put(Y,room(pan(one(horn(1.1),.4),q.get('horn_x',.6)),160,1.1,.9)*dB(-24.),t)
         if q.get('horn'): add('horn',Y)
-    if name=='fly':                                                                       # the ear flies along beside the train
-        q_=RIDES['fly']; d0,v=q_['dc'],q_['v']; E=[ridecam('fly',f)[:2] for f in F]; L=np.array([float(loud.train(e,d0,v,np.array([f]))[0]) for (e,_),f in zip(E,F)]); l=np.clip(L,0,4.); at=np.array([rail([d0+v*f])[0][0] for f in F]); X=np.array([np.clip(np.sin(np.arctan2(p[0]-e[0],p[1]-e[1])-np.radians(y))*1.3,-1,1) for (e,y),p in zip(E,at)])
+    if name in('fly','window'):                                                            # the ear flies along beside the train
+        q_=RIDES[name]; v=q_['v']; d0=VIEWS[name]['d']-v*q_['still']; E=[ridecam(name,f)[:2] for f in F]; L=np.array([float(loud.train(e,d0,v,np.array([f]))[0]) for (e,_),f in zip(E,F)]); l=np.clip(L,0,4.)*(.3 if name=='window' else 1.); at=np.array([rail([d0+v*f])[0][0] for f in F]); X=np.array([np.clip(np.sin(np.arctan2(p[0]-e[0],p[1]-e[1])-np.radians(y))*1.3,-1,1) for (e,y),p in zip(E,at)]); X=X*0-.35 if name=='window' else X
         y=one(band(S,42,240,-3.,81))*env(l**.9,S)*dB(-27.)+one(band(S,240,1500,-4.,82))*env(l**1.15,S)*slow(S,6.,.22,83)*dB(-23.)+one(band(S,1500,6500,-3.,84))*env(l**1.45,S)*dB(-29.); add('train',pan(y,X)); Y=np.zeros_like(O); CL=[one(click(215+18*k,.028,900+k),.04) for k in range(-2,3)]
         for p in np.arange(0.,330.,15.):
-            for off in[-3.1,3.1]+[-15.9-18.9*k+s for k in range(4) for s in(-6.5,6.5)]:
+            for off in[-3.1,3.1]+[-15.9-18.9*k+s for k in range(4 if name=='fly' else 8) for s in(-6.5,6.5)]:
                 for ax in(-1.1,1.1):
                     f=(p-off-ax-d0)/v; t=(f-f0)/FPS
                     if not -.1<t<n/FPS: continue
-                    e,yw=ridecam('fly',float(np.clip(f,0,q_['n'])))[:2]; w=np.array([*rail([p])[0][0],RZ+.2])-e; r=np.linalg.norm(w); a=(15./max(r,6.))**1.1; put(Y,pan(CL[int(g.integers(5))],float(np.clip(np.sin(np.arctan2(w[0],w[1])-np.radians(yw))*1.3,-1,1)))*dB(-20.)*a*g.uniform(.7,1.1),t+r/340.)
+                    e,yw=ridecam(name,float(np.clip(f,0,q_['n'])))[:2]; w=np.array([*rail([p])[0][0],RZ+.2])-e; r=np.linalg.norm(w); a=(15./max(r,6.))**1.1; put(Y,pan(CL[int(g.integers(5))],float(np.clip(np.sin(np.arctan2(w[0],w[1])-np.radians(yw))*1.3,-1,1)))*dB(-20.)*a*g.uniform(.7,1.1),t+r/340.)
         add('joints',Y); Y=np.zeros_like(O)
         for t in q.get('horn',()): put(Y,room(pan(one(horn(1.1),.4),q.get('horn_x',-.2)),160,1.1,.9)*dB(-23.),t)
         if q.get('horn'): add('horn',Y)

@@ -8,7 +8,7 @@ CLIPS=dict(
  bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0),
  street=dict(clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
- village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND'),
+ village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=2.3),
  loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1),
  stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
@@ -141,6 +141,19 @@ class Scene:
         s.gv=np.maximum(2.6*s.FL/np.maximum(s.Zw,60),4.*s.k/1.5).astype(np.float32); s.ga=(np.clip((s.Zw-60)/500,0,1)*np.clip(1.35-s.Zw/11000,.5,1)*.11*s.edge*m).astype(np.float32); yy,xx=np.nonzero(s.ga>1e-3); s.gb=np.s_[yy.min():yy.max()+1,xx.min():xx.max()+1] if len(yy) else None
         s.lv=np.clip(.55*s.FL/np.maximum(s.Zw,30),.5,14.).astype(np.float32)                            # drift of the fine pattern in pixels per second
         w=m.astype(np.float32); sg=9.*s.k; g_=cv2.GaussianBlur(w,(0,0),sg); s.LB=np.where(g_[...,None]>.004,cv2.GaussianBlur(s.PC[...,:3]*w[...,None],(0,0),sg)/np.maximum(g_,1e-4)[...,None],1.).astype(np.float32); s.lk=w; s.soft=cv2.GaussianBlur(w,(0,0),.7)
+    def glint(s,C,t):
+        """clouds and snow mirrored in the lake far out: the ripples tear their edges into short streaks that never stand still. Works on the empty lake, before the boats"""
+        k=s.c.get('glint',0)
+        if not k or s.lk is None or s.gb is None: return C
+        b=s.gb
+        if not hasattr(s,'GN'):
+            s.GN=[]
+            for i,(sx,sy) in enumerate(((6.,.75),(15.,1.5))): n=np.tile(np.random.default_rng(51+i).normal(size=(512,1024)).astype(np.float32),(2,2)); n=cv2.GaussianBlur(n,(0,0),sigmaX=sx,sigmaY=sy)[256:768,512:1536]; s.GN.append(np.roll(n/n.std(),(256,512),(0,1)))
+            d=cv2.distanceTransform(s.lk.astype(np.uint8),cv2.DIST_L2,5)[b]; s.gd=np.clip((d-3.)/1.5,0,60).astype(np.float32); far=np.clip((s.Zw[b]-110)/260,0,1)*np.clip(d/(22.*s.k),0,1); s.gm_=(k*s.k*far*np.clip(1.25-s.Zw[b]/9000,.35,1)).astype(np.float32)
+        q=0
+        for i,(sg,vy,w) in enumerate(((1.,.30,1.),(-.7,-.22,.6))): q=q+cv2.remap(s.GN[i],s.xx[b]+sg*t*s.gv[b],s.yy[b]+vy*t*s.gv[b]*.3,cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)*w
+        q=np.clip(q*s.gm_,-s.gd,s.gd); w,h=q.shape[1],q.shape[0]; x0,y0=b[1].start,b[0].start; C[b]=cv2.remap(C[...,:3] if C.shape[-1]==3 else C[...,:4],s.xx[b]+q*.8,s.yy[b]+q,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE) if C.shape[-1]<=4 else np.dstack([cv2.remap(C[...,i:i+4],s.xx[b]+q*.8,s.yy[b]+q,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE).reshape(h,w,-1) for i in range(0,C.shape[-1],4)])
+        return C
     def waves(s,C,t,T=2.4):
         if s.lk is None: return C
         dy=np.zeros((s.H,s.W),np.float32)
@@ -237,7 +250,7 @@ class Scene:
             for sl,T_,c_,z in L: q=np.s_[sl[0].start-y0:sl[0].stop-y0,sl[1].start-x0:sl[1].stop-x0]; t[q]=T_; q_[q]=c_; Z[q]=np.minimum(Z[q],np.where(T_<.98,z,1e10))
             T+=t*k; c+=q_*k
         return [(np.s_[y0:y1,x0:x1],T,c,Z)]
-    def real(s,f):
+    def real(s,f,plain=False):
         n=s.dir+f'{f:04d}.npy'
         if not os.path.exists(n):
             if not hasattr(s,'have'):                                                       # pictures that were not rendered are made from the two beside them
@@ -253,8 +266,8 @@ class Scene:
                 if os.path.exists(p):
                     q=np.load(p); o=0. if 'ok' in q.files else float(s.E[:2]@s.F[:2]); return [(np.s_[int(b[0]):int(b[1]),int(b[2]):int(b[3])],q[f'T{i}'].astype(np.float32),q[f'c{i}'].astype(np.float32),np.where(q[f'z{i}']<1e9,q[f'z{i}']-o,1e10).astype(np.float32)) for i,b in enumerate(q['b'])]          # older files measured from the wrong point
                 L=s.btw.make(f,lo[-1],hi[0],s.real); os.makedirs(s.dir+'mid',exist_ok=True); t_=p[:-4]+f'_{os.getpid()}.npz'; np.savez(t_,ok=1,b=np.array([[sl[0].start,sl[0].stop,sl[1].start,sl[1].stop] for sl,_,_,_ in L]).reshape(-1,4),**{f'{k}{i}':v.astype(np.float16) if k!='z' else v for i,(sl,T,c,z) in enumerate(L) for k,v in(('T',T),('c',c),('z',z))}); os.replace(t_,p); return L
-            return s.over(s.btw.make(f,lo[-1],hi[0],s.real),s.files(s.dir[:-1]+'p/',f))
-        return s.files(s.dir,f)
+            return s.over(s.btw.make(f,lo[-1],hi[0],lambda g:s.real(g,True)),s.files(s.dir[:-1]+'p/',f))
+        L=s.files(s.dir,f); return L if plain else s.over(L,s.files(s.dir[:-1]+'p/',f))          # single bodies with a steady grain lie over the rest here too
     def files(s,D,f):
         """the rendered pieces of one picture"""
         n=D+f'{f:04d}.npy'
@@ -328,7 +341,7 @@ class Scene:
             Z,M=Z.copy(),M.copy()
             for sl,T,c,z in L: m=(z<s.Z[sl]-np.maximum(.12,.004*z))&(T<.55); near[sl]|=m; Z[sl]=np.where(m,z,Z[sl]); M[sl]=np.where(m,z/6e4,M[sl])
             if near.any(): calm=np.clip(cv2.distanceTransform(1-near,cv2.DIST_L2,5)/(24.*s.k)-.12,0,1).astype(np.float32)
-        C=s.PC.copy()
+        C=s.glint(s.PC.copy(),t)
         if s.BO: C=s.sail(C,t)
         if s.MB: q=C[s.MB['sl']]; q[...,:3]*=1+(s.MB['r']-1)*s.MB['g']                         # mirror image in the water
         if s.lk is not None: C[...,:3]=s.waves(C[...,:3],t)

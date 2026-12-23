@@ -129,7 +129,7 @@ if kv.get('spot')=='body':                                                      
     def bbox(f):
         bpy.context.view_layer.update(); M=np.array(c.matrix_world.inverted()); k=.5/math.tan(c.data.angle_x/2); B_=[]
         for o,fn,h in MOV:
-            if h is None: continue
+            if h is None or 'who' in kv and not o.name.startswith(tuple(kv['who'].split(','))): continue
             P=[]; n=0
             for g in(f-.27,f,f+.27):
                 m=np.array(fn(g))
@@ -166,7 +166,7 @@ for f in ([int(q) for q in kv['only'].split(',')] if 'only' in kv else [f for f 
     if not bb: np.save(MO+f'{f:04d}.npy',np.zeros(4)); continue
     t=time.time()
     for i,b in enumerate(bb):                                                           # NNNN.exr, then NNNN_1.exr, ... with their frames in NNNN.npy
-        x_=f'_{i}' if i else ''; box(*b); r.filepath=MO+f'tmp_{f:04d}{x_}.exr'; s.cycles.seed=f; bpy.ops.render.render(write_still=True); 'prof' in kv and print('  part',i,round((b[2]-b[0])*W),'x',round((b[3]-b[1])*H),'after',round(time.time()-t,1),'s; frame set',round(t2-t1,1),'moves',round(t3-t2,1),flush=True)
+        x_=f'_{i}' if i else ''; box(*b); r.filepath=MO+f'tmp_{f:04d}{x_}.exr'; s.cycles.seed=int(kv.get('seed',f)); bpy.ops.render.render(write_still=True); 'prof' in kv and print('  part',i,round((b[2]-b[0])*W),'x',round((b[3]-b[1])*H),'after',round(time.time()-t,1),'s; frame set',round(t2-t1,1),'moves',round(t3-t2,1),flush=True)
     np.save(MO+f'{f:04d}.npy',np.array(bb[0] if len(bb)==1 else bb))
     for i in range(len(bb)-1,-1,-1): x_=f'_{i}' if i else ''; os.replace(MO+f'tmp_{f:04d}{x_}.exr',MO+f'{f:04d}{x_}.exr')
     print(f'FRAME {f} boxes {len(bb)} {np.round(bb[0],3).tolist()} {time.time()-t:.1f}s',flush=True)

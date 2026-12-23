@@ -9,8 +9,8 @@ CLIPS=dict(
  street=dict(more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=2.3),
- loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1),
- stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
+ loco=dict(mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1),
+ stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,mist=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
 cutpx=lambda q,n:int(np.float32(q)*np.float32(n))                                       # the renderer cuts the edge of a region off to whole pixels, it does not round
@@ -113,13 +113,17 @@ class Scene:
             for sl,T,_,z in L: A[sl]=np.maximum(A[sl],1-T)
             c=c*(1-w)+far((cv2.GaussianBlur(A,(0,0),5.*s.k)>.02).astype(np.uint8))*w
         return c
-    def sway(s,C,t,calm=None):
+    def sway(s,C,t,calm=None,M=None):
+        """M: the mist layer. It has to move along with the leaves, or a twig that swings out in front of the open sky gets the haze of the sky behind it"""
         W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm)*s.brd; dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
-        if s.lf is None: return C
+        if s.lf is None: return C if M is None else (C,M)
         n=C.shape[-1]; L=C.copy(); F=L.reshape(-1,n); F[s.lo]=F[s.lj]; G=C.copy(); Q=G.reshape(-1,n); Q[s.bo]=C.reshape(-1,n)[s.bj]
         if s.bs is not None: Q[s.bs,:3]=s.behind.reshape(-1,3)[s.bs]
         a=cv2.remap(s.lf,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[...,None]; W_=cv2.remap(L,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)*a+G*(1-a)
-        z=(s.leaf>0)[...,None]; return np.where(z,W_*(1-s.fs)+C*s.fs,C)
+        z=(s.leaf>0)[...,None]; O=np.where(z,W_*(1-s.fs)+C*s.fs,C)
+        if M is None: return O
+        q=M.ravel(); l=M.copy(); g=M.copy(); l.ravel()[s.lo]=q[s.lj]; g.ravel()[s.bo]=q[s.bj]; w=np.clip(cv2.remap(l,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),0,1)*a[...,0]+g*(1-a[...,0]); f=s.fs[...,0]
+        return O,np.where(z[...,0],w*(1-f)+M*f,M).astype(np.float32)
     def stalks(s):
         """grass and twigs in front of the things that move. A stalk is thinner than a pixel and shares it with the ground behind: when a car stands behind it, the light of the ground has to go and only the stalk stays"""
         s.gm=None; g=(s.ix==9)&(s.Z<60)
@@ -149,10 +153,11 @@ class Scene:
         for q in(1.5,3.,6.,12.): g=cv2.GaussianBlur(M,(0,0),q); n=~kn&(g>.01); X[n]=(cv2.GaussianBlur(V,(0,0),q)/np.maximum(g,1e-4)[...,None])[n]; kn|=n
         s.VX=cv2.GaussianBlur(X,(0,0),2.); w=W7.astype(np.float32); g=cv2.GaussianBlur(w,(0,0),8.); s.LI=np.where(g>.004,np.maximum(cv2.GaussianBlur(s.PC[...,:3].mean(-1)*w,(0,0),8.)/np.maximum(g,1e-4),1e-3),1.)[...,None].astype(np.float32)
     def flow(s,C,t,T=.9):
+        """two copies of the water run with the current and take turns; close to a shore a copy counts little. Only the colour moves: how much of a pixel is water never changes, or the sky would shine through it"""
         if s.VX is None: return C
-        R=C/s.LI; o,n=R*.02,np.full((s.H,s.W),.02,np.float32)
+        R=C[...,:3]/s.LI; o,n=R*.02,np.full((s.H,s.W),.02,np.float32)
         for k in(0,.5): q=(t/T+k)%1.; d=s.VX*(q-.5)*T; mx,my=s.xx-d[...,0],s.yy-d[...,1]; g=cv2.remap(s.DW,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)*(1-abs(2*q-1)); o=o+cv2.remap(R,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)*g[...,None]; n=n+g
-        return C*(1-s.wet)+o/n[...,None]*s.LI*s.wet
+        O=C.copy(); O[...,:3]=C[...,:3]*(1-s.wet)+o/n[...,None]*s.LI*s.wet; return O
     # ------------------------------------------------ the lake: small waves run with the wind, in true size
     def lake(s):
         L=(s.ix==8)&(s.D[...,2]<-1e-5); s.lk=None
@@ -379,10 +384,10 @@ class Scene:
         o=np.clip(T-a,0,1); n=np.where((t>.9)&(w>.02),np.minimum(o,np.maximum((1-a)*(1-t),0)),o); return K,zt,n.astype(np.float32),np.where(K[...,None],c+(o-n)[...,None]*l,c).astype(np.float32)
     # ------------------------------------------------ one picture
     def frame(s,f,raw=False):
-        t=(f-1000 if f>=900 else f)/FPS; L=s.parts(f); calm=None; near=np.zeros((s.H,s.W),np.uint8); S=dict(s.P); Z=s.Z; M=s.P[s.mk]
+        t=(f-1000 if f>=900 else f)/FPS; L=s.parts(f); calm=None; near=np.zeros((s.H,s.W),np.uint8); S=dict(s.P); Z=s.Z; M=s.P[s.mk]; mz=[]
         if L:
             Z,M=Z.copy(),M.copy()
-            for sl,T,c,z in L: m=(z<s.Z[sl]-np.maximum(.12,.004*z))&(T<.55); near[sl]|=m; m=m&~s.afar()[sl]; Z[sl]=np.where(m,z,Z[sl]); M[sl]=np.where(m,z/6e4,M[sl])
+            for sl,T,c,z in L: m=(z<s.Z[sl]-np.maximum(.12,.004*z))&(T<.55); near[sl]|=m; m=m&~s.afar()[sl]; Z[sl]=np.where(m,z,Z[sl]); M[sl]=np.where(m,z/6e4,M[sl]); mz.append((sl,m,z))
             calm=s.quiet(L,near,f)
         C=s.glint(s.PC.copy(),t)
         if s.BO: C=s.sail(C,t)
@@ -390,7 +395,11 @@ class Scene:
         if s.lk is not None: C[...,:3]=s.waves(C[...,:3],t)
         if s.MB: C=s.rock(C,t)
         if s.WL: C=s.dry(C,t)
-        C=s.sway(s.flow(C,t),t,calm); C=np.maximum(C,0)
+        if s.c.get('mist'):
+            C,M=s.sway(s.flow(C,t),t,calm,s.P[s.mk])
+            for sl,m,z in mz: M[sl]=np.where(m,z/6e4,M[sl])
+        else: C=s.sway(s.flow(C,t),t,calm)
+        C=np.maximum(C,0)
         if 'train' in s.c: C=s.shade(C,f)
         if 'train' in s.c:                                                                  # where a twig hangs in front of the train, only the twig may shine through, not the ground behind the train
             TW=[s.twigs(C[sl],T,c,z,sl) for sl,T,c,z in L]
@@ -428,5 +437,5 @@ if __name__=='__main__':
     print('in-between ready',round(time.time()-t,1),flush=True)
     F=[int(q) for q in kv['only'].split(',')] if 'only' in kv else [f for f in range(f0,f1) if not ('new' in kv and os.path.exists(OUT_+f'{f:04d}.jpg'))]; NW=int(kv.get('workers',2))
     with Pool(NW) as p:
-        for i,(f,d) in enumerate(p.imap_unordered(_one,F)): i%25==0 and print('frame',f,round(d,1),'s',flush=True)
+        for i,(f,d) in enumerate(p.imap_unordered(_one,F,chunksize=int(kv.get('chunk',8 if 'train' in _S.c else 1)))): i%25==0 and print('frame',f,round(d,1),'s',flush=True)
     print('DONE',name,len(F),round(time.time()-t,1),'s')

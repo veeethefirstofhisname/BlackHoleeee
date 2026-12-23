@@ -166,6 +166,16 @@ def cut_skin(b,hit,col=(.035,.036,.04)):
 def underlayer(me):
     """every face of the trunk gets the underlayer, never the skin; run again after each change of the mesh"""
     n=len(me.vertices); tk=np.empty(n,np.float32); me.attributes['trunk'].data.foreach_get('value',tk); ls=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('loop_start',ls); lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv); mi=(np.maximum.reduceat(tk[lv],ls)>.02).astype(np.int32); me.polygons.foreach_set('material_index',mi); me.update(); return int(mi.sum())
+def sticks_out(b,gar,by=.0015,reach=.03):
+    """points of the underlayer that lie in front of the cloth nearest to them: how many, and how far at most (mm)"""
+    me=b.data; n=len(me.vertices); mi=np.empty(len(me.polygons),np.int32); me.polygons.foreach_get('material_index',mi); ls=np.empty(len(me.polygons),np.int64); lt=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('loop_start',ls); me.polygons.foreach_get('loop_total',lt); lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv)
+    k=np.zeros(n,bool); k[lv[np.repeat(mi==1,lt)]]=True; k2=np.zeros(n,bool); k2[lv[np.repeat(mi!=1,lt)]]=True; k&=~k2; v=cov(b); nn=np.empty(n*3); me.vertices.foreach_get('normal',nn); nn=nn.reshape(-1,3); T=[bvh_of([g]) for g in gar]; c=0; far=0.
+    for i in np.nonzero(k)[0]:
+        p=Vector(v[i]); q=min(((t.find_nearest(p,reach)) for t in T),key=lambda r:r[3] if r[3] is not None else 9.)
+        if q[0] is None: continue
+        d=p-q[0]; s=d.dot(q[1])
+        if s>by and s>.8*q[3] and q[1].dot(Vector(nn[i]))>.2: c+=1; far=max(far,s)          # straight above the cloth, not beside its edge
+    return c,round(far*1000,1)
 KNOT={'ponytail01':(.494,.581)}          # hair combed back to this point of its picture
 UNDER={'p07':(.76,.78,.81),'p00':(.70,.71,.72),'p01':(.44,.53,.66),'p10':(.45,.26,.08),'s00':(.46,.40,.29),'s01':(.22,.23,.25),'s02':(.21,.32,.47),'s06':(.72,.72,.70),'p12':(.76,.78,.81),'p17':(.05,.05,.055),'driver':(.70,.71,.72),'p15':(.70,.71,.72),'p04':(.17,.045,.030),'p08':(.030,.055,.066)}          # colour of what is worn underneath
 LOOSE={'toigo_fisherman_sweater':(16,.012),'female_casualsuit01':(9,.006),'male_casualsuit02':(6,.005),'toigo_basic_tucked_t-shirt':(14,.008),'namuhekam_male_polo_shirt':(4,.005),'toigo_wool_pants':(3,.006),'cortu_cargo_pants':(2,.005),'female_elegantsuit01':(7,.006),'toigo_female_suit':(2,.004)}
@@ -244,6 +254,7 @@ def brochure(n,c,x,u,f):
     t.surf(t('AddShader',{0:t('BsdfPrincipled',{'Base Color':p,'Roughness':.42,'Specular IOR Level':.35}),1:t('BsdfTranslucent',{'Color':(.05,.05,.045,1)})})); return m
 def steel_(n): return plain(n,(.25,.26,.27),.35,1.)
 HOOK=None; PPDIR=os.environ.get('PPDIR',ROOT+'lib/pp')
+PLAIN=dict(p00=(.115,500,.13,3.),p04=(.115,500,.13,3.),p08=(.115,500,.13,3.),p02=(.115,500,.13,3.))          # how wide and how much the cloth is evened out over the chest (radius and rounds for the shape below it, radius and factor for the garment); the usual values are .07, 90, .08, 1
 FOLD=dict(p09=(.0080,.05,.12),p04=(.0066,.02,.30),p10=(.0066,.02,.30),p00=(.0066,.02,.30))          # clothes seen from close by, see drape()
 def make(name):
     ex={}; kind='sit'
@@ -282,7 +293,7 @@ def make(name):
         if os.environ.get('NODRAPE'): loosen(f,tree,it,off); continue
         loosen(f,tree,0,max(off*.6,.003))
     if not os.environ.get('NODRAPE'):                                                 # trousers first, then what is worn over them
-        zs_,wd_=bn['upperarm01.L'].head_local.z,abs(bn['upperarm01.L'].head_local.x); PK=peaks(RS_,zs_,wd_); form=bpy.data.objects.new('form',full.data.copy()); C.objects.link(form); e_=edges_of(form.data); form.data.vertices.foreach_set('co',calm(cov(form),RS_,e_,PK,.07,90).ravel()); form.data.update(); done=[form]
+        zs_,wd_=bn['upperarm01.L'].head_local.z,abs(bn['upperarm01.L'].head_local.x); PK=peaks(RS_,zs_,wd_); form=bpy.data.objects.new('form',full.data.copy()); C.objects.link(form); e_=edges_of(form.data); pl_=PLAIN.get(name,(.07,90,.08,1.)); form.data.vertices.foreach_set('co',calm(cov(form),RS_,e_,PK,pl_[0],pl_[1]).ravel()); form.data.update(); done=[form]; full.data.vertices.foreach_set('co',cov(form).ravel()); full.data.update()          # the body under the clothes is exactly as plain as the shape the cloth lies on: nothing can show or come through
         for f,(c,k,_) in sorted(zip(gm,G),key=lambda q:'pants' not in q[1][1]):
             if 'shoe' in k or 'fedora' in k or 'cap' in k: continue
             fi=FOLD.get(name) if any(q in k for q in('polo','casualsuit','elegantsuit','t-shirt','sweater')) else None; Rf=densify(f,REST[c.name],*(fi[:1] if fi else [])); v=cov(f)
@@ -291,7 +302,7 @@ def make(name):
                 D_=bridge(Rf,RS_,zs_,wd_,.90 if 'sweater' in k else .96); h_=D_>.002
                 if h_.sum()>60: Rf=Rf+D_[:,None]*f_; v=v+D_[:,None]*(r_@f_)
             v=push(v,bvh_of(done),.003); f.data.vertices.foreach_set('co',v.ravel()); f.data.update(); drape(f,Rf,done,k,form,zs_,fine=fi)
-            if fi and 'pants' not in k: f.data.vertices.foreach_set('co',push(calm(cov(f),Rf,e_,PK,.08,nr_,r_@f_),bvh_of(done),.0035).ravel()); f.data.update()          # a finer mesh also shows finer bumps: the cloth stays plain over the chest
+            if fi and 'pants' not in k: f.data.vertices.foreach_set('co',push(calm(cov(f),Rf,e_,PK,pl_[2],int(nr_*pl_[3]),r_@f_),bvh_of(done),.0035).ravel()); f.data.update()          # a finer mesh also shows finer bumps: the cloth stays plain over the chest
             done.append(f)
             if len(getattr(drape,'ties',()))>8 and any(q in k for q in('casualsuit','elegantsuit')): close_front(f,drape.ties,Rf,bvh_of(done[:-1])); F+=placket(f,drape.ties,Rf,C,col=(.045,.03,.02) if 'casualsuit03' in k else (.80,.79,.75))
             if 'elegantsuit' in k: m_=finer(f,1); ms=list(f.data.materials); mo=f.data; f.data=m_; m_.materials.clear(); [m_.materials.append(x) for x in ms]; m_.polygons.foreach_set('use_smooth',np.ones(len(m_.polygons),bool)); bpy.data.meshes.remove(mo); f.data.vertices.foreach_set('co',push(cov(f),bvh_of([form]),.0045).ravel()); f.data.update()          # a smooth skirt, no facets
@@ -301,6 +312,7 @@ def make(name):
     legs=[f for f,(_,k,_) in zip(gm,G) if not('shoe' in k or 'fedora' in k or 'cap' in k)]
     for f in [f for f,(_,k,_) in zip(gm,G) if 'shoe' in k]: at=f.data.attributes.new('free','FLOAT','POINT'); at.data.foreach_set('value',np.ones(len(f.data.vertices),np.float32)); print('  shoes tucked',tuck(f,legs,.035,.028))
     print('  tucked',name,tuck(full,[f for f,(_,k,_) in zip(gm,G) if not('fedora' in k or 'cap' in k)]))
+    out_=sticks_out(full,[f for f,(_,k,_) in zip(gm,G) if not('shoe' in k or 'fedora' in k or 'cap' in k)]); print('  underlayer outside the clothes',name,out_); assert out_[0]<=12,f'{name}: the body comes through the clothes'          # never leave the workshop like that
     v=np.empty(len(F[0].data.vertices)*3); F[0].data.vertices.foreach_get('co',v); v=v.reshape(-1,3); allv=np.concatenate([np.array([w.co for w in f.data.vertices]) for f in F])
     if kind=='sit': sh=ctx['sh']; print('  hands',name,[(round(p*1000),round(q)) for p,q in ctx['rep']],'(mm off target, wrist bend deg)')
     else: sh=(-(B['foot.L'].head.x+B['foot.R'].head.x)/2,-(B['foot.L'].head.y+B['foot.R'].head.y)/2,-allv[:,2].min())

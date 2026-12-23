@@ -18,7 +18,7 @@ S1_plate|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 64 0 54
 S1_sun|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 0 540 what=none sun=20
 S1_a|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 16 162 what=train d0=-21.2 seed=7 v=.6 keep=60 near=20 step=8
 S1_b|blender -b --disable-autoexec -P py/motion.py -- stream S1 1920 16 162 324 what=train d0=-21.2 seed=7 v=.6 keep=60 near=20 step=4
-S1_cut|rm -rf out/mo/S1/open3.npz out/mo/S1/mid; [ -e out/mo/S1/flow.png ] || venv/bin/python py/flow.py stream out/mo/S1/plate.exr out/mo/S1/flow.png full; venv/bin/python py/cut.py stream 0 540 workers=4 new=1
+S1_cut|[ -e out/mo/S1/flow.png ] || venv/bin/python py/flow.py stream out/mo/S1/plate.exr out/mo/S1/flow.png full; venv/bin/python py/cut.py stream 0 540 workers=4
 L1_plate|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 what=none plate=64
 L1_sun|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 400 what=none sun=20
 L1_a|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 16 0 176 what=train d0=28.0 seed=7 v=.6 keep=70 near=26 step=4

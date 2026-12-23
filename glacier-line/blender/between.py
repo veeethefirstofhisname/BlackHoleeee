@@ -85,8 +85,19 @@ class Between:
     def got(s,g):
         """a rendered picture, taken apart (the last ones are kept)"""
         if not hasattr(s,'K'): s.K={}
-        if g not in s.K: s.K={k:v for k,v in list(s.K.items())[-5:]}; s.K[g]=s.S.parts(g)
+        if g not in s.K: s.K={k:v for k,v in list(s.K.items())[-7:]}; s.K[g]=s.S.parts(g)
         return s.K[g]
+    def beside(s,C,K,sl,pr):
+        """behind dense twigs a place of the train may be hidden in every rendered picture. A gap there must not show the sky: the stripes of a train run along it, so the colour comes from the same height a little further forward or back"""
+        S=s.S; T,I,P,_,body=pr[:5]; bad=(K<.95)&(cv2.erode(body.astype(np.uint8),np.ones((3,3),np.uint8))>0)&(s.V3[sl]>.02)
+        if not bad.any(): return C
+        j=np.flatnonzero(bad.ravel()); t=T.ravel()[j]; i=np.asarray(I).ravel()[j]; X=S.D[sl].reshape(-1,3)[j].astype(np.float64)*t[:,None]; Y=np.zeros((len(j),3)); Zs=np.where(body,T.reshape(body.shape),1e9).astype(np.float32); num=np.zeros((len(j),4)); den=np.zeros(len(j)); n=len(j); w_=2048; h_=-(-n//w_)
+        for k in np.unique(i): Y[i==k,:2]=P[k][2] if len(P)>k else 0.
+        look=lambda A,mx,my,m=cv2.INTER_LINEAR,b=0.: cv2.remap(A,np.resize(mx,(h_,w_)).astype(np.float32),np.resize(my,(h_,w_)).astype(np.float32),m,borderMode=cv2.BORDER_CONSTANT,borderValue=b).reshape(h_*w_,-1)[:n]
+        for e in(.12,.25,.5,.9,1.5,2.4,3.6):
+            for g in(e,-e):
+                Q=X+Y*g; z=np.maximum(Q@S.F,.3); mx=S.W/2+S.FL*(Q@S.R)/z-.5-sl[1].start; my=S.H/2-S.FL*(Q@S.U)/z-.5-sl[0].start; w=look(K.astype(np.float32),mx,my)[:,0]*(np.abs(look(Zs,mx,my,cv2.INTER_NEAREST,1e9)[:,0]-z)<.25+.002*z)/(.1+e)**2; num+=look(C.astype(np.float32),mx,my)*w[:,None]; den+=w
+        m=(1-K.ravel()[j])*np.clip(den/.02,0,1); O=C.reshape(-1,C.shape[-1]).copy(); O[j]=O[j]*(1-m[:,None])+num/np.maximum(den,1e-9)[:,None]*m[:,None]; return O.reshape(C.shape).astype(np.float32)
     def make(s,f,g0,g1,frames):
         S=s.S; V=s.map_(); Q={g:s.got(g) for g in(g0,g1)}
         if not Q[g0] or not Q[g1]: return Q[g0] or Q[g1]
@@ -99,9 +110,11 @@ class Between:
             c4=np.zeros((S.H,S.W,4),np.float32)
             for q,T,c,z in s.got(g): c4[q][...,:3]=c; c4[q][...,3]=1-T
             v=np.maximum(V,.30)[...,None]; top=cv2.dilate(cv2.GaussianBlur(c4[...,:3]*(V>.8)[...,None],(0,0),1.2),np.ones((9,9),np.uint8))*1.6+.02; c4=np.concatenate([np.minimum(c4[...,:3]/v,np.maximum(top,c4[...,:3])),np.minimum(c4[...,3:]/v,1.)],-1); mx,my,zf=s.source(f,g,sl,pr); u=cv2.remap(c4,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT); u=np.maximum(u,0); w=cv2.remap(M,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=1.); w=np.clip((w-.12)/.7,0,1)**2+1e-6
+            if s.true: w=w+.03*np.clip((cv2.remap(V,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=0.)-.3)/.45,0,1)**2                          # a spot that is half hidden there still knows the colour of the train: it decides where no clean one exists
             w=w*k*(np.clip(np.minimum(np.minimum(mx-1,S.W-2-mx),np.minimum(my-1,S.H-2-my))/(.05*S.W),1e-4,1) if s.true else np.where((mx<1.)|(mx>S.W-2.)|(my<1.)|(my>S.H-2.),1e-4,1.)).astype(np.float32); C=C+u*w[...,None]; WS=WS+w; Z=zf if Z is None else Z
         for g in(g0,g1): take(g,(g1-f if g==g0 else f-g0)/(g1-g0)*2.)
         low=(WS<.10)&cv2.erode(pr[4].astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
+        K=np.clip(WS/.02,0,1)
         if low.sum()>40:                                                                      # what a twig or a mast hides in both pictures is seen in others a little further away; its light is fitted to what is around it now
             have=[q for q in getattr(S,'have',[]) if abs(q-f)<=14 and q not in(g0,g1)]; have=sorted(have,key=lambda q:abs(q-f)); have=[q for q in have if q<g0][:2]+[q for q in have if q>g1][:2]
             P=C/WS[...,None]; W1=WS; C=0; WS=0
@@ -111,5 +124,7 @@ class Between:
                 for sg in(5.,12.,30.):                                                              # nearest surroundings first
                     n=cv2.GaussianBlur(ok,(0,0),sg); q=(cv2.GaussianBlur(P_[...,:3]*ok[...,None],(0,0),sg)+2e-4*n[...,None]+1e-7)/(cv2.GaussianBlur(F[...,:3]*ok[...,None],(0,0),sg)+2e-4*n[...,None]+1e-7); w=np.clip(n*8,0,1)*(1-kn); Ra=np.where(kn[...,None]>0,Ra*kn[...,None]+q*w[...,None],q)/np.maximum(kn+w,1e-3)[...,None]*np.minimum(kn+w,1)[...,None]+(1-np.minimum(kn+w,1))[...,None]; kn=np.minimum(kn+w,1)
                 F=np.concatenate([F[...,:3]*np.clip(cv2.GaussianBlur(Ra.astype(np.float32),(0,0),2.),.08,8.),F[...,3:]],-1); m=np.clip(1.6-W1[r]/.10,0,1)*np.clip(WS[r]/.02,0,1); m=cv2.GaussianBlur(cv2.dilate(m.astype(np.float32),np.ones((3,3),np.uint8)),(0,0),1.)[...,None]; P[r]=P_*(1-m)+F*m
-            C,WS=P,np.ones_like(W1)
-        C=C/WS[...,None]; v=V[sl]; a=np.clip(C[...,3],0,1)*v; return [(sl,(1-a).astype(np.float32),C[...,:3]*v[...,None],np.where(a>.02,Z,1e10).astype(np.float32))]
+            K=np.maximum(K,np.clip(WS/.02,0,1)) if have else K; C,WS=P,np.ones_like(W1)
+        C=C/WS[...,None]
+        if s.true: C=s.beside(C,K,sl,pr)
+        v=V[sl]; a=np.clip(C[...,3],0,1)*v; return [(sl,(1-a).astype(np.float32),C[...,:3]*v[...,None],np.where(a>.02,Z,1e10).astype(np.float32))]

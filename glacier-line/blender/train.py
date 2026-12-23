@@ -10,11 +10,18 @@ def thin_skin(c):
     for m in {m for o in c.all_objects if o.type=='MESH' for m in o.data.materials if m and m.node_tree and '_skin' in m.name}:
         for n in m.node_tree.nodes:
             if n.type=='BSDF_PRINCIPLED' and n.inputs['Subsurface Scale'].default_value>.0022: n.inputs['Subsurface Scale'].default_value=.0021
+GLASS=dict(side_glass=(.745,.780,.755),roof_glass=(.500,.540,.545))
+def neutral(c):
+    """the panes are grey with a breath of green. The light passes them twice before people inside are seen from outside, so a strong tint would take the colour out of every face"""
+    for m in {m for o in c.all_objects if o.type=='MESH' for m in o.data.materials if m and m.node_tree and m.name.split('.')[0] in GLASS}:
+        for n in m.node_tree.nodes:
+            if n.type=='BSDF_TRANSPARENT' and not n.inputs['Color'].is_linked: n.inputs['Color'].default_value=(*GLASS[m.name.split('.')[0]],1)
 def get(path,name):
     k=(path,name)
     if k not in PP:
         with bpy.data.libraries.load(path,link=False) as (a,b): b.collections=[name]
         PP[k]=b.collections[0]
+        if 'coach' in os.path.basename(path): neutral(PP[k])
         if '/pp/' in path or '/pt/' in path: thin_skin(PP[k]); from complexion import renew; renew(PP[k])          # real skin colours, see complexion.py
     return PP[k]
 def person(n,near):

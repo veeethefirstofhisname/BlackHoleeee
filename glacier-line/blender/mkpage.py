@@ -9,7 +9,7 @@ P=[dict(id='bridge',name='Bridge',note='Out of the tunnel and over the stone via
  dict(id='village',name='Village',note='The post bus drives down between the chalets to the lake.',alt='A Swiss village of wooden chalets with a white church at a turquoise lake below snow peaks, with hikers, cars and a yellow post bus',pivot=.4,x=.5,mix=dict(wind=.05,lap=.10,birds=.35,bells=.5)),
  dict(id='street',name='Street',note='The street down to the lake, with cars and people on foot.',alt='A village street between white houses with green shutters, with cars and people on foot, a lake and snow peaks behind',pivot=.46,x=.5,mix=dict(wind=.04,birds=.30,bells=.35)),
  dict(id='quay',name='Lakeside',note='The post bus comes along the quay.',alt='A road along a turquoise lake with a yellow post bus, people on foot and mountains behind',pivot=.55,x=.4,mix=dict(wind=.05,lap=.16,birds=.22,bells=.25)),
- dict(id='stream',name='Stream',note='Under the arches, where meltwater runs down to the lake.',alt='A mountain stream running between boulders under the tall arches of the viaduct',pivot=.3,mix=dict(water=.22,fall=.22,birds=.12))]
+ dict(id='stream',name='Stream',note='Under the arches, where meltwater runs down to the lake.',alt='A red and white train on the tall arches of the viaduct, with a mountain stream between boulders and two hikers below',pivot=.3,mix=dict(water=.22,fall=.22,birds=.12))]
 I=B+'img/'; L=[]; sz=lambda q:os.path.getsize(B+q)
 for p in P:
     i=p['id']; f=I+i+'.jpg'

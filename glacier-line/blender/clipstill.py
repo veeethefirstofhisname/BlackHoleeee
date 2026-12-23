@@ -28,7 +28,8 @@ D=cv2.dilate(D,np.ones((3,3),np.uint8)); D=cv2.medianBlur(D,3); D=cv2.GaussianBl
 if kv.get('flow','1')!='0': r=subprocess.run([sys.executable,B+'py/flow.py',c['view'],plate,P+i+'-flow.png'],capture_output=True,text=True); print(r.stdout[-300:],r.stderr[-600:])
 if kv.get('flow','1')!='0':                                                            # what drives or walks in the still must not ripple with the lake or sway with the leaves behind it
     q=cv2.imread(P+i+'-flow.png',cv2.IMREAD_UNCHANGED); h,w=q.shape[:2]
-    if 's' not in globals(): from cut import Scene; s=Scene(clip)
+    from cut import Scene
+    if not isinstance(globals().get('s'),Scene): s=Scene(clip)
     m=np.zeros((s.H,s.W),np.uint8)
     for sl,T,l,z in s.parts(S): m[sl]|=(T<.8)&(z<s.Z[sl])
     if s.MB: m[s.MB['sl']]|=s.MB['a']>.12

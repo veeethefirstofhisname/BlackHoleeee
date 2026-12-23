@@ -11,7 +11,7 @@ STAND = (7.7, 12.9, 4.6, 10.4, .15)            # right nightstand
 WIN_BACK = (-17.6, -8.2, 1.2, 15.2)            # x0, x1, z0, z1 on the back wall
 WIN_LEFT = (-7.5, 5.5, 1.2, 15.2)              # y0, y1, z0, z1 on the left wall
 
-SUN_DIR = np.array([-.66, .56, .50])           # from the set towards the sun
+SUN_DIR = np.array([-.80, -.10, .53])           # from the set towards the sun
 SUN_DIR = SUN_DIR / np.linalg.norm(SUN_DIR)
 
 BABY = (0., 1.95, .98)                         # pelvis when asleep

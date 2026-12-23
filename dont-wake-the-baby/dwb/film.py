@@ -69,13 +69,13 @@ def dressing(film):
     M_ = mtx(None, piv[:3]) @ mtx(B0[:3, :3] @ rot('x', a) @ B0[:3, :3].T) @ mtx(None, -piv[:3]) @ B0
     fin['arch_finish_beam'] = M_
     fin['arch_finish_post0'] = mtx(rot('z', .5) @ rot('y', pi / 2 - .02), (.35, -7.35, .28))
-    fin['trophy'] = mtx(rot('z', -.5) @ rot('y', .10), (3.62, -5.02, .60))
+    fin['trophy'] = mtx(rot('z', -.7) @ rot('y', .05), (2.52, -4.02, .77))
     fin['podium'] = mtx(rot('z', .7) @ rot('x', pi / 2), (4.75, -4.7, .50))
     fin['cushion_base'] = P_['cushion_base'].X
     fin['cushion'] = mtx(rot('z', .35) @ rot('x', .06), (3.72, -5.95, .30))
     # rubble that half buries the robot, and a block under the fallen beam
-    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.55, -4.28, .0, .5, 0, 0), (2.92, -4.10, .0, -.3, 0, 0), (2.16, -3.72, .0, .2, 0, 0), (2.62, -4.86, .0, .9, 0, 0), (1.80, -4.84, .0, .2, 0, 0),
-            (2.74, -3.92, .62, 1.1, .35, .1), (1.60, -3.98, .60, -.5, 0, .3), (2.96, -4.58, .30, .3, .55, -.3), (2.12, -3.58, .70, .8, -.4, .2), (3.45, -3.95, .0, 1.3, 0, 0), (1.05, -3.75, .0, .8, 0, 0)]
+    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.12, -3.92, .0, .5, 0, 0), (2.52, -4.02, .0, -.3, 0, 0), (1.72, -3.42, .0, .2, 0, 0), (2.18, -4.72, .0, .9, 0, 0), (1.72, -4.80, -.10, .2, 0, 0),
+            (2.02, -3.30, .72, 1.1, .35, .1), (1.18, -3.86, .74, -.5, 0, .25), (3.18, -4.30, .0, .3, 0, 0), (1.50, -3.10, .70, .8, -.4, .2), (3.35, -3.55, .0, 1.3, 0, 0), (.62, -3.75, .0, .8, 0, 0)]
     names = [k for k, p in P_.items() if k.startswith('block_') and k not in fin and p.half.max() < .55 and p.half.min() > .15]
     for (x, y, z, yw, rx, ry), k in zip(pile, names[3::4]):
         h = P_[k].half[2]
@@ -84,7 +84,7 @@ def dressing(film):
     fin['piano'] = mtx(rot('z', 1.1) @ rot('x', .0), (-4.6, -10.4, 0))
     for q in list(st.keys) + [st.button] + st.bulbs:
         fin[q.name] = fin['piano'] @ np.linalg.inv(P_['piano'].X) @ q.X
-    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (1.72, -4.72, .62, .1, .25), (2.72, -4.72, .62, -.3, -.2), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
+    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (2.24, -4.70, .77, .9, .12), (3.18, -4.30, .77, .7, -.1), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
              (.9, -7.25, .1, 1.2, 1.5)]
     for (x, y, z, yw, tl), k in zip(spots, pegs[::5]):
         fin[k] = mtx(rot('z', yw - pi) @ rot('x', tl), (x, y, z))
@@ -265,7 +265,23 @@ class Film:
                 if i < 2:
                     bl.curve(h, 'rotation_euler', 2, F, [s['steer'] for s in st])
                 bl.curve(h, 'location', 2, F, [c.radii[i] - s['droop'] for s in st])
-                bl.curve(w, 'rotation_euler', 1, F, [s['dist'] / r for s in st])
+                spin = np.array([s['dist'] / r for s in st])
+                bl.curve(w, 'rotation_euler', 1, F, spin)
+                if k == 'yellow' and i in (1, 3):            # the bent axle shows in the finale
+                    on = (F / 30. >= 48.) * (1. if i == 1 else .45)
+                    bl.curve(h, 'rotation_euler', 0, F, .30 * np.sin(spin) * on + .10 * on)
+                    if i == 3:
+                        bl.curve(h, 'rotation_euler', 2, F, .20 * np.cos(spin) * on)
+            if c.worn is not None:                            # clean paint until the big landing
+                for a in ('location', 'rotation_euler'):
+                    for i in range(3):
+                        fc = [q for q in bl._bag(c.body).fcurves if q.data_path == a and q.array_index == i]
+                        if fc:
+                            v = np.array([fc[0].evaluate(f) for f in F])
+                            bl.curve(c.worn, a, i, F, v)
+                late = F / 30. >= disaster.LAND
+                bl.curve(c.worn, 'hide_render', 0, F, np.where(late, 0., 1.), interp='CONSTANT')
+                bl.curve(c.body, 'hide_render', 0, F, np.where(late, 1., 0.), interp='CONSTANT')
             if c.key is not None:
                 c.key.rotation_mode = 'XYZ'
                 bl.curve(c.key, 'rotation_euler', 0, F, [-s['dist'] * .55 for s in st])
@@ -387,6 +403,7 @@ class Film:
         """Dust, sparks, wind and tears, fired from the same clocks as the action."""
         effects.define()
         effects.motes(self)
+        effects.beams(self)
         sim = self.sim
         q = effects.Puffs(self)
         red = self.X.car('red', TL.TC)['p']

@@ -56,8 +56,8 @@ def s01(u, T, f, X):
 
 def s02(u, T, f, X):
     e = smooth01(u)
-    eye = lerp(A(-4.98, .22, 1.22), A(-5.16, .72, 1.02), e) + shake(f, .006, 1.6)
-    return cam(eye, A(-5.72, 3.05, .98), 25, fstop=1.0, focus=lerp(2.45, 1.95, e), roll=2.0)
+    eye = lerp(A(-5.02, .55, 1.20), A(-5.20, 1.08, 1.02), e) + shake(f, .006, 1.6)
+    return cam(eye, A(-5.74, 3.25, .96), 25, fstop=1.0, focus=lerp(2.1, 1.60, e), roll=2.0)
 
 
 def s03(u, T, f, X):
@@ -186,10 +186,10 @@ def s14(u, T, f, X):
     s = f / 30.
     hit = X.sim.t_button
     e = smooth01(u)
-    eye = lerp(A(3.05, -9.05, 1.05), A(2.85, -8.95, 1.18), e)
+    eye = lerp(A(4.28, -7.92, 1.52), A(4.05, -8.08, 1.44), e)
     fall = X.sim.prop_matrix('tower_4', T)[:3, 3] if s > hit else X.sim.tower_pose('tower_4', s)[:3, 3]
     at = lerp(fall + A(.1, 0, .1), A(2.45, -7.25, 1.02), ramp(s, 20.95, hit - .02))
-    return cam(eye + _jolt(s, hit, .07, 4., f), at, 23, fstop=1.7, focus=1.9, roll=lerp(-5, 3, e))
+    return cam(eye + _jolt(s, hit, .07, 4., f), at, 23, fstop=1.7, focus=np.linalg.norm(at - eye), roll=lerp(-5, 3, e))
 
 
 def s15(u, T, f, X):
@@ -214,9 +214,9 @@ def s16(u, T, f, X):
 def s17(u, T, f, X):
     """What the baby sees: a room full of toys caught in the act."""
     e = smooth01(u)
-    eye = lerp(A(-1.35, .72, 2.52), A(-1.75, .80, 2.40), e)
+    eye = lerp(A(-2.25, .52, 2.42), A(-2.62, .66, 2.28), e)
     r = X.robot_pos()
-    return cam(eye, lerp(A(-6.0, 1.75, 1.72), A(-5.9, 1.78, 1.75), e), 35, fstop=.8, focus=lerp(np.linalg.norm(r + A(0, 0, 1.2) - eye), np.linalg.norm(A(-8.3, 2.5, 1.9) - eye), ramp(u, .45, .8)))
+    return cam(eye, lerp(A(-5.3, 1.72, 1.74), A(-5.3, 1.78, 1.78), e), 33, fstop=.75, focus=lerp(np.linalg.norm(r + A(0, 0, 1.2) - eye), np.linalg.norm(A(-8.3, 2.5, 1.9) - eye), ramp(u, .45, .8)))
 
 
 def s18(u, T, f, X):
@@ -240,7 +240,7 @@ def s19(u, T, f, X):
 
 
 _CHASE = np.array([   # film second, eye x, y, z
-    (32.45, 6.9, 2.9, 5.7), (33.05, 6.35, 1.9, 5.0), (33.7, 5.9, .65, 3.7), (34.25, 6.15, .35, 2.80), (34.72, 5.25, .80, 2.70), (35.1, 3.2, -1.3, 3.05), (35.5, .8, -4.2, 3.0),
+    (32.45, 6.9, 2.9, 5.7), (33.05, 6.35, 1.9, 5.0), (33.7, 5.9, .65, 3.7), (34.25, 6.15, .35, 2.80), (34.72, 5.25, .80, 2.70), (35.1, 3.2, -1.3, 3.05), (35.5, .5, -3.2, 2.85),
     (35.9, -1.45, -6.2, 2.55), (36.3, -2.70, -6.95, 1.65), (36.8, -2.85, -7.30, 1.28), (37.3, -2.50, -7.55, 1.08)])
 
 
@@ -270,7 +270,7 @@ def s20(u, T, f, X):
     k = ramp(s, 34.95, 35.25) * (1 - ramp(s, 35.75, 36.05))
     at = lerp(drive if not c['air'] or s < 35 else c['p'], lerp(c['p'], face, .42), k)
     j = .012 + .030 * np.exp(-((s - 35.1) / .16) ** 2) + .05 * np.exp(-((s - 36.02) / .10) ** 2)
-    lens = np.interp(s, [31.2, 32.0, 32.7, 33.5, 34.3, 35.0, 35.5, 36.1, 37.2], [24, 24, 28, 30, 25, 23, 21, 25, 30])
+    lens = np.interp(s, [31.2, 32.0, 32.7, 33.5, 34.3, 35.0, 35.5, 36.1, 37.2], [24, 24, 28, 30, 25, 23, 23, 25, 30])
     return cam(eye + shake(f, j, 3.0, 10), at, lens, fstop=2.2, focus=c['p'], roll=5 * sin((s - 31.2) * 1.4) * ramp(s, 31.2, 32.))
 
 
@@ -299,8 +299,8 @@ def s22(u, T, f, X):
 def s23(u, T, f, X):
     """Over the shoulder of the storm."""
     e = smooth01(u)
-    eye = lerp(A(-2.75, 6.35, 5.75), A(-3.35, 6.95, 6.35), e)
-    return cam(eye + shake(f, .022, 4.0, 12), lerp(A(.9, -4.4, 1.5), A(.7, -5.6, 1.5), e), 24, fstop=2.6, focus=8.5, roll=lerp(3, -3, e))
+    eye = lerp(A(-3.0, 8.3, 7.0), A(-3.7, 9.1, 7.7), e)
+    return cam(eye + shake(f, .022, 4.0, 12), lerp(A(.75, -3.6, 1.7), A(.4, -5.2, 1.6), e), 24, fstop=2.6, focus=11., roll=lerp(3, -3, e))
 
 
 def s24(u, T, f, X):
@@ -335,18 +335,18 @@ def s27(u, T, f, X):
     """Three good wheels and a wobble: the last car running takes the flag."""
     c = X.car('yellow', T)['p']
     e = smooth01(u)
-    eye = lerp(A(4.05, -7.85, 1.06), A(3.80, -7.95, 1.00), e)
-    at = lerp(A(-.55, -4.9, 1.28), c + A(.30, .85, .52), .25 + .55 * ramp(u, .15, .85))
-    return cam(eye, at, 29, fstop=.85, focus=np.linalg.norm(c - eye) - .25)
+    eye = lerp(A(3.95, -8.05, 1.62), A(4.15, -8.15, 1.50), e)
+    at = lerp(A(-.35, -5.0, 1.10), c + A(.45, .75, .42), .30 + .50 * ramp(u, .10, .80))
+    return cam(eye, at, 33, fstop=.85, focus=np.linalg.norm(c - eye) - .25)
 
 
 def s28(u, T, f, X):
     """The referee makes it official."""
     e = smooth01(u)
-    eye = lerp(A(4.75, -8.35, 1.36), A(4.45, -7.95, 1.32), e)
+    eye = lerp(A(4.80, -8.45, 1.55), A(4.60, -8.20, 1.48), e)
     r = X.finale_robot + A(0, 0, .95)
     c = X.car('yellow', T)['p']
-    at = lerp(r, c + A(0, 0, .3), .30) + A(-.10, .35, .12 + .12 * ramp(u, .3, .6))
+    at = lerp(r, c + A(0, 0, .3), .30) + A(.12, .55, .10 + .16 * ramp(u, .3, .6))
     return cam(eye, at, 37, fstop=.75, focus=lerp(np.linalg.norm(c - eye), np.linalg.norm(r - eye), ramp(u, .10, .32)))
 
 

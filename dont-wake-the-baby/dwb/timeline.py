@@ -52,7 +52,7 @@ SHOTS = [
     Shot('07_jump', 294, 363, 2.90, rate=.345, note='the jump in front of the sleeping face'),
     Shot('08_aerial', 363, 405, 3.92, note='aerial reveal of the whole circuit'),
     Shot('09_helix', 405, 450, 5.92, rate=.80, note='rear chase down the spiral'),
-    Shot('10_belly', 450, 498, 6.80, rate=.52, note='the blanket breathes under the track'),
+    Shot('10_belly', 450, 498, 6.92, rate=.52, note='the blanket breathes under the track'),
     Shot('11_nose', 498, 534, 6.92, rate=.50, note='sleeping face, cars slide past in the foreground'),
     Shot('12_rivals', 534, 594, 7.16, t1=TC - .06, note='door to door into the last corner'),
     Shot('13_crash', 594, 627, _d(594), note='contact: red goes through the tower'),

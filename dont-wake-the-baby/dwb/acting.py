@@ -10,7 +10,7 @@ from .timeline import SHOTS, TC, film_to_story as FS
 
 def _final_robot():
     from .geo import mtx
-    return mtx(rot('z', .62) @ rot('y', -.13) @ rot('x', -.05), (2.20, -4.42, .16))
+    return mtx(rot('z', .62) @ rot('y', -.13) @ rot('x', -.05), (1.80, -4.22, .20))
 
 
 FINAL_ROBOT = _final_robot()

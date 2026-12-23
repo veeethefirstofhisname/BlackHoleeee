@@ -227,15 +227,15 @@ def view():
     if _have('view.png'):
         return _p('view.png')
     c = Canvas(1024, 1024, 0, 1, 0, 1, '#ffe9b8', ss=1)
-    c.grad([(0, 0), (1, 0), (1, 1), (0, 1)], [(0, '#ffd27a'), (.35, '#ffe2a0'), (.7, '#ffeec9'), (1, '#e9ecf0')], axis=1)
+    c.grad([(0, 0), (1, 0), (1, 1), (0, 1)], [(0, '#ffc874'), (.35, '#ffdc9c'), (.7, '#ffebc8'), (1, '#f3e6dc')], axis=1)
     rng = np.random.default_rng(4)
     for i in range(240):
         y = rng.random() ** 2 * .55
-        col = ['#8fae4e', '#b7bf5a', '#d9b84f', '#7f9d55', '#e8c96a'][int(rng.integers(0, 5))]
+        col = ['#b3ad55', '#d0b35a', '#e6b754', '#9da35a', '#f2c76e'][int(rng.integers(0, 5))]
         c.disc((rng.random(), y - .04), rng.uniform(.02, .075), col)
     for i in range(70):
         c.disc((rng.random(), rng.uniform(.3, .75)), rng.uniform(.006, .022), '#fff6da')
-    return save(blur(c.out(), 14), _p('view.png'))
+    return save(blur(c.out(), 16), _p('view.png'))
 
 
 def picture(k):

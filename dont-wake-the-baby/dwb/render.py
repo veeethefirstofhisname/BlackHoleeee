@@ -33,7 +33,9 @@ def setup(res=(1920, 1080), spp=8, denoise='FAST', exr=False, motion_blur=False,
     c.use_fast_gi = True
     c.fast_gi_method = 'REPLACE'
     c.ao_bounces_render = c.ao_bounces = 1
-    c.use_light_tree = True
+    c.use_light_tree = False       # one sun and three soft boxes: uniform picks are faster
+    for m in bpy.data.materials:   # small glowing props are seen, not sampled
+        m.cycles.emission_sampling = 'NONE'
     c.light_sampling_threshold = .01
     c.use_denoising = bool(denoise)
     if denoise:
@@ -61,8 +63,15 @@ def setup(res=(1920, 1080), spp=8, denoise='FAST', exr=False, motion_blur=False,
     sc.view_settings.exposure = 0
 
 
+# exposure in stops per shot: faces in direct sun are printed down, shaded action is printed up
+EXPOSURE = {'06': .30, '09': .10, '11': -.35, '14': .15, '15': .10, '16': -1.05, '18': -.15, '19': -.25, '22': -.35, '23': -.05, '25': -.40}
+
+
 def still(path, frame=None):
+    from . import timeline
     sc = bpy.context.scene
+    if frame is not None:
+        sc.view_settings.exposure = EXPOSURE.get(timeline.shot_at(frame).name[:2], 0.)
     if frame is not None:
         i = int(frame // 1)
         sc.frame_set(i, subframe=frame - i)

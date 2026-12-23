@@ -38,6 +38,28 @@ def frames(todo, width, spp, out, threads=0, blur=False, exr=False, quality='BAL
         render.still(os.path.join(out, f'f{f:04d}'), f)
 
 
+def review(todo, width=640, cols=3, name='review', spp=4):
+    """Graded, motion-blurred stills laid out side by side."""
+    from PIL import Image, ImageDraw
+    from dwb import post
+    out = os.path.join(BUILD, 'review')
+    ps = [subprocess.Popen([sys.executable, __file__, '_frames', ','.join(map(str, todo[i::4])), str(width), str(spp), out, '1', 'blur'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for i in range(min(4, len(todo)))]
+    for p in ps:
+        e = p.communicate()[1].decode()
+        if p.returncode:
+            print(e[-1500:])
+    h = width * 9 // 16
+    im = Image.new('RGB', (cols * width, (len(todo) + cols - 1) // cols * h))
+    d = ImageDraw.Draw(im)
+    for i, f in enumerate(todo):
+        x, y = (i % cols) * width, (i // cols) * h
+        im.paste(Image.fromarray(post.frame(os.path.join(out, f'f{f:04d}.png'), f, (width, h))), (x, y))
+        d.text((x + 6, y + 4), f'{f}  {f / 30:.2f}s', fill=(255, 255, 0))
+    q = os.path.join(BUILD, name + '.png')
+    im.save(q)
+    print(q)
+
+
 def sheet(a, b, step, width, cols=5, procs=4, name='sheet'):
     from PIL import Image, ImageDraw
     todo = list(range(a, b, step))
@@ -69,7 +91,9 @@ if __name__ == '__main__':
     elif c == 'still':
         frames([int(x) for x in a[0].split(',')], int(a[1]) if len(a) > 1 else 960, int(a[2]) if len(a) > 2 else 8, os.path.join(BUILD, 'stills'), blur=True)
     elif c == '_frames':
-        frames([int(x) for x in a[0].split(',')], int(a[1]), int(a[2]), a[3], int(a[4]))
+        frames([int(x) for x in a[0].split(',')], int(a[1]), int(a[2]), a[3], int(a[4]), blur='blur' in a, quality='FAST')
+    elif c == 'review':
+        review([int(x) for x in a[0].split(',')], *[int(x) for x in a[1:3]], *(a[3:4]))
     elif c == 'sheet':
         sheet(*[int(x) for x in a[:4]], *([int(a[4])] if len(a) > 4 else []))
     else:

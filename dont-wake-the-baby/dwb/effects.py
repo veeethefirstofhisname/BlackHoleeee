@@ -50,6 +50,45 @@ def define():
     bl.define('streak', custom=streak)
 
 
+def beams(film):
+    """Shafts of late sun from the left window: faint additive ribbons, wide shots only."""
+    def mat(n, out):
+        uv = n.add('ShaderNodeSeparateXYZ', {'Vector': n.add('ShaderNodeTexCoord').outputs['UV']})
+        u, v = uv.outputs[0], uv.outputs[1]
+        across = n.math('POWER', n.math('SINE', n.math('MULTIPLY', v, pi)), 1.4)
+        along = n.math('MULTIPLY', n.math('SMOOTH_MIN', n.math('MULTIPLY', u, 7.), 1., .3), n.math('POWER', n.math('SUBTRACT', 1., u), 1.1))
+        nz = n.noise(n.vscale(n.add('ShaderNodeTexCoord').outputs['Object'], (.10, .8, .8)), 1., 2.)
+        a = n.math('MULTIPLY', n.math('MULTIPLY', n.math('MULTIPLY', across, along), n.math('MULTIPLY_ADD', nz, 1.2, .3)), n.add('ShaderNodeObjectInfo').outputs['Alpha'], clamp=True)
+        e = n.add('ShaderNodeEmission', {'Color': (1., .74, .42, 1), 'Strength': 1.5})
+        tr = n.add('ShaderNodeBsdfTransparent')
+        m = n.add('ShaderNodeMixShader')
+        n.set(m.inputs[0], a)
+        n.t.links.new(tr.outputs[0], m.inputs[1])
+        n.t.links.new(e.outputs[0], m.inputs[2])
+        n.t.links.new(m.outputs[0], out.inputs[0])
+    bl.define('beam', custom=mat)
+    c = bl.coll('effects')
+    d = -L.SUN_DIR
+    r = np.random.default_rng(2)
+    F = film.F
+    show = np.isin([SHOTS[i].name[:2] for i in film.S], ['01', '18', '19', '26'])
+    y0, y1, z0, z1 = L.WIN_LEFT
+    for i in range(6):
+        y = lerp(y0 + .8, y1 - .8, i / 5)
+        z = r.uniform(8.5, 13.5)
+        w = r.uniform(1.4, 2.4)
+        a = A(L.X0 + .6, y, z)
+        ln = 25.
+        up = unit(np.cross(np.cross(d, A(0, 0, 1)), d))
+        t = np.linspace(0, 1, 24)
+        P = np.stack([a + np.outer(t * ln, d) - up * w * (.5 + .25 * t[:, None]), a + np.outer(t * ln, d) + up * w * (.5 + .25 * t[:, None])], 1)
+        P = np.stack([lerp(P[:, 0], P[:, 1], k) for k in np.linspace(0, 1, 9)], 1)
+        o = _quiet(bl.obj(grid(P, mat='beam', uv=(t, np.linspace(0, 1, 9))), f'beam_{i}', c))
+        fl = .115 * r.uniform(.7, 1.2) * (1 + .15 * np.sin(F / 30. * .9 + i))
+        bl.curve(o, 'color', 3, F, fl)
+        on_during(o, F, show)
+
+
 def card(mat):
     return grid(np.array([[(-.5, -.5, 0), (-.5, .5, 0)], [(.5, -.5, 0), (.5, .5, 0)]]), mat=mat, uv=(np.array([0., 1.]), np.array([0., 1.])))
 

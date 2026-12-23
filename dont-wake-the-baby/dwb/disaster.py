@@ -23,7 +23,7 @@ TOPPLE = 21.02                      # tower lets go
 FLEE = 30.25                        # yellow restarts
 LAUNCH = 35.12                      # yellow leaves the crest of the kicking blanket
 LAND = 35.98
-GUST = 40.95                        # the yawn turns into wind
+GUST = 40.72                        # the yawn turns into wind
 LIFT = 42.35                        # yellow is picked up
 
 
@@ -377,7 +377,7 @@ class Sim:
             d = unit(d * (1, 1, .25) + A(0, 0, -.14))
             out[i:i + 4, 2:5], out[i:i + 4, 5:8] = m, d
         out[:, 0] = amp
-        out[:, 1] = .6 + np.maximum(T - t0, 0) * 9.5
+        out[:, 1] = .6 + np.maximum(T - t0, 0) * 11.
         return out
 
     def _run(self, rest):

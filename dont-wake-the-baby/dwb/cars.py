@@ -760,6 +760,47 @@ def seals(s, v):
     return 1 - ramp(q, .010, .018)
 
 
+def batter(m):
+    """Dented copy of a body shell: pressed-in corners and a crumpled roof edge."""
+    o = m.copy()
+    n = m.n
+    d = np.zeros(len(m.v))
+    for c, r, k in (((.82, -.30, .34), .20, .050), ((.60, .40, .33), .17, .035), ((-.30, -.16, .77), .24, .055), ((-.78, -.32, .30), .20, .045), ((-.05, -.40, .30), .16, .022), ((.45, .05, .48), .16, .020), ((-.62, .36, .36), .16, .035)):
+        q = np.linalg.norm(m.v - np.array(c), axis=1) / r
+        d += k * np.exp(-q ** 2 * 1.6) * (1 + .25 * np.sin(q * 7))
+    o.v = m.v - n * d[:, None]
+    o.n = None
+    o.attr = dict(m.attr)
+    return o
+
+
+def paint_battered():
+    """Scuffs, chips and crayon-coloured scrapes over the clean yellow atlas."""
+    out = os.path.join(bl.TEX, 'car_yellow_worn.png')
+    if os.path.exists(out):
+        return out
+    from PIL import ImageDraw
+    im = Image.open(os.path.join(bl.TEX, 'car_yellow_col.png')).convert('RGB')
+    a = np.asarray(im, float)
+    n = fbm(1024, 512, 10, 5, 77)
+    grime = np.asarray(Image.fromarray((np.clip((n - .50) * 4.2, 0, 1) * 255).astype(np.uint8)).resize(im.size, Image.BICUBIC), float) / 255
+    a = a * (1 - .46 * grime[..., None]) + np.array([92, 66, 48]) * (.46 * grime[..., None])
+    im = Image.fromarray(a.astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    r = np.random.default_rng(12)
+    for i in range(260):
+        x, y = r.uniform(0, AW), r.uniform(0, AH)
+        L, t = r.uniform(30, 260), r.normal(0, .28)
+        c = [(235, 232, 226), (120, 96, 70), (40, 86, 200), (214, 70, 20), (60, 50, 44)][int(r.integers(0, 5))]
+        for j in range(int(r.integers(1, 5))):
+            o = j * r.uniform(4, 10)
+            d.line([(x, y + o), (x + L * cos(t) * r.uniform(.6, 1), y + o + L * sin(t))], fill=c, width=int(r.integers(1, 5)))
+    for i in range(160):
+        x, y, q = r.uniform(0, AW), r.uniform(0, AH), r.uniform(3, 15)
+        d.polygon([(x + q * cos(k) * r.uniform(.5, 1.2), y + q * sin(k) * r.uniform(.5, 1.2)) for k in np.linspace(0, tau, 7)[:-1]], fill=(150, 146, 140))
+    return save(im, out)
+
+
 def meshes(s, h=H):
     """All geometry for one car, cached between builds."""
     def make():
@@ -796,7 +837,10 @@ class Car:
         self.root = bl.empty(f'car_{n}', coll)
         self.root.scale = (SCALE,) * 3
         self.body = bl.obj(body, f'{n}_body', coll, parent=self.root)
-        self.shell_v = body.v
+        self.worn = None
+        if n == 'yellow':
+            bl.define('paint_yellow_worn', tex=paint_battered(), data=dp, coat=.55, coat_rough=.16, rough=.4, mask='seal')
+            self.worn = bl.obj(batter(body).mat('paint_yellow_worn'), 'yellow_body_worn', coll, parent=self.root)
         self.glass = bl.obj(glass, f'{n}_glass', coll, parent=self.body)
         self.cabin = bl.obj(parts['cabin'], f'{n}_cabin', coll, sharp=40, parent=self.body)
         self.trim = bl.obj(parts['trim'], f'{n}_trim', coll, sharp=40, parent=self.body)

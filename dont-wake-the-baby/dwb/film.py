@@ -49,6 +49,31 @@ def dressing(film):
         v = unit(c - m0) * r.uniform(5., 11.) + A(0, 0, r.uniform(-1, 2.5))
         ax, w0, w1 = unit(r.normal(0, 1, 3)), r.uniform(0, 6), r.uniform(-5, 5)
         cloud[k] = (lambda T, s, c=c, v=v, ax=ax, w0=w0, w1=w1: mtx(rot_axis(ax, w0 + w1 * (T - T0)), c + v * (T - T0)))
+    # --- the gale itself: toys snatched off the bedding one after another
+    storm = TL.BY['23']
+    gale = {}
+    rest_ = [k for k, p in P_.items() if (p.kind in ('peg', 'flag') or (p.kind == 'block' and p.half.max() < .5 and k.startswith(('block_', 'loose_')))) and k not in cloud]
+    rest_ = [rest_[i] for i in r.permutation(len(rest_))[:46]]
+    for i, k in enumerate(rest_):
+        p = P_[k]
+        x, y = r.uniform(-6.2, 6.2), r.uniform(-3.4, 2.6)
+        if abs(x) < 2.3:
+            y = r.uniform(-4.2, -2.4)
+        c = A(x, y, st.ground(x, y) + p.half[2] + .03)
+        t0 = 41.12 + 1.45 * (i / len(rest_)) + r.uniform(-.06, .06) + .05 * (2.6 - y)
+        d = unit(c - film.X.mouth(TL.film_to_story(41.6))[0]) * (1, 1, 0)
+        light = 1. if p.kind != 'block' else .72
+        v = unit(d + A(0, -.45, 0)) * r.uniform(9., 15.) * light + A(0, 0, r.uniform(5.5, 10.) * light)
+        ax, w = unit(r.normal(0, 1, 3)), r.uniform(5, 12) * r.choice([-1, 1])
+        yaw = r.uniform(0, 6)
+
+        def fly(T, s, c=c, v=v, t0=t0, ax=ax, w=w, yaw=yaw, off=p.off):
+            q = max(s - t0, 0.)
+            R0 = rot_axis(ax, w * q) @ rot('z', yaw)
+            shiver = .02 * np.sin(s * 80 + yaw) * (0 < t0 - s < .25)
+            z = c + v * q - A(0, 0, 8.5) * q * q + A(shiver, 0, abs(shiver))
+            return mtx(R0, z - R0 @ off)
+        gale[k] = fly
     # --- closing tableau
     fin = {}
     for g in st.segs:
@@ -74,7 +99,7 @@ def dressing(film):
     fin['cushion_base'] = P_['cushion_base'].X
     fin['cushion'] = mtx(rot('z', .35) @ rot('x', .06), (3.72, -5.95, .30))
     # rubble that half buries the robot, and a block under the fallen beam
-    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.12, -3.92, .0, .5, 0, 0), (2.52, -4.02, .0, -.3, 0, 0), (1.72, -3.42, .0, .2, 0, 0), (2.18, -4.72, .0, .9, 0, 0), (1.72, -4.80, -.10, .2, 0, 0),
+    pile = [(1.35, -6.92, .0, .1, 0, 0), (1.12, -3.92, .0, .5, 0, 0), (2.52, -4.02, .0, -.3, 0, 0), (1.72, -3.42, .0, .2, 0, 0), (2.30, -4.62, -.30, .9, 0, .2), (1.62, -4.86, -.46, .2, 0, 0),
             (2.02, -3.30, .72, 1.1, .35, .1), (1.18, -3.86, .74, -.5, 0, .25), (3.18, -4.30, .0, .3, 0, 0), (1.50, -3.10, .70, .8, -.4, .2), (3.35, -3.55, .0, 1.3, 0, 0), (.62, -3.75, .0, .8, 0, 0)]
     names = [k for k, p in P_.items() if k.startswith('block_') and k not in fin and p.half.max() < .55 and p.half.min() > .15]
     for (x, y, z, yw, rx, ry), k in zip(pile, names[3::4]):
@@ -84,7 +109,7 @@ def dressing(film):
     fin['piano'] = mtx(rot('z', 1.1) @ rot('x', .0), (-4.6, -10.4, 0))
     for q in list(st.keys) + [st.button] + st.bulbs:
         fin[q.name] = fin['piano'] @ np.linalg.inv(P_['piano'].X) @ q.X
-    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (2.24, -4.70, .77, .9, .12), (3.18, -4.30, .77, .7, -.1), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
+    spots = [(3.42, -5.40, .62, .4, 0), (.42, -4.72, .02, 2.9, 0), (-.10, -4.78, .02, 3.4, 0), (-.72, -4.75, .02, 3.0, 0), (2.62, -4.86, .02, .9, .12), (3.18, -4.30, .77, .7, -.1), (3.75, -4.60, .0, .5, 1.4), (-1.5, -7.0, .1, .2, 1.5),
              (.9, -7.25, .1, 1.2, 1.5)]
     for (x, y, z, yw, tl), k in zip(spots, pegs[::5]):
         fin[k] = mtx(rot('z', yw - pi) @ rot('x', tl), (x, y, z))
@@ -98,7 +123,7 @@ def dressing(film):
         lens = -3.2 < c[0] < 5.6 and -9.6 < c[1] < -6.5 and c[2] > .42
         if road or lens:
             fin[k] = mtx(m, A(c[0] * 1.25 + (3.2 if c[0] > 0 else -3.4), -10.9 + r.uniform(-.9, .6), max(p.half.min(), .15) + .02) - m @ p.off)
-    return [((o.f0, o.f1), cloud), ((TL.BY['26'].f0, TL.FRAMES + 1), fin)]
+    return [((storm.f0, storm.f1), gale), ((o.f0, o.f1), cloud), ((TL.BY['26'].f0, TL.FRAMES + 1), fin)]
 
 
 class World:

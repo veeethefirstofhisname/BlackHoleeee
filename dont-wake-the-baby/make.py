@@ -60,6 +60,17 @@ def review(todo, width=640, cols=3, name='review', spp=4):
     print(q)
 
 
+def preview(width=480, spp=2, step=1, procs=4):
+    """Fast ungraded pass over every frame, for timing and motion checks."""
+    out = os.path.join(BUILD, f'pv{width}')
+    todo = [f for f in range(0, 1770, step) if not os.path.exists(os.path.join(out, f'f{f:04d}.png'))]
+    n = len(todo) // procs + 1
+    ps = [subprocess.Popen([sys.executable, __file__, '_frames', ','.join(map(str, todo[i * n:(i + 1) * n])), str(width), str(spp), out, '1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for i in range(procs) if todo[i * n:(i + 1) * n]]
+    for p in ps:
+        p.wait()
+    print(len(os.listdir(out)), 'preview frames')
+
+
 def sheet(a, b, step, width, cols=5, procs=4, name='sheet'):
     from PIL import Image, ImageDraw
     todo = list(range(a, b, step))
@@ -94,6 +105,8 @@ if __name__ == '__main__':
         frames([int(x) for x in a[0].split(',')], int(a[1]), int(a[2]), a[3], int(a[4]), blur='blur' in a, quality='FAST')
     elif c == 'review':
         review([int(x) for x in a[0].split(',')], *[int(x) for x in a[1:3]], *(a[3:4]))
+    elif c == 'preview':
+        preview(*[int(x) for x in a[:3]])
     elif c == 'sheet':
         sheet(*[int(x) for x in a[:4]], *([int(a[4])] if len(a) > 4 else []))
     else:

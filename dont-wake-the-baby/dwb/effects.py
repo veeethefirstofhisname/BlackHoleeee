@@ -241,7 +241,7 @@ def tears(film):
         z = np.linspace(-.20, -.62, 40)
         x = s * (.52 + .05 * np.sin(np.linspace(0, pi, 40)))
         p = H.surface_point(x, z, .012)
-        o = bl.obj(ball(1, 20, 'tear', sz=(.034, .026, .046)), f'tear_{"L" if s > 0 else "R"}', bl.coll('baby'), parent=film.baby.head)
+        o = bl.obj(ball(1, 20, 'tear', sz=(.046, .034, .062)), f'tear_{"L" if s > 0 else "R"}', bl.coll('baby'), parent=film.baby.head)
         u = np.clip((film.T - FS(t0)) / 1.05, 0, 1)
         k = u ** 1.6 * 39
         pos = np.stack([np.interp(k, np.arange(40), p[:, a]) for a in range(3)], 1)

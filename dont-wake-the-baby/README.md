@@ -60,8 +60,8 @@ near any debris gets to the baby. It never makes contact.
 | Time | Shot | Lens |
 | --- | --- | --- |
 | 0:00 | Crane from the nursery down to the mattress, the grid, the flag | 27, 25, 42 mm |
-| 0:05 | Launch, bumper camera through the loop, wheel-level duel | 21, 18, 32 mm |
-| 0:10 | The jump across the sleeping face, aerial reveal, spiral chase | 30, 28, 26 mm |
+| 0:05 | Launch, bumper camera through the loop, the jump across the sleeping face | 21, 18, 30 mm |
+| 0:11 | Wheel-level duel along the headboard, aerial reveal, spiral chase | 30, 28, 26 mm |
 | 0:15 | Over the breathing blanket, a held breath, door to door | 27, 62, 25 mm |
 | 0:20 | Crash, teetering tower, the big red button, a horrified crowd | 28, 23, 35 mm |
 | 0:23 | Silence. An eyelid twitches, then opens | 100 mm |

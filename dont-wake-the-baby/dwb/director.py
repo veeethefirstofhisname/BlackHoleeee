@@ -96,17 +96,6 @@ def s05(u, T, f, X):
 
 
 def s06(u, T, f, X):
-    """Inside the banking at axle height while the lead changes hands."""
-    a, b = X.car('red', T), X.car('blue', T)
-    s = lerp(a['s'], b['s'], .5) + lerp(-.50, .55, smooth01(u))
-    p, t, l, n = X.track(s)
-    eye = p + l * lerp(1.42, 1.30, u) + n * lerp(.17, .23, u)
-    m = lerp(a['p'], b['p'], .30) + n * .13
-    at = m + t * lerp(.30, -.12, smooth01(u))
-    return cam(eye + shake(f, .006, 2.6, 2), at, 32, fstop=.60, focus=a['p'] + l * .2, up=unit(n * .75 + A(0, 0, .35)))
-
-
-def s07(u, T, f, X):
     """The leap: four cars cross the sleeping face."""
     eye = lerp(A(-.10, -6.42, 2.02), A(-.95, -6.30, 2.30), smooth01(u))
     lead = np.mean([X.car(k, T)['p'] for k in ('red', 'blue')], 0)
@@ -118,11 +107,22 @@ def s07(u, T, f, X):
     return cam(eye, at, 30, fstop=.95, focus=lerp(np.linalg.norm(fc - eye), 4.2, .3), roll=lerp(4, -4, smooth01(u)))
 
 
+def s07(u, T, f, X):
+    """Between the headboard and the wall at axle height, with a very long drop to the pillow."""
+    a, b = X.car('red', T), X.car('blue', T)
+    s = lerp(a['s'], b['s'], .42) + lerp(.62, -.30, smooth01(u))
+    p, t, l, n = X.track(s)
+    eye = p + l * lerp(1.62, 1.44, smooth01(u)) + n * lerp(.42, .34, u)
+    at = lerp(a['p'], b['p'], lerp(.30, .60, u)) + n * .10 - t * lerp(.10, -.05, u)
+    near = max((a, b), key=lambda c: (c['p'] - p) @ l)
+    return cam(eye + shake(f, .006, 2.6, 2), at, 30, fstop=.80, focus=near['p'] + l * .2, roll=lerp(-2.5, 2.5, u))
+
+
 def s08(u, T, f, X):
     """Rise off the dresser until the whole circuit wraps around the baby."""
     e = ease(u, 1.9)
     eye = path([(-13.2, -3.6, 6.2), (-10.2, -7.6, 10.6), (-3.6, -10.6, 15.2), (1.6, -9.4, 17.4)], e)
-    lead = X.car('red', T)['p']
+    lead = X.car('green', T)['p']
     at = lerp(lead * .75 + A(-.6, .6, .4), A(-.7, .5, .6), smooth01(u * 1.25))
     return cam(eye, at, lerp(30, 27, e), fstop=3.0, focus=np.linalg.norm(at - eye), roll=lerp(-9, 2, e))
 

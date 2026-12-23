@@ -44,6 +44,7 @@ def setup(res=(1920, 1080), spp=8, denoise='FAST', exr=False, motion_blur=False,
         c.denoising_prefilter = 'FAST' if denoise != 'HIGH' else 'ACCURATE'
         c.denoising_quality = denoise
     c.seed = seed
+    c.use_animated_seed = motion_blur      # steady texture in slow shots, film-like noise in fast ones
     r.use_motion_blur = motion_blur
     r.motion_blur_shutter = .5
     r.film_transparent = False
@@ -64,7 +65,7 @@ def setup(res=(1920, 1080), spp=8, denoise='FAST', exr=False, motion_blur=False,
 
 
 # exposure in stops per shot: faces in direct sun are printed down, shaded action is printed up
-EXPOSURE = {'06': .30, '09': .10, '11': -.35, '14': .15, '15': .10, '16': -1.05, '18': -.15, '19': -.25, '22': -.35, '23': -.05, '25': -.40}
+EXPOSURE = {'07': .05, '09': .10, '11': -.35, '14': .15, '15': .10, '16': -1.05, '18': -.15, '19': -.25, '22': -.35, '23': -.05, '25': -.40}
 
 
 # (width, samples, motion blur) per shot. Fast shots are blurred and rendered at 900 lines, then

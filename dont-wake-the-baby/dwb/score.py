@@ -84,18 +84,18 @@ def compose(cue):
         add(S.block(1150, .55), t, 1., .2, .3)
         add(S.brass(m('A4'), .10, .45), t, 1., .2, .3)
     add(S.swell(1.2, .8), 3.78, 1., 0, .3)
-    # ---- 5.0 race: sixteen beats to the lip of the jump
-    q = .30
+    # ---- 5.0 race: twelve beats to the lip of the jump
+    q = 3.5 / 12
     t0 = 5.0
     add(S.cymbal(1., 2.6), t0, 1., 0, .4)
     add(S.kick(1.), t0, 1., 0, .2)
     pad(t0, .35, ('D3', 'A3', 'D4', 'F#4', 'A4'), .9, S.brass)
-    ost(t0, q, [D] * 4 + [G, G, A, A] + [D] * 4 + [A, A, A, D], .62)
-    melody(t0, q, THEME_A, S.brass, .80, 0, .25)
-    melody(t0, q, THEME_A, S.mallet, .42, 12, .45, .3, kind='xylo')
-    melody(t0, q, THEME_A, S.flute, .28, 12, .5)
-    bass = ['D2', 'A2', 'D2', 'F#2', 'G2', 'D3', 'A2', 'E2', 'D2', 'A2', 'D2', 'F#2', 'A2', 'E2', 'A2', 'D3']
-    for i in range(16):
+    ost(t0, q, [D] * 4 + [G, G, A, A] + [D, D, A, A], .62)
+    melody(t0, q, THEME_A, S.brass, .80, 0, .25, upto=12.)
+    melody(t0, q, THEME_A, S.mallet, .42, 12, .45, .3, upto=12., kind='xylo')
+    melody(t0, q, THEME_A, S.flute, .28, 12, .5, upto=12.)
+    bass = ['D2', 'A2', 'D2', 'F#2', 'G2', 'D3', 'A2', 'E2', 'D2', 'A2', 'A2', 'E2']
+    for i in range(12):
         add(S.pizz(m(bass[i]) + 12, .4, .85), t0 + i * q, 1., -.2, .15)
         add(S.brass(m(bass[i]) + 12, q * .5, .42, True), t0 + i * q, 1., -.25, .2)
         add(S.snare(.62 if i % 2 else .22, .12, i), t0 + i * q, 1., .05, .18)
@@ -104,21 +104,34 @@ def compose(cue):
         add(S.hat(.6), t0 + (i + .5) * q, 1., .4, .1)
         if i % 4 == 0:
             add(S.kick(.7), t0 + i * q, 1., 0, .1)
-    for t in (6.1, 8.5):
-        add(S.cymbal(.55, 1.4, 2), t, 1., .3, .35)
+    add(S.cymbal(.55, 1.4, 2), 6.1, 1., .3, .35)
     for i in range(10):       # up and over the loop
         add(S.harp(62 + [0, 4, 7, 12, 16, 19, 24, 19, 16, 12][i], .7, .35), 6.72 + i * .062, 1., -.6 + i * .12, .4)
-    # ---- 9.8 the jump hangs in the air
-    add(S.swell(.7, .9, 3), 9.1, 1., 0, .3)
-    add(S.timp(m('D2'), 1.8, .8), 9.8, 1., 0, .5)
-    pad(9.8, 2.25, ('D4', 'A4', 'C#5', 'F#5'), .42)
-    pad(9.85, 2.2, ('D5', 'F#5', 'A5'), .40, S.choir, .7)
+    # ---- 8.5 the jump hangs in the air
+    j = 8.5
+    add(S.swell(.7, .9, 3), j - .7, 1., 0, .3)
+    add(S.timp(m('D2'), 1.8, .8), j, 1., 0, .5)
+    pad(j, 2.25, ('D4', 'A4', 'C#5', 'F#5'), .42)
+    pad(j + .05, 2.2, ('D5', 'F#5', 'A5'), .40, S.choir, .7)
     for i in range(22):
-        add(S.harp(50 + [0, 4, 7, 11, 12, 16, 19, 23][i % 8] + 12 * (i // 8), 1.6, .30 + .01 * i), 9.86 + i * .058, 1., -.8 + i * .075, .55)
-    lull(10.25, .24, 'glock', .30, 12, 7, .3, .7)
-    for t in (10.3, 10.8, 11.3, 11.75):
-        add(S.timp(m('D2'), .8, .28), t, 1., 0, .4)
-    add(S.swell(.8, .9, 4), 11.3, 1., 0, .3)
+        add(S.harp(50 + [0, 4, 7, 11, 12, 16, 19, 23][i % 8] + 12 * (i // 8), 1.6, .30 + .01 * i), j + .06 + i * .058, 1., -.8 + i * .075, .55)
+    lull(j + .45, .24, 'glock', .30, 12, 7, .3, .7)
+    for t in (.5, 1.0, 1.5, 1.95):
+        add(S.timp(m('D2'), .8, .28), j + t, 1., 0, .4)
+    add(S.swell(.8, .9, 4), j + 1.5, 1., 0, .3)
+    # ---- 10.8 four beats flat out along the headboard
+    q = .325
+    t0 = 10.8
+    add(S.cymbal(.8, 1.6, 21), t0, 1., .2, .35)
+    ost(t0, q, [Bm, Bm, G, A], .66, 4, 1.15)
+    melody(t0, q, 'B4:.5 D5:.5 F#5:.5 B5:.5 A5:.5 G5:.5 F#5:.25 E5:.25 C#5:.5', S.brass, .78, 0, .2)
+    melody(t0, q, 'B4:.5 D5:.5 F#5:.5 B5:.5 A5:.5 G5:.5 F#5:.25 E5:.25 C#5:.5', S.flute, .3, 12, .5)
+    for i in range(4):
+        add(S.brass(m(('B1', 'B1', 'G1', 'A1')[i]) + 12, q * .6, .5, True), t0 + i * q, 1., -.25, .2)
+        add(S.taiko(.7, 84), t0 + i * q, 1., 0, .2)
+        for k in range(4):
+            add(S.snare(.24 + .07 * i, .07, i + k), t0 + (i + k / 4) * q, 1., .05, .18)
+    add(S.swell(.7, .9, 22), 11.4, 1., 0, .3)
     # ---- 12.1 the whole circuit, full orchestra
     q = .29
     t0 = 12.1

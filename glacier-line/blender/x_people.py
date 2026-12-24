@@ -6,7 +6,9 @@ a=args(); who,out=a[0],a[1]; T=int(a[2]) if len(a)>2 else 2; t0=time.time(); res
 TMP=ROOT+'unreal/tex/'; os.makedirs(TMP,exist_ok=True)
 P_=os.path.join(os.environ.get('PPDIR',ROOT+'lib/pp'),who+'.blend')
 with bpy.data.libraries.load(P_ if os.path.exists(P_) else ROOT+f'lib/pp/{who}.blend',link=False) as (src,dst): dst.collections=[c for c in(who+'f',who) if c in src.collections]
-C=dst.collections[0]; s.collection.children.link(C); FINE=[o for o in dst.collections[1].all_objects if o.type=='CURVES' and o.name.startswith('strands_')] if len(dst.collections)>1 else []; [s.collection.objects.link(o) for o in FINE]; dg=bpy.context.evaluated_depsgraph_get(); g=np.random.default_rng(7)
+C=dst.collections[0]; s.collection.children.link(C)
+if who!='driver_': from complexion import renew; from eyes import living; renew(C); print('eyes, lashes, skin',living(C))          # the same skin and clear eyes as in the pictures
+FINE=[o for o in dst.collections[1].all_objects if o.type=='CURVES' and o.name.startswith('strands_')] if len(dst.collections)>1 else []; [s.collection.objects.link(o) for o in FINE]; dg=bpy.context.evaluated_depsgraph_get(); g=np.random.default_rng(7)
 def surface(m):
     nt=m.node_tree
     if m.get('_p'): return nt.nodes[m['_p']],next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL' and (n.is_active_output or sum(q.type=='OUTPUT_MATERIAL' for q in nt.nodes)==1))
@@ -77,12 +79,14 @@ for o in list(C.all_objects):
     if o.type!='MESH' or o.name.startswith('specglass'): o.hide_render=True; continue      # Nanite draws no see-through parts, and clean lenses do not show
     me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg); me.transform(o.matrix_world); q=bpy.data.objects.new(o.name.replace(who+'.',''),me); s.collection.objects.link(q); o.hide_render=True; o.hide_set(True); n=q.name; ms=[m for m in me.materials if m]; mn=ms[0].name if ms else ''; uv=len(me.uv_layers)>0
     if n.endswith('_skin_f'): p=picture(bake(q,2048,'colour'),'skin',q=91); fewer(q,26000); new=textured('skin',p,.48)
-    elif mn.startswith('eye_'):                                                      # the clear cornea is cut away, the iris behind it stays
-        from PIL import Image; im=next(x.image for x in ms[0].node_tree.nodes if x.type=='TEX_IMAGE'); p=TMP+f'{who}_eye.png'; Image.open(bpy.path.abspath(im.filepath)).convert('RGBA').resize((512,512),Image.LANCZOS).save(p,optimize=True); new=textured('eye',p,.06,True)
+    elif mn.startswith(('eye_','eyes_')):                                                      # the clear cornea is cut away, the iris behind it stays
+        from PIL import Image; im=next(x.image for x in ms[0].node_tree.nodes if x.type=='TEX_IMAGE'); p=TMP+f'{who}_eye.png'; e=np.asarray(Image.open(bpy.path.abspath(im.filepath)).convert('RGBA').resize((1024,1024),Image.LANCZOS)).astype(np.float32)/255.; v=np.where(e[...,:3]<=.04045,e[...,:3]/12.92,((e[...,:3]+.055)/1.055)**2.4); w=np.clip((np.maximum(v[...,0],v[...,2])-.30)/.14,0,1)[...,None]
+        if mn.startswith('eyes_'): v=v*1.16*(1-w)+v*np.array([1.374,1.36,1.346])*w                                                                       # iris a little clearer, the white brighter, see eyes.py
+        Image.fromarray((np.dstack([np.clip(srgb(np.clip(v,0,1)),0,1),e[...,3]])*255+.5).astype(np.uint8)).save(p,optimize=True); new=textured('eye',p,.06,True)
     elif 'eyelash' in n or 'eyebrow' in n: k='lash' if 'lash' in n else 'brow'; c=bake(q,512,'colour'); al=bake(q,512,'alpha')[...,0]; p=picture(c,k,al); new=textured(k,p,.7,True)
     elif mn.startswith('cap_'):
         so=solidity(q); me=q.data; st=np.zeros(len(me.polygons),np.int32); me.polygons.foreach_get('loop_start',st); k=np.add.reduceat(so,st)/np.array([p.loop_total for p in me.polygons]); bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.faces[int(i)] for i in np.nonzero(k<dict(p03=.12).get(who,.55))[0]],context='FACES'); bmesh.ops.holes_fill(bm,edges=[e for e in bm.edges if e.is_boundary],sides=14); bm.to_mesh(me); bm.free(); fewer(q,5000); c=surface(ms[0])[0].inputs['Base Color'].default_value; paint(q.data,np.array(c[:3])*.85); new=plain('hair',.6)
-    elif uv and '_placket' not in n: big='shoes' not in n and 'fedora' not in n; k=n.split('_f')[0].replace('.','_')+('_'+n.split('_f_')[1] if '_f_' in n else ''); p=picture(bake(q,2048 if big else 1024,'colour'),k,q=86); fewer(q,22000 if big else 4000); new=textured(k,p,.82 if big else .5)
+    elif uv and '_placket' not in n: big='shoes' not in n and 'fedora' not in n; k=n.split('_f')[0].replace('.','_')+('_'+n.split('_f_')[1] if '_f_' in n else ''); p=picture(bake(q,2048 if big else 1024,'colour'),k,q=86); fewer(q,int(os.environ.get('CLOTH',36000)) if big else 4000); new=textured(k,p,.82 if big else .5)
     else:
         i=0; col=np.zeros((len(me.vertices),3)); kinds=[]
         for m in ms:
@@ -95,7 +99,7 @@ for o in list(C.all_objects):
     done.append(q); print('part',n,tris(q),round(time.time()-t0,1),flush=True)
 def strands(o):
     """each hair as a narrow band that faces outwards"""
-    c=o.data; n=np.zeros(len(c.curves),np.int32); c.curves.foreach_get('points_length',n); f=np.r_[0,np.cumsum(n)[:-1]]; P=np.zeros(len(c.points)*3,np.float32); c.points.foreach_get('position',P); P=P.reshape(-1,3); M=np.array(o.matrix_world); P=P@M[:3,:3].T+M[:3,3]; kind=o.name.split('_')[0]; top=dict(far=3400,strands=8000,beard=3000,brows=600)[kind]; m=dict(far=6,strands=6,beard=3,brows=3)[kind]; w0,w1=dict(far=(.00100,.00045),strands=(.00044,.00016),beard=(.00026,.00012),brows=(.00020,.00008))[kind]
+    c=o.data; n=np.zeros(len(c.curves),np.int32); c.curves.foreach_get('points_length',n); f=np.r_[0,np.cumsum(n)[:-1]]; P=np.zeros(len(c.points)*3,np.float32); c.points.foreach_get('position',P); P=P.reshape(-1,3); M=np.array(o.matrix_world); P=P@M[:3,:3].T+M[:3,3]; kind=o.name.split('_')[0]; top=dict(far=3400,farfront=1600,front=2600,strands=8000,beard=3000,brows=600)[kind]; m=dict(far=6,farfront=6,front=6,strands=6,beard=3,brows=3)[kind]; w0,w1=dict(far=(.00100,.00045),farfront=(.00046,.00016),front=(.00040,.00014),strands=(.00044,.00016),beard=(.00026,.00012),brows=(.00020,.00008))[kind]
     ids=np.arange(len(n)); ids=ids[n>=2]; ids=np.sort(g.permutation(ids)[:top]); u=np.linspace(0,1,m); X=np.zeros((len(ids),m,3))
     for j,i in enumerate(ids): t_=u*(n[i]-1); k=np.minimum(t_.astype(int),n[i]-2); w=(t_-k)[:,None]; X[j]=P[f[i]+k]*(1-w)+P[f[i]+k+1]*w
     cen=P[f].mean(0); T_=np.gradient(X,axis=1); T_/=np.linalg.norm(T_,axis=2,keepdims=True)+1e-9; O=X-cen; O/=np.linalg.norm(O,axis=2,keepdims=True)+1e-9; S=np.cross(T_,O); S/=np.linalg.norm(S,axis=2,keepdims=True)+1e-9; w=(w0+(w1-w0)*u**1.5)[None,:,None]*g.uniform(.7,1.3,len(ids))[:,None,None]

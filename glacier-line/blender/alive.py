@@ -114,12 +114,20 @@ class Alive:
             al=None
             if o is not None and hd['out'] is not None:                                   # head and hair with their exact outline, clothes and arms with the mask of the index picture
                 A_,ax,ay=hd['out']; al=np.zeros(q.shape,np.float32); u0,u1,v0,v1=max(ax,x0),min(ax+A_.shape[1],x1),max(ay,y0),min(ay+A_.shape[0],y1); al[v0-y0:v1-y0,u0-x0:u1-x0]=A_[v0-ay:v1-ay,u0-ax:u1-ax]; e=np.clip(o['g'].ravel()[_near(q)].reshape(q.shape)*4,0,1); e=cv2.GaussianBlur(e.astype(np.float32),(0,0),1.5); al=al*e+cv2.GaussianBlur(q.astype(np.float32),(0,0),.55)*(1-e); al=np.where(al<.012,0,al).astype(np.float32); q0=q; q=q|(al>.5)&(Z[sl]>z-.12)
-            r=max(int(np.ceil(a*1.6+far))+2,3); K=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); zone=cv2.dilate((q|((al>0) if al is not None else False)).astype(np.uint8),K)>0; behind=(Z[sl]>z*.55+.0*Z[sl])&(~q); front=(~q)&(Z[sl]<z-.12)&zone                        # tables, arm rests and people in front stay where they are
+            me=dict(h=g.uniform(0,6.28,5),u=g.uniform(.8,1.25,5),big=g.uniform(.7,1.25),rest=(0.,0.)); me['rest']=s.way(me,(s.H.still if s.H else 60)/25.); reach=max(float(np.hypot(*s.way(me,f_/25.))) for f_ in range(0,201,2))
+            r=max(int(np.ceil(a*reach+far))+2,3); K=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); zone=cv2.dilate((q|((al>0) if al is not None else False)).astype(np.uint8),K)>0; behind=(Z[sl]>z*.55+.0*Z[sl])&(~q); front=(~q)&(Z[sl]<z-.12)&zone                        # tables, arm rests and people in front stay where they are
             wide=cv2.dilate(q.astype(np.uint8),np.ones((3,3),np.uint8))>0; bg=~wide&~front&behind
             if al is not None: wide=al>0; bg=~wide&~front&behind
             if not bg.any(): continue
-            Y=np.mgrid[y0:y1,x0:x1][0]; w=np.clip(1-(Y-top)/lean,0,1)**1.25; s.P.append(dict(i=int(i),sl=sl,a=a,z=z,w=w.astype(np.float32),wo=np.flatnonzero((~q&zone).ravel()),wj=_near(q)[~q&zone],bo=np.flatnonzero((wide&~front).ravel()),bj=_near(bg)[wide&~front],m=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),f=cv2.GaussianBlur(cv2.dilate(front.astype(np.uint8),np.ones((2,2),np.uint8)).astype(np.float32),(0,0),.5),zone=cv2.GaussianBlur(zone.astype(np.float32),(0,0),.8),h=g.uniform(0,6.28,5),u=g.uniform(.8,1.25,5),big=g.uniform(.7,1.25),head=o,todo=todo,x0=x0,y0=y0,near=_near(q),far=far,al=al,bw=(wide&~front),bb=_box(wide&~front),bs=max(1.,2.4*W/1920.),fo=np.flatnonzero((front&(al>0)).ravel()) if al is not None else None,fj=_near(q&(al>.97))[front&(al>0)] if al is not None else None))
+            Y=np.mgrid[y0:y1,x0:x1][0]; w=np.clip(1-(Y-top)/lean,0,1)**1.25; s.P.append(dict(i=int(i),sl=sl,a=a,z=z,w=w.astype(np.float32),wo=np.flatnonzero((~q&zone).ravel()),wj=_near(q)[~q&zone],bo=np.flatnonzero((wide&~front).ravel()),bj=_near(bg)[wide&~front],m=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),f=cv2.GaussianBlur(cv2.dilate(front.astype(np.uint8),np.ones((2,2),np.uint8)).astype(np.float32),(0,0),.5),zone=cv2.GaussianBlur(zone.astype(np.float32),(0,0),.8),**me,head=o,todo=todo,x0=x0,y0=y0,near=_near(q),far=far,al=al,bw=(wide&~front),bb=_box(wide&~front),bs=max(1.,2.4*W/1920.),fo=np.flatnonzero((front&(al>0)).ravel()) if al is not None else None,fj=_near(q&(al>.97))[front&(al>0)] if al is not None else None,**s.loose(al,q,front,W,e if al is not None else None)))
         s.P.sort(key=lambda p:-p['z'])                                                       # far people first
+    def loose(s,al,q,front,W,e):
+        """places where single hairs lie over the ground: how much hair, and where the nearest full hair is"""
+        no=dict(ho=None)
+        if al is None: return no
+        core=q&(al>.97)&~front; m=(al>0)&(al<.85)&~front&(e>.05)                 # e: how far the exact outline of the head counts here; clothes have only the mask of the index picture
+        if not core.any() or not m.any(): return no
+        d=cv2.distanceTransform((~core).astype(np.uint8),cv2.DIST_L2,5)[m]*1920./W; k=1-(1-np.clip((al[m]-.30)/.5,0,1))*np.clip((e[m]-.05)/.7,0,1)*np.clip((d-1.3)/1.4,0,1); return dict(ho=np.flatnonzero(m.ravel()),hj=_near(core)[m],ha=al[m][:,None].astype(np.float32),hk=(k*k*(3-2*k))[:,None].astype(np.float32),core=core.astype(np.float32),hb=_box(core),ha4=_box(m),hs=max(1.,1.2*W/1920.))
     def what(s,r,done,z):
         """what this person does: written down for those close by, thrown with dice for the others"""
         w=r['who']; k=done[w]=done.get(w,-1)+1; key=w if k==0 else f'{w}.{k}'; g=np.random.default_rng(100+17*k+sum(ord(c)*(i+3) for i,c in enumerate(w))); T=s.plan.get(key)
@@ -128,13 +136,16 @@ class Alive:
         T=dict(T); T.setdefault('turns',[]); T.setdefault('blinks',[]); T['h']=g.uniform(0,6.28,3); T['calm']=np.array([.7,.45,.3])*T.get('still',1.); return T
     def way(s,p,t):
         """how far the head is from its rest, in shares of the full swing: the rocking of the coach, the same for all but not quite at once, and slow moves of their own"""
-        h,u=p['h'],p['u']; roll=.50*np.sin(2*np.pi*.62*t+.35*np.sin(h[0]))+.28*np.sin(2*np.pi*1.17*t+1.1+.5*np.sin(h[1])); own=.62*np.sin(2*np.pi*.125*u[2]*t+h[2])+.30*np.sin(2*np.pi*.29*u[3]*t+h[3]); up=.16*np.sin(2*np.pi*1.45*t+.4*np.sin(h[0]))+.10*np.sin(2*np.pi*.25*u[4]*t+h[4]); return (roll+own)*p['big'],up*p['big']
+        h,u=p['h'],p['u']; roll=.50*np.sin(2*np.pi*.62*t+.35*np.sin(h[0]))+.28*np.sin(2*np.pi*1.17*t+1.1+.5*np.sin(h[1])); own=.62*np.sin(2*np.pi*.125*u[2]*t+h[2])+.30*np.sin(2*np.pi*.29*u[3]*t+h[3]); up=.16*np.sin(2*np.pi*1.45*t+.4*np.sin(h[0]))+.10*np.sin(2*np.pi*.25*u[4]*t+h[4]); return (roll+own)*p['big']-p['rest'][0],up*p['big']-p['rest'][1]                     # nothing is moved in the still picture, so the large picture stays exactly as it was rendered
     def move(s,X,t):
         X=np.atleast_3d(X).astype(np.float32).copy(); n=X.shape[-1]
         for p in s.P:
             C=X[p['sl']]; h,w=C.shape[:2]; L=C.copy(); F=L.reshape(-1,n); F[p['wo']]=F[p['wj']]; G=C.copy(); Q=G.reshape(-1,n); Q[p['bo']]=C.reshape(-1,n)[p['bj']]
-            if p['al'] is not None:                                                         # what the head uncovers: carried on from beside it, without streaks
+            if p['bb'] is not None:                                                         # what the head uncovers: carried on from beside it, without streaks or cells
                 q0,q1,q2,q3=p['bb']; g_=cv2.GaussianBlur(G[q0:q1,q2:q3].reshape(q1-q0,q3-q2,n)[...,:4],(0,0),p['bs']); g_=np.dstack([g_,cv2.GaussianBlur(G[q0:q1,q2:q3][...,4:],(0,0),p['bs']).reshape(q1-q0,q3-q2,-1)]) if n>4 else g_; G[q0:q1,q2:q3]=np.where(p['bw'][q0:q1,q2:q3,None],g_.reshape(q1-q0,q3-q2,n),G[q0:q1,q2:q3])
+            if p['ho'] is not None:                                                         # behind loose hair the ground is still seen: picture = hair x share + ground x rest, so the ground follows from it. Towards full hair the soft fill takes over
+                q0,q1,q2,q3=p['hb']; W_=p['core'][q0:q1,q2:q3]; bl=lambda A:np.dstack([cv2.GaussianBlur(A[...,j:j+4],(0,0),p['hs']).reshape(A.shape[0],A.shape[1],-1) for j in range(0,A.shape[-1],4)]) if A.ndim==3 else cv2.GaussianBlur(A,(0,0),p['hs']); hair=np.zeros_like(C); hair[q0:q1,q2:q3]=bl(C[q0:q1,q2:q3]*W_[...,None])/np.maximum(bl(W_),1e-3)[...,None]
+                c_,f_,a_=C.reshape(-1,n)[p['ho']],hair.reshape(-1,n)[p['hj']],p['ha']; Q=G.reshape(-1,n); s_=Q[p['ho']]; g_=np.clip((c_-a_*f_)/(1-a_),.75*np.minimum(c_,s_),1.3*np.maximum(c_,s_)); Q[p['ho']]=g_*(1-p['hk'])+s_*p['hk']; q0,q1,q2,q3=p['ha4']; b_=bl(G[q0:q1,q2:q3]); z_=np.zeros((h,w,n),np.float32); z_[q0:q1,q2:q3]=b_; Q[p['ho']]=Q[p['ho']]*.35+z_.reshape(-1,n)[p['ho']]*.65
             dx,dy=s.way(p,t); yy,xx=np.mgrid[0:h,0:w].astype(np.float32); sx,sy=np.float32(dx*p['a'])*p['w'],np.float32(dy*p['a'])*p['w']; mx,my=xx-sx,yy-sy; o=p['head']
             if o is not None:
                 f=t*25.; c=s.H.shut(p['todo'],f); lk=s.H.gaze(p['todo'],f); A=s.H.pose(p['todo'],f); L=s.H.blink(L,o,c,p['x0'],p['y0'],lk)

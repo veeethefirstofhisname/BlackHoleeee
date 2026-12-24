@@ -23,7 +23,9 @@ def get(path,name):
         PP[k]=b.collections[0]
         if 'coach' in os.path.basename(path): neutral(PP[k])
         if '/pp/' in path or '/pt/' in path: thin_skin(PP[k]); from complexion import renew; renew(PP[k])          # real skin colours, see complexion.py
+        if ('/pp/' in path or '/pt/' in path) and os.environ.get('EYES','new')!='old': from eyes import living; living(PP[k])                                   # clear eyes with natural lids, see eyes.py
     return PP[k]
+LIVING=1
 def person(n,near):
     n_=n+('' if near else 'f'); q=f"{os.environ.get('PPDIR',ROOT+'lib/pp')}/{n}.blend"; return get(q if os.path.exists(q) else f'{ROOT}lib/pp/{n}.blend',n_)
 def inst(c,name,coll,parent=None,loc=(0,0,0),rz=0.):

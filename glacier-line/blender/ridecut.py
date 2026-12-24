@@ -95,6 +95,74 @@ def nose_line(Z,e,F,R_,U,FL,L,cx,cy,R0,th0,rz):
                     d=(np.arctan2(qy,qx)-th0)*R0
                     if d<O[y,x]: O[y,x]=d
     return O
+@nb.njit(cache=True)
+def widest(dx,dy,b):
+    """the longest way among all things whose streak can reach a block of b by b points"""
+    H,W=dx.shape; h=(H+b-1)//b; w=(W+b-1)//b; bx=np.zeros((h,w),np.float32); by=np.zeros((h,w),np.float32); L=np.zeros((h,w),np.float32)
+    for y in range(H):
+        for x in range(W):
+            l=dx[y,x]*dx[y,x]+dy[y,x]*dy[y,x]
+            if l>L[y//b,x//b]: L[y//b,x//b]=l; bx[y//b,x//b]=dx[y,x]; by[y//b,x//b]=dy[y,x]
+    ox,oy,O=bx.copy(),by.copy(),L.copy()
+    for j in range(h):
+        for i in range(w):
+            l=np.sqrt(L[j,i])
+            if l<1: continue
+            r=int(np.ceil((l/2+b)/b))
+            for jj in range(max(j-r,0),min(j+r+1,h)):
+                for ii in range(max(i-r,0),min(i+r+1,w)):
+                    if L[j,i]>O[jj,ii]: O[jj,ii]=L[j,i]; ox[jj,ii]=bx[j,i]; oy[jj,ii]=by[j,i]
+    return ox,oy
+@nb.njit(cache=True,fastmath=True)
+def sweep(X,Z,dx,dy,mx,my):
+    """the open shutter: for every moment of it the nearest thing that stands at this point then. So a branch close by draws a soft streak over what lies behind it. dx, dy: way of every point while the shutter is open"""
+    H,W,C=X.shape; O=np.empty_like(X); NB=32; zb=np.empty(NB); wb=np.empty(NB); cb=np.empty((NB,C)); hole=np.empty(C); s_=np.empty(C)
+    for y in range(H):
+        for x in range(W):
+            L=np.sqrt(mx[y,x]**2+my[y,x]**2)
+            if L<.7:
+                for c in range(C): O[y,x,c]=X[y,x,c]
+                continue
+            ux=mx[y,x]/L; uy=my[y,x]/L; n=int(np.ceil(L/2))+1; st=1.
+            if n>48: st=n/48.; n=48
+            T=min(NB,max(6,int(L)+1)); z0=Z[y,x]; hd=1e9
+            for k in range(T): zb[k]=1e30; wb[k]=0.
+            for i in range(-n,n+1):
+                d=i*st; px=int(np.floor(x+ux*d+.5)); py=int(np.floor(y+uy*d+.5))
+                if px<0: px=0
+                elif px>=W: px=W-1
+                if py<0: py=0
+                elif py>=H: py=H-1
+                z=Z[py,px]; v=dx[py,px]*ux+dy[py,px]*uy
+                if z>z0*1.06+.05 and abs(d)<hd:                                         # what lies behind, for moments when the thing itself has gone
+                    hd=abs(d)
+                    for c in range(C): hole[c]=X[py,px,c]
+                if abs(v)<st: 
+                    if abs(d)>.5*st+1e-6: continue
+                    a=0; b=T
+                else:
+                    t=-d/v+.5; h=.5*st/abs(v); a=int(np.floor((t-h)*T+.5)); b=int(np.floor((t+h)*T+.5))
+                    if b<=a: a=int(np.floor(t*T)); b=a+1
+                    if a<0: a=0
+                    if b>T: b=T
+                for k in range(a,b):
+                    if z<zb[k]*.97-.02:
+                        zb[k]=z; wb[k]=1.
+                        for c in range(C): cb[k,c]=X[py,px,c]
+                    elif z<=zb[k]*1.03+.02:
+                        wb[k]+=1.
+                        for c in range(C): cb[k,c]+=X[py,px,c]
+            m=0
+            for c in range(C): s_[c]=0.
+            for k in range(T):
+                if wb[k]>0:
+                    m+=1
+                    for c in range(C): s_[c]+=cb[k,c]/wb[k]
+                elif hd<1e8:
+                    m+=1
+                    for c in range(C): s_[c]+=hole[c]
+            for c in range(C): O[y,x,c]=s_[c]/m if m>0 else X[y,x,c]
+    return O
 def halo(Z,K,r):
     """empty sky close to a thing goes with the thing: wires, twigs and rods stay whole"""
     sky=Z>=FAR
@@ -113,6 +181,10 @@ class Ride:
             from alive import Alive
             nn=lambda A:cv2.resize(A.astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_NEAREST); s.alive=Alive(nn(P[[k for k in P if 'Index' in k][0]]),nn(P[[k for k in P if k.endswith('Depth.Z')][0]]),s.FL,mm=9. if name=='coach' else 7.); print('people who move',len(s.alive.P))
         s.masts=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'m[0-9][0-9][0-9][0-9].exr')); s.seat={g:sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+g+'[0-9][0-9][0-9][0-9].exr')) for g in 'sruq'}
+        s.UF={}; s.UM=None
+        if len(s.seat['u'])>2:                                                              # the most sun every point gets during the ride
+            for k in s.seat['u']: q=s.layer('u',k)[...,:3]; s.UM=q.copy() if s.UM is None else np.maximum(s.UM,q)
+            s.UM=s.UM+.012
     def running(s,g,Z,ix):
         """how fast the water runs at every point, metres per picture"""
         if not hasattr(s,'wt'):
@@ -171,19 +243,15 @@ class Ride:
         return X.astype(np.float32)
     def smear(s,X,Z,K,f):
         """the shutter stays open for half a picture: the land runs past, what goes with the camera does not"""
+        Z=np.where(Z>0,Z,1e9 if s.hid is None else Z.ravel()[s.hj].reshape(Z.shape))      # behind the own coach: as far away as the ground beside it
         a,b,m=both(s.name,f-.25),both(s.name,f+.25),both(s.name,f); rx,ry=((s.xx+.5-s.W/2)/s.FL)[...,None],((s.H/2-s.yy-.5)/s.FL)[...,None]; dx,dy=np.zeros((2,s.H,s.W),np.float32); go=(K!=1).astype(np.float32); Z=Z[...,None].astype(np.float64)
         for g,w in((0,go>0),(1,go==0)):
             if not w.any() or (g==1 and np.abs(a[1]-b[1]).max()<1e-9): continue
             P=m[g,0]+(m[g,1]+m[g,2]*rx[w]+m[g,3]*ry[w])*Z[w]; uv=[]
             for q_ in(a[g],b[g]): q=P-q_[0]; z=np.maximum(q@q_[1],.2); uv.append((s.FL*(q@q_[2])/z,-s.FL*(q@q_[3])/z))
             dx[w]=uv[1][0]-uv[0][0]; dy[w]=uv[1][1]-uv[0][1]
-        q=float(np.percentile(np.hypot(dx,dy)[::4,::4],99.5)); n=int(np.clip(np.ceil(q/2.2),5,17)); runs=[(np.linspace(-.5,.5,n).tolist())]
-        if q/n>1.6: m=int(np.clip(np.ceil(q/n/1.3),3,9)); runs=[(np.linspace(-.5,.5,m)*(m-1)/m/(n-1)).tolist(),runs[0]]          # long streaks in two goes, so that no single steps show
-        for T_ in runs:
-            o=0; N=0
-            for t in T_: mx,my=s.xx+dx*t,s.yy+dy*t; g=np.where(cv2.remap(go,mx,my,cv2.INTER_NEAREST,borderMode=cv2.BORDER_REPLICATE)==go,1.,1e-3).astype(np.float32); o=o+cv2.remap(X,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)*g[...,None]; N=N+g
-            X=(o/N[...,None]).astype(np.float32)
-        return X
+        ox,oy=widest(dx,dy,16); h,w=ox.shape
+        g=lambda A:cv2.resize(A,(w*16,h*16),interpolation=cv2.INTER_LINEAR)[:s.H,:s.W]; return sweep(X.astype(np.float32),Z[...,0].astype(np.float32),dx,dy,g(ox),g(oy))
     def layer(s,g,k):
         n=f'{g}{k:04d}'
         if n not in s.S: P=rd(s.dir+n+'.exr'); s.S={q:v for q,v in list(s.S.items())[-4:]}; s.S[n]=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32)
@@ -195,6 +263,14 @@ class Ride:
         lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]; a=lo[-1] if lo else hi[0]; b=hi[0] if hi else lo[-1]
         if a==b: return s.layer(g,a)
         t=(f-a)/(b-a); return s.mirrored(a,b,t) if g=='q' and b-a>1 else s.layer(g,a)*(1-t)+s.layer(g,b)*t
+    def sunlit(s,f):
+        """the sun in the coach between two rendered pictures: the edges of light and shadow glide on, cloth and skin under them stay where they are"""
+        K=s.seat['u']; lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]
+        if s.UM is None or not lo or not hi or lo[-1]==hi[0]: return s.between('u',f)
+        a,b=lo[-1],hi[0]; t=(f-a)/(b-a)
+        if (a,b) not in s.UF:                                                           # share of the full sun at every point, and where its edges go
+            A,B_=[s.layer('u',k)[...,:3]/s.UM for k in(a,b)]; L=lambda X:(np.clip(cv2.GaussianBlur(lum(X)[...,0],(0,0),1.*s.W/1920)**.6,0,1)*255).astype(np.uint8); d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(1); w=lambda X,Y:cv2.GaussianBlur(d.calc(L(X),L(Y),None),(0,0),3.*s.W/1920); s.UF={(a,b):(A,B_,w(A,B_),w(B_,A))}
+        A,B_,u,v=s.UF[a,b]; W=lambda X,g,k:cv2.remap(X,s.xx-g[...,0]*k,s.yy-g[...,1]*k,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); return ((W(A,u,t)*(1-t)+W(B_,v,1-t)*t)*s.UM).astype(np.float32)
     def room(s,f):
         """the inside of the coach without the sun: one very clean picture (fine_r.exr) carries every detail, the few others only tell how the light changes"""
         p=s.dir+'fine_r.exr'; X=s.between('r',f)
@@ -236,7 +312,7 @@ class Ride:
             C,z,_=s.land(f,own=True); T=np.exp(-np.minimum(z,3e3)[...,None]/1000*np.array([.0150,.0205,.0330])*.62); C=np.dstack([C[...,:3]*T+C[...,3:4]*np.array(s.kv.get('air',(.47,.60,.80)))*.80*(1-T),C[...,3]]).astype(np.float32); front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+1.,0,1).astype(np.float32),(0,0),.6)[...,None]; C=s.smear(C*front,z,np.ones(z.shape,np.int8),f); a=np.clip(C[...,3:4],0,1); X=X*(1-a)+C[...,:3]; gr=gr*(1-a[...,0]); Z=np.where(a[...,0]>.5,z,Z)
         if m is not None: M,z=m; front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+.5,0,1).astype(np.float32),(0,0),.6)[...,None]; a=np.clip(M[...,3:4],0,1)*front; X=X*(1-a)+M[...,:3]*front; gr=gr*(1-a[...,0])
         if s.V.get('fstop'): X=cv2.GaussianBlur(X,(0,0),.62*s.W/1920)
-        r=s.between('s',f) if s.seat['s'] else s.room(f); u=s.between('u',f)
+        r=s.between('s',f) if s.seat['s'] else s.room(f); u=s.sunlit(f)
         if s.name!='fly': X,gr=s.jolt(X,f),s.jolt(gr,f)
         G_=s.between('q',f)                                                                 # what the outer side of the panes mirrors: it lies over the people
         if not outside and r is not None:

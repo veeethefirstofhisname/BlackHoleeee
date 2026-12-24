@@ -165,7 +165,7 @@ class Ride:
         s.alive=None
         if q and name!='fly':                                                             # who sits where: index and distance come with the picture of the panes
             from alive import Alive
-            nn=lambda A:cv2.resize(A.astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_NEAREST); s.alive=Alive(nn(P[[k for k in P if 'Index' in k][0]]),nn(P[[k for k in P if k.endswith('Depth.Z')][0]]),s.FL,mm=9. if name=='coach' else 7.); print('people who move',len(s.alive.P))
+            nn=lambda A:cv2.resize(A.astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_NEAREST); s.alive=Alive(nn(P[[k for k in P if 'Index' in k][0]]),nn(P[[k for k in P if k.endswith('Depth.Z')][0]]),s.FL,mm=9. if name=='coach' else 7.,heads=s.dir+'heads.npz' if os.path.exists(s.dir+'heads.npz') else None,plan=name); print('people who move',len(s.alive.P))
         s.masts=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'m[0-9][0-9][0-9][0-9].exr')); s.seat={g:sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+g+'[0-9][0-9][0-9][0-9].exr')) for g in 'sruq'}
         s.UF={}; s.UM=None; q=sorted(glob.glob(s.dir+'p[0-9]*.exr')); s.PC=None              # where a pane is seen, in full size
         if q: P=rd(q[0]); m=np.clip(P[pick(P,'Combined.R')].astype(np.float32),0,1); s.PC=s.big(cv2.medianBlur(m,3) if m.shape[1]>3000 else m)[...,None]

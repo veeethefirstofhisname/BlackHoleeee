@@ -102,6 +102,7 @@ V4a|SKYRES=2k blender -b --disable-autoexec -P py/hero.py -- 4 v4a 3840 24 exr=1
 V4b|venv/bin/python py/lakein.py out/V4K.exr out/v4a.exr 0,.255,1,.575 out/V4L.exr && OIDN_T=4 venv/bin/python py/dark.py out/V4L.exr out/V4K_sky.exr out/V4L.jpg .66 .62 $(cat looks/village)
 L4K_lake|bash py/part4k.sh loco loco 3840 24 .03 l4a:0,.565,.535,.855 # long 1200
 L4b|venv/bin/python py/lakein.py out/L4K.exr out/l4a.exr 0,.565,.535,.855 out/L4L.exr && OIDN_T=4 venv/bin/python py/dark.py out/L4L.exr out/L4K_sky.exr out/L4L.jpg .72 .62 $(cat looks/loco)
+RW_cut6|venv/bin/python py/ridecut.py window RW 0 201 workers=3 out=window6 new=1 # long 2400
 FL_b|mkdir -p out/mo/FL; ln -f out/mo/FP/k0000.exr out/mo/FL/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=bare step=7 gap=7 ad=.05
 FL_w|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=world step=7 near=12 ad=.05
 FL_v|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 16 0 176 what=train crew=0,1,2,3,4 near=12 ad=.04 only=0,3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48,51,54,57,60,64,68,72,76,80,84,88,92,96,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175

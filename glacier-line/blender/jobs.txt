@@ -86,6 +86,7 @@ FV_1|mkdir -p out/mo/FV; blender -b --disable-autoexec -P py/ride.py -- fly FV 1
 FL_t4|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 24 0 176 what=mast step=1 ad=0 only=77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,175
 FV_2|mkdir -p out/mo/FV2; blender -b --disable-autoexec -P py/ride.py -- fly FV2 1920 12 0 176 what=world near=12 ad=.05 only=175,84 region=0,0,0.66,0.85
 BW_f|blender -b --disable-autoexec -P py/motion.py -- hero BW 3840 24 0 72 what=fall ad=.02 libs=cliff,water post=nofar.py prog=1 path=20:40,37:80,46:100,55:123,65:107,75:91,86:73 keep=35
+FT_1|mkdir -p out/mo/FT; blender -b --disable-autoexec -P py/ride.py -- fly FT 1920 16 0 176 what=train crew=0 near=12 ad=.04 only=0,84 region=0.03,0.26,0.36,0.64
 B_cut2|venv/bin/python py/cut.py bridge 0 643 workers=3 out=bridge3 new=1 # long 3600
 FL_b|mkdir -p out/mo/FL; ln -f out/mo/FP/k0000.exr out/mo/FL/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=bare step=7 gap=7 ad=.05
 FL_w|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=world step=7 near=12 ad=.05

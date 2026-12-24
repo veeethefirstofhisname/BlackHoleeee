@@ -116,7 +116,7 @@ C4_v|mv -n out/mo/C4/w0060.exr out/mo/RC_old/C4_w0060.exr; venv/bin/python py/st
 RC_cut5|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach5 new=1 # long 2400
 C4n_cut5|venv/bin/python py/ridecut.py coach C4n 60 61 workers=1 out=coach4kn5 # long 900
 H7|ln -f out/H4_sky.exr out/H7_sky.exr; HAZE=.62 bash py/big.sh H7 3840 24 .66 hero 4 d=150.8 ad=.03 # long 5400
-H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)
+H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && venv/bin/python py/spray.py out/H7w.exr out/H7w.exr 288 && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)
 S24K|export LAKE=old; HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03 # long 3000
 S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03 # long 3000
 V2_arch|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2x 1920 16 1 75 what=village clip=s2 catch=near split=1 keep=26 ad=.04 odd=1 spot=wheels

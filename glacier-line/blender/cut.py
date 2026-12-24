@@ -3,7 +3,7 @@ args: clip [first last] [workers=2 only=12,40 out=folder w=1920] -> out/cut/<cli
 import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1'); os.environ.setdefault('NUMBA_NUM_THREADS','1')
 import OpenEXR
 import numpy as np,cv2,time; from multiprocessing import Pool
-from dark import *; from layout import *; import oidn,blades
+from dark import *; from layout import *; import oidn,blades,spray
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
  bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0,fall=('BW',(.765,.425,.945,.80)),lake=('B6',(.32,.23,.705,.395))),
@@ -173,6 +173,10 @@ class Scene:
         if k not in s.FA:
             Q=rd(s.FD+f'{k:04d}.exr'); b=np.load(s.FD+f'{k:04d}.npy'); q=np.concatenate([np.maximum(xyz(Q,'Combined'),0),np.clip(Q[pick(Q,'Combined.A')],0,1)[...,None]],-1).astype(np.float32); h,w=q.shape[:2]; n=max(1,int(round(w/((b[2]-b[0])*s.W)))); q,y0,x0=smaller(q,max(s.H*n-cutpx(b[1],s.H*n)-h,0),max(cutpx(b[0],s.W*n),0),n); q=q[:s.H-y0,:s.W-x0]; s.FA[k]=(np.s_[y0:y0+q.shape[0],x0:x0+q.shape[1]],q[...,3:],q[...,:3])
         sl,a,c=s.FA[k]; q=C[sl]; q[...,:3]=q[...,:3]*(1-a)+c; return C
+    def mist(s,C,t):
+        """fine spray where the fall lands on rock"""
+        if not hasattr(s,'SP'): q=s.W/1920.; b=[int(v*q) for v in spray.BOX]; s.SP=(b,spray.veil(s.Z[b[1]:b[3],b[0]:b[2]],b[0],b[1],q))
+        b,w=s.SP; a,c=spray.cloud(t,b[0],b[1],b[2]-b[0],b[3]-b[1],s.W/1920.); q=C[b[1]:b[3],b[0]:b[2]]; q[...,:3]=q[...,:3]*(1-(a*w)[...,None])+c*w[...,None]; return C
     def stream(s):
         s.VX=None; p=B+s.c.get('flow','-')
         if not os.path.exists(p): return
@@ -429,7 +433,7 @@ class Scene:
             for sl,m,z in mz: M[sl]=np.where(m,z/6e4,M[sl])
         else: C=s.sway(s.flow(C,t),t,calm)
         C=np.maximum(C,0)
-        if s.FA is not None: C=s.fallen(C,f)
+        if s.FA is not None: C=s.mist(s.fallen(C,f),t)
         if s.BL is not None and L: b0=blades.plain(s.BL,C)
         if 'train' in s.c: C=s.shade(C,f)
         if s.BL is not None and L: L,C=blades.clear(s.BL,L,C,b0)

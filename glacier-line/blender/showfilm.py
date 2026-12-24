@@ -2,7 +2,7 @@
 args: list.json out.mp4 [crf=17 preset=slow small=out2.mp4 smallcrf=23 mute=1 only=sheet.jpg workers=2]
 list.json: [{"clip":"bridge","dir":"bridge","f0":0,"n":320,"from":[1.03,0,0],"to":[1.06,-0.2,0.1],"horn":[1.2]}, ...]   from/to: scale and where the picture looks, -1 to 1 of the room there is"""
 import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-import json,subprocess,wave,numpy as np,cv2; from multiprocessing import Pool
+import json,subprocess,wave,numpy as np,cv2; from multiprocessing import Pool; from degrain import clean
 B=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/'; W,H=1920,1080; FPS=25; X=20                                            # length of a dissolve in pictures
 a=[q for q in sys.argv[1:] if '=' not in q]; kv=dict(q.split('=',1) for q in sys.argv[1:] if '=' in q); L=json.load(open(a[0])); cv2.setNumThreads(1); t=0
 no=lambda f:f if f>=0 else 1000+f                                                               # -100 to -1: the moments before picture 0, stored as 900 to 999
@@ -10,7 +10,7 @@ for i,q in enumerate(L): q['at']=t; t+=q['n']-(X if i<len(L)-1 else 0)
 N=t
 def view(q,k):
     """one picture of a scene as the slowly moving camera sees it"""
-    f=no(q['f0']+k); p=B+f"out/cut/{q.get('dir',q['clip'])}/{f:04d}.jpg"; im=cv2.imread(p); assert im is not None,p
+    f=no(q['f0']+k); p=B+f"out/cut/{q.get('dir',q['clip'])}/{f:04d}.jpg"; im=cv2.imread(p); assert im is not None,p; im=clean(im,f)
     h,w=im.shape[:2]; u=k/max(q['n']-1,1); e=u+(u*u*(3-2*u)-u)*.5; A,Z=q.get('from',[1.02,0,0]),q.get('to',[1.02,0,0]); s,x,y=[A[i]+(Z[i]-A[i])*e for i in range(3)]; s=max(s,H/h*1.0005)*1.
     m=max(W/w,1.)*s; rx,ry=(w*m-W)/2,(h*m-H)/2; M=np.float32([[m,0,-rx-rx*x+(m-1)/2],[0,m,-ry-ry*y+(m-1)/2]]); return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
 def picture(n):

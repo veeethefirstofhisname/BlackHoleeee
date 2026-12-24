@@ -62,12 +62,14 @@ as an installer.
     the masts and railings that rush past. `alive.py` lets the passengers sway a little.
     The waterfall by the bridge: `fallpaths.py` finds the ways of the water over the rock,
     `fallrun.py` lets strands and spray run down along them in a loop, `mv_fall.py` renders them
-    over the dry rock (`nofall.py`, `nofar.py`), `fallstill.py` puts one moment into the 4K picture.
+    over the dry rock (`nofall.py`, `nofar.py`), `spray.py` adds the fine spray where they land, and
+    `fallstill.py` puts one moment into the 4K picture.
     `skyat.py` moves the clouds of a 4K picture to where they stand in the scene, and `lakein.py`
     puts a lake that was rendered again into it. The look of the lake is `lake_material()` in
     `scene.py`; its ripples and wind lanes start to move in `cut.py`.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
-    and `sound.py` makes its sound.
+    and `sound.py` makes its sound. Both take the fine grain out of the pictures first
+    (`degrain.py`), because it only costs data; the page draws it fresh.
 12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
 13. Unreal: `x_all.sh` exports the models, `x_people.py` the people and `x_bust.py` the half figures
     behind the car doors. `x_places.py` and `x_pack.py` write the rest of what is in the `unreal`

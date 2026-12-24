@@ -33,6 +33,7 @@ as an installer.
 5. Village ground: `mk_village.py`, `mk_apron.py`. `corner.py` rounds off the asphalt where lanes
    meet, `offroad.py` and `clearway.py` keep plants off the road, `props_way.py` and `bumps.py`
    check that nothing drives or walks through anything.
+   `footway.py` wears the footpath beside the lake road into the grass.
 6. Prints: `tableart.py` and `mk_map.py` draw the maps, menus and labels, `tee.py` the clothes
    patterns. Libraries inside Blender: every `b_*.py`. The train is `b_loco.py`, `b_coach.py` and
    `b_table.py`, the houses `b_house.py`, the small things of the village `b_village.py` and
@@ -42,6 +43,12 @@ as an installer.
    there is a driver. Afterwards `even.py`, `jacket.py` and `neat.py` smooth cloth that came out
    crumpled, `thumbs.py` lays the hands on the lap, and `cuffs.py` keeps shirt cuffs inside the
    sleeves. `crosscheck.py` and `handlook.py` check the result.
+   The clothes of the people close to the camera get real folds from a cloth solver of their own.
+   For the two walkers at the lakeside it is `folds.py` (a whole double step in a loop), with
+   `foldio.py` to take the cloth out of the file and put it back. For the passengers,
+   `sitbones.py` finds the way from standing to sitting, `sitio.py` takes the cloth out and in,
+   `sitfolds.py` lets it settle, and `threads.py` keeps printed stripes evenly spaced. `eyes.py`
+   and `lidpaint.py` do the eyes, `hairline.py` the start of the hair on the forehead.
 8. Per viewpoint: `mk_view.py <view>` spreads grass, bushes and trees where the camera sees them.
    The viewpoints are in `layout.py`. `mk_ride_view.py <view>` does it for a camera that rides
    along. For the flight and the ride inside the coach, `bare.py` finds the bald spots the camera
@@ -59,7 +66,9 @@ as an installer.
     of the engine and the coaches, which `x_shape.py` and `x_tail.py` write out. `patchmo.py` puts
     parts that were rendered again into finished layers. `ride.py` and `ridecut.py` do the views
     that ride along with the train, in layers for the land, the train, its glass (`mkmask.py`), and
-    the masts and railings that rush past. `alive.py` lets the passengers sway a little.
+    the masts and railings that rush past. `alive.py` lets the passengers sway, turn their heads
+    and blink; `heads.py` and `outclean.py` give it the exact outlines. `pastelayer.py` puts a part
+    that was rendered again into a finished layer.
     The waterfall by the bridge: `fallpaths.py` finds the ways of the water over the rock,
     `fallrun.py` lets strands and spray run down along them in a loop, `mv_fall.py` renders them
     over the dry rock (`nofall.py`, `nofar.py`), `spray.py` adds the fine spray where they land, and

@@ -151,6 +151,36 @@ if kv.get('spot')=='body':                                                      
                 if ch: break
         if 'one' in kv and B_: B_=[[min(q[0] for q in B_),min(q[1] for q in B_),max(q[2] for q in B_),max(q[3] for q in B_)]]   # one=1: a single frame round all of them costs less than several
         return B_
+if kv.get('spot')=='walk':                                                               # the people of who= with their shadows, and whatever else moves where the still picture has changed since (changed= mask of the picture)
+    MK=np.load(ROOT+kv['changed']); WHO=tuple(kv['who'].split(',')); MOV_=MOV; assert MK.shape==(H,W),MK.shape
+    def bbox(f):
+        bpy.context.view_layer.update(); M=np.array(c.matrix_world.inverted()); k=.5/math.tan(c.data.angle_x/2); A_,B_=[],[]; ar=lambda q:(q[2]-q[0])*(q[3]-q[1])
+        for o,fn,h in MOV_:
+            if h is None: continue
+            P=[]; n=0; per=o.name.startswith('root_'); h=(.42,.42,0.,1.85) if per else h
+            for g in(f-.3,f+.3):
+                m=np.array(fn(g))
+                for yy in np.linspace(-h[1],h[1],9):
+                    for x in(-h[0],h[0]):
+                        for z in(h[2],h[3]):
+                            w=m@np.array([x,yy,z,1.])
+                            for w_ in([w] if z==h[2] else [w,np.r_[w[:3]+LD*(h[3]-h[2])*1.2,1.]]): q=M@w_; z_=max(-q[2],.6); n+=q[2]<-.8; P.append((.5+q[0]/z_*k,.5-q[1]/z_*k*W/H))
+            if not n: continue
+            P=np.array(P); b=[int(max(0,P[:,0].min()*W-14)),int(max(0,P[:,1].min()*H-14)),int(min(W,P[:,0].max()*W+14)),int(min(H,P[:,1].max()*H+14))]
+            if b[2]-b[0]<3 or b[3]-b[1]<3: continue
+            if o.name.startswith(WHO): A_.append(b); continue
+            q=MK[b[1]:b[3],b[0]:b[2]]
+            if q.sum()>=25: yy,xx=np.nonzero(q); B_.append([max(0,b[0]+int(xx.min())-6),max(0,b[1]+int(yy.min())-6),min(W,b[0]+int(xx.max())+7),min(H,b[1]+int(yy.max())+7)])
+        if A_: A_=[[min(q[0] for q in A_),min(q[1] for q in A_),max(q[2] for q in A_),max(q[3] for q in A_)]]
+        L=A_+B_; ch=True
+        while ch:
+            ch=False
+            for i in range(len(L)):
+                for j in range(i+1,len(L)):
+                    p_,q_=L[i],L[j]; u=[min(p_[0],q_[0]),min(p_[1],q_[1]),max(p_[2],q_[2]),max(p_[3],q_[3])]
+                    if ar(u)-ar(p_)-ar(q_)<12000: L[i]=u; L.pop(j); ch=True; break
+                if ch: break
+        return [[q[0]/W,1-q[3]/H,q[2]/W,1-q[1]/H] for q in L]
 def order(n0,n1):
     L=[]
     for q,o in((8,7),(8,3),(4,1),(2,0)): L+=[f for f in range(n1-1,n0-1,-1) if f%q==o]

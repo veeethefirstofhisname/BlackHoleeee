@@ -137,9 +137,15 @@ class Alive:
     def way(s,p,t):
         """how far the head is from its rest, in shares of the full swing: the rocking of the coach, the same for all but not quite at once, and slow moves of their own"""
         h,u=p['h'],p['u']; roll=.50*np.sin(2*np.pi*.62*t+.35*np.sin(h[0]))+.28*np.sin(2*np.pi*1.17*t+1.1+.5*np.sin(h[1])); own=.62*np.sin(2*np.pi*.125*u[2]*t+h[2])+.30*np.sin(2*np.pi*.29*u[3]*t+h[3]); up=.16*np.sin(2*np.pi*1.45*t+.4*np.sin(h[0]))+.10*np.sin(2*np.pi*.25*u[4]*t+h[4]); return (roll+own)*p['big']-p['rest'][0],up*p['big']-p['rest'][1]                     # nothing is moved in the still picture, so the large picture stays exactly as it was rendered
+    def still_(s,p,t):
+        """nothing of this person moves at this moment"""
+        if max(abs(v) for v in s.way(p,t))>1e-6: return False
+        if p['head'] is None: return True
+        f=t*25.; return abs(float(np.max(np.abs(s.H.shut(p['todo'],f)))))<1e-3 and float(np.abs(np.asarray(s.H.pose(p['todo'],f),float)).max())<.01
     def move(s,X,t):
         X=np.atleast_3d(X).astype(np.float32).copy(); n=X.shape[-1]
         for p in s.P:
+            if X.shape[1]>2600 and s.still_(p,t): continue                                  # the large still picture: at rest it stays exactly as rendered
             C=X[p['sl']]; h,w=C.shape[:2]; L=C.copy(); F=L.reshape(-1,n); F[p['wo']]=F[p['wj']]; G=C.copy(); Q=G.reshape(-1,n); Q[p['bo']]=C.reshape(-1,n)[p['bj']]
             if p['bb'] is not None:                                                         # what the head uncovers: carried on from beside it, without streaks or cells
                 q0,q1,q2,q3=p['bb']; g_=cv2.GaussianBlur(G[q0:q1,q2:q3].reshape(q1-q0,q3-q2,n)[...,:4],(0,0),p['bs']); g_=np.dstack([g_,cv2.GaussianBlur(G[q0:q1,q2:q3][...,4:],(0,0),p['bs']).reshape(q1-q0,q3-q2,-1)]) if n>4 else g_; G[q0:q1,q2:q3]=np.where(p['bw'][q0:q1,q2:q3,None],g_.reshape(q1-q0,q3-q2,n),G[q0:q1,q2:q3])
@@ -155,7 +161,7 @@ class Alive:
             r=lambda A,i=cv2.INTER_CUBIC:(lambda q:q if q.ndim==A.ndim else q[...,None])(np.dstack([cv2.remap(A[...,j:j+4],mx,my,i,borderMode=cv2.BORDER_REPLICATE) for j in range(0,A.shape[-1],4)]) if A.ndim==3 else cv2.remap(A,mx,my,i,borderMode=cv2.BORDER_REPLICATE))
             if p['al'] is None: a=r(p['m'],cv2.INTER_LINEAR)[...,None]; Y=np.maximum(r(L),0)*a+G*(1-a)
             else:                                                                           # what the person adds to the picture, and how much of the ground it covers: at rest both together give exactly the old picture
-                al=p['al'][...,None]; B_=C if o is None else s.H.blink(C.copy(),o,c,p['x0'],p['y0'],lk); D=np.maximum(B_-G*(1-al),0); V=D.reshape(-1,n); V[p['fo']]=C.reshape(-1,n)[p['fj']]*p['al'].ravel()[p['fo']][:,None]; Y=np.maximum(r(D),0)+G*(1-np.clip(r(p['al']),0,1)[...,None])
+                al=p['al'][...,None]; G=np.minimum(G,C/np.maximum(1-al,1e-3)); B_=C if o is None else s.H.blink(C.copy(),o,c,p['x0'],p['y0'],lk); D=np.maximum(B_-G*(1-al),0); V=D.reshape(-1,n); V[p['fo']]=C.reshape(-1,n)[p['fj']]*p['al'].ravel()[p['fo']][:,None]; Y=np.maximum(r(D),0)+G*(1-np.clip(r(p['al']),0,1)[...,None])
             k=(p['zone']*(1-p['f']))[...,None]; X[p['sl']]=C*(1-k)+Y*k
         return X
 class Stand:

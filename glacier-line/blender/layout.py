@@ -82,7 +82,7 @@ VIEWS=dict(
 STAND=[p for p in STROLL if p[0] not in('s03','s05','s07') and p[1:3]!=(-199.6,2163.6)]                          # those who do not walk stay in the still part of the film
 VIEWS['vfilm']=dict(VIEWS['village'],extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND,e,ground='vil')")
 VIEWS['vil_s1']=dict(eye=(-209.5,2142.6,12.18),yaw=21.,pitch=1.2,fov=64.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND1,e,ground='vil')")          # in the street, where the lanes meet
-VIEWS['vil_s2']=dict(eye=(-199.8,2206.5,5.75),yaw=-20.,pitch=1.5,fov=62.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND2,e,ground='vil')")          # further down, with the lake in front
+VIEWS['vil_s2']=dict(eye=(-199.8,2206.5,5.75),yaw=-20.,pitch=1.5,fov=62.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(sail='sail' in kv); village_props(); cafe_guests(); folk(STAND2,e,ground='vil'); __import__('footway').ground()")          # further down, with the lake in front
 STAND1=[p for p in STAND if np.hypot(p[1]+209.5,p[2]-2142.6)>6.5 and p[1:3] not in((-213.0,2148.4),(-214.0,2147.6))]; STAND2=[p for p in STAND if np.hypot(p[1]+199.8,p[2]-2206.5)>6.5]
 VIEWS['fly']=dict(eye=(26.7,124.7,292.5),yaw=12.,pitch=-1.,fov=66.,d=34.,sun=148.,el=36.,sky=17.,near=34.,ev=.66,libs='via,cliff,water,train,alp',land="folk(HIKE,e); from bank import wallfoot; wallfoot()")          # placeholder: ridecam('fly',f) knows the way
 for _v in VIEWS.values():

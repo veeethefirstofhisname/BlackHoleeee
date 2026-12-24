@@ -68,7 +68,7 @@ def over(x,y,h):
     """point at height h over the roof skin"""
     x,y,h=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float),np.asarray(h,float)); dz=np.gradient(RZ_,RX); g=np.interp(x,RX,dz); l=np.sqrt(1+g*g); return np.stack([x-g/l*h,y,np.interp(x,RX,RZ_)+h/l],-1)
 for yy in np.arange(-5.6,5.7,1.6):
-    w_,h_=np.meshgrid([-.016,-.012,-.004,.004,.012,.016],RX); k_=np.array([-.002,.0025,.0050,.0050,.0025,-.002]); K.grid(over(h_,yy+w_,np.broadcast_to(k_,w_.shape)),m=mi('roof'))
+    w_,h_=np.meshgrid([-.016,-.012,-.004,.004,.012,.016],RX); k_=np.tile([-.002,.0025,.0050,.0050,.0025,-.002],(len(RX),1)); k_[[0,-1]]=-.004; K.grid(over(h_,yy+w_,k_),m=mi('roof'))          # the ends run into the roof
 for s_ in(1,-1):
     A,B,R_=.60,.78,.10; a_=np.r_[-A,-A+.004,-A+.012,-A+.026,-A+.045,np.linspace(-A+.075,A-.075,17),A-.045,A-.026,A-.012,A-.004,A]; b_=np.r_[-B,-B+.004,-B+.012,-B+.026,-B+.045,np.linspace(-B+.075,B-.075,15),B-.045,B-.026,B-.012,B-.004,B]
     X_,Y_=np.meshgrid(a_,b_); qx,qy=np.abs(X_)-(A-R_),np.abs(Y_)-(B-R_); e_=R_-np.where((qx>0)&(qy>0),np.hypot(qx,qy),np.maximum(qx,qy)); t_=np.clip(e_/.045,0,1); h=np.where(e_<=0,-.004,.004+.046*np.sqrt(np.clip(1-(1-t_)**2,0,1)))          # rounded edge all round

@@ -78,23 +78,6 @@ def extend(ZB,DX,DY,KB,n):
                 if b>0: ZB[y,x]=b; DX[y,x]=DX[jj,ii]; DY[y,x]=DY[jj,ii]; KB[y,x]=KB[jj,ii]; G[y,x]=1; some=True
         if not some: break
     return G
-@nb.njit(cache=True,fastmath=True)
-def nose_line(Z,e,F,R_,U,FL,L,cx,cy,R0,th0,rz):
-    """for every point of the land: how far the nose of the train must have come until its shadow reaches it (metres along the line)"""
-    H,W=Z.shape; O=np.full((H,W),1e9,np.float32)
-    for y in range(H):
-        dy=(H/2-y-.5)/FL
-        for x in range(W):
-            z=Z[y,x]
-            if z>90. or z<=0: continue
-            dx=(x+.5-W/2)/FL; px=e[0]+z*(F[0]+R_[0]*dx+U[0]*dy); py=e[1]+z*(F[1]+R_[1]*dx+U[1]*dy); pz=e[2]+z*(F[2]+R_[2]*dx+U[2]*dy)
-            if pz>rz+.4 or pz<rz-4. or abs(np.hypot(px-cx,py-cy)-R0)>9.: continue
-            for i in range(14):
-                h=rz+.28+.262*i; k=(h-pz)/L[2]; qx=px+L[0]*k-cx; qy=py+L[1]*k-cy
-                if abs(np.hypot(qx,qy)-R0)<1.33:
-                    d=(np.arctan2(qy,qx)-th0)*R0
-                    if d<O[y,x]: O[y,x]=d
-    return O
 @nb.njit(cache=True)
 def widest(dx,dy,b):
     """the longest way among all things whose streak can reach a block of b by b points"""
@@ -171,7 +154,7 @@ def halo(Z,K,r):
 class Ride:
     def __init__(s,name,tag):
         s.name=name; s.V=V=VIEWS[name]; s.dir=B+f'out/mo/{tag}/'; s.kv={k:num(v) for k,v in (x.split('=',1) for x in open(B+'looks/'+name).read().split() if '=' in x)}
-        s.keys=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'w[0-9][0-9][0-9][0-9].exr')); s.trains=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'v[0-9][0-9][0-9][0-9].exr')); s.C={}; a,b=np.radians(V.get('sun',152)),np.radians(V.get('el',37)); s.L=np.array([np.sin(a)*np.cos(b),np.cos(a)*np.cos(b),np.sin(b)]); s.nose=lambda f:V['d']+RIDES[name]['v']*(f-RIDES[name]['still'])+6.75; q=rd(s.dir+f'w{s.keys[0]:04d}.exr'); s.H,s.W=q[pick(q,'Combined.A')].shape; s.FL=s.W/2/np.tan(np.radians(V['fov']/2)); s.yy,s.xx=np.mgrid[0:s.H,0:s.W].astype(np.float32); s.S={}; s.T=None
+        s.keys=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'w[0-9][0-9][0-9][0-9].exr')); s.trains=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'v[0-9][0-9][0-9][0-9].exr')); s.C={}; a,b=np.radians(V.get('sun',152)),np.radians(V.get('el',37)); s.L=np.array([np.sin(a)*np.cos(b),np.cos(a)*np.cos(b),np.sin(b)]); q=rd(s.dir+f'w{s.keys[0]:04d}.exr'); s.H,s.W=q[pick(q,'Combined.A')].shape; s.FL=s.W/2/np.tan(np.radians(V['fov']/2)); s.yy,s.xx=np.mgrid[0:s.H,0:s.W].astype(np.float32); s.S={}; s.T=None; s.sleeper=.62
         p=s.dir+'mask.png'; m=cv2.imread(p,0) if os.path.exists(p) else None; s.hid=None if m is None else cv2.dilate((cv2.resize(m,(s.W,s.H),interpolation=cv2.INTER_NEAREST)>127).astype(np.uint8),np.ones((5,5),np.uint8))>0      # behind the own coach nothing was rendered: that is unknown, not sky
         p=s.dir+'k0000.exr'; s.SKY=np.stack([rd(p)[pick(rd(p),f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32) if os.path.exists(p) else None
         q=sorted(glob.glob(s.dir+'t[0-9]*.exr'))
@@ -213,18 +196,46 @@ class Ride:
             P=rd(s.dir+f'w{g:04d}.exr'); A=np.clip(P[pick(P,'Combined.A')],0,1); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; mk=[k for k in P if 'Mist' in k][0]; ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); Z=np.where((A>.35)&(P[zk]<FAR),P[zk],FAR).astype(np.float32); M=np.clip((P[mk]-(1-A))/np.maximum(A,.02),0,1)*60.; M=np.where(A>.03,M,0); far_=cv2.dilate(np.minimum(Z,6e4),np.ones((5,5),np.uint8)); M=np.where(far_<1200,Z/1000.,M); M=cv2.medianBlur(cv2.medianBlur(M.astype(np.float32),5),5)
             C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB']+[A,M,(ix==9).astype(np.float32),(ix==8).astype(np.float32)],-1).astype(np.float32); C=s.seen(C); Z=np.where(P[zk]>0,Z,FAR); v=s.running(g,Z,ix) if (ix==7).any() else np.zeros((*Z.shape,3),np.float32); K=np.where((ix==5)&(Z<FAR),1,np.where((ix==7)&(Z<FAR),2,0)).astype(np.int8); Z,K=halo(Z,K,max(2.,4.5*s.W/1920)); mixed=fatten(Z,K,v).astype(np.float32); Z=Z if s.hid is None else np.where(s.hid,0,Z).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C[g]=dict(C=C,Z=Z,K=K,m=mixed,v=v)
             q=s.dir+f'b{g:04d}.exr'
-            if os.path.exists(q): P=rd(q); C2=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); s.C[g]['bare']=np.dstack([C2[...,:3],C[...,3:]]).astype(np.float32); s.C[g]['bare_a']=(cv2.erode((C2[...,3]>.5).astype(np.uint8),np.ones((3,3),np.uint8))).astype(np.float32)
+            if os.path.exists(q):                                                           # the same land without the train; what the train takes from its light is the shadow
+                P=rd(q); C2=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); v_=(cv2.erode((C2[...,3]>.5).astype(np.uint8),np.ones((3,3),np.uint8))).astype(np.float32); C2,v_=s.seen(C2),s.seen(v_[...,None])[...,0]; 
+                s.C[g]['bare']=C2[...,:3]; s.C[g]['bare_a']=v_; s.C[g]['shadow']=s.shadow(g,C[...,:3]*v_[...,None],C2[...,:3]*v_[...,None],v_,Z)
         return s.C[g]
     def carry(s,g,f):
         Q=s.key(g); g=g[1] if isinstance(g,tuple) else g; H,W=Q['Z'].shape; ZB=np.full((H,W),1e9,np.float32); DX,DY=np.zeros((2,H,W),np.float32); KB=np.zeros((H,W),np.int8); FL=s.FL; splat(Q['Z'].astype(np.float64),Q['K'],both(s.name,g),both(s.name,f),Q['v'].astype(np.float64)*(f-g),FL,ZB,DX,DY,KB); tidy(ZB,DX,DY,KB); G=extend(ZB,DX,DY,KB,max(6,int((40 if s.hid is None else 90)*W/1920))); on=(ZB<1e8)&(G==0); yy,xx=np.mgrid[0:H,0:W].astype(np.float32); mx,my=xx-DX,yy-DY
-        if (abs(f-g)<1e-6): return Q['C'],Q['Z'],np.ones((H,W),np.float32),Q['K']
-        R_=cv2.remap(Q['C'],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE) if Q['C'].shape[-1]<=4 else np.dstack([cv2.remap(Q['C'][...,:4],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),cv2.remap(Q['C'][...,4:],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)]); mi=cv2.remap(Q['m'],mx,my,cv2.INTER_LINEAR); w=np.where(on,1.,np.where(G>0,.003,0.))*(1-.5*np.clip(mi,0,1)); w=np.where((mx<-.5)|(my<-.5)|(mx>W-.5)|(my>H-.5),.002*w,w)
+        if (abs(f-g)<1e-6): return s.shaded(Q['C'],Q['bare'],Q['bare_a'],Q['Z'],Q['K'],f)[0] if 'bare' in Q else Q['C'],Q['Z'],np.ones((H,W),np.float32),Q['K']
+        R_=cv2.remap(Q['C'],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT_101) if Q['C'].shape[-1]<=4 else np.dstack([cv2.remap(Q['C'][...,:4],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT_101),cv2.remap(Q['C'][...,4:],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT_101)]); mi=cv2.remap(Q['m'],mx,my,cv2.INTER_LINEAR); w=np.where(on,1.,np.where(G>0,.003,0.))*(1-.5*np.clip(mi,0,1)); w=np.where((mx<-.5)|(my<-.5)|(mx>W-.5)|(my>H-.5),.002*w,w)      # past the edge of the picture: mirrored, not stretched
         if s.hid is not None: R_[ZB>1e8]=np.float32((.012,.012,.012,1.,0,0,0))[:R_.shape[-1]]                     # what no picture has seen is dark: it lies under the coaches
-        if 'bare' in Q:                                                                     # the shadow of the train is where the train is now, not where it was in the key picture
-            e,F_,X_,U_=basis(s.name,f); dn=nose_line(ZB.astype(np.float64),e,F_,X_,U_,FL,s.L,float(CC[0]),float(CC[1]),float(R),float(np.radians(TH_P)),float(RZ)); S=lambda k:np.clip((s.nose(k)-dn)/.35+.5,0,1); up=np.clip(S(g)-S(f),0,1).astype(np.float32); down=np.clip(S(f)-S(g),0,1)
-            if up.max()>.01: q=cv2.remap(Q['bare_a'],mx,my,cv2.INTER_LINEAR); C2=np.dstack([cv2.remap(Q['bare'][...,:4],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),cv2.remap(Q['bare'][...,4:],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)]); k=(up*q)[...,None]; R_=R_*(1-k)+C2*k; w=w*(1-.97*up*(1-q))
-            w=w*(1-.97*down)
+        if 'bare' in Q: R_,ok=s.shaded(R_,cv2.remap(Q['bare'],mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT_101),cv2.remap(Q['bare_a'],mx,my,cv2.INTER_LINEAR),ZB,KB,f); w=w*(.04+.96*ok)
         return np.maximum(R_,0),ZB,w.astype(np.float32),KB
+    def shadow(s,g,C,B_,v,Z):
+        """what the train leaves of the light on the deck in key picture g, averaged along the track over the distance of two sleepers: they run through underneath, their pattern must not stand still in the shadow. Once ahead and once back: the side that is more even counts, so the shadow of the nose and the light between two coaches keep their edge"""
+        o=np.zeros((*v.shape,4),np.float32); y,x=np.flatnonzero((v>0).any(1)),np.flatnonzero((v>0).any(0))
+        if not len(y): return o
+        k=s.W/1920; y0,y1,x0,x1=max(y[0]-3,0),y[-1]+4,max(x[0]-3,0),x[-1]+4; sl=np.s_[y0:y1,x0:x1]; bl=lambda A:cv2.GaussianBlur(A,(0,0),1.2*k); C,B_,w=bl(C[sl]),bl(B_[sl]),bl(v[sl]); e,F,X_,U=basis(s.name,g); z=np.where((Z[sl]>0)&(Z[sl]<200),Z[sl],1e3).astype(np.float64)[...,None]; P=e+(F+X_*((s.xx[sl]+.5-s.W/2)/s.FL)[...,None]+U*((s.H/2-s.yy[sl]-.5)/s.FL)[...,None])*z-[*CC,0]; h=B_.shape[:2]; I=lambda A:cv2.cvtColor(A,cv2.COLOR_RGB2GRAY); A,V,n=[],[],np.zeros(h,np.float32)
+        for side in(-1,1):
+            c0,b0=np.zeros((*h,3),np.float32),np.zeros((*h,3),np.float32); s0,s1,s2=np.zeros((3,*h),np.float32)
+            for q in side*np.arange(7)/6.*s.sleeper:
+                c,i=np.cos(q/R),np.sin(q/R); D=np.stack([P[...,0]*c-P[...,1]*i+CC[0],P[...,0]*i+P[...,1]*c+CC[1],P[...,2]],-1)-e; zz=np.maximum(D@F,.2); m=((s.W/2+s.FL*(D@X_)/zz-.5-x0).astype(np.float32),(s.H/2-s.FL*(D@U)/zz-.5-y0).astype(np.float32)); t=lambda A:cv2.remap(A,*m,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=(0,0,0,0)); c1,b1=t(C),t(B_); g_=I(b1); r_=np.clip((I(c1)+.002)/(g_+.002),0,1.5); c0+=c1; b0+=b1; s0+=g_; s1+=g_*r_; s2+=g_*r_*r_; n+=t(w)
+            A.append(np.clip((c0+.004)/(b0+.004),0,1.8)); V.append(np.maximum(s2/np.maximum(s0,1e-4)-(s1/np.maximum(s0,1e-4))**2,0)+np.where(s0>1e-3,.0015,9.))
+        u=(V[0]**2/(V[0]**2+V[1]**2))[...,None]; o[sl]=np.dstack([A[0]*(1-u)+A[1]*u,np.clip(n/4.,0,1)]); return o
+    def shaded(s,C,B_,v,Z,K,f):
+        """the shadow of the train is where the train is now, not where it was in the key picture: on the deck of the bridge the land without the train (B_, seen where v) times the shadow, which stands still beside the train. Also returns where that worked (1) or was not needed (1)"""
+        a,m=both(s.name,f); y0,y1=np.flatnonzero((v>.02).any(1))[[0,-1]] if (v>.02).any() else (0,-1); o=np.ones(Z.shape,np.float32)
+        if y1<y0: return C,o
+        sl=np.s_[y0:y1+1]; z=np.where((Z[sl]<1e8)&(Z[sl]>0),Z[sl],1e4).astype(np.float64); rx,ry=(s.xx[sl]+.5-s.W/2)/s.FL,((s.H/2-s.yy[sl]-.5)/s.FL); ray=lambda q,i:q[0,i]+(q[1,i]+q[2,i]*rx+q[3,i]*ry)*z
+        X,Y,h=ray(a,0),ray(a,1),ray(a,2); n=np.abs(np.hypot(X-CC[0],Y-CC[1])-R); on=(np.clip((3.15-n)/.3,0,1)*np.clip((1.3-np.abs(h-RZ+.2))/.3,0,1)*(K[sl]!=1)*(np.hypot(X-CC[0],Y-CC[1])>1)).astype(np.float32)
+        if on.max()<=0: return C,o
+        T_=np.stack([ray(m,0),ray(m,1),ray(m,2)],-1); lo=[k for k in s.keys if k<=f+1e-6]; hi=[k for k in s.keys if k>=f-1e-6]; g0=lo[-1] if lo else hi[0]; g1=hi[0] if hi else lo[-1]; t=0. if g0==g1 else (f-g0)/(g1-g0); S=0.; N=0.
+        for g,q in((g0,1-t),(g1,t)):
+            if q<1e-6: continue
+            k=s.key(g).get('shadow')
+            if k is None: continue
+            b=both(s.name,g)[1]
+            if np.abs(b-m).max()<1e-7: G=k[sl]
+            else: d=T_-b[0]; zz=np.maximum(d@b[1],.2); G=cv2.remap(k,(s.W/2+s.FL*(d@b[2])/zz-.5).astype(np.float32),(s.H/2-s.FL*(d@b[3])/zz-.5).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=(0,0,0,0))
+            e=q*G[...,3:]; S=S+G[...,:3]*e; N=N+e
+        if isinstance(N,float): return C,o
+        ok=np.clip(N[...,0]*1.6-.3,0,1)*np.clip(v[sl]*1.6-.3,0,1); k=(on*ok)[...,None]; C=C.copy(); C[sl][...,:3]=C[sl][...,:3]*(1-k)+np.maximum(B_[sl],0)*(S/np.maximum(N,1e-4))*k; o[sl]=1-on*(1-ok); return C,o
     def land(s,f,own=False):
         """land and coaches ahead (own: the train alone) as the camera of picture f sees them"""
         q_=s.trains if own else s.keys; lo=[k for k in q_ if k<=f+1e-6]; hi=[k for k in q_ if k>=f-1e-6]; a=lo[-1] if lo else hi[0]; b=hi[0] if hi else lo[-1]

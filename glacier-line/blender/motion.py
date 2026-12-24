@@ -8,7 +8,7 @@ reset(); cycles(W,H,spp,threads=4,adaptive=float(kv.get('ad',.03))); SUN=dayligh
 KEEP=float(kv.get('keep',0)); PATH=rail(np.arange(-20,190,4.))[0] if 'train' in what else np.zeros((0,2))
 if 'village' in what: import roads; PATH=np.concatenate([roads.DOWN.P[1100::40],roads.UP.P[:-1100:40],roads.PROM,roads.LEFT.P[::40]])
 if 'path' in kv: PATH=np.concatenate([PATH,np.array([[float(q) for q in w.split(':')] for w in kv['path'].split(',')])])
-if KEEP and 'plate' not in kv and 'sun' not in kv:                                     # plants far from the camera and from the way of the moving things are not needed here
+if KEEP and ('keepplate' in kv or 'plate' not in kv and 'sun' not in kv):                                     # plants far from the camera and from the way of the moving things are not needed here
     from scipy.spatial import cKDTree; _in,_tr=instancer,cKDTree(np.concatenate([PATH,np.array([[V['eye'][0],V['eye'][1]]])]))
     def instancer(n,pts,coll,seed=0):
         pts=np.asarray(pts); k=_tr.query(pts[:,:2])[0]<KEEP; print('keep',n,int(k.sum()),'of',len(k)); return _in(n,pts[k],coll,seed) if k.any() else None

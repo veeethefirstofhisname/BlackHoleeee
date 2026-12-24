@@ -5,7 +5,7 @@ seat: the own coach and the people in it, everything outside cut out; rest: the 
 mast: masts and wires alone, on nothing
 mirror: only what the outer panes mirror, a picture for every moment, may be smaller; then rest and sunny leave it out (view window)
 panes: where exactly the outer side of a pane is seen, once in full size: there the mirror image ends sharply
-bare: the few metres of track round the nose of the locomotive as they look before it comes (gap=pictures between two world pictures)
+bare: the same track without the train, so that the composer knows its shadow (region= fixed, or the deck beside the train: gap=pictures between two world pictures, back=metres behind the nose)
 view fly: beside the train over the viaduct, the camera also moves along the train. There the world pictures hold the land with the shadow of the train, train: the train alone, lit by the land round it; the railings go with the masts"""
 import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from scene import *; from train import *; from mathutils import Matrix,Vector
@@ -133,7 +133,7 @@ if what=='rest':                                                                
         for q in('camera','diffuse','glossy','transmission','volume_scatter'): setattr(o,'visible_'+q,False)
 MOV=([(c,look)] if what!='sky' else [])+[(q,(lambda f,k=k:pose(D(f)-(0 if k==0 else 15.9+18.9*(k-1)),3.10 if k==0 else 6.5))) for k,q in enumerate(T)]
 s.cycles_curves.shape='RIBBONS'; light_images(); exr()
-if what=='world' and os.path.exists(MO+'mask.png') and kv.get('mask')!='0':                                                    # what the own coach hides anyway costs no time
+if what in('world','bare') and os.path.exists(MO+'mask.png') and kv.get('mask')!='0':                                                    # what the own coach hides anyway costs no time
     im=bpy.data.images.load(MO+'mask.png'); im.colorspace_settings.name='Non-Color'; k=math.tan(math.radians(V['fov']/2)); m,t=material('card'); x=t('TexImage'); x.image=im; x.interpolation='Closest'; x.extension='EXTEND'; t.surf(t('MixShader',{0:x.outputs[0],1:t('BsdfTransparent',{'Color':(1,1,1,1)}),2:t('Holdout')})); z=.35; me=bpy.data.meshes.new('card'); h_=k*H/W; me.from_pydata([(-k*z,-h_*z,-z),(k*z,-h_*z,-z),(k*z,h_*z,-z),(-k*z,h_*z,-z)],[],[(0,1,2,3)]); uv=me.uv_layers.new(); [setattr(uv.data[i],'uv',q) for i,q in enumerate(((0,0),(1,0),(1,1),(0,1)))]; me.materials.append(m); o=bpy.data.objects.new('card',me); s.collection.objects.link(o); o.parent=c
     for q in('diffuse','glossy','transmission','volume_scatter','shadow'): setattr(o,'visible_'+q,False)
 for o,fn in MOV:
@@ -148,18 +148,18 @@ r.use_motion_blur=what in('mast','mirror'); r.motion_blur_shutter=.5; r.use_pers
 if 'region' in kv: x_=[float(q) for q in kv['region'].split(',')]; r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]
 if what in('tint','sky'): r.film_transparent=False
 if kv.get('guide')=='1': s.cycles.use_guiding=True; s.cycles.use_surface_guiding=True; s.cycles.use_volume_guiding=False          # learns where the light inside the coach comes from
-s.cycles.debug_use_compact_bvh=what in('world','train','rest','mirror')                                            # a little slower, needs much less memory
+s.cycles.debug_use_compact_bvh=what in('world','bare','train','rest','mirror')                                            # a little slower, needs much less memory
 print('SCENE ready',round(time.time()-t0,1),'pictures',len(F),flush=True)
-def round_nose(f):
-    """the part of the picture that shows the track where the nose arrives until the next key picture"""
+def deck(f):
+    """the part of the picture that shows the track beside and under the train, a little ahead of its nose until the next key picture"""
     e,y,p,_=ridecam(name,f); y,p=math.radians(y),math.radians(p); F_=np.array([math.sin(y)*math.cos(p),math.cos(y)*math.cos(p),math.sin(p)]); R_=np.array([math.cos(y),-math.sin(y),0.]); U_=np.cross(R_,F_); d1=D(f)+6.75; q=[]
-    for d in np.linspace(d1-float(kv.get('gap',7))*Q['v']-1.2,d1+1.,7):
-        for n_ in(-2.6,0.,2.4):
+    for d in np.linspace(d1-float(kv.get('back',60)),d1+float(kv.get('gap',7))*Q['v']+1.5,90):
+        for n_ in(-2.9,0.,2.6):
             a=math.radians(TH_P)+d/R; P=np.array([CC[0]+(R-n_)*math.cos(a),CC[1]+(R-n_)*math.sin(a),RZ-.6 if abs(n_)>1.6 else RZ])-np.asarray(e,float); z=float(P@F_)
-            if z>.8: k=.5/math.tan(math.radians(V['fov']/2)); q.append((.5+k*float(P@R_)/z,.5-k*W/H*float(P@U_)/z))
+            if z>.8: k=.5/math.tan(math.radians(V['fov']/2)); u,v=.5+k*float(P@R_)/z,.5-k*W/H*float(P@U_)/z; -.6<u<1.6 and -.6<v<1.6 and q.append((u,v))
     q=np.array(q) if q else np.zeros((1,2)); a,b=np.clip(q.min(0)-.015,0,1),np.clip(q.max(0)+.015,0,1); return a[0],a[1],max(b[0],a[0]+.01),max(b[1],a[1]+.01)
 for f in F:
-    if what=='bare': x_=round_nose(f); r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]; print('part',[round(float(q),3) for q in x_],flush=True)
+    if what=='bare' and 'region' not in kv: x_=deck(f); r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=x_[0],x_[2],1-x_[3],1-x_[1]; print('part',[round(float(q),3) for q in x_],flush=True)
     t=time.time(); s.frame_set(f); s.cycles.seed=f; r.filepath=MO+f'tmp_{PRE}{f:04d}.exr'; bpy.ops.render.render(write_still=True); os.replace(MO+f'tmp_{PRE}{f:04d}.exr',MO+f'{PRE}{f:04d}.exr'); print(f'FRAME {f} {what} {time.time()-t:.1f}s',flush=True)
     if os.path.exists(OUT+'yield'): print('YIELD',flush=True); os._exit(75)
 os._exit(0)

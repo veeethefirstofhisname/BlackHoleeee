@@ -6,7 +6,7 @@ import numpy as np,cv2,time; from multiprocessing import Pool
 from dark import *; from layout import *; import oidn,blades
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
- bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0),
+ bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0,fall=('BW',(.765,.425,.945,.80))),
  street=dict(more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(clip='s2',mo='V2',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=2.3),
@@ -15,6 +15,12 @@ CLIPS=dict(
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
 cutpx=lambda q,n:int(np.float32(q)*np.float32(n))                                       # the renderer cuts the edge of a region off to whole pixels, it does not round
+def smaller(c,Y,X,n,near=False):
+    """a piece of a picture that is n times finer, its corner at row Y, column X, brought down to whole pixels: (piece, row, column). near=True: one value per pixel instead of the mean"""
+    if n==1: return c,Y,X
+    h,w=c.shape[:2]; a,b=Y%n,X%n; o=np.zeros((-(-(a+h)//n)*n,-(-(b+w)//n)*n)+c.shape[2:],np.float32); o[a:a+h,b:b+w]=c
+    if near: return o[n//2::n,n//2::n],Y//n,X//n
+    return o.reshape((o.shape[0]//n,n,o.shape[1]//n,n)+c.shape[2:]).mean((1,3)),Y//n,X//n
 def fit(a,W,H): return a if a.shape[1]==W and a.shape[0]==H else cv2.resize(a,(W,H),interpolation=cv2.INTER_AREA if a.shape[1]>W else cv2.INTER_CUBIC)
 def panes(d):
     """window panes: parts one can see through that have no way to the open outside. They have no edge to clean"""
@@ -48,7 +54,7 @@ def standing(s,names):
     return O
 class Scene:
     def __init__(s,name):
-        s.name=name; s.c=c=CLIPS[name]; s.dir=MO(c['mo']); P=rd(B+c['plate'] if 'plate' in c else s.dir+'plate.exr'); s.P=P; s.CK=[pick(P,f'Combined.{q}') for q in 'RGBA']; s.PC=xyz(P,'Combined','RGBA'); s.H,s.W=H,W=s.PC.shape[:2]; s.zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; s.mk=[k for k in P if 'Mist' in k][0]; s.Z=P[s.zk]; s.ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); s.cl=np.where(s.ix>=60,s.ix,0); s.ix=np.where(s.ix>=60,0,s.ix).astype(np.int16); P[[k for k in P if 'Index' in k][0]]=s.ix.astype(np.float32); s.k=W/1280.
+        s.name=name; s.c=c=CLIPS[name]; s.dir=MO(c['mo']); P=rd(B+c['plate'] if 'plate' in c else s.dir+'plate.exr'); P=s.dryrock(P); s.P=P; s.CK=[pick(P,f'Combined.{q}') for q in 'RGBA']; s.PC=xyz(P,'Combined','RGBA'); s.H,s.W=H,W=s.PC.shape[:2]; s.zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; s.mk=[k for k in P if 'Mist' in k][0]; s.Z=P[s.zk]; s.ix=np.round(P[[k for k in P if 'Index' in k][0]]).astype(np.int16); s.cl=np.where(s.ix>=60,s.ix,0); s.ix=np.where(s.ix>=60,0,s.ix).astype(np.int16); P[[k for k in P if 'Index' in k][0]]=s.ix.astype(np.float32); s.k=W/1280.
         sk=B+c['sky'] if 'sky' in c else s.dir+'sky.exr'; s.SKY=fit(xyz(rd(sk),'Combined').astype(np.float32),W,H) if os.path.exists(sk) else None
         s.pad=0
         if os.path.exists(B+s.c.get('wide','-')): s.SKY=xyz(rd(B+s.c['wide']),'Combined').astype(np.float32); s.pad=((s.SKY.shape[1]-W)/2,(s.SKY.shape[0]-H)/2)                     # more sky at the sides for clouds that wander further
@@ -148,6 +154,22 @@ class Scene:
         m=s.front(T,z,sl)*m
         b=np.clip(cv2.GaussianBlur((c.max(-1)>1e-4).astype(np.float32),(0,0),2.)*2-.6,0,1)*m; return O*(1-b[...,None])+np.clip(q-(1-T[...,None])*s.Gr[sl],0,T[...,None]*s.Sm[sl])*b[...,None]
     # ------------------------------------------------ running water, carried along by its current
+    def dryrock(s,P):
+        """the place behind the waterfall without its water (motion.py ... plate= part= post=nofall.py, may be finer than the clip): soft edge for the light, hard edge for depth and kind"""
+        s.FA=None; D=MO(s.c['fall'][0]) if 'fall' in s.c else ''
+        if not D or not os.path.exists(D+'plate_part.exr'): return P
+        Q=rd(D+'plate_part.exr'); x0,y0,x1,y1=s.c['fall'][1]; H,W=P[pick(P,'Combined.R')].shape; h,w=Q[pick(Q,'Combined.R')].shape; n=max(1,int(round(w/((x1-x0)*W)))); X=cutpx(x0,W*n); Y=H*n-cutpx(1-y1,H*n)-h
+        yy,xx=np.mgrid[0:h,0:w].astype(np.float32); e=np.clip((np.minimum(np.minimum(xx,w-1-xx),np.minimum(yy,h-1-yy))-2*n)/(14.*n),0,1); e=(e*e*(3-2*e)).astype(np.float32); E,Y_,X_=smaller(e,Y,X,n); sl=np.s_[Y_:Y_+E.shape[0],X_:X_+E.shape[1]]; P={k:v.copy() for k,v in P.items()}
+        for k in P:
+            q=[v for v in Q if v.split('.')[-2:]==k.split('.')[-2:]]
+            if q: a=P[k][sl]; b=Q[q[0]].astype(np.float32); P[k][sl]=np.where(E>.5,smaller(b,Y,X,n,True)[0],a) if any(m in k for m in('Depth','Index')) else a*(1-E)+smaller(b*e,Y,X,n)[0]
+        print('rock behind the waterfall',D,'finer by',n,sl); s.FA={}; s.FD=D; return P
+    def fallen(s,C,f):
+        """the falling water, a loop of 72 pictures, laid over the rock"""
+        k=int((f-1000 if f>=900 else f)%72)
+        if k not in s.FA:
+            Q=rd(s.FD+f'{k:04d}.exr'); b=np.load(s.FD+f'{k:04d}.npy'); q=np.concatenate([np.maximum(xyz(Q,'Combined'),0),np.clip(Q[pick(Q,'Combined.A')],0,1)[...,None]],-1).astype(np.float32); h,w=q.shape[:2]; n=max(1,int(round(w/((b[2]-b[0])*s.W)))); q,y0,x0=smaller(q,max(s.H*n-cutpx(b[1],s.H*n)-h,0),max(cutpx(b[0],s.W*n),0),n); q=q[:s.H-y0,:s.W-x0]; s.FA[k]=(np.s_[y0:y0+q.shape[0],x0:x0+q.shape[1]],q[...,3:],q[...,:3])
+        sl,a,c=s.FA[k]; q=C[sl]; q[...,:3]=q[...,:3]*(1-a)+c; return C
     def stream(s):
         s.VX=None; p=B+s.c.get('flow','-')
         if not os.path.exists(p): return
@@ -404,6 +426,7 @@ class Scene:
             for sl,m,z in mz: M[sl]=np.where(m,z/6e4,M[sl])
         else: C=s.sway(s.flow(C,t),t,calm)
         C=np.maximum(C,0)
+        if s.FA is not None: C=s.fallen(C,f)
         if s.BL is not None and L: b0=blades.plain(s.BL,C)
         if 'train' in s.c: C=s.shade(C,f)
         if s.BL is not None and L: L,C=blades.clear(s.BL,L,C,b0)

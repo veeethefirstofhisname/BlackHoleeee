@@ -88,13 +88,36 @@ FV_2|mkdir -p out/mo/FV2; blender -b --disable-autoexec -P py/ride.py -- fly FV2
 BW_f|blender -b --disable-autoexec -P py/motion.py -- hero BW 3840 24 0 72 what=fall ad=.02 libs=cliff,water post=nofar.py prog=1 path=20:40,37:80,46:100,55:123,65:107,75:91,86:73 keep=35
 FT_1|mkdir -p out/mo/FT; blender -b --disable-autoexec -P py/ride.py -- fly FT 1920 16 0 176 what=train crew=0 near=12 ad=.04 only=0,84 region=0.03,0.26,0.36,0.64
 B_cut2|venv/bin/python py/cut.py bridge 0 643 workers=3 out=bridge3 new=1 # long 3600
+VO_lake|blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64 part=0,.255,1,.575 name=lake
+VO_boats3|mkdir -p out/keep_lake; mv -n out/mo/VO/plate_part.exr out/keep_lake/VO_plate_part.exr; blender -b --disable-autoexec -P py/motion.py -- vfilm VO 1920 64 0 250 what=none cover=village plate=64 sail=1 part=0,0.26,1,0.70
+L1_lake|blender -b --disable-autoexec -P py/motion.py -- loco L1 1920 64 0 400 what=none plate=64 part=0,.565,.535,.855 name=lake
+B_lake|mkdir -p out/mo/B6; blender -b --disable-autoexec -P py/motion.py -- hero B6 3840 32 0 1 what=none plate=40 part=.32,.23,.705,.395 name=lake
+VO_cut4|venv/bin/python py/cut.py village 0 350 workers=3 out=village4 new=1 && venv/bin/python py/cut.py village 900 1000 workers=3 out=village4 new=1 # long 3000
+V1_lake|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64 part=.2,.525,.5,.70 name=lake
+V1_boats3|mkdir -p out/keep_lake; mv -n out/mo/V1/plate_part.exr out/keep_lake/V1_plate_part.exr; blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1 1920 64 0 240 what=none plate=64 sail=1 part=0,0.50,0.45,0.74
+V1_cut5|venv/bin/python py/cut.py street 0 375 workers=3 out=street5 new=1 && venv/bin/python py/cut.py street 950 1000 workers=3 out=street5 new=1 # long 2700
+L1_cut4|venv/bin/python py/cut.py loco 0 375 workers=3 out=loco4 new=1 && venv/bin/python py/cut.py loco 975 1000 workers=3 out=loco4 new=1 # long 2700
+B_cut4|venv/bin/python py/cut.py bridge 0 643 workers=3 out=bridge4 new=1 # long 3600
+V4a|SKYRES=2k blender -b --disable-autoexec -P py/hero.py -- 4 v4a 3840 24 exr=1 nosky=1 view=vfilm cover=village ad=.03 sail=1 crop=0,.255,1,.575 # long 1500
+V4b|venv/bin/python py/lakein.py out/V4K.exr out/v4a.exr 0,.255,1,.575 out/V4L.exr && OIDN_T=4 venv/bin/python py/dark.py out/V4L.exr out/V4K_sky.exr out/V4L.jpg .66 .62 $(cat looks/village)
+L4K_lake|bash py/part4k.sh loco loco 3840 24 .03 l4a:0,.565,.535,.855 # long 1200
+L4b|venv/bin/python py/lakein.py out/L4K.exr out/l4a.exr 0,.565,.535,.855 out/L4L.exr && OIDN_T=4 venv/bin/python py/dark.py out/L4L.exr out/L4K_sky.exr out/L4L.jpg .72 .62 $(cat looks/loco)
 FL_b|mkdir -p out/mo/FL; ln -f out/mo/FP/k0000.exr out/mo/FL/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=bare step=7 gap=7 ad=.05
 FL_w|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 12 0 176 what=world step=7 near=12 ad=.05
 FL_v|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 16 0 176 what=train crew=0,1,2,3,4 near=12 ad=.04 only=0,3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48,51,54,57,60,64,68,72,76,80,84,88,92,96,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175
 FL_m|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 24 0 176 what=mast step=1 ad=0
 FL_cut|venv/bin/python py/ridecut.py fly FL 0 170 workers=3 out=fly new=1 # long 2400
-V4K_fix|bash py/part4k.sh vfilm village 3840 24 .03 v4a:0.322,0.553,0.578,0.890 v4b:0.280,0.550,0.326,0.608 v4c:0.940,0.450,0.992,0.500 v4d:0.000,0.585,0.028,0.742 v4e:0.000,0.410,0.128,0.540 # long 3000
-S24K|HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03 # long 3000
+RC_w3|mkdir -p out/mo/RC_old; for f in out/mo/RC/w*.exr; do mv -n $f out/mo/RC_old/; done; blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=world crew=3,4,5,6 step=10 ad=.05
+RC_w4|blender -b --disable-autoexec -P py/ride.py -- coach RC 1920 12 0 201 what=world crew=3,4,5,6 only=181,182,183,184,185,186,187,188,189,191,192,193,194,195,196,197,198,199 ad=.05
+C4_v0|mkdir -p out/mo/C40; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C40/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C40 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0,1,0.36 # long 1500
+C4_v1|mkdir -p out/mo/C41; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C41/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C41 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.34,1,0.68 # long 1500
+C4_v2|mkdir -p out/mo/C42; [ -e out/mo/C4/mask.png ] && ln -f out/mo/C4/mask.png out/mo/C42/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach C42 3840 24 60 61 what=world crew=3,4,5,6 only=60 region=0,0.66,1,1 # long 1500
+C4_v|mv -n out/mo/C4/w0060.exr out/mo/RC_old/C4_w0060.exr; venv/bin/python py/strips.py out/mo/C4/w0060.exr out/mo/C40/w0060.exr 0 0.36 out/mo/C41/w0060.exr 0.34 0.68 out/mo/C42/w0060.exr 0.66 1 && ln -f out/mo/C4/w0060.exr out/mo/C4n/w0060.exr
+RC_cut5|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach5 new=1 # long 2400
+C4n_cut5|venv/bin/python py/ridecut.py coach C4n 60 61 workers=1 out=coach4kn5 # long 900
+H7|ln -f out/H4_sky.exr out/H7_sky.exr; HAZE=.62 bash py/big.sh H7 3840 24 .66 hero 4 d=150.8 ad=.03 # long 5400
+H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)
+S24K|export LAKE=old; HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03 # long 3000
 S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03 # long 3000
 V2_arch|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2x 1920 16 1 75 what=village clip=s2 catch=near split=1 keep=26 ad=.04 odd=1 spot=wheels
 hero_near|blender -b --disable-autoexec -P py/motion.py -- hero B 1920 24 288 406 what=train d0=-22 v=.6 keep=90 libs=via,cliff,water step=4

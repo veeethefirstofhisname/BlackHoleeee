@@ -74,7 +74,7 @@ BESIDE=seats([(2,-1,'w','f','p01'),(3,-1,'w','b','p11'),(3,-1,'w','f','p00'),(3,
 VIEWS=dict(
  village=dict(eye=(-205.2,2080.0,31.7),yaw=1.5,pitch=-8.4,fov=58.,d=0,sun=160.,ground='vil',libs='vil,village',extra="village_life(); village_props(); cafe_guests(); folk(STROLL,e,ground='vil')"),
  hero=dict(eye=CAM['eye'],yaw=CAM['yaw'],pitch=CAM['pitch'],fov=CAM['fov'],d=150.6,sun=148.,el=36.,sky=17.,fstop=1.7,focus=46.,libs='via,cliff,water,train,alp',extra="[leantree(*q) for q in LENS]; folk(HIKE,e); from bank import wallfoot; wallfoot()"),
- coach=dict(eye=incoach(67.15,-.36,6.50,2.52),at=incoach(67.15,2.05,-.55,2.34),fov=76.,d=120.85,sun=160.,ev=1.3,near=14.,fstop=4.5,focus=2.7,plan={2:SEATS},extra="quiet_glass(.42,.35,roof=.16)"),
+ coach=dict(eye=incoach(67.15,-.36,6.50,2.52),at=incoach(67.15,2.05,-.55,2.34),fov=76.,d=120.85,sun=160.,ev=1.3,near=14.,fstop=4.5,focus=2.7,plan={2:SEATS},libs='via,cliff,water,train,alp',extra="quiet_glass(.42,.35,roof=.16)"),
  window=dict(eye=incoach(66.,-4.4,2.2,2.55),yaw=4.,pitch=-3.,fov=62.,d=119.7,sun=150.,el=36.,sky=17.,near=12.,fstop=5.6,focus=4.2,libs='via,cliff,water,train,alp',plan={2:BESIDE}),
  stream=dict(eye=(61.9,33.4,253.6),yaw=-21.,pitch=8.,fov=76.,d=133.,sun=160.,extra="folk(CREEK,e); from brook import closeup; closeup(e,V['yaw'])"),
  loco=dict(**lococam(67.,(-6.97,15.07,1.74),25.0),pitch=.8,fov=43.6,d=67.,sun=166.,sky=20.,fstop=13.,focus=14.5,libs='via,cliff,water,train,vil',extra="bank(e,V['yaw'],V['pitch'],V['fov']); open_sky_mirror(); mirror_wood(3.2,111.,-140.,-78.,37.,62.,84,RZ-.4,wide=1.45); mirror_wood(3.2,108.,46.,78.,17.,30.,11,RZ-5.5,seed=8); cab_windows(1.9,(.56,.72,.66),(.50,.84,.78))"),

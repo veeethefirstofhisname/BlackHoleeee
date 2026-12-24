@@ -65,6 +65,25 @@ def alps_material2():
     e=t.math('ADD',sn,t.math('MULTIPLY',t.math('SUBTRACT',n3,.5),1.25)); k=t.math('MULTIPLY',t.ramp(e,[(.34,0),(.60,1)]),t.ramp(sn,[(.02,0),(.16,1)]))
     c=t.mix(k,ro,t.mix(n1,(.80,.83,.87),(.90,.90,.89))); t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':t.mix(k,.95,.55),'Specular IOR Level':.18,'Normal':t('Bump',{'Height':t.math('ADD',t.math('MULTIPLY',n2,t.mix(k,1.,.25) if 0 else 1.),t.math('MULTIPLY',n3,.35)),'Strength':t.math('SUBTRACT',.62,t.math('MULTIPLY',k,.45)),'Distance':38.})})); return m
 def lake_material(shore=False):
+    """the glacier lake: one calm turquoise surface. Waves smaller than a pixel count as roughness, so clouds and snow never stand on the water as hard patches; wind lanes are soft; milky water hides the ground after about a metre.
+    LAKE=old: the first version, still used by the pictures taken from the quay"""
+    if os.environ.get('LAKE')=='old': return lake_first(shore)
+    m,t=material('lake'+('_shore' if shore else '')); P=t('NewGeometry').outputs['Position']; cd=t('CameraData').outputs['View Distance']
+    mp=t('Mapping',{0:P}); mp.inputs['Scale'].default_value=(1,.55,1)
+    w1=t('TexNoise',{'Vector':mp,'Scale':.16,'Detail':6.,'Roughness':.62}).outputs[0]; w2=t('TexNoise',{'Vector':mp,'Scale':1.4,'Detail':4.,'Roughness':.6}).outputs[0]
+    gust=t('TexNoise',{'Vector':t('Mapping',{0:P,3:(.0022,.0007,1)}),'Scale':1.,'Detail':6.,'Roughness':.6}).outputs[0]
+    streak=t('TexNoise',{'Vector':t('Mapping',{0:P,3:(.021,.0045,1),2:(0,0,.35)}),'Scale':1.,'Detail':5.,'Roughness':.62}).outputs[0]
+    g=t.ramp(t.math('ADD',t.math('MULTIPLY',gust,.62),t.math('MULTIPLY',streak,.38)),[(.36,0),(.64,1)])          # wind lanes: soft, never a hard edge
+    far=t.ramp(t.math('DIVIDE',cd,9000.),[(0,0),(.12,.7),(1,1)]); near=t.math('SUBTRACT',1.,far); wind=t.math('ADD',.75,t.math('MULTIPLY',g,.60)); k=t.math('MULTIPLY',wind,t.math('ADD',.055,t.math('MULTIPLY',t.ramp(t.math('DIVIDE',cd,2500.),[(0,0),(.7,1)]),.085)))
+    # seen at a low angle, water shows mostly the sides of its waves that lean towards the eye
+    vw=t('VectorMath',{0:t('NewGeometry').outputs['Incoming'],1:(1.,1.,0.)},operation='MULTIPLY').outputs[0]; lean=t('VectorMath',{0:t('VectorMath',{0:vw,1:t('CombineXYZ',{0:k,1:k,2:0.})},operation='MULTIPLY').outputs[0],1:(0.,0.,1.)},operation='ADD').outputs[0]; lean=t('VectorMath',{0:lean},operation='NORMALIZE').outputs[0]
+    b=t('Bump',{'Height':t.math('ADD',w1,t.math('MULTIPLY',w2,.12)),'Strength':t.math('MULTIPLY',near,.55),'Distance':.35,'Normal':lean})
+    ro=t.math('MULTIPLY',t.ramp(t.math('DIVIDE',cd,2500.),[(0,(.06,)*3),(.16,(.17,)*3),(.6,(.27,)*3)]),t.math('ADD',.70,t.math('MULTIPLY',g,.60)))
+    wa=t('BsdfPrincipled',{'Base Color':t.mix(g,(.004,.122,.154),(.006,.155,.190)),'Roughness':ro,'IOR':1.333,'Specular IOR Level':.14,'Normal':b})
+    if shore:                                                                        # clear at the edge, the bed shows through, turquoise with depth
+        dp=t('Attribute',attribute_name='dep').outputs['Fac']; clear=t('BsdfTransparent',{'Color':t.mix(t.ramp(t.math('DIVIDE',dp,3.),[(0,0),(1,1)]),(.93,.98,.97),(.40,.80,.80))}); gl=t('BsdfGlossy',{'Color':(1,1,1,1),'Roughness':ro,'Normal':b}); thin=t('MixShader',{0:t('Fresnel',{'IOR':1.333,'Normal':b}),1:clear,2:gl}); wa=t('MixShader',{0:t.ramp(t.math('DIVIDE',dp,6.),[(.0,.04),(.03,.30),(.08,.80),(.15,1)]),1:thin,2:wa})
+    t.surf(wa); return m
+def lake_first(shore=False):
     m,t=material('lake'+('_shore' if shore else '')); P=t('NewGeometry').outputs['Position']; cd=t('CameraData').outputs['View Distance']
     mp=t('Mapping',{0:P}); mp.inputs['Scale'].default_value=(1,.55,1); 
     w1=t('TexNoise',{'Vector':mp,'Scale':.16,'Detail':6.,'Roughness':.62}).outputs[0]; w2=t('TexNoise',{'Vector':mp,'Scale':1.4,'Detail':4.,'Roughness':.6}).outputs[0]

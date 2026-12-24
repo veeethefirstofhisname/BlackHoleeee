@@ -44,8 +44,8 @@ as an installer.
    sleeves. `crosscheck.py` and `handlook.py` check the result.
 8. Per viewpoint: `mk_view.py <view>` spreads grass, bushes and trees where the camera sees them.
    The viewpoints are in `layout.py`. `mk_ride_view.py <view>` does it for a camera that rides
-   along. For the flight, `bare.py` finds the bald spots the camera comes past and `plant.py`
-   puts forest, bushes and grass there.
+   along. For the flight and the ride inside the coach, `bare.py` finds the bald spots the camera
+   comes past and `plant.py` puts forest, bushes and grass there.
 9. Pictures: `hr.sh <name> <width> <samples> <exposure> view=<view>` renders a picture and
    develops it with `dark.py`. `big.sh` does the same with a fresh process for every strip, which
    the two crowded views (window and coach) need at 4K. The colour settings per view are in
@@ -63,6 +63,9 @@ as an installer.
     The waterfall by the bridge: `fallpaths.py` finds the ways of the water over the rock,
     `fallrun.py` lets strands and spray run down along them in a loop, `mv_fall.py` renders them
     over the dry rock (`nofall.py`, `nofar.py`), `fallstill.py` puts one moment into the 4K picture.
+    `skyat.py` moves the clouds of a 4K picture to where they stand in the scene, and `lakein.py`
+    puts a lake that was rendered again into it. The look of the lake is `lake_material()` in
+    `scene.py`; its ripples and wind lanes start to move in `cut.py`.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
     and `sound.py` makes its sound.
 12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.

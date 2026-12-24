@@ -21,7 +21,7 @@ def fil(P,R,n=9):
     Q=[np.array(P[0])]
     for a,b,c,r in zip(P[:-2],P[1:-1],P[2:],R): a,b,c=map(np.array,(a,b,c)); u,w=(a-b)/np.linalg.norm(a-b),(c-b)/np.linalg.norm(c-b); k=r; Q+=[(b+u*k)*(1-t)**2+2*b*t*(1-t)+(b+w*k)*t*t for t in np.linspace(0,1,n)]
     return np.array(Q+[np.array(P[-1])])
-pr=fil([(1.300,.60),(1.345,1.05),(1.345,2.99),(.80,3.505),(0,3.590)],[.12,.10,.22]); d=np.r_[0,np.cumsum(np.hypot(*np.diff(pr,axis=0).T))]; VM=d[-1]
+pr=fil([(1.300,.60),(1.345,1.05),(1.345,2.99),(.80,3.505),(0,3.590)],[.12,.10,.22]); x_=np.linspace(.55,0,12)[1:]; pr=np.concatenate([pr[:-1],[(.55,3.59-.10625*.55)],np.stack([x_,3.59-.10625*.55+.10625/1.1*(.55**2-x_**2)],1)]); d=np.r_[0,np.cumsum(np.hypot(*np.diff(pr,axis=0).T))]; VM=d[-1]
 vz=lambda z:float(np.interp(z,pr[:,1],d)); YT=H-.80
 def prof(v): return np.interp(v,d,pr[:,0]),np.interp(v,d,pr[:,1])
 def skin(sd,off=0.):
@@ -33,6 +33,7 @@ sill,knee,top=vz(1.815),vz(2.955),float(np.interp(-.86,-pr[:,0],d)); k2=knee+.07
 OFF=.35
 pan=[]
 for i in range(8): a,b=WB[i]+OFF+.018,WB[i+1]+OFF-.018; pan.append((rrect(a,sill,b,knee,.022,4),rrect(a,k2,b,top,.022,4)))
+dw=rrect(H-2.315,vz(1.87),H-1.915,vz(2.83),.055)          # window of the entrance door
 band=np.array([(WB[0]+OFF-.06,sill-.055),(WB[-1]+OFF+.06,sill-.055),(WB[-1]+OFF+.06,top+.05),(WB[0]+OFF-.06,top+.05)])
 vb=vz(1.045)
 for sd in(-1,1):
@@ -40,19 +41,19 @@ for sd in(-1,1):
     q=lambda s:(-H+s)
     cut=lambda c:[(c-1.42,.0),(c-1.18,vz(.86)),(c+1.18,vz(.86)),(c+1.42,.0)]
     ou=[(-H,0)]+cut(-6.5)+cut(6.5)+[(H,0),(H,VM),(-H,VM)]; ou=np.array(ou)
-    red=[rrect(-H-.1,-.1,H+.1,vb)]; endA=np.array([(-H-.1,vb-.01),(-H+1.42,vb-.01),(-H+1.86,knee),(-H+1.80,k2),(-H+1.15,VM+.1),(-H-.1,VM+.1)]); endB=np.array([(H+.1,vb-.01),(H+.1,VM+.1),(H-.95,VM+.1),(H-1.25,k2),(H-1.18,knee),(H-.86,vb-.01)])
+    red=[rrect(-H-.1,-.1,H+.1,vb)]; endA=np.array([(-H-.1,vb-.01),(-H+1.42,vb-.01),(-H+1.86,knee),(-H+1.80,k2),(-H+1.10,VM),(-H+1.10,VM+.1),(-H-.1,VM+.1)]); endB=np.array([(H+.1,vb-.01),(H+.1,VM+.1),(H-1.10,VM+.1),(H-1.10,VM),(H-1.25,k2),(H-1.18,knee),(H-.86,vb-.01)])
     fl=np.array([(.42,3.02),(.05,2.29),(.05,1.82),(.90,1.73),(1.07,2.47),(.97,2.51),(1.04,3.00)]); fl=np.stack([fl[:,0],[vz(z) for z in fl[:,1]]],1); fA=fl*[1,1]+[-H,0]; fB=(fl*[-.62,1]+[H,0])[::-1]
-    S.surface('body',ou,[MT[0],MT[1],MT[1],MT[1],MT[0],MT[0],MT[2],MT[3]],C,holes=[p for q_ in pan for p in q_],regions=[*red,endA,endB,fA,fB,band,rrect(-H+1.25,top+.12,H-1.05,VM+.1)],h=.075)
-    S.surface('body_in',np.array([(-H+.1,vz(1.02)),(H-.1,vz(1.02)),(H-.1,VM),(-H+.1,VM)]),[MT[mi('wall')],MT[mi('ceiling')]],C,holes=[p for q_ in pan for p in q_],regions=[rrect(-H,vz(3.40),H,VM+.1)],h=.12,off=-.060)
+    S.surface('body',ou,[MT[0],MT[1],MT[1],MT[1],MT[0],MT[0],MT[2],MT[3]],C,holes=[p for q_ in pan for p in q_]+[dw],regions=[*red,endA,endB,fA,fB,band,rrect(-H+1.16,top+.12,H-1.16,VM+.1)],h=.075)
+    S.surface('body_in',np.array([(-H+.1,vz(1.02)),(H-.1,vz(1.02)),(H-.1,VM),(-H+.1,VM)]),[MT[mi('wall')],MT[mi('ceiling')]],C,holes=[p for q_ in pan for p in q_]+[dw],regions=[rrect(-H,vz(3.40),H,VM+.1)],h=.12,off=-.060)
     for lo,hi in pan:
         S.surface('pane',lo,[MT[mi('pane')]],C,h=.10,off=-.002); S.surface('pane',hi,[MT[mi('rpane')]],C,h=.06,off=-.002)
         for l in(lo,hi): S.rim(K,l,-.001,-.062,mi('rubber'),h=.08); S.gasket(K,l,[(.002,-.001),(-.012,-.0015),(-.012,-.006),(.002,-.006)],mi('rubber'),h=.08)
+    S.surface('pane',dw,[MT[mi('pane')]],C,h=.08,off=-.003); S.rim(K,dw,-.001,-.062,mi('rubber'),h=.05); S.gasket(K,dw,[(-.020,.0022),(-.006,.0034),(.012,.0030),(.016,.0002),(.016,-.006),(-.020,-.006)],mi('rubber'),h=.04)
     # joints, door outline, handles, lettering
     for l in(rrect(H-2.42,vz(.98),H-1.62,vz(2.98),.05),): S.gasket(K,l,[(-.004,.0005),(.004,.0005),(.004,.002),(-.004,.002)],mi('rubber'),h=.08); S.box(K,H-1.74,vz(1.95),(.05,.02,.22),.012,.006,mi('chrome')); S.box(K,H-1.74,vz(2.25),(.055,.012,.055),.005,.005,mi('yellow')); K.box((sd*1.25,sd*(H-2.02),.80),(.22,.72,.025),bev=.003,m=mi('galv'))
-    for u in(-H+1.95,): S.box(K,u-.02,vz(2.30),(.03,.02,.14),.012,.006,mi('chrome')); S.box(K,u-.03,vz(1.95),(.06,.012,.06),.004,.005,mi('alu'))
     for u in np.arange(-H+3.4,H-3.0,2.1): S.gasket(K,np.array([(u,.02),(u+.003,.02),(u+.02,vb-.02),(u+.017,vb-.02)]),[(-.002,.0003),(.002,.0003),(.002,.0012),(-.002,.0012)],mi('rubber'),h=.2)
     S.box(K,-.9-1.5,vz(.84),(.14,.012,.19),.003,.004,mi('yellow')); L=mi('lettering')
-    for b,c,du,z in(('Api 1311',.085,4.0,.86),('RhB  50 85',.05,4.0,.76),('24 t',.045,4.75,.76),('18,2 m',.045,5.05,.76)): v,f,w=text2d(b,c,BOLD if c>.06 else REG,.92); S.decal(K,v,f,(du-.4,vz(z)),.0012,L)
+    for b,c,du,z in(('Api 1311',.085,4.0,.86),('RhB  50 85',.05,4.0,.76),('24 t',.045,4.60,.76),('18,2 m',.045,4.84,.76)): v,f,w=text2d(b,c,BOLD if c>.06 else REG,.92); S.decal(K,v,f,(du-.4,vz(z)),.0012,L)
     v,f,w=text2d('GLACIER LINE',.135,BOLD,.98,1.05); S.decal(K,v,f,(-w/2-.1,vz(1.33)),.0012,mi('red'))
     v,f,w=text2d('1',.20,BOLD,1.); S.decal(K,v,f,(H-1.45,vz(2.45)),.0012,mi('black'))
 # end walls and bellows
@@ -61,9 +62,20 @@ for s in(1,-1):
     for i in range(7): o=.02+i*.048; l=rrect(-.56+.02*(i%2),1.04,.56-.02*(i%2),3.05,.10); E.gasket(K,l,[(-.05,o),(.0,o+.012),(.05,o+.024),(.0,o+.036),(-.05,o+.048)],mi('bellows'),h=.15)
     for x_ in(-.95,.95): K.box((x_,s*(H+.03),1.62),(.10,.06,.16),bev=.012,m=mi('under')); K.tube(spl([(x_,s*(H+.06),1.56),(x_,s*(H+.16),1.42),(x_*.9,s*(H+.30),1.36),(x_*.85,s*(H+.36),1.38)],18),.018,8,mi('cable')); K.lathe((x_,s*(H-.005),1.12),(0,s,0),[(0,.07),(.03,.07),(.04,.055),(.045,0)],20,mi('black'))
     K.cyl((0,s*(H-.3),.70),(0,s*(H+.34),.70),.06,14,m=mi('under')); K.box((0,s*(H+.02),.70),(.4,.06,.36),bev=.02,m=mi('under'))
-# roof: joints and low unit covers
-for yy in np.arange(-7,7.1,1.6): K.box((0,yy,3.592),(1.35,.03,.008),m=mi('roof'))
-for s in(1,-1): K.box((0,s*7.30,3.575),(1.15,1.5,.09),bev=.035,m=mi('roof')); [K.box((x,s*7.30,3.622),(.03,1.2,.010),m=mi('under')) for x in np.linspace(-.42,.42,12)]
+# roof: welded seams and the covers of the air conditioning lie on the curve of the roof
+va=np.linspace(top+.075,VM,12); xa,za=prof(va); RX,RZ_=np.r_[-xa,xa[::-1][1:]],np.r_[za,za[::-1][1:]]
+def over(x,y,h):
+    """point at height h over the roof skin"""
+    x,y,h=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float),np.asarray(h,float)); dz=np.gradient(RZ_,RX); g=np.interp(x,RX,dz); l=np.sqrt(1+g*g); return np.stack([x-g/l*h,y,np.interp(x,RX,RZ_)+h/l],-1)
+for yy in np.arange(-5.6,5.7,1.6):
+    w_,h_=np.meshgrid([-.016,-.012,-.004,.004,.012,.016],RX); k_=np.array([-.002,.0025,.0050,.0050,.0025,-.002]); K.grid(over(h_,yy+w_,np.broadcast_to(k_,w_.shape)),m=mi('roof'))
+for s_ in(1,-1):
+    A,B,R_=.60,.78,.10; a_=np.r_[-A,-A+.004,-A+.012,-A+.026,-A+.045,np.linspace(-A+.075,A-.075,17),A-.045,A-.026,A-.012,A-.004,A]; b_=np.r_[-B,-B+.004,-B+.012,-B+.026,-B+.045,np.linspace(-B+.075,B-.075,15),B-.045,B-.026,B-.012,B-.004,B]
+    X_,Y_=np.meshgrid(a_,b_); qx,qy=np.abs(X_)-(A-R_),np.abs(Y_)-(B-R_); e_=R_-np.where((qx>0)&(qy>0),np.hypot(qx,qy),np.maximum(qx,qy)); t_=np.clip(e_/.045,0,1); h=np.where(e_<=0,-.004,.004+.046*np.sqrt(np.clip(1-(1-t_)**2,0,1)))          # rounded edge all round
+    K.grid(over(X_,s_*7.28+Y_,h),m=mi('roof'))
+    for x in np.linspace(-.40,.40,17): K.grid(over(np.array([[x-.013,x+.013]]*9),(s_*7.28+np.linspace(-.60,.60,9))[:,None],.0508),m=mi('under'))          # slots of the grille
+    for x in(-.52,.52):
+        for y in(-.66,0,.66): c=over(x,s_*7.28+y,.049); K.lathe(c,(0,0,1),[(0,.009),(.003,.009),(.0042,.007),(.0042,0)],12,mi('chrome'))          # screws
 # underframe and bogies
 K.box((0,0,.90),(2.45,LC-1.9,.16),m=mi('under')); K.box((0,0,.90),(1.9,LC-.2,.16),m=mi('under')); [K.box((sd*.78,y,.56),(.75,l,.50),bev=.025,m=mi('under')) for sd,y,l in((-1,1.9,2.4),(1,1.6,1.9),(-1,-1.8,1.8),(1,-1.9,2.6))]; K.cyl((-.3,3.9,.60),(-.3,2.4,.60),.17,20,m=mi('under'))
 def bogie(yc):
@@ -77,7 +89,7 @@ def bogie(yc):
     K.box((0,yc,.52),(1.7,.4,.18),bev=.03,m=m)
 for yc in(6.5,-6.5): bogie(yc)
 # interior
-FL=1.02; K.box((0,0,FL-.02),(2.60,LC-.3,.04),m=mi('floor')); K.box((0,0,3.475),(1.50,LC-.5,.03),bev=.01,m=mi('ceiling'))
+FL=1.02; K.box((0,0,FL-.02),(2.60,16.5,.04),m=mi('floor')); [K.box((0,s_*8.56,FL-.02),(2.24,.62,.04),m=mi('floor')) for s_ in(1,-1)]; K.box((0,0,3.470),(1.42,16.4,.026),bev=.01,m=mi("ceiling"))
 for x in(-.62,.62): K.box((x,0,3.452),(.07,13.2,.018),m=mi('led')); K.box((x,0,3.456),(.12,13.3,.014),bev=.004,m=mi('alu'))
 for x in(-.25,.25): K.box((x,0,3.455),(.30,13.2,.012),bev=.004,m=mi('ceiling'))
 for yy in np.arange(-6.05,6.7,1.60): K.lathe((0,yy,3.458),(0,0,-1),[(0,.05),(.004,.05),(.006,.035),(.004,.03),(.004,0)],18,mi('alu'))
@@ -129,9 +141,12 @@ for s in(1,-1):
         n_=len(PW); i_=np.arange(n_); K.add(np.concatenate([np.c_[sx*PW[:,0],np.full(n_,s*6.78-.025),PW[:,1]],np.c_[sx*PW[:,0],np.full(n_,s*6.78+.025),PW[:,1]]]),np.stack([i_,(i_+1)%n_,n_+(i_+1)%n_,n_+i_],1),mi('wall'))
         K.box((sx*.43,s*6.78,FL+1.05),(.05,.07,2.10),bev=.01,m=mi('alu')); K.box((sx*.86,s*6.74,FL+1.55),(.56,.012,.40),bev=.004,m=mi('table'))
     K.box((0,s*6.78,FL+2.24),(.92,.07,.30),bev=.01,m=mi('wall')); K.box((0,s*6.78,FL+1.04),(.82,.012,2.04),m=mi('glasspane')); K.cyl((.33,s*6.75,FL+.85),(.33,s*6.75,FL+1.25),.012,10,m=mi('chrome')); K.box((0,s*6.735,FL+2.22),(.55,.02,.12),bev=.003,m=mi('black')); v,f,w=text2d('Tirano   15:06' if s>0 else 'St. Moritz   15:06',.045,REG); v3=np.stack([(v[:,0]-w/2)*(-s*-1 if s<0 else -1)*(1 if s>0 else 1)*1.,np.full(len(v),s*6.722),FL+2.20+v[:,1]],1); v3[:,0]=(v[:,0]-w/2)*(1 if s>0 else -1); K.add(v3,f,mi('led'))
-o=kitmesh('coach_parts',K.arrays(),MT,C,sharp=36); print('coach',len(o.data.vertices),len(o.data.polygons))
+a_=K.arrays(); v_=a_['v']; q_=a_['q']; e_=np.abs(v_[:,1])>6.9; t_=np.clip((np.abs(v_[:,1])-YT)/.80,0,1); t_=t_*t_*(3-2*t_)*.35+t_*.65; z0_=v_[:,2]+np.clip(v_[:,2]-2.7,0,1)*.13*t_; xs_=np.interp(z0_,pr[:,1],pr[:,0])*(1-.125*t_)
+for n_ in('floor','ceiling','wall','under','led','alu','table'):
+    k_=np.zeros(len(v_),bool); k_[q_[a_['m']==mi(n_)].ravel()]=True; b_=k_&e_&(np.abs(v_[:,1])<H)&(v_[:,2]>.75)&(np.abs(v_[:,0])>xs_-.004); print('sticks out',n_,int(b_.sum()),np.round(v_[b_][:4],2).tolist())
+o=kitmesh('coach_parts',a_,MT,C,sharp=36); print('coach',len(o.data.vertices),len(o.data.polygons))
 bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/coach'+('_light' if os.environ.get('LIGHT') else os.environ.get('NAME',''))+'.blend')
 if 'test' in args():
     cycles(1000,680,24,threads=int(args()[2]) if len(args())>2 else 4,bounces=(10,4,4,8,32)); world(az=328); m,t=material('g'); t.surf(t('BsdfPrincipled',{'Base Color':(.10,.09,.07,1),'Roughness':1.})); bpy.ops.mesh.primitive_plane_add(size=300,location=(0,0,-.15)); bpy.context.object.data.materials.append(m)
-    V={'a':((-4.6,H+4.6,1.95),(-1.3,H-6.5,1.95),52),'i':((.0,-6.3,FL+1.62),(.0,3.0,FL+1.02),80),'t':((-9,H+9,9.),(0,0,2.4),58)}
+    V={'a':((-4.6,H+4.6,1.95),(-1.3,H-6.5,1.95),52),'i':((.0,-6.3,FL+1.62),(.0,3.0,FL+1.02),80),'t':((-9,H+9,9.),(0,0,2.4),58),'w':((-4.4,-1.2,2.55),(-1.3,-8.2,2.45),52),'r':((-3.2,-H-3.2,6.2),(0,-6.6,3.4),46),'e':((-3.4,-H-2.6,1.9),(-1.2,-7.4,1.9),50)}
     for k in args()[1]: e,a_,fv=V[k]; camera(e,a_,fov=fv); render(OUT+f'coach_{k}.jpg')

@@ -46,11 +46,21 @@ def seat_plan(k):
 def pose(d,h):
     """vehicle on two pivots at +h and -h of rail distance d"""
     a,b=rail(d+h)[0][0],rail(d-h)[0][0]; a=np.array([a[0],a[1]]); b=np.array([b[0],b[1]]); y=a-b; y/=np.linalg.norm(y); c=(a+b)/2; return Matrix.Translation((c[0],c[1],RZ))@Matrix(((y[1],y[0],0,0),(-y[0],y[1],0,0),(0,0,1,0),(0,0,0,1)))
-def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None,crew=None):
+def other_side(L,by):
+    """seen from the left and in front, the mirror board hides the left hand seat. For such a view seat, console, wheel and gauges of the front cab go over to the right hand side, with the driver"""
+    n=0
+    for o in L.instance_collection.all_objects:
+        if o.type!='MESH' or not o.name.startswith('loco_parts'): continue
+        m=o.data; N=len(m.vertices); co=np.empty(N*3,np.float32); m.vertices.foreach_get('co',co); co=co.reshape(-1,3); lt,mi=np.empty((2,len(m.polygons)),np.int32); m.polygons.foreach_get('loop_total',lt); m.polygons.foreach_get('material_index',mi); vi=np.empty(len(m.loops),np.int32); m.loops.foreach_get('vertex_index',vi); pm=np.repeat(mi,lt)
+        nm=[q.name.split('.')[0] if q else '' for q in m.materials]; of=lambda *w:np.isin(np.arange(N),vi[np.isin(pm,[i for i,q in enumerate(nm) if q in w])]); x,y,z=co.T; box=(x>-1.)&(x<.14)&(y>4.2)&(y<5.75)&(z>1.33)&(z<2.80); seat=of('driver_seat')&box|of('black_paint')&box&(y<4.70)&(z<1.80); rest=of('desk','chrome','paper','black_paint')&box&~seat; co[seat]+=np.float32([by[0],by[1],0]); co[rest]+=np.float32([by[0],0,0]); m.vertices.foreach_set('co',co.ravel()); m.update(); n+=int(seat.sum()+rest.sum())
+    print('cab: seat and console on the right hand side, corners moved',n,flush=True); assert n>100
+def train(d0=150.6,coaches=8,eye=None,near=26.,people=True,plan=None,crew=None,cab=None):
     C=bpy.data.collections.new('train'); bpy.context.scene.collection.children.link(C); L=inst(get(ROOT+'lib/loco.blend','loco'),'loco',C); L.matrix_world=pose(d0,3.10); V=[L]; eye=np.array(eye if eye is not None else (0,0,RZ+12))
-    if people: inst(person('driver',True),'driver',C,L,(-.42,4.62,1.398),math.pi)
+    if cab: other_side(L,cab)
+    bx,by=cab or(0.,0.)
+    if people: inst(person('driver',True),'driver',C,L,(-.42+bx,4.62+by,1.398),math.pi)
     if people:                                                                       # soft fill in the cab, so the driver can be made out behind the glass
-        li=bpy.data.lights.new('cabfill','AREA'); li.energy=5.; li.size=.45; li.color=(1.,.95,.88); lo=bpy.data.objects.new('cabfill',li); C.objects.link(lo); lo.parent=L; lo.location=(-.30,5.75,3.22); lo.rotation_euler=(Vector((-.42,4.75,2.55))-Vector((-.30,5.75,3.22))).to_track_quat('-Z','Y').to_euler(); lo.visible_camera=False; lo.visible_glossy=False; lo.visible_transmission=False
+        li=bpy.data.lights.new('cabfill','AREA'); li.energy=5.; li.size=.45; li.color=(1.,.95,.88); lo=bpy.data.objects.new('cabfill',li); C.objects.link(lo); lo.parent=L; lo.location=(-.30+bx,5.75+by*.5,3.22); lo.rotation_euler=(Vector((-.42+bx,4.75+by,2.55))-lo.location).to_track_quat('-Z','Y').to_euler(); lo.visible_camera=False; lo.visible_glossy=False; lo.visible_transmission=False
     d=d0-6.45-9.45; n=0
     TB=sorted(glob.glob(ROOT+'lib/table.blend')); rt=random.Random(41); lt=[]
     for k in range(coaches):

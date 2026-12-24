@@ -48,7 +48,7 @@ if what=='mast':
 c=camera(e0,(e0[0]+math.sin(math.radians(y0)),e0[1]+math.cos(math.radians(y0)),e0[2]),fov=V['fov'],fstop=V.get('fstop') if inside else None,focus=V.get('focus')); c.rotation_mode='QUATERNION'; UPD=[]; T=[]
 D=lambda f:V['d']+Q['v']*(f-Q['still'])                                                                                      # place of the locomotive
 if near_ and what!='bare' or what in('tint','sunny','panes'):
-    T=train(D(Q['still']),eye=tuple(e0),near=float(kv.get('near',V.get('near',12.))),plan=V.get('plan'),people=not(what in('world','mirror','panes') and name in('window','fly')),crew=[int(q) for q in kv['crew'].split(',')] if 'crew' in kv else None); own=T[1+OWN]          # nobody can be seen in these two: only the shadow of the coaches counts, or their panes
+    T=train(D(Q['still']),eye=tuple(e0),near=float(kv.get('near',V.get('near',12.))),plan=V.get('plan'),people=not(what in('world','mirror','panes') and name in('window','fly')),crew=[int(q) for q in kv['crew'].split(',')] if 'crew' in kv else None,cab=(.84,.12) if name=='fly' else None); own=T[1+OWN]          # nobody can be seen in these two: only the shadow of the coaches counts, or their panes
     if what=='world' and name=='coach':
         for o in[own,*own.children_recursive]: o.hide_render=True                                                             # its place in the picture is taken by the layer "seat"
     if what=='world' and name in('window','fly'):

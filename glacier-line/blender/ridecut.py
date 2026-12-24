@@ -2,7 +2,7 @@
 args: name(coach|window) tag [first last] [workers=2 only= out= outside=1]"""
 import sys,os,glob,time,math; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1'); os.environ.setdefault('NUMBA_NUM_THREADS','1')
 import numpy as np,cv2,numba as nb; from multiprocessing import Pool
-from dark import *; from layout import *
+from dark import *; from layout import *; import oidn
 cv2.setNumThreads(1); FAR=3e4
 def basis(name,f): e,y,p,_=ridecam(name,f); y,p=np.radians(y),np.radians(p); F=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); R_=np.array([np.cos(y),-np.sin(y),0.]); return np.asarray(e,float),F,R_,np.cross(R_,F)
 def ontrain(name,f):
@@ -151,6 +151,9 @@ def halo(Z,K,r):
     sky=Z>=FAR
     if not sky.any() or sky.all(): return Z,K
     d,l=cv2.distanceTransformWithLabels(sky.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); on=~sky; ix[l[on]]=np.flatnonzero(on); j=ix[l]; m=sky&(d<=r); return np.where(m,Z.ravel()[j],Z).astype(np.float32),np.where(m,K.ravel()[j],K).astype(np.int8)
+def calm(A):
+    """how much of the land shines through the panes and past a thin wire: the renderer cleans the colours only, this share keeps its grain. The same cleaner does it here (only inside the workers, never before they start)"""
+    A=np.clip(A,0,1).astype(np.float32); fl=cv2.blur(((A>.004)&(A<.996)).astype(np.float32),(3,3)); return np.where(fl<.01,A,np.clip(oidn.clean(A),0,1)).astype(np.float32)
 class Ride:
     def __init__(s,name,tag):
         s.name=name; s.V=V=VIEWS[name]; s.dir=B+f'out/mo/{tag}/'; s.kv={k:num(v) for k,v in (x.split('=',1) for x in open(B+'looks/'+name).read().split() if '=' in x)}
@@ -182,7 +185,7 @@ class Ride:
     def wagon(s,g):
         """one rendered picture of the train alone; every point of it goes with the train, also what shines through its panes"""
         if ('v',g) not in s.C:
-            P=rd(s.dir+f'v{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=np.clip(C[...,3],0,1); on=(C[...,3]>.02)&(P[zk]>0)&(P[zk]<FAR); d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); Z=np.where(d<60*s.W/1920,P[zk].ravel()[ix[l]],FAR).astype(np.float32); K=np.ones(Z.shape,np.int8); v=np.zeros((*Z.shape,3),np.float32); m=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C['v',g]=dict(C=C,Z=Z,K=K,m=m,v=v)
+            P=rd(s.dir+f'v{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=calm(C[...,3]); on=(C[...,3]>.02)&(P[zk]>0)&(P[zk]<FAR); d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); Z=np.where(d<60*s.W/1920,P[zk].ravel()[ix[l]],FAR).astype(np.float32); K=np.ones(Z.shape,np.int8); v=np.zeros((*Z.shape,3),np.float32); m=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C['v',g]=dict(C=C,Z=Z,K=K,m=m,v=v)
         return s.C['v',g]
     def seen(s,C):
         """what lies behind the own coach takes the colour of the nearest ground beside it"""
@@ -313,7 +316,7 @@ class Ride:
     def mast(s,f):
         """masts and wires: the nearest rendered picture of them, carried to this moment by their own distance"""
         if not s.masts: return None
-        g=min(s.masts,key=lambda k:abs(k-f)); P=rd(s.dir+f'm{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=s.big(np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32)); Z=P[zk]; Z=Z if Z.shape==(s.H,s.W) else cv2.resize(Z,(s.W,s.H),interpolation=cv2.INTER_NEAREST); on=(Z<FAR)&(C[...,3]>.02)
+        g=min(s.masts,key=lambda k:abs(k-f)); P=rd(s.dir+f'm{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=calm(C[...,3]); C=s.big(C); Z=P[zk]; Z=Z if Z.shape==(s.H,s.W) else cv2.resize(Z,(s.W,s.H),interpolation=cv2.INTER_NEAREST); on=(Z<FAR)&(C[...,3]>.02)
         if not on.any(): return None
         def spread(on,*A):
             d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); j=ix[l]; return [np.where(d<14,a.ravel()[j],b) for a,b in A]

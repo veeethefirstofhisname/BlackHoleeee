@@ -4,7 +4,8 @@ from lib import *
 import bmesh
 a=args(); who,out=a[0],a[1]; T=int(a[2]) if len(a)>2 else 2; t0=time.time(); reset(); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=1; s.render.threads_mode='FIXED'; s.render.threads=T
 TMP=ROOT+'unreal/tex/'; os.makedirs(TMP,exist_ok=True)
-with bpy.data.libraries.load(ROOT+f'lib/pp/{who}.blend',link=False) as (src,dst): dst.collections=[c for c in(who+'f',who) if c in src.collections]
+P_=os.path.join(os.environ.get('PPDIR',ROOT+'lib/pp'),who+'.blend')
+with bpy.data.libraries.load(P_ if os.path.exists(P_) else ROOT+f'lib/pp/{who}.blend',link=False) as (src,dst): dst.collections=[c for c in(who+'f',who) if c in src.collections]
 C=dst.collections[0]; s.collection.children.link(C); FINE=[o for o in dst.collections[1].all_objects if o.type=='CURVES' and o.name.startswith('strands_')] if len(dst.collections)>1 else []; [s.collection.objects.link(o) for o in FINE]; dg=bpy.context.evaluated_depsgraph_get(); g=np.random.default_rng(7)
 def surface(m):
     nt=m.node_tree
@@ -62,6 +63,11 @@ def tris(o): return sum(max(p.loop_total-2,1) for p in o.data.polygons)
 def fewer(o,n):
     t=tris(o)
     if t>n: alone(o); d=o.modifiers.new('d','DECIMATE'); d.ratio=n/t; d.use_collapse_triangulate=True; bpy.ops.object.modifier_apply(modifier='d')
+def mixed(v):
+    """a colour that is mixed from two others: their middle"""
+    n=v.links[0].from_node if v is not None and v.links else None
+    if n is not None and n.type in('MIX','MIX_RGB'): c=[np.array(i.default_value[:3]) for i in n.inputs if i.type=='RGBA' and not i.links]; return np.mean(c,0) if c else np.array([.5,.5,.5])
+    return np.array([.5,.5,.5])
 done=[]; hair=[]
 for o in list(C.all_objects):
     if o.type=='CURVES':
@@ -76,11 +82,11 @@ for o in list(C.all_objects):
     elif 'eyelash' in n or 'eyebrow' in n: k='lash' if 'lash' in n else 'brow'; c=bake(q,512,'colour'); al=bake(q,512,'alpha')[...,0]; p=picture(c,k,al); new=textured(k,p,.7,True)
     elif mn.startswith('cap_'):
         so=solidity(q); me=q.data; st=np.zeros(len(me.polygons),np.int32); me.polygons.foreach_get('loop_start',st); k=np.add.reduceat(so,st)/np.array([p.loop_total for p in me.polygons]); bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.faces[int(i)] for i in np.nonzero(k<dict(p03=.12).get(who,.55))[0]],context='FACES'); bmesh.ops.holes_fill(bm,edges=[e for e in bm.edges if e.is_boundary],sides=14); bm.to_mesh(me); bm.free(); fewer(q,5000); c=surface(ms[0])[0].inputs['Base Color'].default_value; paint(q.data,np.array(c[:3])*.85); new=plain('hair',.6)
-    elif uv and '_placket' not in n: big='shoes' not in n and 'fedora' not in n; p=picture(bake(q,2048 if big else 1024,'colour'),n.split('_f')[0].replace('.','_'),q=86); fewer(q,22000 if big else 4000); new=textured(n.split('_f')[0].replace('.','_'),p,.82 if big else .5)
+    elif uv and '_placket' not in n: big='shoes' not in n and 'fedora' not in n; k=n.split('_f')[0].replace('.','_')+('_'+n.split('_f_')[1] if '_f_' in n else ''); p=picture(bake(q,2048 if big else 1024,'colour'),k,q=86); fewer(q,22000 if big else 4000); new=textured(k,p,.82 if big else .5)
     else:
         i=0; col=np.zeros((len(me.vertices),3)); kinds=[]
         for m in ms:
-            w,_=surface(m); v=w.inputs.get('Base Color') or w.inputs.get('Color') if w else None; c=np.array(v.default_value[:3]) if v is not None and not v.links else np.array([.5,.5,.5]); mt=w.inputs.get('Metallic') if w else None; tr=w.inputs.get('Transmission Weight') if w else None; kinds.append(('glass' if ('glass' in m.name and 'lens' not in m.name) or (tr is not None and tr.default_value>.5) else 'metal' if mt is not None and mt.default_value>.5 else 'solid',c))
+            w,_=surface(m); v=w.inputs.get('Base Color') or w.inputs.get('Color') if w else None; c=np.array(v.default_value[:3]) if v is not None and not v.links else mixed(v); mt=w.inputs.get('Metallic') if w else None; tr=w.inputs.get('Transmission Weight') if w else None; kinds.append(('glass' if ('glass' in m.name and 'lens' not in m.name) or (tr is not None and tr.default_value>.5) else 'metal' if mt is not None and mt.default_value>.5 else 'solid',c))
         if '_placket' in n: im=bake(q,512,'colour'); c=im[im.sum(2)>0].reshape(-1,3).mean(0) if (im.sum(2)>0).any() else np.array([.6,.6,.6]); kinds=[('solid',c)]
         for p in me.polygons: col[list(p.vertices)]=kinds[min(p.material_index,len(kinds)-1)][1]
         paint(me,col); idx=[p.material_index for p in me.polygons]; me.materials.clear(); [me.materials.append(plain(k,.05 if k=='glass' else .3 if k=='metal' else .5,.85 if k=='metal' else 0.,.18 if k=='glass' else None)) for k,_ in kinds]; [setattr(p,'material_index',min(i,len(kinds)-1)) for p,i in zip(me.polygons,idx)]; done.append(q); continue

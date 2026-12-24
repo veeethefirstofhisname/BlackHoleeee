@@ -143,6 +143,9 @@ def covered(o,G,dg,rig):
         for i in np.nonzero(ok&~hit)[0]:
             if tr.ray_cast(Vector(v[i]-nn[i]*.022),Vector(nn[i]),far)[0] is not None: hit[i]=True
         bpy.data.objects.remove(f,do_unlink=True)
+    fg={g.index for g in o.vertex_groups if g.name.startswith(('finger','metacarpal'))}                                   # the thumb hangs beside the wrist when the arms hang down: it belongs to the hand all the same
+    for i in np.nonzero(ok&(np.abs(v[:,0])>hx-.09))[0]:
+        if sum(g.weight for g in me.vertices[i].groups if g.group in fg)>.35: ok[i]=False
     covered.free=ok.astype(np.float32)                                    # hands and head never count as covered
     e=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',e); e=e.reshape(-1,2)
     for _ in range(2): bad=~hit; q=hit.copy(); q[e[bad[e[:,0]],1]]=False; q[e[bad[e[:,1]],0]]=False; hit=q

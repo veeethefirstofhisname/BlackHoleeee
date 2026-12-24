@@ -39,7 +39,9 @@ as an installer.
    `b_props.py`, then `b_wash.py` (the washing on the lines, draped by the cloth simulation).
 7. People: `cast_all.sh 4 p00 p01 ...` dresses them with a cloth simulation (`drape.py`) and
    combs real strands of hair (`hair.py`). Passengers are p00 to p17, walkers s00 to s07, and
-   there is a driver.
+   there is a driver. Afterwards `even.py`, `jacket.py` and `neat.py` smooth cloth that came out
+   crumpled, `thumbs.py` lays the hands on the lap, and `cuffs.py` keeps shirt cuffs inside the
+   sleeves. `crosscheck.py` and `handlook.py` check the result.
 8. Per viewpoint: `mk_view.py <view>` spreads grass, bushes and trees where the camera sees them.
    The viewpoints are in `layout.py`.
 9. Pictures: `hr.sh <name> <width> <samples> <exposure> view=<view>` renders a picture and

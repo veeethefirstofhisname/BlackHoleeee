@@ -1,6 +1,6 @@
 """the ride: puts the parts of ride.py together. The landscape between two rendered pictures is carried to its place point by point, by its true distance; the coach round the camera stays; masts and wires fly past.
 args: name(coach|window) tag [first last] [workers=2 only= out= outside=1]"""
-import sys,os,glob,time; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1'); os.environ.setdefault('NUMBA_NUM_THREADS','1')
+import sys,os,glob,time,math; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); os.environ.setdefault('OIDN_T','1'); os.environ.setdefault('NUMBA_NUM_THREADS','1')
 import numpy as np,cv2,numba as nb; from multiprocessing import Pool
 from dark import *; from layout import *
 cv2.setNumThreads(1); FAR=3e4
@@ -181,7 +181,8 @@ class Ride:
             from alive import Alive
             nn=lambda A:cv2.resize(A.astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_NEAREST); s.alive=Alive(nn(P[[k for k in P if 'Index' in k][0]]),nn(P[[k for k in P if k.endswith('Depth.Z')][0]]),s.FL,mm=9. if name=='coach' else 7.); print('people who move',len(s.alive.P))
         s.masts=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'m[0-9][0-9][0-9][0-9].exr')); s.seat={g:sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+g+'[0-9][0-9][0-9][0-9].exr')) for g in 'sruq'}
-        s.UF={}; s.UM=None
+        s.UF={}; s.UM=None; q=sorted(glob.glob(s.dir+'p[0-9]*.exr')); s.PC=None              # where a pane is seen, in full size
+        if q: P=rd(q[0]); m=np.clip(P[pick(P,'Combined.R')].astype(np.float32),0,1); s.PC=s.big(cv2.medianBlur(m,3) if m.shape[1]>3000 else m)[...,None]
         if len(s.seat['u'])>2:                                                              # the most sun every point gets during the ride
             for k in s.seat['u']: q=s.layer('u',k)[...,:3]; s.UM=q.copy() if s.UM is None else np.maximum(s.UM,q)
             s.UM=s.UM+.012
@@ -261,8 +262,8 @@ class Ride:
         K=s.seat[g]
         if not K: return None
         lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]; a=lo[-1] if lo else hi[0]; b=hi[0] if hi else lo[-1]
-        if a==b: return s.layer(g,a)
-        t=(f-a)/(b-a); return s.mirrored(a,b,t) if g=='q' and b-a>1 else s.layer(g,a)*(1-t)+s.layer(g,b)*t
+        if a==b: return s.mirrored(a,b,0.) if g=='q' and s.PC is not None else s.layer(g,a)
+        t=(f-a)/(b-a); return s.mirrored(a,b,t) if g=='q' and (b-a>1 or s.PC is not None) else s.layer(g,a)*(1-t)+s.layer(g,b)*t
     def sunlit(s,f):
         """the sun in the coach between two rendered pictures: the edges of light and shadow glide on, cloth and skin under them stay where they are"""
         K=s.seat['u']; lo=[k for k in K if k<=f]; hi=[k for k in K if k>=f]
@@ -283,14 +284,21 @@ class Ride:
         def raw(k): P=rd(s.dir+f'q{k:04d}.exr'); return np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGB'],-1).astype(np.float32)
         def fill(X,m):
             """the picture goes on behind frames and posts"""
-            o=X*m[...,None]; w=m.copy(); O,W_=o.copy(),w.copy()
-            for q in(3.,8.,20.,50.): g=cv2.GaussianBlur(w,(0,0),q); c=cv2.GaussianBlur(o,(0,0),q)/np.maximum(g,1e-4)[...,None]; k=(W_<.5)&(g>.02); O[k]=c[k]; W_[k]=1.
-            return O
+            o=X*m[...,None]; O=np.zeros_like(X); W_=np.zeros_like(m)
+            for q in(1.,3.,8.,20.,50.): g=cv2.GaussianBlur(m,(0,0),q); c=cv2.GaussianBlur(o,(0,0),q)/np.maximum(g,1e-4)[...,None]; k=(W_<.5)&(g>.02); O[k]=c[k]; W_[k]=1.
+            return o+O*(1-m[...,None])
         if not hasattr(s,'MI'):
-            q=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'q[0-9]*.exr')); I=[raw(k).max(-1) for k in q[::max(1,len(q)//6)]]; hi=np.max(I,0); on=(hi>2e-4).astype(np.uint8); s.MI=cv2.erode(on,np.ones((3,3),np.uint8)).astype(np.float32); av=np.mean([raw(k) for k in q[::max(1,len(q)//6)]],0); s.MC=np.clip(av.max(-1)/np.maximum(fill(av,s.MI).max(-1),1e-5),0,1)*(cv2.dilate(on,np.ones((3,3),np.uint8))>0); s.MC=np.where(s.MI>0,1.,s.MC).astype(np.float32); s.MF={}
+            q=sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(s.dir+'q[0-9]*.exr')); I=[raw(k).max(-1) for k in q[::max(1,len(q)//6)]]; hi=np.max(I,0); on=(hi>2e-4).astype(np.uint8); s.MI=cv2.erode(on,np.ones((3,3),np.uint8)).astype(np.float32)
+            s.MU=None
+            if s.PC is not None:          # how much of every small pixel is pane, seen through the renderer's own filter (Blackman-Harris, 1.5 pixels wide): a pixel half on the frame then gives its full colour, only with less weight
+                h,w=on.shape; r=s.W/w; n=int(math.ceil(.75*r)); x=np.arange(-n,n+1)/(1.5*r)+.5; e=np.where((x>0)&(x<1),.35875-.48829*np.cos(2*np.pi*x)+.14128*np.cos(4*np.pi*x)-.01168*np.cos(6*np.pi*x),0.); e=(e/e.sum()).astype(np.float32)
+                c=cv2.sepFilter2D(s.PC[...,0],-1,e,e,borderType=cv2.BORDER_REPLICATE); X,Y=np.meshgrid(((np.arange(w)+.5)*r-.5).astype(np.float32),((np.arange(h)+.5)*s.H/h-.5).astype(np.float32)); c=np.clip(cv2.remap(c,X,Y,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE),0,1); s.MU=1/np.maximum(c,.5)[...,None]; s.MI=(np.clip((c-.55)/.4,0,1)**2).astype(np.float32)
+            av=np.mean([raw(k) for k in q[::max(1,len(q)//6)]],0); s.MC=np.clip(av.max(-1)/np.maximum(fill(av,s.MI).max(-1),1e-5),0,1)*(cv2.dilate(on,np.ones((3,3),np.uint8))>0); s.MC=np.where(s.MI>0,1.,s.MC).astype(np.float32); s.MF={}
         if (a,b) not in s.MF:
-            A,B_=fill(raw(a),s.MI),fill(raw(b),s.MI); L=lambda X:(np.clip(np.log1p(lum(X)[...,0]*400)/6.,0,1)*255).astype(np.uint8); d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(0); s.MF={(a,b):(A,B_,cv2.GaussianBlur(d.calc(L(A),L(B_),None),(0,0),2.),cv2.GaussianBlur(d.calc(L(B_),L(A),None),(0,0),2.))}
-        A,B_,u,v=s.MF[a,b]; h,w=A.shape[:2]; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); W=lambda X,g,k:cv2.remap(X,xx-g[...,0]*k,yy-g[...,1]*k,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); X=np.maximum(W(A,u,t)*(1-t)+W(B_,v,1-t)*t,0)*s.MC[...,None]; return s.big(np.dstack([X,np.ones((h,w),np.float32)]).astype(np.float32))
+            U=1. if s.MU is None else s.MU; A,B_=fill(raw(a)*U,s.MI),fill(raw(b)*U,s.MI); L=lambda X:(np.clip(np.log1p(lum(X)[...,0]*400)/6.,0,1)*255).astype(np.uint8); d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(0); s.MF={(a,b):(A,B_,cv2.GaussianBlur(d.calc(L(A),L(B_),None),(0,0),2.),cv2.GaussianBlur(d.calc(L(B_),L(A),None),(0,0),2.))}
+        A,B_,u,v=s.MF[a,b]; h,w=A.shape[:2]; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); W=lambda X,g,k:cv2.remap(X,xx-g[...,0]*k,yy-g[...,1]*k,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); X=np.maximum(W(A,u,t)*(1-t)+W(B_,v,1-t)*t,0) if a!=b else A
+        if s.PC is not None: return np.dstack([np.maximum(cv2.resize(X,(s.W,s.H),interpolation=cv2.INTER_CUBIC),0)*s.PC,np.ones((s.H,s.W),np.float32)]).astype(np.float32)
+        X=X*s.MC[...,None]; return s.big(np.dstack([X,np.ones((h,w),np.float32)]).astype(np.float32))
     def mast(s,f):
         """masts and wires: the nearest rendered picture of them, carried to this moment by their own distance"""
         if not s.masts: return None

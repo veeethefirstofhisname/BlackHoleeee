@@ -66,7 +66,12 @@ W4_cut|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k # lo
 RW_t|mkdir -p out/mo/RW; ln -f out/mo/WP/k0000.exr out/mo/RW/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- window RW 1920 64 0 201 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py RW land=WP name=window run=5 # long 900
 RW_t2|mkdir -p out/mo/RW; ln -f out/mo/WP/k0000.exr out/mo/RW/k0000.exr; blender -b --disable-autoexec -P py/ride.py -- window RW 1920 64 0 201 what=tint crew=2,3 only=60 && venv/bin/python py/mkmask.py RW land=WP name=window run=5 # long 900
 RW_w|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=world step=10 ad=.05
+W4F_r|mkdir -p out/mo/W4F; ln -f out/mo/W4/mask.png out/mo/W4F/mask.png; blender -b --disable-autoexec -P py/ride.py -- window W4F 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,0.55,0.40,0.80 # long 1500
+W4F_u|blender -b --disable-autoexec -P py/ride.py -- window W4F 3840 32 60 61 what=sunny crew=2,3 only=60 region=0,0.55,0.40,0.80 # long 900
+W4F_p|venv/bin/python py/pastelayer.py out/mo/W4/r0060.exr out/mo/W4F/r0060.exr 0,0.55,0.40,0.80 soft=40 keep=out/mo/old_W && venv/bin/python py/pastelayer.py out/mo/W4/u0060.exr out/mo/W4F/u0060.exr 0,0.55,0.40,0.80 soft=40 keep=out/mo/old_W
+W4_cut2|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k # long 900
 RW_r|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=rest crew=2,3 cover=0 libs=via,cliff only=0,60,100,150,200 && ln -f out/mo/W4/r0060.exr out/mo/RW/fine_r.exr
+W4_cut3|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k # long 900
 RW_u|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 12 0 201 what=sunny crew=2,3 step=5
 RW_q|blender -b --disable-autoexec -P py/ride.py -- window RW 640 8 0 201 what=mirror step=2
 RW_m|blender -b --disable-autoexec -P py/ride.py -- window RW 1920 24 0 201 what=mast step=1 ad=0

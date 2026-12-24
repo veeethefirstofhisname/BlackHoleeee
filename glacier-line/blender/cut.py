@@ -12,6 +12,9 @@ CLIPS=dict(
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=.8,lake=('VO',(0,.255,1,.575))),
  loco=dict(lake=('L1',(0,.565,.535,.855)),mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1,soft=.75,blades=16.),
  stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,mist=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
+CLIPS['bridge_s']=dict(CLIPS['bridge'],mo='B7')                                           # the engine coming close with a short exposure
+CLIPS['street_s']=dict(CLIPS['street'],more='V1w,V1x,V1s')                              # the two cars close to the camera with a short exposure
+CLIPS['loco_s']=dict(CLIPS['loco'],mo='L2')                                 # the same passing, taken with a short exposure: every letter on the engine stays sharp
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
 cutpx=lambda q,n:int(np.float32(q)*np.float32(n))                                       # the renderer cuts the edge of a region off to whole pixels, it does not round
@@ -280,7 +283,7 @@ class Scene:
         if not hasattr(s,'TL'): q=np.load(B+'geo/tail.npz'); s.TL=(q['v'].astype(np.float64),q['t'])
         from ras import fill
         v,t=s.TL; d0,sp=s.c['train']; up=3; acc=None; box=None
-        for u in np.linspace(-.25,.25,5):
+        for u in np.linspace(-.5,.5,5)*s.c.get('shutter',.5):
             d=d0+sp*(f+u)-15.9-18.9*7; a,b=rail([d+6.5])[0][0],rail([d-6.5])[0][0]; y=(a-b)/np.linalg.norm(a-b); c=(a+b)/2; X=np.empty_like(v); X[:,:2]=c+v[:,:1]*np.array([y[1],-y[0]])+v[:,1:2]*y; X[:,2]=v[:,2]+RZ; X-=s.E; z=X@s.F; z_=np.maximum(z,.4); P=np.stack([s.W/2+s.FL*(X@s.R)/z_,s.H/2-s.FL*(X@s.U)/z_],-1); T_=t[(z[t]>.5).all(1)]
             if box is None:
                 if not len(T_): return None

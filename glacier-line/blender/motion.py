@@ -194,6 +194,10 @@ if 'emptyfix' in kv and not os.path.exists(MO+'empty_fix.exr'):                 
 for f in ([int(q) for q in kv['only'].split(',')] if 'only' in kv else [f for f in (order(f0,f1) if 'prog' in kv else range(f0,f1)) if ('odd' not in kv or f%2) and ('step' not in kv or f%int(kv['step'])==1)]):
     fn=MO+f'{f:04d}.exr'
     if os.path.exists(fn): continue
+    ex=float(kv.get('shutter',.5))                                                          # how long the shutter is open, in pictures
+    if 'close' in kv: a_,b_,v_=[float(q) for q in kv['close'].split(',')]; ex=v_+(ex-v_)*min(max((f-a_)/(b_-a_),0.),1.)      # close=229,253,.5: half a picture until 229, from there to 253 ever shorter
+    if 'open' in kv: a_,b_,v_=[float(q) for q in kv['open'].split(',')]; ex=ex+(v_-ex)*min(max((f-a_)/(b_-a_),0.),1.)         # open=300,328,.5: from picture 300 to 328 it grows again to half a picture
+    r.motion_blur_shutter=ex
     t1=time.time(); s.frame_set(f); t2=time.time(); [u(f) for u in UPD]; bb=bbox(f); t3=time.time()
     if not bb: np.save(MO+f'{f:04d}.npy',np.zeros(4)); continue
     t=time.time()

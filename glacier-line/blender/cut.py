@@ -7,7 +7,7 @@ from dark import *; from layout import *; import oidn,blades,spray
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
  bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0,fall=('BW',(.765,.425,.945,.80)),lake=('B6',(.32,.23,.705,.395))),
- street=dict(soft=1,lake=('V1',(.2,.525,.5,.70)),more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
+ street=dict(soft=1,resting=[(1708,725,1900,832)],lake=('V1',(.2,.525,.5,.70)),more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(lakefirst=1,clip='s2',mo='V2',more='V2q',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=.8,lake=('VO',(0,.255,1,.575))),
  loco=dict(lake=('L1',(0,.565,.535,.855)),mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1,soft=.75,blades=16.),
@@ -114,6 +114,10 @@ class Scene:
             j=near(lf); fr=(s.ix!=9)&(s.ix!=7)&(s.leaf>0)&(s.PC[...,3]>.5)&(s.Z<s.Z.ravel()[j].reshape(lf.shape)-np.maximum(.3,.01*s.Z)); lc=(cv2.morphologyEx(lf.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))>0)&~(cv2.erode(fr.astype(np.uint8),np.ones((2,2),np.uint8))>0)
             fr=cv2.dilate(fr.astype(np.uint8),np.ones((3,3),np.uint8)); s.fs=cv2.GaussianBlur(fr.astype(np.float32),(0,0),.6)[...,None]; zone=cv2.dilate((s.leaf>0).astype(np.uint8),np.ones((3,3),np.uint8))>0
             s.lo=np.flatnonzero((~lf&zone).ravel()); s.lj=j[s.lo]; wide=cv2.dilate(lc.astype(np.uint8),np.ones((3,3),np.uint8))>0; thin=s.thin(lf,lc,j) if s.c.get('stalks',1) else None; wide=wide if thin is None else wide|(thin>.04); k=near(~wide) if (~wide).any() else np.arange(lf.size); s.bo=np.flatnonzero((wide&zone).ravel()); s.bj=k[s.bo]; s.lf=cv2.GaussianBlur(lc.astype(np.float32),(0,0),.55); s.lf=s.lf if thin is None else np.maximum(s.lf,thin); s.bs=None if thin is None else np.flatnonzero((wide&s.thinzone).ravel()); print(s.name,'still things in front of leaves',int(fr.sum()))
+        if s.c.get('resting'):                                                                  # in front of a window with bright frames a thin stalk cannot be told from the frame it shares its pixels with: there it stands still, and the wind grows again slowly round it
+            v=np.ones((s.H,s.W),np.float32); q=s.k/1.5
+            for x0,y0,x1,y1 in s.c['resting']: v[int(y0*q):int(y1*q),int(x0*q):int(x1*q)]=0
+            s.leaf=np.where(v>0,s.leaf*s.slow(v),0).astype(np.float32); s.leaf[s.leaf<.03]=0
     def thin(s,lf,lc,j):
         """stalks thinner than a pixel in front of wood, stone or road: the object number of a pixel only says what is in its middle, so a stalk would fall apart into dots when it moves. Its share of a pixel comes from the colour, and what is behind it is filled in from the pixels left and right of it"""
         ds=cv2.distanceTransform(1-lc.astype(np.uint8),cv2.DIST_L2,5); far=cv2.blur(((s.ix==0)&(s.PC[...,3]>.5)&(s.Z<80)).astype(np.float32),(9,9)); zone=(far>.35)&(s.Z<80)&(ds<2.6)

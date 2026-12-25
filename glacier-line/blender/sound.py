@@ -14,8 +14,8 @@ def slow(n,hz,depth=.5,seed=None):
     g=np.random.default_rng(seed) if seed is not None else rng; k=max(int(n/SR*hz*2)+4,6); x=np.interp(np.arange(n)/SR*hz*2,np.arange(k),g.normal(size=k)); x=uniform_filter1d(uniform_filter1d(x,int(SR/hz/4)|1,mode='nearest'),int(SR/hz/6)|1,mode='nearest'); return np.clip(1+x*depth,.05,3).astype(np.float32)
 def env(v,n): v=np.asarray(v,float); return np.interp(np.arange(n)/SR*FPS,np.arange(len(v)),v).astype(np.float32)
 def pan(y,x):
-    """x: -1 left .. 1 right, one number or one per picture"""
-    x=env(x,len(y)) if np.ndim(x) else x; a=(np.clip(x,-1,1)+1)*np.pi/4; return np.stack([y*np.cos(a),y*np.sin(a)],1)*1.2
+    """x: -1 left .. 1 right, one number or one per picture; what comes from the side is still heard a little by the other ear"""
+    x=np.clip(env(x,len(y)) if np.ndim(x) else x,-1,1); x=x/(1+.6*np.abs(x)); a=(x+1)*np.pi/4; return np.stack([y*np.cos(a),y*np.sin(a)],1)*1.2
 def put(O,y,t):
     i=int(t*SR); a,b=max(i,0),min(i+len(y),len(O))
     if b>a: O[a:b]+=y[a-i:b-i]

@@ -29,7 +29,7 @@ q=None
 if src in CLIPS:
     c=CLIPS[src]; V=VIEWS[c['view']]; q=dict(loud.keys(src,c,V,np.r_[np.arange(N),np.arange(1000-PRE,1000)] if PRE else np.arange(N))); w=paths.way(src,c,V,N)
     if w is not None: q['path']=np.r_[np.asarray(w,float),np.full(PRE,float(w[0]))] if PRE else w
-elif src=='fly': q={'train':np.clip(np.array([float(loud.train(ridecam('fly',f)[0],RIDES['fly']['dc'],RIDES['fly']['v'],[f])[0]) for f in range(N)])**.8*.55,0,1),'path':paths.smooth([(0,.36),(60,.38),(N-1,.36)],np.arange(N))}
+elif src=='fly': q={'train':np.clip(np.array([float(loud.train(ridecam('fly',f)[0],RIDES['fly']['dc'],RIDES['fly']['v'],[f])[0]) for f in range(N)])**.8*.55,0,1),'path':paths.smooth([(0,.172),(14,.23),(28,.28),(42,.315),(56,.34),(80,.362),(105,.368),(138,.361),(N-1,.347)],np.arange(N),8)}
 elif src in RIDES: q={}
 if q is not None:
     def at(v,i):

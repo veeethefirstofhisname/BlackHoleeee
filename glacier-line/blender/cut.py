@@ -44,6 +44,14 @@ def slits(a,d):
         w=np.pi*q/8; K=np.zeros((9,9),np.float32); cv2.line(K,(int(round(4-4*np.cos(w))),int(round(4-4*np.sin(w)))),(int(round(4+4*np.cos(w))),int(round(4+4*np.sin(w)))),1.,1); K/=K.sum(); m=cv2.filter2D(a,-1,K,borderType=cv2.BORDER_REPLICATE); M.append(m); V.append(cv2.filter2D(a*a,-1,K,borderType=cv2.BORDER_REPLICATE)-m*m)
     V=np.stack(V); i=V.argmin(0)[None]; m=np.take_along_axis(np.stack(M),i,0)[0]; k=np.ones((5,5),np.uint8); side=cv2.morphologyEx(np.where(a>.9,1.,0.).astype(np.float32),cv2.MORPH_CLOSE,k)>.5
     w=np.clip((d-m-.045)/.06,0,1)*(side&(m<.85))*np.clip((.06-V.min(0))/.03,0,1); return (d*(1-w)+m*w).astype(np.float32)
+def dots(c,K):
+    """single dark or bright pixels where a blurred twig hangs in front of something bright: grain in its coverage. They take the middle value of the pixels round them"""
+    k=cv2.dilate(K.astype(np.uint8),np.ones((3,3),np.uint8))>0; c=c.astype(np.float32).copy()
+    for _ in range(2):
+        Y=c@np.array([.2126,.7152,.0722],np.float32); m=cv2.medianBlur(Y,3); m5=cv2.medianBlur(Y,5); bad=k&((Y<np.minimum(m,m5)*.68)&(m>.03)|(Y>np.maximum(m,m5)*1.7+.02))
+        if not bad.any(): break
+        c[bad]=np.stack([cv2.medianBlur(c[...,i],3) for i in range(3)],-1)[bad]
+    return c
 def rim(c,a,d):
     """soft edges of a layer: the light is free of noise, its coverage is not. Where the colour of the thing right beside the edge is known, the coverage follows from the light itself"""
     so=a>.985; m=(d>.004)&(d<.975)&~so&~panes(d)
@@ -452,7 +460,7 @@ class Scene:
             N_=~F_; T_=np.where(N_,T,1.).astype(np.float32); K_,zt,sh,c2=TW[i_] if 'train' in s.c else (None,)*4
             if K_ is not None and K_.any():                                                 # a twig or a rail in front of the train, open sky behind the train: the twig keeps all its light, and only what neither twig nor train covers is sky
                 a_=q[...,3]; f_=np.clip(T/np.maximum(a_,1e-3),0,1); a2=1-sh; k_=K_[...,None]; o_=np.where(N_[...,None],s.through(q[...,:3],T,c,z,sl)+c,q[...,:3]); m_=M[sl]; m_[K_]=((1-a2)+a2*zt/6e4)[K_]; M[sl]=m_
-                q[...,:3]=np.where(k_,q[...,:3]*f_[...,None]+c2,o_); q[...,3]=np.where(K_,a2,1-(1-a_)*T_)
+                q[...,:3]=dots(np.where(k_,q[...,:3]*f_[...,None]+c2,o_),K_); q[...,3]=np.where(K_,a2,1-(1-a_)*T_)
                 if F_.any(): sl_,t_,c_,z_=over[-1]; over[-1]=(sl_,np.where(K_,1.,t_).astype(np.float32),np.where(k_,0.,c_).astype(np.float32),z_)
             else: q[...,:3]=np.where(N_[...,None],s.through(q[...,:3],T,c,z,sl)+c,q[...,:3]); q[...,3]=1-(1-q[...,3])*T_
             C[sl]=q

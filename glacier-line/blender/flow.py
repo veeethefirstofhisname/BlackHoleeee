@@ -1,8 +1,10 @@
-"""where water and clouds move in a finished picture: velocity per pixel for the living picture. args: view scene.exr out.png [full = as large as the picture]"""
+"""where water and clouds move in a finished picture: velocity per pixel for the living picture. args: view scene.exr out.png [full = as large as the picture] [at=picture of a ride]"""
 import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import numpy as np,cv2,OpenEXR; from scipy.spatial import cKDTree; from scipy.ndimage import gaussian_filter
 from layout import *
 G=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/geo/'; view,exr,out=sys.argv[1:4]; V=VIEWS[view]
+for q in sys.argv[4:]:                                                                  # at=picture: a view that rides along, with the camera where it is then
+    if q.startswith('at='): e_,y_,p_,_=ridecam(view,int(q[3:])); V=dict(V,eye=tuple(e_),yaw=float(y_),pitch=float(p_))
 def rd(p):
     f=OpenEXR.File(p,separate_channels=True); d={}
     for q in f.parts: d.update({k:v.pixels.astype(np.float32) for k,v in q.channels.items()})

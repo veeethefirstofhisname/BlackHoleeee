@@ -4,6 +4,7 @@ import sys,os,glob,time,math; sys.path.insert(0,__import__('os').path.dirname(__
 import numpy as np,cv2,numba as nb; from multiprocessing import Pool
 from dark import *; from layout import *; import oidn
 cv2.setNumThreads(1); FAR=3e4
+import fence
 def basis(name,f): e,y,p,_=ridecam(name,f); y,p=np.radians(y),np.radians(p); F=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); R_=np.array([np.cos(y),-np.sin(y),0.]); return np.asarray(e,float),F,R_,np.cross(R_,F)
 def ontrain(name,f):
     """the same camera as the train sees it: the line is a circle here, so the train turns about its centre"""
@@ -154,6 +155,12 @@ def halo(Z,K,r):
 def calm(A):
     """how much of the land shines through the panes and past a thin wire: the renderer cleans the colours only, this share keeps its grain. The same cleaner does it here (only inside the workers, never before they start)"""
     A=np.clip(A,0,1).astype(np.float32); fl=cv2.blur(((A>.004)&(A<.996)).astype(np.float32),(3,3)); return np.where(fl<.01,A,np.clip(oidn.clean(A),0,1)).astype(np.float32)
+def quiet(Z):
+    """behind glass the distance of a point is one single try: the pane, a seat, the far wall. Next to each other they would go different ways and leave dots and torn edges. Between two rendered pictures the inside shifts by less than a point against the pane, so there the distance runs evenly from one side of the window to the other"""
+    k=Z.shape[1]/1920; A=np.minimum(Z,4e4); M=cv2.medianBlur(A,5); odd=(np.abs(A-M)>.012*np.minimum(A,M)+.02)&(Z<FAR); n=int(11*k)|1; many=(cv2.blur(odd.astype(np.float32),(n,n))>.08).astype(np.uint8); m=cv2.dilate(many,np.ones((n,n),np.uint8))>0
+    for _ in range(2): M=cv2.medianBlur(M,5)
+    w=(m&(Z<FAR)&(M<3.9e4)).astype(np.float32); g=lambda X,r:cv2.GaussianBlur(X,(0,0),r*k); S=g(M*w,7.)/np.maximum(g(w,7.),1e-4); u=w*np.clip(2*g(w,2.5)-1,0,1)
+    return np.where(w>0,Z*(1-u)+S*u,Z).astype(np.float32)
 class Ride:
     def __init__(s,name,tag):
         s.name=name; s.V=V=VIEWS[name]; s.dir=B+f'out/mo/{tag}/'; s.kv={k:num(v) for k,v in (x.split('=',1) for x in open(B+'looks/'+name).read().split() if '=' in x)}
@@ -185,7 +192,7 @@ class Ride:
     def wagon(s,g):
         """one rendered picture of the train alone; every point of it goes with the train, also what shines through its panes"""
         if ('v',g) not in s.C:
-            P=rd(s.dir+f'v{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=calm(C[...,3]); on=(C[...,3]>.02)&(P[zk]>0)&(P[zk]<FAR); d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); Z=np.where(d<60*s.W/1920,P[zk].ravel()[ix[l]],FAR).astype(np.float32); K=np.ones(Z.shape,np.int8); v=np.zeros((*Z.shape,3),np.float32); m=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C['v',g]=dict(C=C,Z=Z,K=K,m=m,v=v)
+            P=rd(s.dir+f'v{g:04d}.exr'); zk=[k for k in P if k.endswith('Depth.Z') or k.endswith('Depth.V')][0]; C=np.stack([P[pick(P,f'Combined.{c}')] for c in 'RGBA'],-1).astype(np.float32); C[...,3]=calm(C[...,3]); on=(C[...,3]>.02)&(P[zk]>0)&(P[zk]<FAR); d,l=cv2.distanceTransformWithLabels((~on).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); ix=np.zeros(l.max()+1,np.int64); ix[l[on]]=np.flatnonzero(on); Z=np.where(d<60*s.W/1920,P[zk].ravel()[ix[l]],FAR).astype(np.float32); Z=quiet(Z); K=np.ones(Z.shape,np.int8); v=np.zeros((*Z.shape,3),np.float32); m=fatten(Z,K,v).astype(np.float32); s.C={k:q for k,q in list(s.C.items())[-5:]}; s.C['v',g]=dict(C=C,Z=Z,K=K,m=m,v=v)
         return s.C['v',g]
     def seen(s,C):
         """what lies behind the own coach takes the colour of the nearest ground beside it"""
@@ -332,6 +339,7 @@ class Ride:
         C,Z,K=s.land(f); X=s.smear(s.air(C,f),Z,K,f); gr=C[...,5]; m=s.mast(f)
         if s.trains:                                                                        # the train comes over the land, wherever nothing of the land stands before it
             C,z,_=s.land(f,own=True); T=np.exp(-np.minimum(z,3e3)[...,None]/1000*np.array([.0150,.0205,.0330])*.62); C=np.dstack([C[...,:3]*T+C[...,3:4]*np.array(s.kv.get('air',(.47,.60,.80)))*.80*(1-T),C[...,3]]).astype(np.float32); front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+1.,0,1).astype(np.float32),(0,0),.6)[...,None]; C=s.smear(C*front,z,np.ones(z.shape,np.int8),f); a=np.clip(C[...,3:4],0,1); X=X*(1-a)+C[...,:3]; gr=gr*(1-a[...,0]); Z=np.where(a[...,0]>.5,z,Z)
+        if m is not None and s.name=='fly': m=fence.part(basis,s.name,f,*m,Z,s.FL)[:2]                 # posts before the train and masts behind it can share a point of the picture
         if m is not None: M,z=m; front=cv2.GaussianBlur(np.clip((Z-z)/(.02*z+.1)+.5,0,1).astype(np.float32),(0,0),.6)[...,None]; a=np.clip(M[...,3:4],0,1)*front; X=X*(1-a)+M[...,:3]*front; gr=gr*(1-a[...,0])
         if s.V.get('fstop'): X=cv2.GaussianBlur(X,(0,0),.62*s.W/1920)
         r=s.between('s',f) if s.seat['s'] else s.room(f); u=s.sunlit(f)

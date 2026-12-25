@@ -5,6 +5,13 @@ import numpy as np,cv2,os
 from layout import rail,RZ
 def pose2(d,h):
     a,b=rail([d+h])[0][0],rail([d-h])[0][0]; y=(a-b)/np.linalg.norm(a-b); return (a+b)/2,y                       # middle, way forward
+def whole(V):
+    """single pixels of the map that nothing was learned for (holes) or that stick out: they take the middle value of the pixels round them"""
+    V=V.copy(); k=0
+    for _ in range(3):
+        m,m5=cv2.medianBlur(V,3),cv2.medianBlur(V,5); bad=((V<.62*np.minimum(m,m5))&(m>.04))|(V>1.5*np.maximum(m,m5)+.05); k+=int(bad.sum()); V[bad]=np.where(np.abs(m-V)>.02,m,m5)[bad]
+        if not bad.any(): break
+    print('map: single pixels mended',k,flush=True); return V
 def cars(d): return [(d,3.10,6.75)]+[(d-15.9-18.9*k,6.5,9.45) for k in range(8)]
 class Between:
     def __init__(s,S,v,d0): s.S=S; s.v=v; s.d0=d0; s.V=None; s.TK=None; s.true=bool(S.c.get('shape'))
@@ -66,6 +73,8 @@ class Between:
         """the same, learned from all rendered pictures; only what hides the body of the train counts, and above the roof what stands nearer than the middle of the track"""
         S=s.S; p=S.dir+'open3.npz'
         if getattr(s,'V3',None) is not None: return s.V3
+        o=S.dir+'open3_ok.npz'
+        if os.path.exists(o) and os.path.exists(p) and os.path.getmtime(o)>os.path.getmtime(p): s.V3=np.load(o)['V'].astype(np.float32); print('map: the one checked against the rendered pictures',flush=True); return s.V3          # made by mapfit.py
         if os.path.exists(p): s.V3=s.exact(np.load(p)['V'].astype(np.float32)); return s.V3
         import glob; frames=sorted(int(os.path.basename(q)[:4]) for q in glob.glob(S.dir+'[0-9][0-9][0-9][0-9].npy')); few=[q for q in frames if q<240 and q%4==1 or q>=240 and q%2==1]; frames=few if len(few)>=20 else frames; A=[np.zeros((S.H,S.W),np.float32) for _ in range(4)]; N=np.zeros((S.H,S.W),np.int32); OC=np.zeros((S.H,S.W),np.uint8)
         for f in frames:
@@ -81,7 +90,7 @@ class Between:
         for f in range(20,561,60):
             pr=s.proxy(f,np.s_[0:S.H,0:S.W])
             if pr is not None: ZT=np.minimum(ZT,np.where(pr[3],pr[0].reshape(S.H,S.W),1e9).astype(np.float32))
-        lf=(S.ix==9)&(S.Z<ZT-.35-.004*ZT)&(ZT<1e8); k=np.ones((3,3),np.uint8); pure=cv2.erode((lf|(S.Z>3e4)).astype(np.uint8),k)>0; m=pure&(cv2.dilate(lf.astype(np.uint8),np.ones((5,5),np.uint8))>0)&(ZT<1e8); print('twigs before the open sky',int(m.sum()),'pixels, the learned map was off by',round(float(np.abs(V-(1-S.PC[...,3]))[m].mean()) if m.any() else 0.,3),flush=True); return np.where(m,1-S.PC[...,3],V).astype(np.float32)
+        lf=(S.ix==9)&(S.Z<ZT-.35-.004*ZT)&(ZT<1e8); k=np.ones((3,3),np.uint8); pure=cv2.erode((lf|(S.Z>3e4)).astype(np.uint8),k)>0; m=pure&(cv2.dilate(lf.astype(np.uint8),np.ones((5,5),np.uint8))>0)&(ZT<1e8)&((S.PC[...,3]<.995)|(V<.06)); print('twigs before the open sky',int(m.sum()),'pixels, the learned map was off by',round(float(np.abs(V-(1-S.PC[...,3]))[m].mean()) if m.any() else 0.,3),flush=True); return whole(np.where(m,1-S.PC[...,3],V).astype(np.float32))
     def got(s,g):
         """a rendered picture, taken apart (the last ones are kept)"""
         if not hasattr(s,'K'): s.K={}

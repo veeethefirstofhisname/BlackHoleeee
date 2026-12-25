@@ -48,7 +48,9 @@ as an installer.
    `foldio.py` to take the cloth out of the file and put it back. For the passengers,
    `sitbones.py` finds the way from standing to sitting, `sitio.py` takes the cloth out and in,
    `sitfolds.py` lets it settle, and `threads.py` keeps printed stripes evenly spaced. `eyes.py`
-   and `lidpaint.py` do the eyes, `hairline.py` the start of the hair on the forehead.
+   and `lidpaint.py` do the eyes, `hairline.py` the start of the hair on the forehead,
+   `locks.py` pulls the single hairs together into locks, and `brows.py` lays the eyebrows hair by
+   hair.
 8. Per viewpoint: `mk_view.py <view>` spreads grass, bushes and trees where the camera sees them.
    The viewpoints are in `layout.py`. `mk_ride_view.py <view>` does it for a camera that rides
    along. For the flight and the ride inside the coach, `bare.py` finds the bald spots the camera
@@ -63,10 +65,12 @@ as an installer.
     ways in `roads.py`. `worker.sh` works through the list in `jobs.txt`. `cut.py` puts the parts
     together picture by picture, adds the moving water, clouds and leaves, and computes the
     pictures between the rendered ones (`between.py`, `moves.py`). For that it knows the true shape
-    of the engine and the coaches, which `x_shape.py` and `x_tail.py` write out. `patchmo.py` puts
+    of the engine and the coaches, which `x_shape.py` and `x_tail.py` write out, and `mapfit.py`
+    checks its map of the twigs in front of the train against pictures that were rendered. `patchmo.py` puts
     parts that were rendered again into finished layers. `ride.py` and `ridecut.py` do the views
     that ride along with the train, in layers for the land, the train, its glass (`mkmask.py`), and
-    the masts and railings that rush past. `alive.py` lets the passengers sway, turn their heads
+    the masts and railings that rush past. `fence.py` keeps the near railing of the flight apart
+    from the masts and the far railing behind it. `alive.py` lets the passengers sway, turn their heads
     and blink; `heads.py` and `outclean.py` give it the exact outlines. `pastelayer.py` puts a part
     that was rendered again into a finished layer.
     The waterfall by the bridge: `fallpaths.py` finds the ways of the water over the rock,

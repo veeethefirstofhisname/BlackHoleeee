@@ -7,7 +7,7 @@ from dark import *; from layout import *; import oidn,blades,spray
 cv2.setNumThreads(1); FPS=25.; MO=lambda t:B+f'out/mo/{t}/'
 CLIPS=dict(
  bridge=dict(mo='B',plate='out/film/F_plate.exr',sky='out/film/F_sky.exr',flow='out/film/F_flow.png',view='hero',look='default',ev=.66,n=288,train=(-22.,.60),rep=(400,63),wide='out/film/F_sky_wide.exr',stalks=0,fall=('BW',(.765,.425,.945,.80)),lake=('B6',(.32,.23,.705,.395))),
- street=dict(lake=('V1',(.2,.525,.5,.70)),more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
+ street=dict(soft=1,lake=('V1',(.2,.525,.5,.70)),more='V1w,V1x',clip='s1',mo='V1',view='vil_s1',look='village',ev=.66,n=375,stand='STAND1'),
  quay=dict(lakefirst=1,clip='s2',mo='V2',more='V2q',view='vil_s2',look='village',ev=.66,n=375,stand=[dict(box=(1360,712,1393,793),z=32.4)]+[dict(box=q[:4],z=q[4],sit=1,tall=.85,cm=1.8,seed=9+i) for i,q in enumerate(((722,702,752,738,39.4),(664,702,694,739,39.1),(599,697,627,733,40.8),(629,698,658,733,40.5),(587,701,617,738,39.4),(755,693,782,727,42.3)))]),                     # the visitor on the quay and the guests of the cafe
  village=dict(clip='ov',mo='VO',view='vfilm',look='village',ev=.66,n=350,sky='out/V4K_sky.exr',stand='STAND',glint=.8,lake=('VO',(0,.255,1,.575))),
  loco=dict(lake=('L1',(0,.565,.535,.855)),mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1,soft=.75,blades=16.),
@@ -44,14 +44,6 @@ def slits(a,d):
         w=np.pi*q/8; K=np.zeros((9,9),np.float32); cv2.line(K,(int(round(4-4*np.cos(w))),int(round(4-4*np.sin(w)))),(int(round(4+4*np.cos(w))),int(round(4+4*np.sin(w)))),1.,1); K/=K.sum(); m=cv2.filter2D(a,-1,K,borderType=cv2.BORDER_REPLICATE); M.append(m); V.append(cv2.filter2D(a*a,-1,K,borderType=cv2.BORDER_REPLICATE)-m*m)
     V=np.stack(V); i=V.argmin(0)[None]; m=np.take_along_axis(np.stack(M),i,0)[0]; k=np.ones((5,5),np.uint8); side=cv2.morphologyEx(np.where(a>.9,1.,0.).astype(np.float32),cv2.MORPH_CLOSE,k)>.5
     w=np.clip((d-m-.045)/.06,0,1)*(side&(m<.85))*np.clip((.06-V.min(0))/.03,0,1); return (d*(1-w)+m*w).astype(np.float32)
-def dots(c,K):
-    """single dark or bright pixels where a blurred twig hangs in front of something bright: grain in its coverage. They take the middle value of the pixels round them"""
-    k=cv2.dilate(K.astype(np.uint8),np.ones((3,3),np.uint8))>0; c=c.astype(np.float32).copy()
-    for _ in range(2):
-        Y=c@np.array([.2126,.7152,.0722],np.float32); m=cv2.medianBlur(Y,3); m5=cv2.medianBlur(Y,5); bad=k&((Y<np.minimum(m,m5)*.68)&(m>.03)|(Y>np.maximum(m,m5)*1.7+.02))
-        if not bad.any(): break
-        c[bad]=np.stack([cv2.medianBlur(c[...,i],3) for i in range(3)],-1)[bad]
-    return c
 def rim(c,a,d):
     """soft edges of a layer: the light is free of noise, its coverage is not. Where the colour of the thing right beside the edge is known, the coverage follows from the light itself"""
     so=a>.985; m=(d>.004)&(d<.975)&~so&~panes(d)
@@ -81,7 +73,7 @@ class Scene:
         V=VIEWS[c['view']]; s.V=V; s.E=np.array(V['eye'],float); y,p=np.radians(V['yaw']),np.radians(V['pitch']); s.F=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); s.R=np.array([np.cos(y),-np.sin(y),0.]); s.U=np.cross(s.R,s.F); s.FL=W/2/np.tan(np.radians(V['fov']/2))
         s.yy,s.xx=np.mgrid[0:H,0:W].astype(np.float32); s.D=(s.F+s.R*((s.xx+.5-W/2)/s.FL)[...,None]+s.U*((H/2-s.yy-.5)/s.FL)[...,None]).astype(np.float32)
         g=np.random.default_rng(4); PH=cv2.resize(cv2.GaussianBlur(g.random((24,40)).astype(np.float32),(0,0),.8),(W,H),interpolation=cv2.INTER_CUBIC); s.PH=(PH-PH.min())/np.ptp(PH)*12.; GU=cv2.resize(cv2.GaussianBlur(g.random((12,90)).astype(np.float32),(0,0),1.6),(W*4,H),interpolation=cv2.INTER_CUBIC); s.GU=np.clip((GU-GU.mean())/GU.std()*.35+.55,.12,1.2)
-        s.VY=.012; e=np.clip(np.minimum(np.minimum(s.xx,W-1-s.xx),np.minimum(s.yy,H-1-s.yy))/(26.*s.k),0,1); s.brd=e*e*(3-2*e)                                                              # at the edge of the picture nothing sways: there is nothing beyond it that could come in
+        s.VY=.012; e=np.clip(np.minimum(np.minimum(s.xx,W-1-s.xx),np.minimum(s.yy,H-1-s.yy))/((60. if s.c.get('soft') else 26.)*s.k),0,1); s.brd=e*e*(3-2*e)                                                              # at the edge of the picture nothing sways: there is nothing beyond it that could come in
         if s.c.get('stalks',1):                                                             # grass and twigs close to the camera bend as a whole, they do not wriggle
             q=cv2.resize(cv2.GaussianBlur(g.random((8,13)).astype(np.float32),(0,0),.9),(W,H),interpolation=cv2.INTER_CUBIC); q=(q-q.min())/np.ptp(q)*4.5+np.mgrid[0:H,0:W][1].astype(np.float32)*.0045; w=cv2.GaussianBlur(np.clip((np.minimum(s.Z,200)-28.)/60.,0,1).astype(np.float32),(0,0),14.); s.PH=q*(1-w)+s.PH*w; s.VY=.002+.010*w
         s.T=c['n']/FPS; s.leaves(); s.stream(); s.lake(); s.boats(); s.empty(); s.stalks(); s.washing()
@@ -128,12 +120,17 @@ class Scene:
         X=np.arange(s.W)[None]; Y=np.arange(s.H)[:,None]; l=np.maximum.accumulate(np.where(free,X,-1),1); r=np.minimum.accumulate(np.where(free,X,10**6)[:,::-1],1)[:,::-1]; l=np.where(l<0,np.where(r<10**6,r,0),l); r=np.where(r>=s.W,l,r); gap=r-l
         w=np.clip((X-l)/np.maximum(gap,1),0,1).astype(np.float32)[...,None]; f=q[Y,l]*(1-w)+q[Y,r]*w; s.behind=(np.expm1(f)/20).astype(np.float32); s.thinzone=zone&(gap<11)
         d=q.reshape(-1,3)[j].reshape(q.shape)-f; n=(d*d).sum(-1); a=np.clip(((q-f)*d).sum(-1)/np.maximum(n,1e-3),0,1)*np.clip(n/.05-.4,0,1); a=np.where(s.thinzone,np.clip(a*1.15-.08,0,1),0).astype(np.float32)
-        m=cv2.GaussianBlur(((ds<2.6)&(gap>=11)&(far>.12)&(far<.9)&(s.Z<80)).astype(np.float32),(0,0),4.*s.k); s.leaf=(s.leaf*np.clip(1.25-cv2.GaussianBlur(np.clip(m*3.,0,1),(0,0),9.*s.k)*1.9,0,1)).astype(np.float32)          # where grass is dense in front of a bench nobody knows what is behind it: there it hardly moves
+        m=cv2.GaussianBlur(((ds<2.6)&(gap>=11)&(far>.12)&(far<.9)&(s.Z<80)).astype(np.float32),(0,0),4.*s.k); v=np.clip(1.25-cv2.GaussianBlur(np.clip(m*3.,0,1),(0,0),9.*s.k)*1.9,0,1); v=s.slow(v) if s.c.get('soft') else v; s.leaf=(s.leaf*v).astype(np.float32)          # where grass is dense in front of a bench nobody knows what is behind it: there it hardly moves
         return a
+    def slow(s,A,up=.021,side=.05):
+        """lets a strength between 0 and 1 rise by no more than 'up' in a pixel (of 1920) along the height, so that a stalk leans over as a whole and does not curl where the wind dies down; sideways, from stalk to stalk, it may change faster"""
+        u,v=up*1.5/s.k,side*1.5/s.k; A=A.astype(np.float32); still=A<=0
+        for _ in range(int(1/u)+2): A=np.minimum(A,np.minimum(cv2.erode(A,np.ones((3,1),np.uint8))+u,cv2.erode(A,np.ones((1,3),np.uint8))+v))
+        return np.where(still,0,np.clip((cv2.GaussianBlur(A,(0,0),4.*s.k)-.05)/.95,0,1)).astype(np.float32)                                     # what stood still before stays the untouched picture
     def quiet(s,L,near,f):
         """close to what drives or walks the leaves keep still. A single gap between stalks through which a car is seen must not count, it comes and goes from picture to picture: what counts is where a good part of the ground is covered"""
         if not near.any(): return None
-        far=lambda m:np.clip(cv2.distanceTransform(1-m,cv2.DIST_L2,5)/(24.*s.k)-.12,0,1).astype(np.float32); t=f-1000 if f>=900 else f; w=1.
+        far=(lambda m:np.clip(cv2.distanceTransform(1-m,cv2.DIST_L2,5)/(56.*s.k)-.05,0,1).astype(np.float32)) if s.c.get('soft') else lambda m:np.clip(cv2.distanceTransform(1-m,cv2.DIST_L2,5)/(24.*s.k)-.12,0,1).astype(np.float32); t=f-1000 if f>=900 else f; w=1.
         if s.name=='village': w=float(np.clip((t+75)/10.,0,1)*np.clip((-23-t)/10.,0,1)); w=w*w*(3-2*w)                          # only where the bus drives behind the grass, the other pictures were finished before
         c=far(near) if w<1 else 0.
         if w>0:
@@ -141,9 +138,16 @@ class Scene:
             for sl,T,_,z in L: A[sl]=np.maximum(A[sl],1-T)
             c=c*(1-w)+far((cv2.GaussianBlur(A,(0,0),5.*s.k)>.02).astype(np.uint8))*w
         return c
+    def gust(s,t):
+        """how strong the wind is over the picture: a strip of gusts that drifts by. Where the reading place starts over at the other end of the strip, the old and the new place are blended for two seconds, so that no leaf jumps; beyond its ends the strip is read backwards"""
+        W=s.W; r=int(W*2.6-t*W*.16); o=r%(3*W)
+        if 0<=r<3*W: return s.GU[:,o:o+W]
+        x=np.abs(np.arange(W)+r); x=np.where(x>=4*W,8*W-2-x,x); A=s.GU[:,x]
+        if r>=3*W: return A
+        a=min(-r/(.32*W),1.); a=a*a*(3-2*a); return A*(1-a)+s.GU[:,o:o+W]*a
     def sway(s,C,t,calm=None,M=None):
         """M: the mist layer. It has to move along with the leaves, or a twig that swings out in front of the open sky gets the haze of the sky behind it"""
-        W=s.W; o=int(W*2.6-t*W*.16)%(3*W); g=s.GU[:,o:o+W]*s.leaf*4.5*s.k*(1 if calm is None else calm)*s.brd; dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
+        W=s.W; g=s.gust(t)*s.leaf*4.5*s.k*(1 if calm is None else calm)*s.brd; dx=(np.sin(t*1.7+s.PH+s.yy*s.VY)+.45*np.sin(t*3.1+s.PH*2.1))*.62*g; dy=np.sin(t*2.3+s.PH*1.4+s.xx*.010)*.34*g; mx,my=s.xx+dx.astype(np.float32),s.yy+dy.astype(np.float32)
         if s.lf is None: return C if M is None else (C,M)
         n=C.shape[-1]; L=C.copy(); F=L.reshape(-1,n); F[s.lo]=F[s.lj]; G=C.copy(); Q=G.reshape(-1,n); Q[s.bo]=C.reshape(-1,n)[s.bj]
         if s.bs is not None: Q[s.bs,:3]=s.behind.reshape(-1,3)[s.bs]
@@ -460,7 +464,7 @@ class Scene:
             N_=~F_; T_=np.where(N_,T,1.).astype(np.float32); K_,zt,sh,c2=TW[i_] if 'train' in s.c else (None,)*4
             if K_ is not None and K_.any():                                                 # a twig or a rail in front of the train, open sky behind the train: the twig keeps all its light, and only what neither twig nor train covers is sky
                 a_=q[...,3]; f_=np.clip(T/np.maximum(a_,1e-3),0,1); a2=1-sh; k_=K_[...,None]; o_=np.where(N_[...,None],s.through(q[...,:3],T,c,z,sl)+c,q[...,:3]); m_=M[sl]; m_[K_]=((1-a2)+a2*zt/6e4)[K_]; M[sl]=m_
-                q[...,:3]=dots(np.where(k_,q[...,:3]*f_[...,None]+c2,o_),K_); q[...,3]=np.where(K_,a2,1-(1-a_)*T_)
+                q[...,:3]=np.where(k_,q[...,:3]*f_[...,None]+c2,o_); q[...,3]=np.where(K_,a2,1-(1-a_)*T_)
                 if F_.any(): sl_,t_,c_,z_=over[-1]; over[-1]=(sl_,np.where(K_,1.,t_).astype(np.float32),np.where(k_,0.,c_).astype(np.float32),z_)
             else: q[...,:3]=np.where(N_[...,None],s.through(q[...,:3],T,c,z,sl)+c,q[...,:3]); q[...,3]=1-(1-q[...,3])*T_
             C[sl]=q

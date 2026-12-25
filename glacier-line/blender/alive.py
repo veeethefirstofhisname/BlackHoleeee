@@ -103,7 +103,7 @@ def _rim(q,front,e):
     if not i.any() or not m.any(): return dict(ce=None)
     return dict(ce=np.flatnonzero(m.ravel()),cf=_near(i)[m])
 class Alive:
-    def __init__(s,ix,Z,FL,first=20,mm=9.,seed=3,heads=None,plan=None):
+    def __init__(s,ix,Z,FL,first=20,mm=9.,seed=3,heads=None,plan=None,T=None):
         s.P=[]; H,W=ix.shape; s.H=Heads(heads,W,H,FL) if heads else None; s.plan=MOVES.get(plan,{}) if isinstance(plan,str) else plan or {}; done={}; g=np.random.default_rng(seed); ix=np.round(ix).astype(int); s.FL=FL
         one=[]
         for i in sorted(set(np.unique(ix))):                                                 # the same figure can sit in two places: every patch that hangs together at one depth is a person
@@ -119,7 +119,7 @@ class Alive:
             hd=s.H.find(m,Z,0,0) if s.H else None; todo=None
             if hd is not None: todo=s.what(hd,done,z)
             p=int(min(30*W/1920+3*a,60))+(int(14*W/1920) if todo else 0); y0,y1,x0,x1=max(yy.min()-p,0),min(yy.max()+p+1,H),max(xx.min()-p,0),min(xx.max()+p+1,W); sl=np.s_[y0:y1,x0:x1]; q=m[sl]; top=yy.min(); lean=min(max(float(yy.max()-top),1.),.62*k)          # from the head down to the hips
-            zn=cv2.medianBlur(Z[sl].astype(np.float32),5); lim=np.maximum(z-.12,np.where(q,0,zn.ravel()[_near(q)])-.035).astype(np.float32); o=None; far=0.                 # the edge of a seat bends back: compared with the hair right beside it, it still lies in front
+            zn=cv2.medianBlur(Z[sl].astype(np.float32).ravel()[_near(q)].reshape(q.shape),5); lim=np.maximum(z-.12,np.where(q,0,zn)-.035).astype(np.float32); o=None; far=0.                 # the edge of a seat bends back: compared with the hair right beside it, it still lies in front
             if todo:                                                                      # how far the head gets at most
                 for g_ in(.0045,.0065,.009,.0125,.017,.023):
                     o=s.H.fit(hd,q,Z[sl],x0,y0,g_); far=steep=0.
@@ -131,13 +131,40 @@ class Alive:
                 A_,ax,ay=hd['out']; al=np.zeros(q.shape,np.float32); u0,u1,v0,v1=max(ax,x0),min(ax+A_.shape[1],x1),max(ay,y0),min(ay+A_.shape[0],y1); al[v0-y0:v1-y0,u0-x0:u1-x0]=A_[v0-ay:v1-ay,u0-ax:u1-ax]; e=np.clip(o['g'].ravel()[_near(q)].reshape(q.shape)*4,0,1); e=cv2.GaussianBlur(e.astype(np.float32),(0,0),1.5); al=al*e+cv2.GaussianBlur(q.astype(np.float32),(0,0),.55)*(1-e); al=np.where(al<.012,0,al).astype(np.float32); q0=q; q=q|(al>.5)&(Z[sl]>lim)
             if al is None: al=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55); al=np.where(al<.012,0,al).astype(np.float32); e=np.zeros(q.shape,np.float32)                  # no head known: the mask of the index picture for all of it
             me=dict(h=g.uniform(0,6.28,5),u=g.uniform(.8,1.25,5),big=g.uniform(.7,1.25),rest=(0.,0.)); me['rest']=s.way(me,(s.H.still if s.H else 60)/25.); reach=max(float(np.hypot(*s.way(me,f_/25.))) for f_ in range(0,201,2))
-            r=max(int(np.ceil(a*reach+far))+2,3); K=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); zone=cv2.dilate((q|((al>0) if al is not None else False)).astype(np.uint8),K)>0; behind=(Z[sl]>z*.55+.0*Z[sl])&(~q); front=(~q)&(Z[sl]<=lim)&zone                        # tables, arm rests and people in front stay where they are
+            r=max(int(np.ceil(a*reach+far))+2,3); K=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); zone=cv2.dilate((q|((al>0) if al is not None else False)).astype(np.uint8),K)>0; behind=(Z[sl]>z*.55+.0*Z[sl])&(~q); front=s.things((~q)&(Z[sl]<=lim),W)&zone                        # tables, arm rests and people in front stay where they are
+            kn=np.zeros(q.shape,bool)
+            if T is not None: al,kn=s.pane(T[sl],al,q,front,W,e); q=q|(al>.5)&(Z[sl]>lim); front&=~q; behind&=~q
             ed=_edge(front)
             if ed['fi'] is not None: i_,j_=ed['fi'],ed['fb']; t_=e.ravel()[i_]<.05; A_=al.copy(); A_.ravel()[i_[t_]]=al.ravel()[j_[t_]]; al=A_                  # clothes and arms go on behind what stands in front of them (of the head the whole outline is known)
             wide=(al>0)|((cv2.dilate((al>0).astype(np.uint8),np.ones((3,3),np.uint8))>0)&(e>.05)); bg=~wide&~front&behind                  # on the head one point more than the outline: a last breath of light round the hair goes with it
             if not bg.any(): continue
-            Y=np.mgrid[y0:y1,x0:x1][0]; w=np.clip(1-(Y-top)/lean,0,1)**1.25; s.P.append(dict(i=int(i),sl=sl,a=a,z=z,w=w.astype(np.float32),wo=np.flatnonzero((~q&zone).ravel()),wj=_near(q)[~q&zone],bo=np.flatnonzero(wide.ravel()),bj=_near(bg)[wide],m=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),f=cv2.GaussianBlur(cv2.dilate(front.astype(np.uint8),np.ones((2,2),np.uint8)).astype(np.float32),(0,0),.5),zone=cv2.GaussianBlur(zone.astype(np.float32),(0,0),.8),**ed,**_rim(q,front,e),**me,head=o,todo=todo,x0=x0,y0=y0,near=_near(q),far=far,al=al,bw=wide,bb=_box(wide),bs=max(1.,2.4*W/1920.),fo=np.flatnonzero((front&(al>0)).ravel()) if al is not None else None,fj=_near(q&(al>.97))[front&(al>0)] if al is not None else None,**s.loose(al,q,front,W,e if al is not None else None)))
+            Y=np.mgrid[y0:y1,x0:x1][0]; w=np.clip(1-(Y-top)/lean,0,1)**1.25; s.P.append(dict(i=int(i),kn=kn,sl=sl,a=a,z=z,w=w.astype(np.float32),wo=np.flatnonzero((~q&zone).ravel()),wj=_near(q)[~q&zone],bo=np.flatnonzero(wide.ravel()),bj=_near(bg)[wide],m=cv2.GaussianBlur(q.astype(np.float32),(0,0),.55),f=cv2.GaussianBlur(cv2.dilate(front.astype(np.uint8),np.ones((2,2),np.uint8)).astype(np.float32),(0,0),.5),zone=cv2.GaussianBlur(zone.astype(np.float32),(0,0),.8),**ed,**_rim(q,front|kn,e),**s.deep(al,front,W),**me,head=o,todo=todo,x0=x0,y0=y0,near=_near(q),far=far,al=al,bw=wide,bb=_box(wide),bs=max(1.,2.4*W/1920.),fo=np.flatnonzero((front&(al>0)).ravel()) if al is not None else None,fj=_near(q&(al>.97))[front&(al>0)] if al is not None else None,**s.loose(al,q,front,W,e if al is not None else None)))
         s.P.sort(key=lambda p:-p['z'])                                                       # far people first
+    def deep(s,al,front,W):
+        """the points a person covers (nearly) completely, and for each the nearest one of the rim, where the ground still shows"""
+        wide=al>.55; rim=(cv2.dilate(wide.astype(np.uint8),np.ones((3,3),np.uint8))>0)&~wide&~front
+        if not wide.any() or not rim.any(): return dict(dn=None)
+        return dict(dn=np.flatnonzero(wide.ravel()),dj=_near(rim)[wide],dm=wide,dx=_box(wide),ds=max(1.,1.6*W/1920.))
+    def under(s,p,G,C,al):
+        """the ground behind a person: at the rim it is seen through the hair and the soft edge (picture = person x share + ground x rest), further in it is carried on from there. So a post or a head right behind stays dark and the open window stays bright"""
+        n=G.shape[-1]; w=np.maximum(1-al[...,None],.2); R=np.minimum(G,C/w)
+        if n==6: r=2*int(round(4*p['ds']/1.6))+1; T=C[...,3:6]; top=1.03*cv2.dilate(T,np.ones((r,r),np.uint8)); R[...,3:6]=np.minimum(T/w,top)              # people let no light through: what comes through the panes belongs to the ground alone, so there it is known exactly
+        Q=R.reshape(-1,n); Q[p['dn']]=Q[p['dj']]; s.soft(R,p['dm'],p['dx'],p['ds'])
+        if n==6: R[...,3:6]=np.maximum(R[...,3:6],np.minimum(T/np.maximum(1-al[...,None],.06),top))
+        return R
+    def solid(s,p,D,al,n):
+        """what a person adds to the picture: none of the light that comes through the panes, for people let nothing through"""
+        if n==6: D[...,3:6]*=np.clip((al-.97)/.03,0,1)
+        return D
+    def things(s,m,W):
+        """what stands in front of a person without the specks: a single hair that lies a little nearer than the head is no table and no arm rest"""
+        n,lb,st,_=cv2.connectedComponentsWithStats(m.astype(np.uint8),connectivity=8); h,w=m.shape; keep=(st[:,4]>=60*(W/1920.)**2)|(st[:,0]==0)|(st[:,1]==0)|(st[:,0]+st[:,2]==w)|(st[:,1]+st[:,3]==h); keep[0]=False; return keep[lb]
+    def pane(s,T,al,q,front,W,e):
+        """where there is nothing but clear pane behind a person, the share of the land that is still seen tells exactly how much of a point the person covers. A frame or a post close by would count as person: there the outline stays as it was"""
+        t=T.max(-1).astype(np.float32); k=W/1920.; K=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*int(round(r*k))+1,)*2); u=np.uint8; out=~(cv2.dilate(((al>0)|q).astype(u),K(2.5))>0)&~(cv2.dilate(front.astype(u),K(2))>0)
+        hi=cv2.dilate(np.where(out,t,0),K(8)); n_=cv2.GaussianBlur(out.astype(np.float32),(0,0),3.2*k); lo=cv2.GaussianBlur((out&(t<.86*hi)).astype(np.float32),(0,0),3.2*k)/np.maximum(n_,1e-4); hom=(hi>.3)&(lo<.22)&~(cv2.dilate(front.astype(u),K(2))>0); w=(out&(t>.93*hi)).astype(np.float32); g=lambda A:cv2.GaussianBlur(A,(0,0),4.*k); b=g(w); hom&=b>1e-3
+        a=np.clip((1-t/np.maximum(g(t*w)/np.maximum(b,1e-6),1e-3)-.025)/.95,0,1); hom&=np.abs(a-al)<np.where(al>0,.40,np.where(e>.5,.0,.25))              # an outline that says something quite different: a post, a frame, the edge of a seat. Of a head the whole outline is known: outside of it there is no hair
+        top=cv2.dilate(np.where(out,t,0),K(14)); a=np.where(hom,np.where(a<.012,0,a),np.where(top>.3,np.minimum(al,np.clip(1.03-t/np.maximum(top,1e-3),0,1)),al)); return a.astype(np.float32),hom        # everywhere: what still lets light through cannot be covered
     def join(s,one,Z,FL):
         """a window post or a seat cuts a person in pieces: pieces of the same figure, close together and at the same distance, are one person and move as one"""
         q=[[i,m,float(np.median(Z[m])),_box(m)] for i,m in one if m.any()]; a=0
@@ -201,7 +228,7 @@ class Alive:
                 al=p['al']
                 if p['ce'] is not None:                                                     # the mask knows an edge point of the clothes only as yes or no: how much of it the cloth covers follows from the colours on both sides, where they are clearly different
                     c_,f_,b_=C.reshape(-1,n)[p['ce']],C.reshape(-1,n)[p['cf']],G.reshape(-1,n)[p['ce']]; u_=f_-b_; q_=(u_*u_).sum(1); v_=np.clip(((c_-b_)*u_).sum(1)/np.maximum(q_,1e-7),0,1); w_=np.exp(-((c_-b_-v_[:,None]*u_)**2).sum(1)/np.maximum(q_,1e-7)/.02)*(q_>1e-6); al=al.copy(); al.ravel()[p['ce']]=w_*v_+(1-w_)*al.ravel()[p['ce']]
-                ca=al; al=al[...,None]; G=np.minimum(G,C/np.maximum(1-al,1e-3)); B_=C if o is None else s.H.blink(C.copy(),o,c,p['x0'],p['y0'],lk); D=np.maximum(B_-G*(1-al),0); V=D.reshape(-1,n); V[p['fo']]=C.reshape(-1,n)[p['fj']]*ca.ravel()[p['fo']][:,None]; Y=np.clip(r(D),np.maximum(r(cv2.erode(D,K3),cv2.INTER_NEAREST),0),r(cv2.dilate(D,K3),cv2.INTER_NEAREST))+G*(1-(am:=np.clip(r(ca),0,1).reshape(h,w))[...,None]);                  # never darker or brighter than the points around: no dark row beside a hard edge
+                m_=np.clip((al-.80)/.15,0,1)[...,None]; G=np.minimum(G,C/np.maximum(1-al[...,None],1e-3)) if p['dn'] is None else s.under(p,G,C,al); al=np.where(al>.5,np.maximum(al,1-((C+1e-4)/(G+1e-4)).min(-1)),al).astype(np.float32); ca=al; al=al[...,None]; B_=C if o is None else s.H.blink(C.copy(),o,c,p['x0'],p['y0'],lk); D=s.solid(p,np.maximum(B_-G*(1-al),0),al,n); V=D.reshape(-1,n); V[p['fo']]=C.reshape(-1,n)[p['fj']]*ca.ravel()[p['fo']][:,None]; Y=np.clip(r(D),np.maximum(r(cv2.erode(D,K3),cv2.INTER_NEAREST),0),r(cv2.dilate(D,K3),cv2.INTER_NEAREST))+G*(1-(am:=np.clip(r(ca),0,1).reshape(h,w))[...,None]);                  # never darker or brighter than the points around: no dark row beside a hard edge
                 R_=D+G*(1-al)
             k=p['zone'][...,None]; N=C*(1-k)+Y*k
             if p['fi'] is not None:                                                         # it comes back over the moved picture; every point of its edge keeps the share it had

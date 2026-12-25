@@ -56,9 +56,13 @@ def spray(V,A,q,E,mat,coll,n=9000,far=26.,seed=5):
     """drops thrown up where the water breaks, each drawn as far as it flies while the shutter is open"""
     g=np.random.default_rng(seed); r=np.hypot(V[:,0]-E[0],V[:,1]-E[1]); p=ss(.62,1.05,A[:,0])*r**2*(r<far)*(r>2.2)*(A[:,1]>.04); i=g.choice(len(V),n,p=p/p.sum()); vel=q['vel']; j=cKDTree(vel[:,2:4]).query(V[i,:2])[1]; u=vel[j,:2]*g.uniform(.2,.9,(n,1)); up=g.normal(0,.9,n); s=np.c_[u+g.normal(0,.35,(n,2)),up]; P=V[i]+np.c_[g.normal(0,.05,(n,2)),np.minimum(g.exponential(.055,n),.42)]; d=s/250.; k=3; X=np.stack([P+d*(t_-.5) for t_ in np.linspace(0,1,k)],1)
     rad=np.repeat(np.clip(np.exp(g.normal(np.log(.0016),.42,n)),.0007,.0042)[:,None],k,1); c=bpy.data.hair_curves.new('spray'); c.add_curves([k]*n); c.points.foreach_set('position',X.astype(np.float32).ravel()); c.points.foreach_set('radius',rad.astype(np.float32).ravel()); c.materials.append(mat); o=bpy.data.objects.new('spray',c); coll.objects.link(o); x=c.attributes.new('al','FLOAT','CURVE'); x.data.foreach_set('value',np.full(n,.75,np.float32)); return o
-def closeup(eye,yaw,**k):
-    t0=time.time(); q=np.load(G+'water.npz'); q={n:q[n] for n in('v','f','foam','dep','flow','vel')}; E=np.array(eye,float); V,F,A,old,lv=refine(q,E,yaw,**k); o=bpy.data.objects['stream']; C=o.users_collection[0]; m=o.data.materials[0]; me=o.data; keep=q['f'][~old]; u=np.unique(keep); mp=np.full(len(q['v']),-1); mp[u]=np.arange(len(u)); at=lambda a,fo,d:{'foam':fo,'dep':d,'flow':np.c_[a,np.zeros(len(a))]}
+def closeup(eye,yaw,gravel=True,stand=(),**k):
+    t0=time.time(); q=np.load(G+'water.npz'); q={n:q[n] for n in('v','f','foam','dep','flow','vel')}; E=np.array(eye,float); R=None
+    if gravel: import gravel as gv_; R=gv_.survey(q,E,keep=stand); q=gv_.drain(q,R,E)
+    V,F,A,old,lv=refine(q,E,yaw,**k); o=bpy.data.objects['stream']; C=o.users_collection[0]; m=o.data.materials[0]; me=o.data; keep=q['f'][~old]; u=np.unique(keep); mp=np.full(len(q['v']),-1); mp[u]=np.arange(len(u)); at=lambda a,fo,d:{'foam':fo,'dep':d,'flow':np.c_[a,np.zeros(len(a))]}
     bpy.data.objects.remove(o,do_unlink=True); bpy.data.meshes.remove(me); mesh('stream',q['v'][u],mp[keep],mat=m,coll=C,attrs=at(q['flow'][u],q['foam'][u],q['dep'][u])); mesh('stream_near',V,F,mat=m,coll=C,attrs=at(A[:,2:4],A[:,0],A[:,1]))
     fm=next((x.data.materials[0] for x in C.objects if x.name.split('.')[0]=='mist'),None)
     if fm: spray(V,A,q,E,fm,C)
-    wet_stones({s.material for st in bpy.data.collections if st.name.split('.')[0]=='stones' for x in st.objects for s in x.material_slots if s.material},lv); print('CLOSE WATER',len(V),'points instead of',int(old.sum()),'faces,',round(time.time()-t0,1),'s',flush=True)
+    bm=set()
+    if R: P_,m_=gv_.bank(R); bm={m_}; gv_.instancer('bank_stones',P_,next(c for c in bpy.data.collections if c.name.split('.')[0]=='stones'))
+    wet_stones({s.material for st in bpy.data.collections if st.name.split('.')[0]=='stones' for x in st.objects for s in x.material_slots if s.material}|bm,lv); print('CLOSE WATER',len(V),'points instead of',int(old.sum()),'faces,',round(time.time()-t0,1),'s',flush=True)

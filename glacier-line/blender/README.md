@@ -26,7 +26,8 @@ as an installer.
 1. Land: `scatter.py`, `nearmesh.py`, `farmesh.py`, then `farfine.py` and `mk_alps.py` for the
    views that look down the lake.
 2. Gorge: `mk_cliff.py`, `mk_portal.py`, `mk_water.py` (the stream is a real flow simulation, see
-   `swe.py`), `mk_fall.py`.
+   `swe.py`), `mk_fall.py`. For the view from the bank `brook.py` refines the water and `gravel.py`
+   turns the sides of the simulated channel into a gravel bank with cobbles and grass.
 3. Bridge: `mk_via.py` lays the stones one by one, `mk_track.py` adds rails, sleepers, gravel and
    the overhead line.
 4. Plants: `mk_trees.py`, `mk_broad.py`, `mk_plants.py`.
@@ -83,7 +84,12 @@ as an installer.
 11. Film and clips: `clip.py` closes a scene to a loop for the page. `showfilm.py` cuts the film
     and `sound.py` makes its sound. Both take the fine grain out of the pictures first
     (`degrain.py`), because it only costs data; the page draws it fresh.
-12. Page: `pagepics.py` prepares a picture with its depth and flow maps, `mkpage.py` writes the page.
+    `steps.py` and `stepsclip.py` search the finished pictures and clips for jumps, `spots.py`
+    searches for specks at the edges of the passengers when they move.
+12. Page: `pagepics.py` prepares a picture with its depth and flow maps. `clipstill.py` and
+    `ridestill.py` do it for the places with a moving scene: branches and grass of the 4K still
+    are shifted to where the wind has them in the scene, so the zoom fits on the moving picture.
+    `mkpage.py` writes the page.
 13. Unreal: `x_all.sh` exports the models, `x_people.py` the people and `x_bust.py` the half figures
     behind the car doors. `x_places.py` and `x_pack.py` write the rest of what is in the `unreal`
     folder.

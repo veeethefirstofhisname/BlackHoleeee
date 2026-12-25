@@ -138,13 +138,14 @@ FL_v|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 16 0 176 what=tr
 FL_m|blender -b --disable-autoexec -P py/ride.py -- fly FL 1920 24 0 176 what=mast step=1 ad=0
 FL_cut|venv/bin/python py/ridecut.py fly FL 0 170 workers=4 out=fly new=1 # long 2400
 EC_r|mkdir -p out/mo/CE; ln -f out/mo/C4/mask.png out/mo/CE/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach CE 3840 96 60 61 what=rest crew=2 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=.095,.45,1,1 # long 3300
+S5b|SKYRES=2k blender -b --disable-autoexec -P py/hero.py -- 4 S5b 3840 24 exr=1 nosky=1 view=stream ad=.03 crop=0,.78,1,1 # long 1200
 EC_u4|blender -b --disable-autoexec -P py/ride.py -- coach CE 3840 32 60 61 what=sunny crew=2 only=60 region=.095,.45,1,1 # long 1200
 EC_u|mkdir -p out/mo/CEs; ln -f out/mo/RC/mask.png out/mo/CEs/mask.png; blender -b --disable-autoexec -P py/ride.py -- coach CEs 1920 12 0 201 what=sunny crew=2 step=5 region=.095,.45,1,1
 EC_t|blender -b --disable-autoexec -P py/ride.py -- coach CE 3840 48 60 61 what=tint crew=2 only=60 region=.095,.45,1,1 && blender -b --disable-autoexec -P py/ride.py -- coach CEs 1920 64 0 201 what=tint crew=2 only=60 region=.095,.45,1,1 # long 1500
 EC_p|bash py/clothesin.sh coach .095,.45,1,1
+EW_r|mkdir -p out/mo/WE; ln -f out/mo/W4/mask.png out/mo/WE/mask.png; blender -b --disable-autoexec -P py/ride.py -- window WE 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,.42,.72,.78 # long 2400
 RC_cut5|venv/bin/python py/ridecut.py coach RC 0 201 workers=3 out=coach5 new=1 # long 2400
 C4n_cut5|venv/bin/python py/ridecut.py coach C4n 60 61 workers=1 out=coach4kn5 # long 900
-EW_r|mkdir -p out/mo/WE; ln -f out/mo/W4/mask.png out/mo/WE/mask.png; blender -b --disable-autoexec -P py/ride.py -- window WE 3840 96 60 61 what=rest crew=2,3 cover=0 libs=via,cliff guide=1 ad=.01 only=60 region=0,.42,.72,.78 # long 2400
 EW_u4|blender -b --disable-autoexec -P py/ride.py -- window WE 3840 32 60 61 what=sunny crew=2,3 only=60 region=0,.42,.72,.78 # long 1000
 EW_u|mkdir -p out/mo/WEs; ln -f out/mo/RW/mask.png out/mo/WEs/mask.png; blender -b --disable-autoexec -P py/ride.py -- window WEs 1920 12 0 201 what=sunny crew=2,3 step=5 region=0,.42,.72,.78
 EW_t|blender -b --disable-autoexec -P py/ride.py -- window WE 3840 48 60 61 what=tint crew=2,3 only=60 region=0,.42,.72,.78 && blender -b --disable-autoexec -P py/ride.py -- window WEs 1920 64 0 201 what=tint crew=2,3 only=60 region=0,.42,.72,.78 # long 1500
@@ -152,13 +153,13 @@ EW_p|bash py/clothesin.sh window 0,.42,.72,.78
 RW_cut7|venv/bin/python py/ridecut.py window RW 0 201 workers=3 out=window7 new=1 # long 2400
 W4_cut7|venv/bin/python py/ridecut.py window W4 60 61 workers=1 out=window4k7 # long 900
 V1s_a|blender -b --disable-autoexec -P py/motion.py -- vil_s1 V1s 1920 16 0 378 what=village clip=s1 catch=near keep=26 ad=.04 seed=7 spot=body who=drive_coupe_blue,drive_jeep big=8 one=1 cast=1.1 shutter=.1 only=60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205
-V1s_cut|rm -rf out/cut/street6; cp -rl out/cut/street5 out/cut/street6; for f in $(seq 60 205); do rm -f out/cut/street6/$(printf %04d $f).jpg; done; OIDN_T=1 venv/bin/python py/cut.py street_s 60 206 workers=4 out=street6 new=1
+V1s_cut|rm -rf out/cut/street6; OIDN_T=1 venv/bin/python py/cut.py street_s 0 375 workers=4 out=street6 new=1 && OIDN_T=1 venv/bin/python py/cut.py street_s 950 1000 workers=4 out=street6 new=1 # long 2700
 FILM|bash py/film_full.sh py/film_full.json full # long 1800
 FILMb|bash py/film_best.sh full # long 1500
-H7|ln -f out/H4_sky.exr out/H7_sky.exr; HAZE=.62 bash py/big.sh H7 3840 24 .66 hero 4 d=150.8 ad=.03 # long 5400
-H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && venv/bin/python py/spray.py out/H7w.exr out/H7w.exr 288 && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)
 S24K|export LAKE=old; HAZE=.62 bash py/big.sh S24K 3840 24 .66 vil_s2 4 sail=1 ad=.03 # long 3000
 S14K|HAZE=.62 bash py/big.sh S14K 3840 24 .66 vil_s1 4 sail=1 ad=.03 # long 3000
+H7|ln -f out/H4_sky.exr out/H7_sky.exr; HAZE=.62 bash py/big.sh H7 3840 24 .66 hero 4 d=150.8 ad=.03 # long 5400
+H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && venv/bin/python py/spray.py out/H7w.exr out/H7w.exr 288 && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)
 L4C|bash py/part4k.sh loco loco 3840 24 .03 l4c:.69,.33,1,.71 l4d:.29,.17,.39,.45 # long 2400
 L4Cw|venv/bin/python py/paste.py out/L4L.exr out/l4c.exr .69,.33,1,.71 band=60 out=out/L4N.exr show=out/z_l4c.jpg && venv/bin/python py/paste.py out/L4N.exr out/l4d.exr .29,.17,.39,.45 band=60 show=out/z_l4d.jpg && OIDN_T=4 venv/bin/python py/dark.py out/L4N.exr out/L4K_sky.exr out/L4N.jpg .72 .62 $(cat looks/loco)
 V2_arch|blender -b --disable-autoexec -P py/motion.py -- vil_s2 V2x 1920 16 1 75 what=village clip=s2 catch=near split=1 keep=26 ad=.04 odd=1 spot=wheels

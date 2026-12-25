@@ -35,9 +35,9 @@ def lamp_red(name,col=(.62,.012,.010),e=.6):
 def led_mat(name,col=(1.,.42,.03)):
     """display board: rows of small lamps behind smoked glass; 'a'=1 where they burn"""
     m,t=material(name); a=ATT(t,'a'); t.surf(t('AddShader',{0:t('BsdfPrincipled',{'Base Color':(.006,.006,.006,1),'Roughness':.08,'Coat Weight':1.}),1:t('Emission',{'Color':(*col,1),'Strength':t.math('MULTIPLY',a,2.6)})})); return m
-MN=['yellow','blackg','plastic','rubber','chrome','alloy','under','glass','clear','bulb','tailred','amber','white','inside','floor','seat','pole','red','ink','plate','tyre','led','disc','roof','green','cream','grass','steelp','reverse','wood','hay','wheelc']
+MN=['yellow','blackg','plastic','rubber','chrome','alloy','under','glass','clear','bulb','tailred','amber','white','inside','floor','seat','pole','red','ink','plate','tyre','led','disc','roof','green','cream','grass','steelp','reverse','wood','hay','wheelc','glassc','vinyl']
 MT=[paint('bus_yellow',(.88,.50,.005),.24,.90,dirt=.24,z0=.25,z1=1.3,streak=.22,dust=(.23,.17,.11),chips=.10,wave=.003,fade=.06),plain('frit',(.006,.006,.0065),.07,spec=.6,coat=1.),plain('bumper',(.030,.031,.032),.62,var=.2),plain('rubber_v',(.012,.012,.012),.6),steel('chrome_v',(.72,.72,.71),.12),steel('alloy_v',(.50,.50,.49),.30),grime('under_v',(.020,.020,.021),(.14,.11,.08),amt=.5),pane('glass_v',(.42,.47,.46),1.25,film=.03),pane('lens_v',(.95,.95,.94),1.1,film=.02),glow('lamp_v',(1.,.93,.80),9.),lamp_red('tail_v'),lamp_red('amber_v',(.80,.25,.010),.25),plain('white_v',(.72,.72,.70),.35,coat=.4),plain('trim_v',(.20,.205,.21),.8),plain('floor_v',(.055,.057,.062),.9),cloth_mat('seat_v',(.060,.075,.16),(.42,.075,.045)),plain('pole_v',(.80,.42,.010),.35,coat=.5),plain('red_v',(.46,.010,.010),.32,coat=.6),plain('ink_v',(.012,.012,.013),.4),plain('plate_v',(.74,.74,.72),.35),tyre_mat(),led_mat('led_v'),steel('disc_v',(.34,.33,.32),.38),paint('bus_roof',(.62,.61,.57),.4,.4,dirt=.5,z0=2.6,z1=3.1,dust=(.20,.17,.13)),
-    paint('farm_green',(.012,.052,.026),.30,.80,dirt=.62,z0=.35,z1=1.25,streak=.40,dust=(.20,.150,.095),chips=.35,wave=.004,fade=.30),paint('farm_cream',(.60,.54,.38),.38,.55,dirt=.35,z0=1.7,z1=2.1,dust=(.22,.18,.12)),plain('grille_v',(.012,.012,.012),.5),paint('steel_v',(.040,.041,.043),.5,.2,dirt=.6,z0=.3,z1=1.0,dust=(.18,.135,.09)),lamp_red('reverse_v',(.70,.70,.68),.1),plain('wood_v',(.23,.135,.07),.75,var=.35,scale=22.),plain('hay_v',(.42,.31,.12),.95,var=.35,bump=.8,scale=60.),paint('wheel_cream',(.56,.52,.40),.42,.3,dirt=.7,z0=0,z1=.9,dust=(.20,.15,.10))]
+    paint('farm_green',(.012,.052,.026),.30,.80,dirt=.62,z0=.35,z1=1.25,streak=.40,dust=(.20,.150,.095),chips=.35,wave=.004,fade=.30),paint('farm_cream',(.60,.54,.38),.38,.55,dirt=.35,z0=1.7,z1=2.1,dust=(.22,.18,.12)),plain('grille_v',(.012,.012,.012),.5),paint('steel_v',(.040,.041,.043),.5,.2,dirt=.6,z0=.3,z1=1.0,dust=(.18,.135,.09)),lamp_red('reverse_v',(.70,.70,.68),.1),plain('wood_v',(.23,.135,.07),.75,var=.35,scale=22.),plain('hay_v',(.42,.31,.12),.95,var=.35,bump=.8,scale=60.),paint('wheel_cream',(.56,.52,.40),.42,.3,dirt=.7,z0=0,z1=.9,dust=(.20,.15,.10)),pane('glass_c',(.76,.80,.78),1.,.02),plain('vinyl_v',(.060,.056,.052),.55,var=.15)]
 mi={n:i for i,n in enumerate(MN)}.__getitem__
 def finish(name,K,C,sharp=32): o=kitmesh(name,K.arrays(),MT,C,sharp=sharp); return o
 FRONT=np.array([(-1,0,0),(0,1,0),(0,0,1)],float).T; REAR=np.array([(1,0,0),(0,-1,0),(0,0,1)],float).T
@@ -140,7 +140,7 @@ def jeep():
     u0=G.R(.52); u1=u0+G.UT; RR=lambda y:G.R(y) if y>.52 else G.R(y)+G.UT
     wind=pan(-.70,.70,1.245,1.795,.05); back=pan(mir-.50,mir+.50,1.25,1.72,.05); W_=[(.46,-.36),(-.50,-1.18),(-1.28,-1.94)]; side=[pan(G.L(a),G.L(b),1.225,1.745,.045) for a,b in W_]+[pan(RR(a),RR(b),1.225,1.745,.045) for a,b in W_]
     ho=[wind,back]+side; S.surface('cab',shell_loop(u0,u1,ZB,ZR,ar),[MT[g]],C,holes=ho,h=.07); S.surface('lining',rrect(u0,.90,u1,ZR-.02),[MT[mi('inside')]],C,holes=ho,h=.12,off=-.045)
-    for l in ho: S.rim(K,l,0,-.04,mi('rubber')); S.gasket(K,l,seal(.026,.010,.002),mi('rubber')); S.surface('pane',l,[MT[mi('glass')]],C,h=.16,off=-.010)
+    for i_,l in enumerate(ho): S.rim(K,l,0,-.04,mi('rubber')); S.gasket(K,l,seal(.026,.010,.002),mi('rubber')); S.surface('pane',l,[MT[mi('glassc')]],C,h=.16,off=-.010)      # clear glass all round, as these cars have it: the driver is seen through every window
     for a in ar: K.tube(S.P(a)+S.N(a)*.012,.020,8,mi('plastic'))
     ln=lambda P:K.tube(S.P(P),.0042,5,mi('ink'))
     for L_ in(G.L,RR):
@@ -178,16 +178,16 @@ def jeep():
     # below and inside
     K.box((0,0,.52),(1.10,4.0,.12),bev=.01,m=mi('under')); K.box((0,-.8,.60),(1.60,2.5,.05),m=mi('floor')); K.box((0,1.25,.80),(1.10,1.40,.40),m=mi('under'))
     for y in(YA,YB): K.cyl((-.66,y,.37),(.66,y,.37),.045,12,m=mi('under')); K.lathe((.12,y,.37),(1,0,0),[(-.13,.02),(-.11,.09),(0,.13),(.11,.09),(.13,.02)],18,mi('under')); [K.cyl((sd*.50,y+.10,.36),(sd*.46,y+.05,.80),.028,10,m=mi('under')) for sd in(-1,1)]; [K.lathe((sd*.80,y,.38),(-sd,0,0),[(0,.45),(.26,.45),(.26,0)],30,mi('under')) for sd in(-1,1)]
-    for x in(-.38,.38): seatrow(K,x,-.18,.62-.10,.46,m='ink')
-    seatrow(K,0,-1.25,.52,1.15,m='ink'); steering(K,np.array([-.38,.24,1.20]),.19,.60); K.box((0,.44,1.10),(1.45,.22,.18),bev=.04,m=mi('ink'))
+    for x in(-.38,.38): seatrow(K,x,-.18,.40,.46,m='vinyl')
+    seatrow(K,0,-1.25,.42,1.15,m='vinyl'); steering(K,np.array([-.38,.275,1.10]),.19,.60); K.box((0,.44,1.10),(1.45,.22,.18),bev=.04,m=mi('ink'))
     finish('jeep_parts',K,C); wheel('jeep_wheel',.375,.225,.205,'steel','wheelc',22); o=bpy.data.objects.new('spare',bpy.data.objects['jeep_wheel'].data); o.rotation_euler=(0,0,-math.pi/2); o.location=(.12,-2.05-.115-.03,1.02); C.objects.link(o)
-    return dict(axles=[(YA,.735,.375,1),(YB,.735,.375,0)],size=(.95,2.3,2.2),seats=[(.38,-.18)],floor=.52,driver=(-.38,-.18,.52))
+    return dict(axles=[(YA,.735,.375,1),(YB,.735,.375,0)],size=(.95,2.3,2.2),seats=[(.38,-.19)],floor=.52,driver=(-.38,-.19,.34),lean=2.)
 # ------------------------------------------------------------------------------------------------ the coupe
 def coupe(cols):
     f=ROOT+'dl/cars/bmw/bmw27_cpu.blend'
     with bpy.data.libraries.load(f,link=False) as (a,b): b.objects=[n for n in a.objects if n not in('Camera','Camera.001','Camera.002','Camera.003','Camera.004','Camera.005','Light','Floor','1M')]
     T=bpy.data.collections.new('tmp'); SC.collection.children.link(T); O={o.name:o for o in b.objects if o}; [T.objects.link(o) for o in O.values()]; bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); s=.736; Xc=.565
-    M=np.array([[0,s,0,0],[-s,0,0,Xc*s],[0,0,s,.02*s],[0,0,0,1.]]); MAP=dict(Glass='glass',Interior='inside',MatteBlack='plastic',BlackPlastic='plastic',Chrome='chrome',ChromeMatte='alloy',TireRubber='tyre',HeadlightGlass='clear',HeadLightGlass='bulb',HeadLightAngelEye='white',HeadlightChrome='chrome',HeadlightMatte='plastic')
+    M=np.array([[0,s,0,0],[-s,0,0,Xc*s],[0,0,s,.02*s],[0,0,0,1.]]); MAP=dict(Glass='glassc',Interior='inside',MatteBlack='plastic',BlackPlastic='plastic',Chrome='chrome',ChromeMatte='alloy',TireRubber='tyre',HeadlightGlass='clear',HeadLightGlass='bulb',HeadLightAngelEye='white',HeadlightChrome='chrome',HeadlightMatte='plastic')
     def bake(o,X):
         e=o.evaluated_get(dg); me=bpy.data.meshes.new_from_object(e,preserve_all_data_layers=True,depsgraph=dg); me.transform(Matrix(X.tolist())); 
         if np.linalg.det(X[:3,:3])<0: me.flip_normals()
@@ -204,7 +204,7 @@ def coupe(cols):
     for n in('TireRubber','TireRim','TireBolts'):                                    # the outer face looks to -Y in the file; here it has to look to +x
         X=np.array([[0,-s,0,0],[s,0,0,0],[0,0,s,0],[0,0,0,1.]])@Tm@np.array(O[n].matrix_world); me=bake(O[n],X); me.name='coupe_'+n; C0.objects.link(bpy.data.objects.new('coupe_'+n,me))
     K=Kit(); K.lathe((.085,0,0),(1,0,0),[(0,.030),(.012,.028),(.014,0)],20,mi('ink')); finish('coupe_cap',K,C0)
-    K=Kit(); yr=-(3.385-Xc)*s; plate(K,np.array([0,yr-.012,1.09*s+.015]),REAR,'SEE 731',.30,.082); yf=-(-2.40-Xc)*s; plate(K,np.array([0,yf+.045,.60*s]),FRONT,'SEE 731',.30,.07); [seatrow(K,x,y,.12,.46,m='ink') for x,y in((-.36,-.32),(.36,-.32),(-.34,-1.05),(.34,-1.05))]; steering(K,np.array([-.36,.12,.80]),.18,.75); xt=finish('coupe_parts',K,B); B.objects.unlink(xt)
+    K=Kit(); yr=-(3.385-Xc)*s; plate(K,np.array([0,yr-.012,1.09*s+.015]),REAR,'SEE 731',.30,.082); yf=-(-2.40-Xc)*s; plate(K,np.array([0,yf+.045,.60*s]),FRONT,'SEE 731',.30,.07); steering(K,np.array([-.42,.38,.72]),.18,.75); xt=finish('coupe_parts',K,B); B.objects.unlink(xt)
     for nm,p in cols.items():
         C=coll('coupe_'+nm); C.objects.link(bpy.data.objects.new('coupe_parts_'+nm,xt.data))
         for n,me in out:
@@ -213,7 +213,7 @@ def coupe(cols):
                 if sl.material and sl.material.name.startswith('CarShell'): sl.link='OBJECT'; sl.material=p
     for o in O.values(): bpy.data.objects.remove(o)
     bpy.data.collections.remove(T); bpy.data.collections.remove(B)
-    return dict(axles=[(-(-1.38-Xc)*s,1.04*s,.47*s,1),(-(2.24-Xc)*s,1.02*s,.47*s,0)],size=(1.0,2.25,1.5),seats=[(.36,-.32)],floor=.12,driver=(-.36,-.46,-.15))
+    return dict(axles=[(-(-1.38-Xc)*s,1.04*s,.47*s,1),(-(2.24-Xc)*s,1.02*s,.47*s,0)],size=(1.0,2.25,1.5),seats=[(.42,-.05)],floor=.12,driver=(-.42,-.05,-.10),lean=8.)      # the car brings its own seats
 if __name__=='__main__':
     import json; INFO={}; INFO['bus']=bus(); INFO['jeep']=jeep()
     INFO['coupe']=coupe(dict(silver=paint('coupe_silver',(.30,.31,.325),.26,.95,dirt=.16,z0=.1,z1=.9,dust=(.20,.17,.13),streak=.1),blue=paint('coupe_blue',(.010,.030,.095),.22,.98,dirt=.16,z0=.1,z1=.9,dust=(.18,.15,.12),streak=.1),red=paint('coupe_red',(.33,.010,.008),.22,.98,dirt=.16,z0=.1,z1=.9,dust=(.18,.13,.10),streak=.1),white=paint('coupe_white',(.66,.66,.64),.25,.95,dirt=.22,z0=.1,z1=.9,dust=(.24,.20,.15),streak=.2)))

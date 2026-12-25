@@ -19,6 +19,9 @@ def bust(n):
             me=o.data.copy(); v=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',v); import bmesh; bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[q for q in bm.verts if q.co.z<.52],context='VERTS'); bm.to_mesh(me); bm.free(); q=o.copy(); q.data=me; B.objects.link(q)
         _C[k]=B
     return _C[k]
+def seated(c,name,H,root,x,y,z,lean):
+    """on the seat, leaning back by some degrees; the hips (half a metre above the floor) stay where they are"""
+    a=math.radians(lean); o=inst(c,name,H,root,(x,y+.5*math.sin(a),z+.5*(1-math.cos(a))),math.pi); o.rotation_euler=(-a,0,math.pi); return o
 SEATS_=dict(bus=[('p09',0),('p12',2),('p04',5),('p01',7),('p16',12),('p08',13),('p14',15)])
 def crew(n,root,I,near=False,driver='driver',guests=()):
     H=home(); x,y,z=I['driver']
@@ -26,8 +29,8 @@ def crew(n,root,I,near=False,driver='driver',guests=()):
         inst(person(driver,near),'driver',H,root,(x,y,z),math.pi)
         for p,k in SEATS_['bus']: x,y=I['seats'][k]; inst(person(p,False),'guest',H,root,(x,y,I['floor']),math.pi)
     else:
-        inst(bust(driver),'driver',H,root,(x,y,z-(.0 if n.startswith('coupe') else .07)),math.pi)
-        for p,k in guests: x,y=I['seats'][k]; inst(bust(p),'guest',H,root,(x,y-.14 if n.startswith('coupe') else y,z-(.0 if n.startswith('coupe') else .07)),math.pi)
+        seated(bust(driver),'driver',H,root,x,y,z,I.get('lean',0.))
+        for p,k in guests: x,y=I['seats'][k]; seated(bust(p),'guest',H,root,x,y,z,I.get('lean',0.))
 def wheels(n): return cars({'bus_body':'bus_wheel','jeep_body':'jeep_wheel'}.get(n,'coupe_wheel'))
 def axles(I): return [(sg*x,y,r,st,sg) for y,x,r,st in I['axles'] for sg in(-1,1)]
 def turned_wheel(x,y,r,sg,steer,roll): return Matrix.Translation((x,y,r))@Matrix.Rotation(steer,4,'Z')@Matrix.Rotation(-roll,4,'X')@(Matrix.Rotation(math.pi,4,'Z') if sg<0 else Matrix.Identity(4))

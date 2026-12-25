@@ -46,7 +46,7 @@ def vehicle(name,body,wheel,I,M,turn,steer,people):
     return dict(name=name,body=body,wheel=wheel,wheels=[[round(sg*x_,4),round(y_,4),round(r_,4),sg,st] for y_,x_,r_,st in I['axles'] for sg in(-1,1)],keys=K,spin=[round(math.degrees(q),1) for q in turn],steer=[round(math.degrees(q),2) for q in steer],people=people)
 sit=lambda who,I,k:[who,[*R((*I['seats'][k],I['floor']),3),180.]]; T=[]
 for m,(name,body,wheel,peo) in zip([q for q in moves.load('ov') if isinstance(q,moves.Drive)],(('Post bus','bus','bus_wheel',None),('Blue car','coupe_blue','coupe_wheel','half_p02'),('Silver car','coupe_silver','coupe_wheel','half_p12'),('Off-roader','jeep','jeep_wheel','half_p15'))):
-    I=m.I; x,y,z=I['driver']; P=[['driver',[x,y,z,180.]],*[sit(w,I,k) for w,k in(('p12',2),('p04',5),('p01',7),('p00',12),('p03',13),('p17',15))]] if peo is None else [[peo,[x,y,round(z-(.07 if body=='jeep' else 0.),3),180.]]]; f0=m.I['axles'][0][0]; r0=m.I['axles'][1][0]
+    I=m.I; x,y,z=I['driver']; P=[['driver',[x,y,z,180.]],*[sit(w,I,k) for w,k in(('p12',2),('p04',5),('p01',7),('p00',12),('p03',13),('p17',15))]] if peo is None else [[peo,[x,y,round(z,3),180.]]]; f0=m.I['axles'][0][0]; r0=m.I['axles'][1][0]
     assert m.n.startswith(body.split('_')[0]),(m.n,body); T.append(vehicle(name,body,wheel,I,[m.at(f) for f in range(N)],[float(m.d(f)-m.d(0))/I['axles'][0][2] for f in range(N)],[m.way.stand(float(m.d(f)),f0,r0)[1] for f in range(N)],P))
 def parked(n,x,y,t):
     """standing on the slope, as traffic.park does it"""

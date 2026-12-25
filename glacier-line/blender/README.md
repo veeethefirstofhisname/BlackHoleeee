@@ -73,7 +73,8 @@ as an installer.
     the masts and railings that rush past. `fence.py` keeps the near railing of the flight apart
     from the masts and the far railing behind it. `alive.py` lets the passengers sway, turn their heads
     and blink; `heads.py` and `outclean.py` give it the exact outlines. `pastelayer.py` puts a part
-    that was rendered again into a finished layer.
+    that was rendered again into a finished layer, `carplate.py` does it for the parked car in the
+    street.
     The waterfall by the bridge: `fallpaths.py` finds the ways of the water over the rock,
     `fallrun.py` lets strands and spray run down along them in a loop, `mv_fall.py` renders them
     over the dry rock (`nofall.py`, `nofar.py`), `spray.py` adds the fine spray where they land, and

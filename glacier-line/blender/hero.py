@@ -14,6 +14,10 @@ for l in ([] if SKY else kv.get('libs',V.get('libs','via,cliff,water,train')).sp
     elif l in('alp','vil'): houses(l)
     elif l: place(l); l=='cliff' and plugs()
 if V.get('extra') and not SKY: exec(V['extra'])
+if 'moment' in kv and not SKY:                                                       # moment=s2:65 puts everybody and everything that moves in this clip where it is in picture 65
+    from mathutils import Matrix,Vector; kv['clip'],fm=kv['moment'].split(':'); fm=int(fm); MOV=[]; UPD=[]; exec(open(ROOT+'py/mv_village.py').read())
+    for o_,fn_,_ in MOV: o_.rotation_mode='QUATERNION'; o_.matrix_world=fn_(fm)
+    [u_(fm) for u_ in UPD]; bpy.context.view_layer.update(); print('moment',fm,'of',clip,[o_.name for o_,_,h_ in MOV if h_ is not None])
 bpy.context.scene.cycles_curves.shape='RIBBONS'
 if kv.get('guide')=='1': c_=bpy.context.scene.cycles; c_.use_guiding=True; c_.use_surface_guiding=True; c_.use_volume_guiding=False
 SKY or light_images()

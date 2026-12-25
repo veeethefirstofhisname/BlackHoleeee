@@ -13,7 +13,8 @@ CLIPS=dict(
  loco=dict(lake=('L1',(0,.565,.535,.855)),mo='L1',sky='out/L4K_sky.exr',view='loco',look='loco',ev=.72,n=400,train=(28.,.60),rep=(173,63),shape=1,mist=1,soft=.75,blades=16.),
  stream=dict(mo='S1',sky='out/S4K_sky.exr',flow='out/mo/S1/flow.png',view='stream',look='stream',ev=.71,n=540,train=(-21.2,.60),rep=(321,63),shape=1,mist=1,stand=[dict(box=(196,540,350,762),z=11.05,arm=(268,592,345,558),seed=2,cm=2.6),dict(box=(402,693,478,868),z=11.2,seed=5,cm=2.6)]))
 CLIPS['bridge_s']=dict(CLIPS['bridge'],mo='B7')                                           # the engine coming close with a short exposure
-CLIPS['street_s']=dict(CLIPS['street'],more='V1w,V1x,V1s')                              # the two cars close to the camera with a short exposure
+CLIPS['street_s']=dict(CLIPS['street'],more='V1w,V1x,V1s',own=dict(V1s='coupe_blue,jeep_body'))                              # the two cars close to the camera with a short exposure
+CLIPS['quay_s']=dict(CLIPS['quay'],more='V2q,V2s',own=dict(V2s='coupe_silver'))                                    # the silver car on the quay, too
 CLIPS['loco_s']=dict(CLIPS['loco'],mo='L2')                                 # the same passing, taken with a short exposure: every letter on the engine stays sharp
 for _k in('loco','stream'): CLIPS[_k+'0']=dict(CLIPS[_k],mo=CLIPS[_k]['mo'][0]+'0'); CLIPS[_k+'0'].pop('flow',None); CLIPS[_k+'0'].update(dict(deep=1) if os.environ.get('DEEP') else {})                    # small test versions
 xyz=lambda Q,s,ks='RGB':np.stack([Q[pick(Q,f'{s}.{c}')] for c in ks],-1)
@@ -347,7 +348,22 @@ class Scene:
         L=s.files(s.dir,f); return L if plain else s.over(L,s.single(f))          # single bodies with a steady grain lie over the rest here too
     def single(s,f):
         """big things and near people that were rendered for this very picture, from one or more folders"""
-        return [q for D in[s.dir[:-1]+'p/',*[MO(t) for t in s.c.get('more','').split(',') if t]] for q in s.files(D,f)]
+        O=[]
+        for t in('',*[t for t in s.c.get('more','').split(',') if t]):
+            L=s.files(MO(t) if t else s.dir[:-1]+'p/',f); w=s.c.get('own',{}).get(t); O+=[(*q,s.nearest(w,f,q[0][0])) for q in L] if w else L
+        return O
+    def nearest(s,names,f,sl):
+        """how far away the front of these vehicles is, if they are to be seen in this part of the picture. What stands or drives in front of them stays as it was in the pieces below, so that nothing is sharper in one half than in the other"""
+        import moves
+        if not hasattr(s,'dr_'): s.dr_={}
+        if names not in s.dr_: s.dr_[names]=[o for o in moves.load(s.c['clip']) if isinstance(o,moves.Drive) and o.n in names.split(',')]; assert s.dr_[names],names
+        r=[]
+        for o in s.dr_[names]:
+            h=o.h; P=np.array([[x,y,v,1.] for x in(-h[0],h[0]) for y in(-h[1],h[1]) for v in(0.,h[2])])@o.at(f).T; X=P[:,:3]-s.E; z=X@s.F; n=z>.5
+            if not n.any(): continue
+            u,v=s.W/2+s.FL*(X[n]@s.R)/z[n],s.H/2-s.FL*(X[n]@s.U)/z[n]
+            if u.max()>sl[1].start and u.min()<sl[1].stop and v.max()>sl[0].start and v.min()<sl[0].stop: r.append(z.min())
+        return float(min(r))-.3 if r else None
     def files(s,D,f):
         """the rendered pieces of one picture"""
         n=D+f'{f:04d}.npy'
@@ -370,7 +386,10 @@ class Scene:
         if not P: return L
         b=[q[0] for q in L]+[q[0][0] for q in P]; y0,y1,x0,x1=min(q[0].start for q in b),max(q[0].stop for q in b),min(q[1].start for q in b),max(q[1].stop for q in b); T=np.ones((y1-y0,x1-x0),np.float32); c=np.zeros((y1-y0,x1-x0,3),np.float32); Z=np.full(T.shape,1e10,np.float32); at=lambda sl:np.s_[sl[0].start-y0:sl[0].stop-y0,sl[1].start-x0:sl[1].stop-x0]
         for sl,T_,c_,z in L: q=at(sl); c[q]=c[q]*T_[...,None]+c_; T[q]*=T_; Z[q]=np.where(T_<.98,np.minimum(Z[q],z),Z[q])
-        for (sl,T_,c_,z),e in P: q=at(sl); T[q]=T[q]*(1-e)+T_*e; c[q]=c[q]*(1-e[...,None])+c_*e[...,None]; Z[q]=np.where(e>.5,z,Z[q])
+        for (sl,T_,c_,z),e,*lim in P:
+            q=at(sl)
+            if lim and lim[0] is not None: g=s.Z[sl]*.985; o=((Z[q]<np.minimum(lim[0],g))&(T[q]<.985)|(z<np.minimum(lim[0],g))&(T_<.985)).astype(np.uint8); e=e*(1-cv2.GaussianBlur(cv2.dilate(cv2.morphologyEx(o,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8)),np.ones((3,3),np.uint8)).astype(np.float32),(0,0),.7))
+            T[q]=T[q]*(1-e)+T_*e; c[q]=c[q]*(1-e[...,None])+c_*e[...,None]; Z[q]=np.where(e>.5,z,Z[q])
         return [(np.s_[y0:y1,x0:x1],T,c,Z)]
     def ghost(s,f):
         """in a few early pictures the fine hair of one man's arms hung beside him: where that was (file ghost.txt: clip, walker, first and last picture)"""

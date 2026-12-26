@@ -191,5 +191,3 @@ V4C|MORE="moment=ov:100 sail=1" bash py/part4k.sh vfilm village 3840 24 .03 v4c:
 V4Cw|venv/bin/python py/paste.py out/V4L.exr out/v4c.exr .28,.545,.575,.865 band=120 out=out/V4M.exr show=out/z_v4c.jpg && OIDN_T=4 venv/bin/python py/dark.py out/V4M.exr out/V4K_sky.exr out/V4M.jpg .66 .62 $(cat looks/village)
 L4C|bash py/part4k.sh loco loco 3840 24 .03 l4c:.69,.33,1,.71 l4d:.29,.17,.39,.45 # long 2400
 L4Cw|venv/bin/python py/paste.py out/L4L.exr out/l4c.exr .69,.33,1,.71 band=60 out=out/L4N.exr show=out/z_l4c.jpg && venv/bin/python py/paste.py out/L4N.exr out/l4d.exr .29,.17,.39,.45 band=60 show=out/z_l4d.jpg && OIDN_T=4 venv/bin/python py/dark.py out/L4N.exr out/L4K_sky.exr out/L4N.jpg .72 .62 $(cat looks/loco)
-H7|ln -f out/H4_sky.exr out/H7_sky.exr; HAZE=.62 bash py/big.sh H7 3840 24 .66 hero 4 d=150.8 ad=.03 # long 5400
-H7w|venv/bin/python py/skyat.py out/H7_sky.exr bridge 288 out/H7w_sky.exr && venv/bin/python py/fallstill.py out/H7.exr BW 0 .765,.425,.945,.80 out/H7w.exr show=out/z_h7w.jpg && venv/bin/python py/spray.py out/H7w.exr out/H7w.exr 288 && OIDN_T=4 venv/bin/python py/dark.py out/H7w.exr out/H7w_sky.exr out/H7w.jpg .66 .62 $(cat looks/default)

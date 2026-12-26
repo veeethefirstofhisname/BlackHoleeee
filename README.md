@@ -18,8 +18,8 @@ sound.
 
 A Swiss Alpine railway, built and rendered in Blender instead of Three.js. A red engine pulls
 panorama coaches out of a tunnel and over a curved stone viaduct, high above a stream that runs
-down to a turquoise glacier lake. The train crosses, the post bus and the cars drive through the
-village, people walk and boats sail. Zoom in on the passengers, the driver and the stonework.
+down to a turquoise glacier lake. Everything moves: ride along in the coach, stand beside the track
+as the train comes past, watch the post bus on the lake road, or play the film with sound.
 
 **▶ [Open it](https://badboyvee.github.io/BlackHoleeee/glacier-line/)** · [source](glacier-line/)
 

@@ -11,17 +11,18 @@ The bridge takes after the Landwasser Viaduct, the water and the mountains after
 
 **https://badboyvee.github.io/BlackHoleeee/glacier-line/**
 
-All eight places are moving scenes: the bridge, the engine close up, the passengers at the windows,
-the ride inside the coach, the village, its street, the lakeside and the stream below. The train
-crosses and rushes past, the land glides by outside the windows, cars and the post bus drive, people
-walk and boats sail. The scenes start by themselves and run in a loop.
+Every place is alive. The train crosses the bridge and passes close beside you, cars and the post
+bus drive through the village, people walk, boats sail, and you can ride along in a coach. The
+scenes start by themselves and run in a loop. There is also a film that shows all of it in one go,
+with sound.
 
 | Input | Action |
 | --- | --- |
 | Pointer or finger | Look round |
 | Scroll, pinch, or `+` / `-` | Come closer, step back |
-| `1` to `8`, or the stops in the strip | Change the place |
+| `1` to `9`, or the stops in the strip | Change the place |
 | `Space` | Pause and play |
+| "Watch the film" | The film, with sound |
 | `S` / `F` | Sound, full screen |
 
 To see it from your own disk, run `python3 -m http.server` in this folder and open the address it
@@ -43,12 +44,13 @@ prints. Opened directly, `index.html` plays the scenes too, but without the zoom
   boats, gardens, washing lines and bicycles.
 - **The traffic.** A yellow post bus, cars and a 4x4 with turning wheels and drivers keep to their
   side of the road and slow down in the bends.
-- **The water.** The stream was simulated as shallow water running round the boulders. The lake
-  has gusts and calm patches, and mirrors the peaks where it is still.
+- **The water.** The stream was simulated as shallow water running round the boulders, and the
+  waterfall as falling strands with spray where they land. The lake lies calm and even, with fine
+  ripples that run with the wind.
 - **Light.** Blender's Cycles follows the light the way a camera sees it. Sky and clouds come from
   a real sky capture.
 
-The scenes were rendered on a processor without a graphics card. So part of the
+The scenes and the film were rendered on a processor without a graphics card. So part of the
 pictures were rendered in full, and the ones between them were worked out from the exact way
 every train, car and person takes through the scene.
 
@@ -64,7 +66,7 @@ run it. See the [notes there](unreal/README.md).
 | Path | What it is |
 | --- | --- |
 | `index.html` | the viewer, one file without a build step |
-| `img/`, `clip/` | the finished pictures and the moving scenes |
+| `img/`, `clip/`, `film/` | the finished pictures, the moving scenes and the film |
 | `blender/` | the scripts that build and render the scene in Blender 5.2 |
 | `unreal/` | the models for Unreal Engine 5 |
 

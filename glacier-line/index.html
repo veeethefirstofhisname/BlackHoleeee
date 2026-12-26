@@ -301,15 +301,16 @@ const sharpen = p => p.fine ||= (async () => {                                  
 /* ---------- moving scenes: a film of every place, laid over its still ---------- */
 const lean = !!navigator.connection?.saveData, phone = lean || Math.min(screen.width, screen.height) < 600; let pace = 0;       // pace: bytes in a millisecond, measured on the light clips
 const quick = () => !lean && pace > 1200 && navigator.connection?.type !== 'cellular';                                          // a phone on a fast line gets the fine pictures too
+let direct = local;                                  // some browsers play a film from its address only, not from memory. Once that shows, all others go that way at once
 const ready = (v, src) => new Promise((ok, no) => {                                                                                             // iPhones load nothing of a film before it is told to play
-  const end = (f, x) => { clearTimeout(kick); v.onloadeddata = v.onplaying = v.onerror = null; f(x); }, kick = setTimeout(() => v.play().catch(e => { if (e.name === 'NotAllowedError') end(ok); }), 600);
+  const end = (f, x) => { clearTimeout(kick); clearTimeout(late); v.onloadeddata = v.onplaying = v.onerror = null; f(x); }, kick = setTimeout(() => v.play().catch(e => { if (e.name === 'NotAllowedError') end(ok); }), 600), late = src.startsWith('blob:') && setTimeout(() => v.readyState < 1 && end(no, Error('no answer')), 4000);
   v.onloadeddata = v.onplaying = () => end(ok); v.onerror = () => end(no, v.error || Error('film')); v.src = src; v.load();
 });
 const reel = (p, small) => (p.reels ||= {})[small ? 'small' : 'big'] ||= (async () => {
   const url = small ? p.clipSmall : p.clip, all = small ? p.clipSmallSize : p.clipSize; let got = 0, since = 0;
-  const b = local ? null : await bytes(url, n => { since ||= performance.now(); got += n; if (PLACES[at] === p && p.tex && !p.vid) meter(got / all, 'Loading the moving picture'); }); if (small && b) pace = got / Math.max(1, performance.now() - since);
+  const b = direct ? null : await bytes(url, n => { since ||= performance.now(); got += n; if (PLACES[at] === p && p.tex && !p.vid) meter(got / all, 'Loading the moving picture'); }); if (small && b) pace = got / Math.max(1, performance.now() - since);
   const v = document.createElement('video'); v.className = 'clip'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); gl ? stage.prepend(v) : plain.after(v);
-  const set = async (src, t) => { await ready(v, src); v.pause(); await seek(v, t); }, again = t => { URL.revokeObjectURL(v.src); return set(url, t); };                 // some browsers play a film from its address only
+  const set = async (src, t) => { await ready(v, src); v.pause(); await seek(v, t); }, again = async t => { URL.revokeObjectURL(v.src); await set(url, t); direct = true; };
   if (!b) await set(url, p.start || 0); else { await set(URL.createObjectURL(b), p.start || 0).catch(() => again(p.start || 0)); v.onerror = () => { v.onerror = null; if (v.error) again(v.currentTime || p.start || 0).then(() => p.vid === v && run(p)).catch(() => {}); }; }
   return v;
 })().catch(e => { if (p.reels) delete p.reels[small ? 'small' : 'big']; throw e; });
@@ -368,7 +369,7 @@ const start = async () => {
   try {
     if (!film.src) {                                  // load(): an iPhone then counts this touch for the film that arrives later
       film.load(); const small = phone && !quick() && FILM.small, size = small ? FILM.smallSize : FILM.size; let got = 0; address = small ? FILM.small : FILM.src; meter(0, 'Loading the film'); load.classList.remove('off');
-      roll ||= local ? Promise.resolve(address) : bytes(address, n => { got += n; if (playing) meter(got / size, 'Loading the film'); }).then(b => URL.createObjectURL(b)); film.src = await roll;
+      roll ||= direct ? Promise.resolve(address) : bytes(address, n => { got += n; if (playing) meter(got / size, 'Loading the film'); }).then(b => URL.createObjectURL(b)); film.src = await roll; if (film.src.startsWith('blob:')) setTimeout(() => film.readyState < 1 && other(), 5000);
     }
     if (!playing) return; load.classList.add('off'); film.hidden = false; film.currentTime = 0; await film.play(); if (!playing) return film.pause(); film.classList.remove('off'); setTimeout(() => { if (playing && !film.classList.contains('off')) playing = 2; }, 800);
   } catch (e) {
@@ -376,10 +377,11 @@ const start = async () => {
     lost();
   }
 };
-film.addEventListener('error', () => {                // some browsers play a film from its address only
+const other = () => {                                // the film from its address, going on at the same moment
   if (!playing || !film.src) return; if (!film.src.startsWith('blob:')) return lost();
   const t = film.currentTime || 0; URL.revokeObjectURL(film.src); roll = Promise.resolve(address); film.src = address; film.currentTime = t; film.play().catch(() => {}).then(() => { if (playing && !film.error) { film.classList.remove('off'); playing = 2; } });
-});
+};
+film.addEventListener('error', other);
 watch.hidden = !FILM; watch.onclick = () => playing ? stop() : start(); film.addEventListener('ended', () => stop());
 
 /* ---------- buttons and keys ---------- */

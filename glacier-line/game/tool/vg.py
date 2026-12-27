@@ -29,11 +29,12 @@ if __name__=='__main__':
     for m in ms.split('+'):
         if m=='land': print('tiles',land(S,p,yaw,fov,reach))
         elif m=='road': [S.add(d+'/'+k) for d in('road','bridge') for k,v in json.load(open(T+'pkg/'+d+'/index.json')).items() if max(v[0]-p[0],p[0]-v[2],v[1]-p[1],p[1]-v[3])<reach]
+        elif m=='rail': [S.add('track/'+k) for k,v in json.load(open(T+'pkg/track/index.json')).items() if max(v[0]-p[0],p[0]-v[2],v[1]-p[1],p[1]-v[3])<min(reach,1500)]
         elif m.startswith('@'):                                                    # a list of placed pieces, only those near the eye
             q=np.load(T+'place/'+m[1:]+'.npz'); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw))])
             for k in q.files:
-                a=q[k]; d=a[:,:2,3]-p[:2]; c=(np.hypot(*d.T)<reach)&(d@f>-30); 
+                a=q[k]; d=a[:,:2,3]-p[:2]; c=(np.hypot(*d.T)<min(reach,110. if k.startswith('ballast') else 260. if 'panel' in k or 'hooks' in k else 1e9))&(d@f>-30); 
                 if c.any(): S.add(k.replace('__','/'),a[c])
-        elif m=='bridge': [S.add(f[:-4]) for f in L if f.startswith(('stones_','mortar','track_','railing','rock_face','rock_cut','portal'))]
+        elif m=='bridge': [S.add(f[:-4]) for f in L if f.startswith(('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_stones','portal_mortar'))]
         else: S.add(m)
-    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=sun,size=160. if 'bridge' not in ms else 220.,centre=p+f*110)
+    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=sun,size=float(os.environ.get('SIZE',160. if 'bridge' not in ms else 220.)),centre=p+f*float(os.environ.get('SIZE',160.))*.69,mode=float(os.environ.get('MODE',0)))

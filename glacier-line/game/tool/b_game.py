@@ -51,11 +51,20 @@ def lining():
 def wall_stone():
     """the stone of the viaduct, for walls and small bridges at any height"""
     import inspect,mats; q=inspect.getsource(mats.stone_mat); i=q.index("topd=t.ramp("); j=q.index("; dk=",i); q=q[:i]+"topd=.45"+q[j:]; i=q.index("low=t.ramp("); j=q.index("; c2=",i); q=q[:i]+"low=.55"+q[j:]; d=dict(vars(mats)); exec(q,d); m=d['stone_mat'](); m.name='ashlar_game'; return m
+def lining_stone():
+    """the same stone inside the tunnel. Layer cav: soot, layer wet: seeping water"""
+    m=wall_stone(); m.name='lining_stone'; t=NT.__new__(NT); t.t=m.node_tree; t.n=t.t.nodes; b=[n for n in t.n if n.type=='BSDF_PRINCIPLED'][0]; P=t('NewGeometry').outputs['Position']; N=N_(t,P); at=lambda n:t('Attribute',attribute_name=n).outputs['Fac']; so=lambda i:(i.links[0].from_socket if i.is_linked else i.default_value)
+    c=so(b.inputs['Base Color']); r=so(b.inputs['Roughness']); c=t.mix(t.math('MULTIPLY',at('cav'),t.ramp(N(.6,5.,.62),[(.28,.55),(.66,.97)])),c,(.021,.020,.019)); st=N(1.,6.,.64,t('Mapping',{0:P,3:(1.3,1.3,.11)})); wt=t.math('MULTIPLY',at('wet'),t.ramp(st,[(.44,0),(.60,1)])); c=t.mix(wt,c,t.mix(1,c,(.46,.47,.48),'MULTIPLY')); li=t.math('MULTIPLY',at('wet'),t.ramp(st,[(.60,0),(.70,.8)])); c=t.mix(li,c,(.50,.485,.43)); t.t.links.new(c,b.inputs['Base Color']); t.t.links.new(t.mix(wt,r,.20) if hasattr(r,'links') else t.mix(wt,(r,)*3 if False else r,.20),b.inputs['Roughness']); return m
+def rail_game():
+    """rails at any height and slope. Layer a: 1 on the running surface"""
+    m,t=material('rail_game'); P=t('NewGeometry').outputs['Position']; N=N_(t,P); a=t('Attribute',attribute_name='a').outputs['Fac']; n=N(14.); n2=N(38.,4.,.6); r=t.mix(t.ramp(n,[(.35,0),(.7,1)]),(.050,.031,.021),(.108,.060,.036)); s=t.ramp(t.math('ADD',a,t.math('MULTIPLY',t.math('SUBTRACT',n2,.5),.45)),[(.30,0),(.62,1)])
+    t.surf(t('MixShader',{0:s,1:t('BsdfPrincipled',{'Base Color':r,'Roughness':.85}),2:t('BsdfPrincipled',{'Base Color':t.mix(t.ramp(n,[(.40,0),(.75,1)]),(.66,.655,.65),(.50,.475,.45)),'Metallic':1.,'Roughness':t.math('ADD',.17,t.math('MULTIPLY',n2,.16))})})); return m
 def concrete():
     m,t=material('concrete'); P=t('NewGeometry').outputs['Position']; N=N_(t,P); c=t.mix(t.ramp(N(.8,6.,.66),[(.3,0),(.7,1)]),(.23,.225,.21),(.42,.41,.385)); c=t.mix(t.math('MULTIPLY',t.ramp(N(1.,6.,.62,t('Mapping',{0:P,3:(1.7,1.7,.08)})),[(.50,0),(.68,.7)]),1.),c,(.095,.090,.080)); c=t.mix(t.ramp(N(7.,5.,.7),[(.56,0),(.70,.4)]),c,(.12,.13,.075)); t.surf(t('BsdfPrincipled',{'Base Color':c,'Roughness':.88,'Specular IOR Level':.3,'Normal':t('Bump',{'Height':t.math('ADD',N(28.,5.,.65),t.math('MULTIPLY',N(3.,4.),1.5)),'Strength':.6,'Distance':.006})})); return m
 if __name__=='__main__':
     reset(); M=[ground(),road(),limestone_mat('crag',lush=.22),limestone_mat('crag_cut',lush=.62),tunnel_rock(),lining(),concrete()]
-    M.append(wall_stone())
+    M+=[wall_stone(),lining_stone(),glow('lamp_glow',(1.,.86,.66),9.),plain('cable',(.022,.022,.023),.62,spec=.4,bump=.0005),plain('enamel_white',(.70,.70,.67),.28,spec=.5,coat=.4,var=.12),plain('enamel_blue',(.012,.045,.16),.28,spec=.5,coat=.4),plain('paint_black',(.018,.018,.019),.45)]; M.append(rail_game()); M.append(plain('wire_game',(.16,.13,.11),.45,.8))
+    for q,n in((galv_mat(),'steel_game'),(rust_mat(),'rust_game'),(ballast_mat(True),'bed_game')): q.name=n; M.append(q)
     for f,n in((mortar_mat,'mortar_game'),(coping_mat,'coping_game')): q=f(); q.name=n; M.append(q)
     for i,m in enumerate(M): mesh('q_'+m.name,[(i,0,0),(i+1,0,0),(i,1,0)],[(0,1,2)],mat=m)
     bpy.ops.wm.save_as_mainfile(filepath=ROOT+'lib/game.blend'); print('SAVED game',[m.name for m in M])

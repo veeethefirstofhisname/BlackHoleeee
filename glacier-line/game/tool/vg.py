@@ -1,15 +1,39 @@
-"""stands on a road (or anywhere) and looks around: vg.py out.jpg models way:place:turn[:side:height] [fov]      models a+b+c, turn 0 = along the road, 180 = back
-or vg.py out.jpg models x,y,z,yaw,pitch [fov]"""
-import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); import numpy as np
-from view import Scene; V='/tmp/claude-0/s/952884577171/scratchpad/b3d/game/valley/'
+"""stands on a road (or anywhere) in the finished valley and looks around:
+vg.py out.jpg what way:place:turn[:side:height:pitch] [fov] [sun azimuth,height] [reach]      what = land,bridge,village or model names joined by +; turn 0 = along the road, 180 = back
+vg.py out.jpg what x,y,z,yaw,pitch [fov] ...       z starting with + means above the ground"""
+import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); import numpy as np,os,json
+from view import Scene,T; V=T+'valley/'
 def stand(w):
     nm,s,turn,*o=w.split(':'); s,turn=float(s),float(turn); r=float(o[0]) if o else 0.; h=float(o[1]) if len(o)>1 else 1.7; pit=float(o[2]) if len(o)>2 else None
     if nm=='rail': q=np.load(V+'rail.npz'); P=np.c_[q['P'],q['z']]; S=q['x']
     else: P=np.load(V+'way_%s.npz'%nm)['P']; S=np.r_[0,np.cumsum(np.hypot(*np.diff(P[:,:2],axis=0).T))]
     f=lambda u:np.array([np.interp(u,S,P[:,i]) for i in(0,1,2)]); a,b=f(s-3),f(s+3); t=(b-a)/np.hypot(*(b-a)[:2]); p=f(s)+np.array([t[1],-t[0],0])*r+[0,0,h]; yaw=np.degrees(np.arctan2(t[0],t[1]))+turn; return p,yaw,(np.degrees(np.arctan(t[2]))*np.cos(np.radians(turn)) if pit is None else pit)
+def floor(x,y):
+    """height of the ground, from the tiles"""
+    import glm
+    for nm,(a,b,s,*_) in json.load(open(T+'pkg/land/index.json')).items():
+        if a<=x<a+s and b<=y<b+s: H,v,*_=glm.read(T+'pkg/land/'+nm+'.glm'); d=np.hypot(v[:,0]+H['at'][0]-x,v[:,1]+H['at'][1]-y); i=np.argsort(d)[:6]; return float(np.max(v[i,2]))
+def land(S,p,yaw,fov,reach):
+    """the tiles that can be seen"""
+    n=0; L=[('land/'+k,v) for k,v in json.load(open(T+'pkg/land/index.json')).items()]
+    if os.path.exists(T+'pkg/crag/index.json') and not os.environ.get('NOCRAG'): L+=[('crag/'+k,v) for k,v in json.load(open(T+'pkg/crag/index.json')).items()]
+    for nm,(x,y,s,lo,hi,*_) in L:
+        d=max(abs(x+s/2-p[0]),abs(y+s/2-p[1]))-s/2; c=np.array([x+s/2-p[0],y+s/2-p[1]]); a=np.degrees(np.arctan2(c[0],c[1]))-yaw; a=abs((a+180)%360-180); w=np.degrees(np.arctan2(s*.75,max(np.hypot(*c),1)))
+        if d<reach and (d<130 or a<fov/2+w+3): S.add(nm); n+=1
+    return n
 if __name__=='__main__':
-    out,ms,w=sys.argv[1:4]; fov=float(sys.argv[4]) if len(sys.argv)>4 else 70.; S=Scene()
-    for m in ms.split('+'): S.add(m)
-    if ',' in w: q=[float(a) for a in w.split(',')]; p,yaw,pit=np.array(q[:3]),q[3],q[4]
+    a=sys.argv; out,ms,w=a[1:4]; fov=float(a[4]) if len(a)>4 else 70.; sun=tuple(float(q) for q in a[5].split(',')) if len(a)>5 else (210.,42.); reach=float(a[6]) if len(a)>6 else 5000.; S=Scene()
+    if ',' in w: q=w.split(','); p,yaw,pit=np.array([float(b) for b in q[:3]]),float(q[3]),float(q[4]); p[2]+=floor(p[0],p[1]) if q[2][0]=='+' else 0
     else: p,yaw,pit=stand(w)
-    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=(210.,42.),size=140.,centre=p+f*90)
+    L=os.listdir(T+'pkg')
+    for m in ms.split('+'):
+        if m=='land': print('tiles',land(S,p,yaw,fov,reach))
+        elif m=='road': [S.add(d+'/'+k) for d in('road','bridge') for k,v in json.load(open(T+'pkg/'+d+'/index.json')).items() if max(v[0]-p[0],p[0]-v[2],v[1]-p[1],p[1]-v[3])<reach]
+        elif m.startswith('@'):                                                    # a list of placed pieces, only those near the eye
+            q=np.load(T+'place/'+m[1:]+'.npz'); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw))])
+            for k in q.files:
+                a=q[k]; d=a[:,:2,3]-p[:2]; c=(np.hypot(*d.T)<reach)&(d@f>-30); 
+                if c.any(): S.add(k.replace('__','/'),a[c])
+        elif m=='bridge': [S.add(f[:-4]) for f in L if f.startswith(('stones_','mortar','track_','railing','rock_face','rock_cut','portal'))]
+        else: S.add(m)
+    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=sun,size=160. if 'bridge' not in ms else 220.,centre=p+f*110)

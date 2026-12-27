@@ -33,6 +33,10 @@ fn('vf1','pcg','''
 float4 vf1(float3 p,float r){float3 c=floor(p);float3 l=p-c;int3 ci=int3(c);float m=1e9;int3 best=int3(0,0,0);
 [loop] for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int3 o=int3(i,j,k);float3 q=float3(o)+pcg(ci+o)*r-l;float d=dot(q,q);if(d<m){m=d;best=o;}}
 return float4(pcg(ci+best),sqrt(m));}''')
+fn('vfc','pcg','''
+float4 vfc(float3 p,float r){float3 c=floor(p);float3 l=p-c;int3 ci=int3(c);float m=1e9;int3 best=int3(0,0,0);
+[loop] for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int3 o=int3(i,j,k);float3 q=abs(float3(o)+pcg(ci+o)*r-l);float d=max(q.x,max(q.y,q.z));if(d<m){m=d;best=o;}}
+return float4(pcg(ci+best),m);}''')
 fn('ved','pcg','''
 float ved(float3 p,float r){float3 c=floor(p);float3 l=p-c;int3 ci=int3(c);float m=1e9;float3 b=float3(0,0,0);
 [loop] for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int3 o=int3(i,j,k);float3 q=float3(o)+pcg(ci+o)*r-l;float d=dot(q,q);if(d<m){m=d;b=q;}}

@@ -74,7 +74,7 @@ def node(g,sampler='Material.Wrap_WorldGroupSettings'):
     full=code+' '+' '.join(str(x) for x in E.values()); has=lambda w:re.search(r'\b%s\b'%w,full) is not None
     def need(*r): raw.update(r)
     # places far from the middle of the world are too coarse for fine grain: everything that stands still uses the place in its own model (all parts of the bridge share one middle), only the ground needs the real one
-    far=any(l in('x_land','water') for l,_,_ in g.m); z0=PIVOT.get(g.m[0][0],(0,0,0))[2]
+    far=any(l in('x_land','water','game') for l,_,_ in g.m); z0=PIVOT.get(g.m[0][0],(0,0,0))[2]
     if 'PW' in names: need('WP' if far else 'LP'); pre.append('float3 PW=%s*float3(0.01,-0.01,0.01);'%('WP' if far else 'LP'))
     if z0 and not far: code=re.sub(r'(float3 n\d+v)=PW;',r'\1=PW+float3(%.1f,%.1f,%.1f);'%PIVOT[g.m[0][0]],code); code=code.replace('distance(PW,','distance(PW+float3(%.1f,%.1f,%.1f),'%PIVOT[g.m[0][0]])
     code=re.sub(r'\((fac_at_sid)\*(1\.37|0\.73|0\.41)\)',lambda m:'(frac(%s*%.6f)*31.0)'%(m[1],float(m[2])/31.),code)              # stone numbers go up to 16000: a shift of 31 m at most is enough

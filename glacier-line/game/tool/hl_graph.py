@@ -1,6 +1,6 @@
 """reads the lists of the materials, flattens node groups and gives every material a fixed order of its nodes, so that equal builds can share one Unreal material"""
 import json,hashlib
-B='/tmp/claude-0/s/952884577171/scratchpad/b3d/game/'; LIBS=['via','cliff','x_land','houses','village','loco','coach','cars','trees','broad','plants','props','table','fore','water']
+B='/tmp/claude-0/s/952884577171/scratchpad/b3d/game/'; LIBS=['via','cliff','x_land','houses','village','loco','coach','cars','trees','broad','plants','props','table','fore','water','game']
 SKIP={'t','i','o','image','ramp','val','active','is_active_output','target','group','socket_idname'}
 class Graph:
     """nodes: list of dict(t, opt, i={socket:(value) or (node index, output)}, image, ramp, val), 0 is the output"""

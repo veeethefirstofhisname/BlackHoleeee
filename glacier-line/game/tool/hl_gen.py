@@ -77,10 +77,10 @@ class Gen:
         if s.linked(i,'Vector'): return s.inp(i,'Vector','V')
         return 'float3(%s,0.0)'%s.geom('UV') if s.N[i]['t']=='TexImage' else s.geom('P')
     def n_TexVoronoi(s,i,k):
-        o=s.N[i]['opt']; assert o['voronoi_dimensions']=='3D' and o['distance']=='EUCLIDEAN' and s.value(i,'Detail')==0 and not o['normalize'],o; p='(%s)*%s'%(s.vec(i),s.inp(i,'Scale','F')); r='saturate(%s)'%s.inp(i,'Randomness','F')
+        o=s.N[i]['opt']; assert o['voronoi_dimensions']=='3D' and o['distance'] in('EUCLIDEAN','CHEBYCHEV') and s.value(i,'Detail')==0 and not o['normalize'],o; p='(%s)*%s'%(s.vec(i),s.inp(i,'Scale','F')); r='saturate(%s)'%s.inp(i,'Randomness','F')
         if o['feature']=='DISTANCE_TO_EDGE': s.need.add('ved'); return s.let(i,'','F','ved(%s,%s)'%(p,r)),'F'
-        assert o['feature']=='F1'; s.need.add('vf1')
-        if (i,'v') not in s.memo: s.memo[(i,'v')]=s.let(i,'v','4','vf1(%s,%s)'%(p,r))
+        f_='vf1' if o['distance']=='EUCLIDEAN' else 'vfc'; assert o['feature']=='F1'; s.need.add(f_)
+        if (i,'v') not in s.memo: s.memo[(i,'v')]=s.let(i,'v','4','%s(%s,%s)'%(f_,p,r))
         return (s.memo[(i,'v')]+'.xyz','C') if k=='Color' else (s.memo[(i,'v')]+'.w','F')
     def n_TexWave(s,i,k):
         o=s.N[i]['opt']; assert o['wave_profile']=='SIN'; s.need.add('wave'); p=s.let(i,'p','V','((%s)*%s+0.000001)*0.999999'%(s.vec(i),s.inp(i,'Scale','F')))
@@ -115,6 +115,7 @@ class Gen:
     def n_VectorMath(s,i,k):
         o=s.N[i]['opt']['operation']; a=s.inp(i,'Vector','V'); b=s.inp(i,'Vector_001','V') if 'Vector_001' in s.N[i]['i'] else None
         if o=='DISTANCE': return s.let(i,'','F','distance(%s,%s)'%(a,b)),'F'
+        if o=='SCALE': return s.let(i,'','V','(%s)*%s'%(a,s.inp(i,'Scale','F'))),'V'
         return s.let(i,'','V',{'ADD':'%s+%s','SUBTRACT':'%s-%s','MULTIPLY':'%s*%s'}[o]%(a,b) if o!='NORMALIZE' else 'normalize(%s)'%a),'V'
     def n_CombineXYZ(s,i,k): return s.let(i,'','V','float3(%s,%s,%s)'%tuple(s.inp(i,a,'F') for a in'XYZ')),'V'
     def n_SeparateXYZ(s,i,k):

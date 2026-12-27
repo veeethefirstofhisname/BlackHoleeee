@@ -119,7 +119,8 @@ class Base:
         x=np.asarray(x,float); y=np.asarray(y,float); sh=x.shape; x=x.ravel(); y=y.ravel(); g=s.S if s.F is None else s.F; h=g(x,y).astype(float); m=s.D.inside(x,y); h[m]+=s.D(x[m],y[m],3)
         m=(x>-300)&(x<40)&(y>-170)&(y<400)                                                 # side stream
         if m.any():
-            X,Y,H=x[m],y[m],h[m]; d,i=to_line(s.R,s.tr,s.kr,X,Y); f=np.interp(i,np.arange(len(s.R)),s.R[:,2]); w=fbm(X,Y,scale=18,oct=4,seed=621)*3.; q=np.maximum(d+w*.6-1.6,0); c=f+q*.62+q*q*.004+w*ss(2,14,d)*.8; e=ss(0,22,i*2.)*ss(0,16,(len(s.R)-1-i)*2.); H=np.where(d<90,H*(1-e)+np.minimum(H,smin(H,c,2.5))*e,H); h[m]=H
+            X,Y,H=x[m],y[m],h[m]; d,i=to_line(s.R,s.tr,s.kr,X,Y); f=np.interp(i,np.arange(len(s.R)),s.R[:,2]); w=fbm(X,Y,scale=18,oct=4,seed=621)*3.; W=fbm(X,Y,scale=62,oct=4,seed=625); q=np.maximum(d+w*.6-1.6+W*14*ss(6,30,d),0); t=q*(.80+.25*ss(-.3,.3,W)); led=fbm(X,Y,scale=34,oct=3,seed=626)*9; t=t+1.55*np.sin((t+led)*2*np.pi/12.5)*ss(3,12,q); c=f+t+(ridged(X+w*2,Y-w*2,scale=21,oct=5,seed=627)-.45)*5.*ss(4,18,d);          # rock steps and ribs, no even plane
+            e=ss(0,22,i*2.)*ss(0,16,(len(s.R)-1-i)*2.); H=np.where(d<90,H*(1-e)+np.minimum(H,smin(H,c,2.5))*e,H); h[m]=H
         for P,f,w in((CORE,T.height,24.),(FARM,T.height,34.)):
             lo,hi=P.min(0)-w,P.max(0)+w; m=(x>lo[0])&(x<hi[0])&(y>lo[1])&(y<hi[1])
             if m.any(): X,Y=x[m],y[m]; k=ss(-w,0,inpoly(P,X,Y)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+f(X[n],Y[n])*k[n]; h[m]=H

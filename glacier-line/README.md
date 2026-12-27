@@ -61,6 +61,12 @@ Unreal Engine 5. The train crosses the bridge there while the post bus and the c
 the village. It has **not been tried in Unreal yet**, because the machine this was made on cannot
 run it. See the [notes there](unreal/README.md).
 
+## The game
+
+The next step is a realistic mystery adventure in this valley for one to four players, made with
+Unreal Engine: *The Lost Carriage*. The story, the chapters and the order of the work are in the
+[plan](game/PLAN.md).
+
 ## Files
 
 | Path | What it is |
@@ -69,6 +75,7 @@ run it. See the [notes there](unreal/README.md).
 | `img/`, `clip/`, `film/` | the finished pictures, the moving scenes and the film |
 | `blender/` | the scripts that build and render the scene in Blender 5.2 |
 | `unreal/` | the models for Unreal Engine 5 |
+| `game/` | the plan for the game |
 
 The scripts expect the height data and the scans from the credits next to them. `blender/README.md`
 gives the order.

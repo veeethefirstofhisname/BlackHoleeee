@@ -33,7 +33,7 @@ namespace
 	TAutoConsoleVariable<int32> TreeRays(TEXT("gl.World.TreeRays"), 1, TEXT("Trees and young birches are met by rays: 1 yes, 0 no. Read when the valley is built"));
 
 	const gl::V3 Start(-172, 2746, 5);                        // here the open valley begins (metres): what is near comes first
-	constexpr double GameTime = .006, EditorTime = .004;      // seconds for new parts in one picture. Smaller than a picture, so the loading picture and the editor go on moving
+	constexpr double GameTime = .03, EditorTime = .004;       // seconds for new parts in one picture, only while the valley is built. In the game nothing but the loading picture is on the screen then, so 25 pictures a second are enough; the editor has to go on moving
 	constexpr int32 MostOnTheWay = 64;                        // models that are asked for at the same time. More only makes it slower to stop
 	constexpr double NearBy = 100000;                         // centimetres from the start: these models are loaded before everything else that the engine wants
 	constexpr double Everywhere = 50000;                      // metres: a longer way than from one end of the valley to the other. A limit beyond that is none

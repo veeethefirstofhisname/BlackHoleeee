@@ -37,9 +37,8 @@
 #include "UObject/UnrealType.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
-THIRD_PARTY_INCLUDES_START
-#include "gl_model.h"
-THIRD_PARTY_INCLUDES_END
+// only for the headers of the rules (gl_model.h): this file knows how to get them past the macros of Windows. Nothing of the module of the game is linked
+#include "../GlacierLine/GlCore.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGlImport, Log, All);
 

@@ -57,7 +57,7 @@ inline RideSheet coach(int number) {
     for (int i = 0; i < 8; ++i) { const double y0 = 5.60 - 1.60 * i; for (const double x : {-1.005, -.52, .52, 1.005}) for (const double k : {-1., 1.}) s.seats.push_back({{x, y0 + k * .545, 1.02}, k < 0 ? 0 : kPi, 1.17, false, false, {}}); } return s;
 }
 /// the mail carriage of 1974: nobody sits in it. Its wide sliding door on the right side stands open
-inline RideSheet mail() { RideSheet s; s.name = s.model = "mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.5, 1.70}; s.mid = {0, 0, 1.80}; s.doors = {{1, .70}}; s.floor = 1.05; s.end = 6.30; return s; }
+inline RideSheet mail() { RideSheet s; s.name = "mail_1974"; s.model = "story/mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.5, 1.70}; s.mid = {0, 0, 1.80}; s.doors = {{1, .70}}; s.floor = 1.05; s.end = 6.30; return s; }
 }  // namespace sheets
 constexpr double kCoachEnd = 9.45, kCoachFloor = 1.02, kCoachDoor = 7.43;       // where one coach ends and the next begins; floor; the doors: right side at +7.43, left side at -7.43
 

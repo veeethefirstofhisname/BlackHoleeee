@@ -9,9 +9,7 @@
 #include "Tasks/Task.h"
 #include "UObject/UObjectGlobals.h"
 
-THIRD_PARTY_INCLUDES_START
-#include "gl_meadow.h"
-THIRD_PARTY_INCLUDES_END
+#include "GlCore.h"
 
 namespace
 {

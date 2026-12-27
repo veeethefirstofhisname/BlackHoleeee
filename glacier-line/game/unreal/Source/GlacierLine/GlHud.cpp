@@ -404,7 +404,7 @@ namespace
 		static FString Key(const FString& Name)
 		{
 			if (!Shared.bGamepad) return Name;
-			return Name == TEXT("E") ? FString(TEXT("X")) : Name == TEXT("Q") ? FString(TEXT("B")) : Name;
+			return Name == TEXT("E") ? FString(TEXT("A")) : Name == TEXT("Q") ? FString(TEXT("B")) : Name;
 		}
 		/// a key in its small frame; the answer is the width
 		static double KeyWide(const FGlPen& Pen, const FString& Name) { return FMath::Max(Pen.Width(Name, EFont::Regular, 20) + 18, 34.0); }

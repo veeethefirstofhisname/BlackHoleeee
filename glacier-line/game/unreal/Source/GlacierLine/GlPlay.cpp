@@ -732,7 +732,7 @@ FGlChoices& FGlChoices::Get()
 		FGlChoices C;
 		if (!GConfig) return C;
 		const FString& File = GGameUserSettingsIni;
-		const auto Read = [&File](const TCHAR* Key, double& Value, double Least, double Most) { float V = 0; if (GConfig->GetFloat(ChoicesSection, Key, V, File) && FMath::IsFinite(V)) Value = FMath::Clamp(static_cast<double>(V), Least, Most); };
+		const auto Read = [](const TCHAR* Key, double& Value, double Least, double Most) { float V = 0; if (GConfig->GetFloat(ChoicesSection, Key, V, GGameUserSettingsIni) && FMath::IsFinite(V)) Value = FMath::Clamp(static_cast<double>(V), Least, Most); };
 		GConfig->GetString(ChoicesSection, TEXT("Name"), C.Name, File);
 		Read(TEXT("Mouse"), C.Mouse, .05, 10);
 		Read(TEXT("Volume"), C.Volume, 0, 1);
@@ -753,7 +753,7 @@ void FGlChoices::Save()
 {
 	if (!GConfig) return;
 	const FString& File = GGameUserSettingsIni;
-	const auto Write = [&File](const TCHAR* Key, double Value) { GConfig->SetFloat(ChoicesSection, Key, static_cast<float>(Value), File); };
+	const auto Write = [](const TCHAR* Key, double Value) { GConfig->SetFloat(ChoicesSection, Key, static_cast<float>(Value), GGameUserSettingsIni); };
 	GConfig->SetString(ChoicesSection, TEXT("Name"), *Name, File);
 	Write(TEXT("Mouse"), Mouse);
 	Write(TEXT("Volume"), Volume);

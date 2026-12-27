@@ -82,6 +82,16 @@ def vraw(X,Y):
     X=np.asarray(X)-DX; Y=np.asarray(Y)-DY; d,s_=VI.shore(X,Y); L=VI.shore_line()[3]; Q=VI.QUAY; q=ss(L[Q[0]]-14,L[Q[0]],s_)*ss(L[Q[1]]+14,L[Q[1]],s_); dn=d+fbm(X,Y,scale=26,oct=4,seed=301)*5.*(1-q)
     z=np.where(dn>0,.02+.105*np.minimum(dn,9)+.050*np.maximum(dn-9,0)+.00030*np.maximum(dn-9,0)**2,-.16*np.minimum(-dn,14)-.42*np.maximum(-dn-14,0)); wall=1.28+.020*np.maximum(d,0)+.050*np.maximum(d-9,0)+.00030*np.maximum(d-9,0)**2; zq=np.where(d>0,wall,-1.1-.12*np.minimum(-d,12)-.42*np.maximum(-d-12,0)); z=z*(1-q)+zq*q
     return z+(fbm(X,Y,scale=60,oct=4,seed=302)*2.0+fbm(X,Y,scale=13,oct=3,seed=303)*.35)*ss(8,40,d)+9.5*ss(2126,2086,Y+.10*(X+205))*ss(-330,-290,X),d
+def shore_exact(X,Y):
+    """distance from the water's edge of the village (land positive) and metres along it, measured to the line itself and not to its points: no ripples"""
+    a,t,T,L=VI.shore_line(); p=np.stack([np.ravel(X),np.ravel(Y)],-1).astype(float); _,i=T.query(p); best=np.full(len(p),1e18); D=np.zeros(len(p)); U=np.zeros(len(p))
+    for o in(-1,0):
+        j=np.clip(i+o,0,len(a)-2); e=a[j+1]-a[j]; w=p-a[j]; k=np.clip((w*e).sum(1)/np.maximum((e*e).sum(1),1e-9),0,1); q=w-e*k[:,None]; d=np.hypot(*q.T); m=d<best-1e-9; c=e[:,0]*w[:,1]-e[:,1]*w[:,0]; D[m]=np.where(c[m]<0,1.,-1.)*d[m]; U[m]=(j+k)[m]; best[m]=d[m]
+    return D.reshape(np.shape(X)),U.reshape(np.shape(X))
+shore_film=VI.shore; VI.shore=shore_exact
+def vraw_film(X,Y):
+    """the same ground as it was made for the film: with ripples of a few centimetres, because distances were measured to points one metre apart"""
+    VI.shore=shore_film; z=vraw(X,Y)[0]; VI.shore=shore_exact; return z
 def vin(X,Y):
     """how far inside the village area (metres)"""
     d,_=VI.shore(np.asarray(X)-DX,np.asarray(Y)-DY); return np.minimum(inpoly(VILLAGE,X,Y),d+46)
@@ -108,10 +118,17 @@ def to_line(P,t,k,x,y,far=np.inf):
         a=np.clip(i+o,0,n-1); ax,ay=P[a,0],P[a,1]; vx,vy=P[a+1,0]-ax,P[a+1,1]-ay; f=np.clip(((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy),0,1); e=np.hypot(x-ax-f*vx,y-ay-f*vy); m=ok&(e<best); best[m]=e[m]; u[m]=(a+f)[m]
     return best,u
 def tangents(P): t=np.gradient(P[:,:2],axis=0); return t/np.linalg.norm(t,axis=1,keepdims=True)
+MARSH=(-1340.,-980.,835.,1165.)                                               # flat end of the mountain lake: the scan is lower than the water there
+def marsh_make():
+    """smooth shore line at the flat end of the mountain lake (the scan has steps of 16 m there): signed distance, and the lake mask that belongs to it"""
+    q=dict(np.load(V+'lakes2.npz')); t0=q.get('tarn0',q['tarn']).copy(); x0,x1,y0,y1=MARSH; i=slice(int((y0+2600)/2),int((y1+2600)/2)),slice(int((x0+3600)/2),int((x1+3600)/2)); pad=40; j=slice(i[0].start-pad,i[0].stop+pad),slice(i[1].start-pad,i[1].stop+pad); m=t0[j].astype(np.float32); n=fbm(*np.meshgrid(np.arange(m.shape[1])*2.,np.arange(m.shape[0])*2.),scale=38,oct=3,seed=661)
+    f=gaussian_filter(m,8.)+n*.10; b=f>.5; l,_=label(b); c=np.bincount(l.ravel()); c[0]=0; b=l==c.argmax(); d=(distance_transform_edt(~b)-distance_transform_edt(b))*2.; d=gaussian_filter(d,1.2); c=(slice(pad,-pad),)*2; t=t0.copy(); t[i]=d[c]<0
+    X,Y=np.meshgrid(-3599.+np.arange(1400)*2,-2599.+np.arange(1300,2200)*2); b=np.load(V+'bend.npz'); D=Grid(b['D'],float(b['x0']),float(b['y0']),float(b['st'])); S=np.load(V+'scan2.npy'); S[1300:2200,:1400]+=np.where(D.inside(X,Y),D(X,Y),0); lo=S<float(q['lv'])-.02; lo[i]=False; lo[:,1400:]=False; lo[:1300]=False; lo[2200:]=False; l,_=label(lo|t); k=np.bincount(l[t]).argmax(); e=(l==k)&~t; e&=distance_transform_edt(~t)*2.<60; t|=e; print('bays added',int(e.sum()),'cells')      # land beside the lake that lies lower than its water belongs to it
+    q.update(tarn0=t0,tarn=t); np.savez_compressed(V+'lakes2.npz',**q); np.savez_compressed(V+'marsh.npz',d=d[c].astype(np.float32),x0=x0,y0=y0,lv=q['lv']); print('marsh',d[c].shape,'lake cells',int(t0[i].sum()),'->',int(t[i].sum()))
 class Base:
     """ground without railway and roads"""
     def __init__(s,fine=None):
-        q=np.load(V+'bend.npz'); s.D=Grid(q['D'],float(q['x0']),float(q['y0']),float(q['st'])); s.S=Grid(np.load(V+'scan2.npy'),-3600,-2600,2.); s.F=fine; s.B=np.load(V+'stream.npy'); from scipy.spatial import cKDTree; s.k=cKDTree(s.B[:,:2]); r=resample(RAVINE,2.); s.R=r; s.kr=cKDTree(r[:,:2]); s.tb,s.tr=tangents(s.B),tangents(r)
+        q=np.load(V+'bend.npz'); s.D=Grid(q['D'],float(q['x0']),float(q['y0']),float(q['st'])); s.S=Grid(np.load(V+'scan2.npy'),-3600,-2600,2.); s.F=fine; s.B=np.load(V+'stream.npy'); from scipy.spatial import cKDTree; s.k=cKDTree(s.B[:,:2]); r=resample(RAVINE,2.); s.R=r; s.kr=cKDTree(r[:,:2]); s.tb,s.tr=tangents(s.B),tangents(r); q=np.load(V+'marsh.npz'); s.M=Grid(q['d'],float(q['x0']),float(q['y0']),2.); s.lv=float(q['lv'])
     def stream(s,x,y):
         """distance from the middle of the stream and its height there"""
         d,u=to_line(s.B,s.tb,s.k,x,y); return d.reshape(np.shape(x)),np.interp(u,np.arange(len(s.B)),s.B[:,2]).reshape(np.shape(x))
@@ -124,11 +141,14 @@ class Base:
         for P,f,w in((CORE,T.height,24.),(FARM,T.height,34.)):
             lo,hi=P.min(0)-w,P.max(0)+w; m=(x>lo[0])&(x<hi[0])&(y>lo[1])&(y<hi[1])
             if m.any(): X,Y=x[m],y[m]; k=ss(-w,0,inpoly(P,X,Y)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+f(X[n],Y[n])*k[n]; h[m]=H
-        m=(x>-340)&(x<120)&(y>2500)&(y<2900)
+        m=(x>-340)&(x<150)&(y>2500)&(y<3000)
         if m.any(): X,Y=x[m],y[m]; v=vin(X,Y); k=ss(-34,0,v+fbm(X,Y,scale=55,oct=4,seed=623)*34*ss(0,-12,v)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+vraw(X[n],Y[n])[0]*k[n]; h[m]=H
         m=(y>-2300)&(y<2440)&(x>-300)&(x<2200)                                              # bed of the stream
         if m.any():
             X,Y,H=x[m],y[m],h[m]; d,f=s.stream(X,Y); n=d<60; X,Y,Hn,d,f=X[n],Y[n],H[n],d[n],f[n]; i=ss(6,-6,inpoly(CORE,X,Y)); q=np.maximum(d-2.6+fbm(X,Y,scale=16,oct=3,seed=622)*1.6,0); L=f+.05+q*.42+q*q*.03; Hn=np.where(L<Hn,Hn*(1-i)+smin(Hn,L,1.)*i,Hn); Hn-=i*.75*(1-ss(1.,4.2,d)); H[n]=Hn; h[m]=H
+        x0,x1,y0,y1=MARSH; m=(x>x0)&(x<x1)&(y>y0)&(y<y1)
+        if m.any():                                                                          # wet meadow, a little higher than the lake
+            X,Y,H=x[m],y[m],h[m]; d=s.M(X,Y); w=ss(0,26,np.minimum.reduce([X-x0,x1-X,Y-y0,y1-Y])); T_=s.lv+.09*np.clip(d,0,4)+.010*np.clip(d,0,90)+fbm(X,Y,scale=17,oct=4,seed=662)*.26*ss(1,14,d); e=np.maximum(-d,0); o=np.where(d>0,smax(H,T_,.5),smax(np.minimum(H,s.lv-.03-.05*e),s.lv-.06-.10*e-.006*e*e,.3)); h[m]=H+w*(o-H)
         return h.reshape(sh)
 def basemap(st=2.,x0=-1400.,y0=-1500.,x1=2200.,y1=3200.):
     """the whole middle part as one height map, made in strips side by side"""
@@ -138,5 +158,6 @@ def basemap(st=2.,x0=-1400.,y0=-1500.,x1=2200.,y1=3200.):
 def _ini(): global _b; cv2.setNumThreads(1); _b=Base()
 def _strip(q): x0,y0,w,h,st=q; X,Y=np.meshgrid(x0+(np.arange(w)+.5)*st,y0+(np.arange(h)+.5)*st); return _b(X,Y).astype(np.float32)
 if __name__=='__main__' and sys.argv[1]=='creek': creek()
-if __name__=='__main__' and sys.argv[1]=='bend': bend()
+if __name__=='__main__' and sys.argv[1]=='bend': bend(); marsh_make()
+if __name__=='__main__' and sys.argv[1]=='marsh': marsh_make()
 if __name__=='__main__' and sys.argv[1]=='base': basemap(2.,-3600.,-2600.,3600.,5600.)

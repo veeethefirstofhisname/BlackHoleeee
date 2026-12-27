@@ -34,7 +34,7 @@ def corners(lib,key,m,M,G,need,col):
 def weld(p,n,C,mat,name,lib,used,info,split=0.,step=.0005):
     """same corners become one; written part by part"""
     out=[]; slots=sorted(set(mat.tolist())); ce=p.reshape(-1,3,3).mean(1); cell=np.floor(ce[:,:2]/split).astype(int) if split and np.ptp(p,0)[:2].max()>1.6*split and len(mat)>200000 else np.zeros((len(ce),2),int); ch=sorted(used); w=(max(ch)//2+1)*2 if ch else 0
-    qb=14 if lib in('loco','coach','cars','table') else 12; m_=(1<<(qb-1))-1; cs=[1/8192.]*8
+    qb=14 if lib in('loco','coach','cars','table') or lib.startswith('st_') else 12; m_=(1<<(qb-1))-1; cs=[1/8192.]*8
     for a in info: 
         for c in CH[a]: cs[c]=STEP.get(a,1/1023.)
     for cx,cy in np.unique(cell,axis=0):
@@ -68,13 +68,14 @@ def run(lib):
     for g in L:
         w=set(g.attr); w|={'UV'} if {'UV','TX'}&g.geo else set(); w={'UV' if x in('UVMap','UVTex') else x for x in w}
         for l,m,_ in g.m: G[m]=g; need[m]=w
+    story=lib.startswith('st_'); os.makedirs(T+'pkg/story',exist_ok=True)
     for name,obs in plan(lib,I).items():
         S=[corners(lib,k,I['meshes'][k],M,G,need,col.get(k.split('|')[0])) for k,M in obs]; p,n,C=(np.concatenate([s[i] for s in S]) for i in range(3)); at=PIVOT.get(name) or (PIVOT.get(lib) if not name.startswith('ballast_') else None) or (0.,0.,0.); mat=np.concatenate([s[3] for s in S]); used=set().union(*[s[4] for s in S]); base=np.array([x.split('#')[0] for x in mat]) if any('#' in x for x in set(mat.tolist())) else mat; u=np.unique(base); kd={x:kind(G[x]) if x in G else 'solid' for x in u}; info=set().union(*[need.get(x,set()) for x in u])
         for kn in('solid','glass','water'):
             k=np.isin(base,[x for x in u if kd[x]==kn])
             if not k.any(): continue
-            e=np.repeat(k,3); nm=name+('' if kn!='glass' else '_glass')
-            for a in weld(p[e]-np.array(at),n[e],C[e],mat[k],nm,lib,used,info,SPLIT.get(lib,0.),FINE.get(lib,.0005)):
+            e=np.repeat(k,3); nm='story/'*story+name+('' if kn!='glass' else '_glass')
+            for a in weld(p[e]-np.array(at),n[e],C[e],mat[k],nm,lib,used,info,SPLIT.get(lib,0.),FINE.get(lib,.0002 if story else .0005)):
                 b=glm.write(T+'pkg/'+a[0]+'.glm',a[1],a[2],a[3],a[4],a[5],step=a[6],nbit=a[7],cstep=a[8],name=a[0],lib=lib,kind=kn,at=list(at)); tot[0]+=1; tot[1]+=len(a[4]); tot[2]+=b; rep.append((b,a[0],len(a[4])))
     print('PACK',lib,'files',tot[0],'triangles %.2f M'%(tot[1]/1e6),'%.1f MB'%(tot[2]/1e6),'%.2f bytes per triangle'%(tot[2]/max(tot[1],1)),round(time.time()-t0,1),'s; largest',[(n,t,b//1000) for b,n,t in sorted(rep,reverse=True)[:4]],flush=True)
 if __name__=='__main__':

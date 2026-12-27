@@ -16,6 +16,7 @@ class Lines:
             if nm=='rail':
                 for a,b in TUNNEL: on&=~((l.x>a+3)&(l.x<b-3))
             j=np.flatnonzero(on)[::max(int(1.5/l.h),1)]; P.append(l.P[j]); W.append(l.hw[j]); K.append(np.full(len(j),dict(path=0,track=1,road=2,rail=3)[getattr(l,'kind','rail')])); S.append(x[j]+k*5000.)
+        for k,p in enumerate(G.net.plots): q=p.points(1.5); n=len(q); P.append(np.c_[q,np.full(n,p.z)]); W.append(np.full(n,2.2)); K.append(np.zeros(n)); S.append(np.full(n,k*5000.+2500))
         s.P,s.W,s.K,s.S=map(np.concatenate,(P,W,K,S)); s.t=cKDTree(s.P[:,:2])
     def __call__(s,x,y):
         d,i=s.t.query(np.stack([x,y],-1),distance_upper_bound=60.,workers=-1); ok=np.isfinite(d); i=np.where(ok,i,0); return np.where(ok,d,99.),np.where(ok,d-s.W[i],99.),np.where(ok,s.K[i],-1),np.where(ok,s.P[i,2],-1e4),s.S[i]

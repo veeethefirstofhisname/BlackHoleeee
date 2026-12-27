@@ -104,15 +104,35 @@ def job(nm):
         from skimage.measure import find_contours; x0,y0,x1,y1=-3560,2500,-250,3800; X,Y=np.meshgrid(np.arange(x0,x1,4.),np.arange(y0,y1,4.)); g=gaussian_filter(G(X,Y),2.2); c=max(find_contours(g,3.6),key=len); c=np.c_[x0+c[:,1]*4,y0+c[:,0]*4]; i0,i1=(int(np.argmin(np.hypot(*(c-p).T))) for p in((-300,2766),(-3480,3520))); c=c[min(i0,i1):max(i0,i1)+1]; c=c if i0<i1 else c[::-1]; q=np.vstack([[(-262,2762)],c[2::4]]); F=lay(G,q,.08,2.,Rm=24.,fixz=(2.0,None),low=2.6,L=60.); k='road'
     if nm=='forest':
         a=Router(G,-1500,300,-240,1700,10.,block=[farm],low=1.); a.bad[(a.z<333.8)&(a.X<-700)]=1; p0=on('gorge',(-266,640)); q=a.go([p0[:2],(-560,470),(-1130,760),(-1120,1330)],.13,18.,ov=60.); F=lay(G,q,.15,16.,h=2.,fixz=(p0[2],None),Rm=9.); k='track'
-    if nm=='trail':
-        a=Router(G,-300,240,120,640,4.,block=[farm],low=1.); q=a.go([(-108,606),(-62,470),(-17,262)],.32,8.,.6,.2); F=lay(G,q,.42,40.,h=1.5,L=9.,Rm=1.6); k='path'
-    if nm=='view':
-        a=Router(G,-160,800,560,2420,6.,block=[lambda X,Y:rb(X,Y)&(np.hypot(X-150,Y-1905)>26)]); q=a.go([(-70,2330),(62,2206),(20,2000),(150,1905),(205,1500),(140,1030)],.26,8.,.6,.16); F=lay(G,q,.36,30.,h=1.5,L=9.,Rm=1.6); k='path'
+    if nm=='trail':                                                                # from the canyon road over the bench above the gorge down to the stream
+        p0=on('gorge',(-108,606)); a=Router(G,-300,240,120,640,3.,block=[farm],low=1.,rm=2.,R=5); q=a.go([p0[:2],(-62,470),(-87,342)],.30,6.,.6,.2); b=Router(G,-130,250,20,370,2.,low=1.,rm=1.6,R=5); q2=b.go([(-87,342),(-48,303),(-17,262)],.28,2.,.6,.18,ov=30.); F=lay(G,np.vstack([q[:-1],q2]),.40,60.,h=1.,fixz=(p0[2],None),L=8.,Rm=1.6); k='path'
+    if nm=='yard':                                                                 # from the yard of the farm to the trail
+        p0,p1=on('gorge',(-190,431)),on('trail',(-122,397)); a=Router(G,-240,330,-60,480,2.,low=1.,rm=2.,R=5); q=a.go([p0[:2],p1[:2]],.26,5.,.6,.16); F=lay(G,q,.34,50.,h=1.,fixz=(p0[2],p1[2]),L=8.,Rm=1.6); k='path'
+    if nm=='view':                                                                 # from the lake road along the stream, under the long viaduct, over the headland and over the railway tunnel to the rim of the canyon
+        p0=on('east',(105,2378)); a=Router(G,-160,800,560,2440,5.,block=[rb],rm=2.,R=5); q=a.go([p0[:2],(64,2331),(62,2206),(20,2000),(66,1787),(205,1500),(140,1030)],.26,8.,.6,.16); F=lay(G,q,.36,40.,h=1.5,fixz=(p0[2],None),L=9.,Rm=1.6); k='path'
+    if nm=='hill':                                                                # from the top of the canyon road down to the lake road east of the village
+        L=np.load(V+'way_gorge.npz')['P']; p1=on('east',(116,2622)); a=Router(G,-150,2470,150,2680,4.,block=[lambda X,Y:(Y<2546)&(X<-104),vil],R=5); q=a.go([(-98,2552.6),p1[:2]],.105,6.,1.,.09,ov=40.); q=np.vstack([L[24:0:-6,:2],L[0,:2],q]); F=lay(G,q,.13,60.,h=2.,fixz=(L[24,2],p1[2]),Rm=16.,L=26.); i=int(np.argmin(np.hypot(*(F[:,:2]-L[0,:2]).T))); F=F[i:]; e=np.exp(-along(F)/9.)[:,None]; F=F+(L[0]-F[0])*e; k='road'
+    if nm=='station':                                                              # from the canyon road to the square in front of the station
+        p0=on('gorge',(-199,2482)); q=np.array([p0[:2],(-206,2466),(-212,2445),(-213,2424),(-213,2406)],float); F=lay(G,q,.09,60.,h=2.,fixz=(p0[2],26.35),Rm=14.,L=20.); k='road'
+    if nm=='quay':                                                                 # the few metres between the village street and the lake road west: first on the street itself
+        L=np.load(V+'way_west.npz')['P']; q=resample(np.c_[np.array(VI.LANES['water'][1],float),np.zeros(len(VI.LANES['water'][1]))],1.)[:,:2]+[DX,DY]; q=np.vstack([q[18:2:-4],L[0,:2]]); F=lay(G,q,.10,10.,h=.5,fixz=(None,L[0,2]),L=6.,Rm=8.); k='road'
+    if nm=='fort':
+        p0=on('forest',(-1040,882)); a=Router(G,-1190,800,-1010,960,4.); q=a.go([p0[:2],(-1112,868)],.30,6.,.6,.16); F=lay(G,q,.32,40.,h=1.5,fixz=(p0[2],None),L=8.,Rm=1.6); k='path'
+    if nm=='shore':                                                                # on the other side of the lake: from the beach beside the boathouse to the chapel on the cape
+        a=Router(G,-130,4190,160,4340,2.,block=[lambda X,Y:(X>88)&(X<103.4)&(Y<4256.5)],low=1.2,rm=2.,R=5); q=a.go([(105,4246),(102,4259.5),(-70,4243)],.28,4.,.6,.16); F=lay(G,q,.36,50.,h=1.,L=7.,Rm=1.6,low=1.1); k='path'
+    if nm=='bay':
+        a=Router(G,-860,4560,-640,4740,3.,low=1.); q=a.go([(-756,4643),(-764,4672)],.26,8.,.6,.14); F=lay(G,q,.30,40.,h=1.5,L=7.,Rm=1.6,low=.9); k='path'
+    if nm=='corner':                                                                # from the lake street of the village into the lake road, one wide bend
+        import village as VV; from scipy.interpolate import CubicSpline as CS; p=np.array(VV.LANES['water'][1],float)+[DX,DY]; c=CS(np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))],p,axis=0); a=np.arange(300,327.); A=c(a); B=np.load(V+'way_east.npz')['P']; s_=np.r_[0,np.cumsum(np.hypot(*np.diff(B[:,:2],axis=0).T))]; B=np.stack([np.interp(np.arange(22,60.),s_,B[:,k]) for k in range(3)],1)
+        d0,d1=A[-1]-A[-3],B[2,:2]-B[0,:2]; d0,d1=d0/np.hypot(*d0),d1/np.hypot(*d1); u,w=np.linalg.solve(np.stack([d0,d1],1),B[0,:2]-A[-1]); t=min(u,w); h=np.arctan2(d0[0]*d1[1]-d0[1]*d1[0],d0@d1); r=t/np.tan(abs(h)/2); o=A[-1]+d0*(u-t); n=np.array([-d0[1],d0[0]])*np.sign(h); g=np.linspace(0,abs(h),200)[:,None]; arc=o+n*r+(-n*np.cos(g)+d0*np.sin(g))*r
+        Q=np.r_[A,arc,B[:,:2]]; Q=Q[np.r_[True,np.hypot(*np.diff(Q,axis=0).T)>.02]]; l=np.r_[0,np.cumsum(np.hypot(*np.diff(Q,axis=0).T))]; l_=np.arange(0,l[-1],.25); Q=np.stack([np.interp(l_,l,Q[:,k]) for k in(0,1)],1); S=Q.copy()
+        for _ in range(int(3.2/.25)**2): S[1:-1]=S[1:-1]*.5+(S[2:]+S[:-2])*.25
+        i,j=int(np.argmin(np.hypot(*(Q-A[-1]).T))),int(np.argmin(np.hypot(*(Q-B[0,:2]).T))); k=np.arange(len(Q))*.25; e=np.minimum(k-k[i],k[j]-k); w=ss(0,7,e)[:,None]; S=(Q*(1-w)+S*w)[i:j+1]; q=np.load(V.replace('game/valley/','geo/')+'vil.npz',allow_pickle=True)['v']; z=np.load(V+'vil_z.npy'); z0=float(np.median(z[np.hypot(q[...,0]+DX-A[-1,0],q[...,1]+DY-A[-1,1])<1.6])); l=np.r_[0,np.cumsum(np.hypot(*np.diff(S,axis=0).T))]; F=np.c_[S,CS([0,l[-1]],[z0,B[0,2]],bc_type=((1,0.),(1,float((B[3,2]-B[0,2])/3))))(l)][::4]; F=np.r_[F[:-1],np.r_[S[-1],B[0,2]][None]]; q=A; k='road'
     tell(nm,G,F); print('   ',nm,round(time.time()-t,1),'s',flush=True); np.savez(V+'way_%s.npz'%nm,P=F,kind=k,raw=q)
 def tryjob(nm):
     try: job(nm)
     except Exception as e: print('FAILED',nm,repr(e)[:300],flush=True)
-WAYS=('gorge','ridge','east','west','forest','trail','view')
+WAYS=('gorge','ridge','east','west','forest','trail','yard','view','hill','station','quay','fort','shore','bay','corner')
 if __name__=='__main__':
     if sys.argv[1]=='all':
         import multiprocessing as mp; dijkstra(np.zeros((4,4)),np.zeros((4,4)),np.zeros((4,4),np.uint8),1.,np.array([1]),np.array([0]),np.array([0.]),np.array([1.]),5,6,.1,1.,1.,.1,np.zeros((4,4)),14.,9.)

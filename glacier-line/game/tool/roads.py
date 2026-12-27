@@ -29,15 +29,15 @@ def down(M,x,y):
 def asphalt(G):
     """for every road strips of 60 m; across: metres from the middle, along: metres from the start"""
     os.makedirs(PK+'road',exist_ok=True); IDX={}; Hh=height()
-    for nm in('gorge','east','west'):
-        l=G.net.ways[nm]; n=len(l.s); R=l.right(); hs=ss(0,3.5,l.s)*ss(0,3.5,l.s[-1]-l.s); wet=np.zeros(n); d,_=G.net.kb.query(l.P[:,:2]); wet=1-ss(5,16,d)
-        U=np.array([-1.,-.985,-.93,-.80,-.62,-.44,-.24,-.08,.08,.24,.44,.62,.80,.93,.985,1.]); e=np.stack([fbm(l.s,np.full(n,7.*k),scale=1.7,oct=4,seed=700+k)*.16+fbm(l.s,np.full(n,9.*k),scale=7.,oct=2,seed=705+k)*.16 for k in(0,1)]); ln=l.lane
-        step=1 if nm=='gorge' else 2; idx=np.arange(0,n,step); idx=np.r_[idx,n-1] if idx[-1]!=n-1 else idx; cut=int(60/(l.h*step))
+    for nm in('gorge','east','west','hill','station','quay','corner'):
+        l=G.net.ways[nm]; n=len(l.s); R=l.right(); hs=l.dip; wet=np.zeros(n); d,_=G.net.kb.query(l.P[:,:2]); wet=1-ss(5,16,d)
+        U=np.array([-1.,-.985,-.93,-.80,-.62,-.44,-.24,-.08,.08,.24,.44,.62,.80,.93,.985,1.]); e=np.stack([fbm(l.s,np.full(n,7.*k),scale=1.7,oct=4,seed=700+k)*.16+fbm(l.s,np.full(n,9.*k),scale=7.,oct=2,seed=705+k)*.16 for k in(0,1)])*l.calm; ln=l.lane; into=getattr(l,'into',None)
+        step=2 if nm in('east','west') else 1; idx=np.arange(int(np.searchsorted(l.s,l.start-.01)),n,step); idx=np.r_[idx,n-1] if idx[-1]!=n-1 else idx; cut=int(60/(l.h*step))
         for a in range(0,len(idx)-1,cut):
             i=idx[a:a+cut+1]
             if len(i)<2: continue
-            w=ln[i][:,None]; u=U[None]*w; u=u+np.where(np.abs(U)[None]>.9,np.where(U[None]>0,e[1][i][:,None],e[0][i][:,None])*((np.abs(U)[None]-.9)/.1),0); x=l.P[i,0][:,None]+R[i,0][:,None]*u; y=l.P[i,1][:,None]+R[i,1][:,None]*u; s=np.repeat(l.s[i][:,None],len(U),1)
-            z=l.P[i,2][:,None]+(.050+.024*(w-np.abs(u)))*hs[i][:,None]-.05*(1-hs[i][:,None])+fbm(x,y,scale=2.6,oct=3,seed=720)*.012; gz=Hh(x.ravel(),y.ravel()).reshape(x.shape); z=np.where(np.isfinite(gz),np.maximum(z,gz+(.035-.07*(1-hs[i][:,None]))),z); ed=np.clip((np.abs(U)[None]-.80)/.2,0,1)*np.ones_like(u); dust=np.clip(.25+fbm(x,y,scale=14.,oct=3,seed=721)*1.1,0,1); V_=np.stack([x,y,z],-1); m,k=u.shape
+            w=ln[i][:,None]; W=w+np.where(U[None]>0,l.ext[0,i][:,None],l.ext[1,i][:,None]); u=U[None]*W; u=u+np.where(np.abs(U)[None]>.9,np.where(U[None]>0,e[1][i][:,None],e[0][i][:,None])*((np.abs(U)[None]-.9)/.1),0); x=l.P[i,0][:,None]+R[i,0][:,None]*u; y=l.P[i,1][:,None]+R[i,1][:,None]*u; s=np.repeat(l.s[i][:,None],len(U),1)
+            hq=np.broadcast_to(hs[i][:,None],x.shape)*(1 if into is None else ss(-.28,-.04,into.rim(x.ravel(),y.ravel(),.55).reshape(x.shape))); z=l.melt(x.ravel(),y.ravel(),(l.P[i,2][:,None]+l.cs[i][:,None]*u).ravel()).reshape(x.shape)+(.050+.024*np.maximum(w-np.abs(u),0)*(1-l.mouth[i][:,None]))*hq-.05*(1-hq)+fbm(x,y,scale=2.6,oct=3,seed=720)*.012; gz=Hh(x.ravel(),y.ravel()).reshape(x.shape); z=np.where(np.isfinite(gz),np.maximum(z,gz+(.035-.07*(1-hq))),z); ed=np.clip((np.abs(U)[None]-.80)/.2,0,1)*np.ones_like(u); dust=np.clip(.25+fbm(x,y,scale=14.,oct=3,seed=721)*1.1,0,1); V_=np.stack([x,y,z],-1); m,k=u.shape
             q=np.arange(m*k).reshape(m,k); f=np.concatenate([np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:]],-1).reshape(-1,3),np.stack([q[:-1,:-1],q[1:,1:],q[1:,:-1]],-1).reshape(-1,3)]); v=V_.reshape(-1,3); L=np.zeros((m*k,8),np.float32); L[:,0]=u.ravel(); L[:,1]=s.ravel(); L[:,5]=dust.ravel()*.6; L[:,6]=ed.ravel(); L[:,7]=np.repeat(wet[i],k)
             g1,g2=np.gradient(V_,axis=1),np.gradient(V_,axis=0); no=np.cross(g1,g2); no/=np.linalg.norm(no,axis=-1,keepdims=True); no=no.reshape(-1,3)
             if no[:,2].mean()<0: no=-no; f=f[:,::-1]
@@ -55,7 +55,8 @@ def walls(G):
     for nm,l in lines.items():
         R=l.right(); kind=getattr(l,'kind','rail')
         for j,sg in((0,1.),(1,-1.)):
-            for a,b in runs(l.wall[j]):
+            m=l.wall[j].copy(); k=np.flatnonzero(m); q=l.P[k,:2]+R[k]*sg*(l.hw[k]+.42)[:,None]; m[k]&=~((l.ext[j][k]>.3)|np.any([o_.rim(*q.T)<.5 for o_ in G.net.ways.values() if o_ is not l and o_.kind!='path'],0))                  # never on another road
+            for a,b in runs(m):
                 if (b-a)*l.h<3: continue
                 i=np.arange(a,b+1); o=R[i]*sg; off=l.hw[i]+.42; P=np.c_[l.P[i,:2]+o*off[:,None],l.P[i,2]]; q=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; T=q[-1]; n=max(int(round(T/2.)),1); L=T/n
                 # how deep it goes down: where the wall meets the ground

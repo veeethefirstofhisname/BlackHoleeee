@@ -2,6 +2,7 @@
 vg.py out.jpg what way:place:turn[:side:height:pitch] [fov] [sun azimuth,height] [reach]      what = land,bridge,village or model names joined by +; turn 0 = along the road, 180 = back
 vg.py out.jpg what x,y,z,yaw,pitch [fov] ...       z starting with + means above the ground"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); import numpy as np,os,json
+if __name__=='__main__': from gate import gate; _gate=gate('vg',2,4500); os.nice(8)          # each picture takes up to 4 GB: never more than two at a time
 from view import Scene,T; V=T+'valley/'
 def stand(w):
     nm,s,turn,*o=w.split(':'); s,turn=float(s),float(turn); r=float(o[0]) if o else 0.; h=float(o[1]) if len(o)>1 else 1.7; pit=float(o[2]) if len(o)>2 else None

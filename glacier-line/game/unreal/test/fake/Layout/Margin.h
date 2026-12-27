@@ -1,0 +1,8 @@
+// SlateCore: Layout/Margin.h
+#pragma once
+#include "CoreMinimal.h"
+#include "Types/SlateEnums.h"
+#include "Types/SlateVector2.h"
+struct SLATECORE_API FMargin { float Left, Top, Right, Bottom; FMargin() : Left(0), Top(0), Right(0), Bottom(0) {} FMargin(float UniformMargin) : Left(UniformMargin), Top(UniformMargin), Right(UniformMargin), Bottom(UniformMargin) {} FMargin(float Horizontal, float Vertical) : Left(Horizontal), Top(Vertical), Right(Horizontal), Bottom(Vertical) {} FMargin(const UE::Slate::FDeprecateVector2DParameter& v) : Left(v.X), Top(v.Y), Right(v.X), Bottom(v.Y) {} FMargin(float InLeft, float InTop, float InRight, float InBottom) : Left(InLeft), Top(InTop), Right(InRight), Bottom(InBottom) {}
+	FMargin operator*(float s) const { return FMargin(Left * s, Top * s, Right * s, Bottom * s); } FMargin operator*(const FMargin& s) const { return FMargin(Left * s.Left, Top * s.Top, Right * s.Right, Bottom * s.Bottom); } FMargin operator+(const FMargin& s) const { return FMargin(Left + s.Left, Top + s.Top, Right + s.Right, Bottom + s.Bottom); } FMargin operator-(const FMargin& s) const { return FMargin(Left - s.Left, Top - s.Top, Right - s.Right, Bottom - s.Bottom); } bool operator==(const FMargin& s) const { return Left == s.Left && Top == s.Top && Right == s.Right && Bottom == s.Bottom; }
+	UE::Slate::FDeprecateVector2DResult GetTopLeft() const { return UE::Slate::FDeprecateVector2DResult(Left, Top); } template <EOrientation Orientation> float GetTotalSpaceAlong() const { return Orientation == Orient_Horizontal ? Left + Right : Top + Bottom; } UE::Slate::FDeprecateVector2DResult GetDesiredSize() const { return UE::Slate::FDeprecateVector2DResult(Left + Right, Top + Bottom); } };

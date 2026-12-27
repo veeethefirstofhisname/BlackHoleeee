@@ -1,0 +1,5 @@
+// Engine: Materials/MaterialInstance.h
+#pragma once
+#include "CoreMinimal.h"
+#include "Materials/MaterialInterface.h"
+class ENGINE_API UMaterialInstance : public UMaterialInterface { FAKE_CLASS(UMaterialInstance, UMaterialInterface) UMaterialInstance(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get()); TObjectPtr<UMaterialInterface> Parent; virtual UMaterial* GetMaterial() override { return Parent ? Parent->GetMaterial() : nullptr; } virtual const UMaterial* GetMaterial() const override { return Parent ? const_cast<const UMaterialInterface*>(Parent.Get())->GetMaterial() : nullptr; } virtual EBlendMode GetBlendMode() const override { return Parent ? Parent->GetBlendMode() : BLEND_Opaque; } virtual bool IsTwoSided() const override { return Parent && Parent->IsTwoSided(); } virtual bool IsMasked() const override { return Parent && Parent->IsMasked(); } virtual UMaterialInterface* FakeParent() const override { return Parent; } protected: virtual void FakeVisit(fake::FRefs& r) override { Super::FakeVisit(r); fake::Refer(r, Parent); } };

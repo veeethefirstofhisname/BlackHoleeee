@@ -1,0 +1,5 @@
+// Slate: Widgets/Layout/SDPIScaler.h
+#pragma once
+#include "CoreMinimal.h"
+#include "Widgets/SPanel.h"
+class SLATE_API SDPIScaler : public SPanel { public: SLATE_BEGIN_ARGS(SDPIScaler) : _DPIScale(1.0f) { _Visibility = EVisibility::SelfHitTestInvisible; } SLATE_ATTRIBUTE(float, DPIScale) SLATE_DEFAULT_SLOT(FArguments, Content) SLATE_END_ARGS() SDPIScaler() : ChildSlot(this) {} void Construct(const FArguments& InArgs) { Scale = InArgs._DPIScale; ChildSlot[InArgs._Content.Widget]; } virtual void OnArrangeChildren(const FGeometry& AllottedGeometry, FArrangedChildren& ArrangedChildren) const override; virtual FChildren* GetChildren() override { return &ChildSlot; } void SetContent(TSharedRef<SWidget> InContent) { ChildSlot[InContent]; } void SetDPIScale(TAttribute<float> InDPIScale) { Scale = MoveTemp(InDPIScale); } protected: virtual FVector2D ComputeDesiredSize(float) const override; virtual float GetRelativeLayoutScale(const int32, float) const override { return Scale.Get(); } private: TAttribute<float> Scale; FCompoundWidgetOneChildSlot ChildSlot; };

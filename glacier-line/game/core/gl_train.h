@@ -101,7 +101,8 @@ struct SpeedLimits {
         for (int i = 0; i < n; ++i) v[static_cast<std::size_t>(i)] = std::min(top, std::sqrt(side / std::max(std::abs(l.curvature(x0 + i * step)), 1e-5)));
         std::vector<double> w = v; const int k = static_cast<int>(train_length / step) + 1;
         for (int i = 0; i < n; ++i) for (int j = std::max(0, i - k); j <= i; ++j) w[static_cast<std::size_t>(i)] = std::min(w[static_cast<std::size_t>(i)], v[static_cast<std::size_t>(j)]);     // the last coach is still in the bend
-        v = w; for (int i = n - 2; i >= 0; --i) v[static_cast<std::size_t>(i)] = std::min(v[static_cast<std::size_t>(i)], std::sqrt(v[static_cast<std::size_t>(i + 1)] * v[static_cast<std::size_t>(i + 1)] + 2 * brake * step));
+        v = w; for (int i = 0; i < n; ++i) if (x0 + i * step > l.end() - 14) v[static_cast<std::size_t>(i)] = 0;                                          // the line ends here
+        for (int i = n - 2; i >= 0; --i) v[static_cast<std::size_t>(i)] = std::min(v[static_cast<std::size_t>(i)], std::sqrt(v[static_cast<std::size_t>(i + 1)] * v[static_cast<std::size_t>(i + 1)] + 2 * brake * step));
     }
     double at(double x) const { if (v.empty()) return 10; const double u = clamp((x - x0) / step, 0.0, static_cast<double>(v.size()) - 1.001); const std::size_t i = static_cast<std::size_t>(u); return lerp(v[i], v[i + 1], u - static_cast<double>(i)); }
 };
@@ -110,10 +111,11 @@ struct SpeedLimits {
 struct TrainPilot {
     double stop_at = 1e30;        // where the front buffer shall stand
     double comfort = .38;         // braking, metres per second squared
+    double top = 1e9;             // never faster than this
     double held = 0;              // seconds since it stands there
     bool there = false;
     /// speed that is right at a place: the limit there, and slow enough to stop at the mark
-    double goal(const SpeedLimits& s, double x) const { return std::max(std::min(s.at(x) - .4, std::sqrt(2 * comfort * std::max(stop_at - x - .15, 0.0))), 0.0); }
+    double goal(const SpeedLimits& s, double x) const { return std::max(std::min(std::min(s.at(x), top) - .4, std::sqrt(2 * comfort * std::max(stop_at - x - .15, 0.0))), 0.0); }
     void hands(Train& t, const SpeedLimits& s, const Line& l, double dt) {
         const double d = stop_at - t.x; there = std::abs(d) < .8 && std::abs(t.speed) < .03; held = there ? held + dt : 0;
         // brakes and motors answer late: aim at the speed that is right a moment from now

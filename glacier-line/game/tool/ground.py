@@ -20,14 +20,25 @@ class Fine:
 class Line:
     """a road or the railway: for any point the place along it, the distance to its right and its height"""
     def __init__(s,P,hw,h=.5,x=None):
-        P=np.asarray(P,float); L=along(P)[-1]; from scipy.interpolate import CubicSpline; n=int(L/h)+1; S=np.linspace(0,L,n); s.h=S[1]; s.P=CubicSpline(along(P),P)(S); s.s=S; t=np.gradient(s.P[:,:2],axis=0); s.t=t/np.linalg.norm(t,axis=1,keepdims=True); s.k=cKDTree(s.P[:,:2]); s.hw=np.full(n,float(hw)); s.on=np.ones(n,bool); s.wall=np.zeros((2,n),bool); s.cut=np.full((2,n),1.15); s.fill=np.full((2,n),.67); s.x=None if x is None else np.interp(S,along(P),x)
+        P=np.asarray(P,float); L=along(P)[-1]; from scipy.interpolate import CubicSpline; n=int(L/h)+1; S=np.linspace(0,L,n); s.h=S[1]; s.P=CubicSpline(along(P),P)(S); s.s=S; t=np.gradient(s.P[:,:2],axis=0); s.t=t/np.linalg.norm(t,axis=1,keepdims=True); s.k=cKDTree(s.P[:,:2]); s.hw=np.full(n,float(hw)); s.on=np.ones(n,bool); s.wall=np.zeros((2,n),bool); s.cut=np.full((2,n),1.15); s.fill=np.full((2,n),.67); s.x=None if x is None else np.interp(S,along(P),x); s.cs=np.zeros(n); s.ext=np.zeros((2,n)); s.calm=np.ones(n)
     def near(s,x,y,far,on=False):
         """on: only the parts that lie on the ground (the railway crosses over its own tunnel). Nothing beyond the end of such a part"""
         if on and not hasattr(s,'kon'): s.io=np.flatnonzero(s.on); s.kon=cKDTree(s.P[s.io,:2]); e=np.r_[True,s.on,True]; s.ea,s.eb=s.on&~e[:-2],s.on&~e[2:]
         d,i=(s.kon if on else s.k).query(np.stack([x,y],-1),distance_upper_bound=far); ok=np.isfinite(d); i=np.where(ok,i,0); i=s.io[i] if on else i; qx,qy=x-s.P[i,0],y-s.P[i,1]; tx,ty=s.t[i].T; a=qx*tx+qy*ty; r=qx*ty-qy*tx; end=((i==0)&(a<0))|((i==len(s.s)-1)&(a>0)); u=s.s[i]+np.clip(a,-s.h,s.h)
+        for m,sg,e_ in getattr(s,'inside',()): c=ok&(np.abs(u-e_)<45); c[c]=m.near(x[c],y[c],far+60.)[2]*sg<=0; ok=ok&~c      # near its mouth nothing of a side road lies beyond the middle of the road it opens into
         if on: ok=ok&~((s.ea[i]&(a<-s.h/2))|(s.eb[i]&(a>s.h/2)))
         return ok,np.clip(u,0,s.s[-1]),np.where(end,np.copysign(np.where(ok,d,1e9),r),r),np.interp(u,s.s,s.P[:,2])
     def right(s): return np.stack([s.t[:,1],-s.t[:,0]],-1)
+    def melt(s,x,y,z):
+        """near its mouth a side road takes over the height of the road it opens into, wherever it comes close to that road"""
+        m=getattr(s,'into',None)
+        if m is None: return z
+        c=np.hypot(x-s.at[0],y-s.at[1])<34.
+        if c.any(): z=np.array(z,float); ok,u,r,q=m.near(x[c],y[c],14.); w=np.interp(u,m.s,m.hw); q=q+np.interp(u,m.s,m.cs)*np.clip(r,-w,w); k=np.where(ok,1-ss(.3,5.5,np.abs(r)-w),0.); z[c]=z[c]*(1-k)+q*k
+        return z
+    def rim(s,x,y,in_=0.):
+        """distance to the rim, negative on the road"""
+        ok,u,r,_=s.near(x,y,40.); return np.where(ok,np.abs(r)-np.interp(u,s.s,s.hw)+in_,40.)
 def runs(m,gap=1):
     i=np.nonzero(m)[0]; return [] if not len(i) else [(int(a[0]),int(a[-1])) for a in np.split(i,np.nonzero(np.diff(i)>gap)[0]+1)]
 def clean(m,h,fill,drop):
@@ -35,30 +46,92 @@ def clean(m,h,fill,drop):
     f,d=int(fill/h),int(drop/h); m=np.pad(m,f+d+2,mode='edge'); m=binary_closing(m,np.ones(f+1)); m=binary_opening(m,np.ones(d+1)); return m[f+d+2:-(f+d+2)]
 # railway, x = metres downhill from the tunnel mouth at the bridge: tunnels, and where it stands on arches
 TUNNEL=[(-1500,-1252),(-1037,-954),(-568,-445),(0,836),(931,1072),(1149,1511),(1541,1571),(1726,1808),(2788,3522),(3653,3691),(4548,5000)]
-BRIDGE=[(-1184,-1132),(-845,-745),(-627,-587),(-317,-261),(-136,0),(1095,1126),(2230,2262),(2333,2372),(3540,3631),(3960,4081),(4190,4437)]
+BRIDGE=[(-1184,-1132),(-845,-745),(-627,-587),(-317,-261),(-136,0),(1095,1126),(2230,2262),(2333,2372),(3540,3631),(3960,4081),(4184,4431)]
 OLD=(-196,3)                                                                   # built stone by stone already
+# side roads: (what is at the start, what is at the end).  through: another road goes on there; mouth: it opens into the other road, whose surface it follows
+JOIN=dict(gorge=(('through',),None),hill=(('through',),('mouth','east')),station=(('mouth','gorge'),None),west=(('through',),None),quay=(None,('through',)),corner=(None,('through',)),forest=(('mouth','gorge'),None),ridge=(None,('mouth','west'))); SIDE=('hill','station'); START=dict(east=22.)          # the lake road begins where the bend 'corner' ends; its metres stay as they are
+class Plot:
+    """level ground for a building: middle, turn of its long side in degrees, half length, half depth, height (None: as the ground is), slope of the bank above and below it (0: nothing is filled up), what lies on it"""
+    def __init__(s,nm,x,y,turn,hu,hv,z,cut=1.15,fill=.6,top='mead'): s.nm,s.x,s.y,s.turn,s.hu,s.hv,s.z,s.cut,s.fill,s.top=nm,x,y,turn,hu,hv,z,cut,fill,top; t=np.radians(turn); s.u=np.array([np.cos(t),np.sin(t)]); s.v=np.array([-np.sin(t),np.cos(t)])
+    def local(s,x,y): return (x-s.x)*s.u[0]+(y-s.y)*s.u[1],(x-s.x)*s.v[0]+(y-s.y)*s.v[1]
+    def off(s,x,y): u,v=s.local(x,y); return np.hypot(np.maximum(np.abs(u)-s.hu,0),np.maximum(np.abs(v)-s.hv,0))
+    def signed(s,x,y): u,v=s.local(x,y); a,b=np.abs(u)-s.hu,np.abs(v)-s.hv; return np.hypot(np.maximum(a,0),np.maximum(b,0))+np.minimum(np.maximum(a,b),0)
+    def world(s,u,v): return s.x+s.u[0]*u+s.v[0]*v,s.y+s.u[1]*u+s.v[1]*v
+    def lay(s,h,x,y,n=0.):
+        """the ground with this place in it, and the distance to its rim"""
+        a=s.off(x,y); q=1+n*.5; m=a<40; hi=s.z+np.maximum(a-.3,0)*s.cut*q; h=np.where(m&(h>hi-.5),smin(h,hi,.7*ss(0,1.6,a)+1e-6),h)
+        if s.fill: lo=s.z-np.maximum(a-.3,0)*s.fill*q; h=np.where(m&(h<lo+.5),smax(h,lo,.7*ss(0,1.6,a)+1e-6),h); return np.where(a<=0,s.z,h),a
+        return np.where(a<=0,np.minimum(h,s.z),h),a
+    def points(s,st=1.5): u,v=np.meshgrid(np.linspace(-s.hu,s.hu,max(int(2*s.hu/st),1)+1),np.linspace(-s.hv,s.hv,max(int(2*s.hv/st),1)+1)); return np.stack(s.world(u.ravel(),v.ravel()),-1)
+def beside(l,at,side,gap,L,D):
+    """middle and turn of a plot beside a road; side 1: on the right of somebody who comes from its start"""
+    i=int(np.argmin(np.abs(l.s-at))); t=l.t[i]; r=np.array([t[1],-t[0]])*side; p=l.P[i,:2]+r*(gap+D/2); a=np.degrees(np.arctan2(-t[1],-t[0]) if side>0 else np.arctan2(t[1],t[0])); return p[0],p[1],a,L/2,D/2,float(l.P[i,2])                      # its front looks to the road: the road lies at -v
+def plots(N,G):
+    b=lambda nm,way,at,side,gap,L,D,up,**k:(lambda q:Plot(nm,*q[:5],q[5]+up,**k))(beside(N.ways[way],at,side,gap,L,D))
+    P=[Plot('station',-215.05,2403.2,-2.,26.,11.2,26.35,top='lane'),Plot('hotel',-295.,2791.3,-17.,22.,8.5,2.6,fill=.5,top='gravel'),b('ruedi','east',2151,1,5.,15.,11.,1.2),b('demir','east',1134,1,9.,15.,11.,.6),Plot('fort',-1118.,862.,20.,5.,4.2,None,top='gravel'),Plot('chapel',-79.,4241.,-20.,6.5,5.,None),Plot('farm2',-769.,4680.,0.,12.,6.5,None),Plot('boathouse',96.,4247.5,0.,4.3,5.6,.45,cut=3.5,fill=0,top='gravel'),Plot('bees',-609.,717.,85.,5.,3.4,None),b('lakehouse','east',24,-1,5.,13.,11.,.5)]
+    for p in P:
+        if p.z is None: q=p.points(1.); p.z=float(np.median(G(q[:,0],q[:,1])))
+    return P
 class Net:
     """railway, roads, tracks and paths, laid on the given ground"""
     def __init__(s,G):
         q=np.load(V+'rail.npz'); r=Line(np.c_[q['P'],q['z']-.80],2.9,x=q['x']); s.rail=r; x=r.x; r.on=~(((x>OLD[0])&(x<OLD[1])))
         for a,b in TUNNEL+BRIDGE: r.on&=~((x>=a)&(x<=b))
-        s.fit(r,G); B=np.load(V+'stream.npy'); s.B=B; s.kb=cKDTree(B[:,:2]); s.R=side(G); s.kr=cKDTree(s.R[:,:2]); s.tb,s.tr=tangents(s.B),tangents(s.R); s.ways={}
-        for nm in WAYS:
-            q=np.load(V+'way_%s.npz'%nm); k=str(q['kind']); l=Line(q['P'],dict(road=3.1 if nm in('east','west') else 2.8,track=1.75,path=.7)[k]); l.kind=k; r_=1/np.maximum(np.abs(np.gradient(np.unwrap(np.arctan2(l.t[:,1],l.t[:,0])),l.s)),1e-6)
+        s.fit(r,s.beside(r,G)); B=np.load(V+'stream.npy'); s.B=B; s.kb=cKDTree(B[:,:2]); s.R=side(G); s.kr=cKDTree(s.R[:,:2]); s.tb,s.tr=tangents(s.B),tangents(s.R); s.ways={}
+        for nm in sorted(WAYS,key=lambda n:any(j is not None and j[0]=='mouth' for j in JOIN.get(n,()))):
+            q=np.load(V+'way_%s.npz'%nm); k=str(q['kind']); l=Line(q['P'],dict(road=3.1 if nm in('east','west','corner') else 2.55 if nm=='quay' else 2.8,track=1.75,path=.7)[k]); l.kind=k; r_=1/np.maximum(np.abs(np.gradient(np.unwrap(np.arctan2(l.t[:,1],l.t[:,0])),l.s)),1e-6)
             if k!='path': l.hw=l.hw+soft(l.s,np.clip(17./r_-.35,0,1.3),14.)
+            if nm=='corner': k_=ss(0,18,l.s); l.hw=2.1*(1-k_)+l.hw*k_                    # as wide as the village street where it begins
+            s.join(nm,l)
             if k=='road': l.lane=l.hw-.55
-            d,_=s.kb.query(l.P[:,:2]); dr,_=s.kr.query(l.P[:,:2]); g=G(l.P[:,0],l.P[:,1]); br=(d<4.6)|(dr<2.2)
+            d,_=s.kb.query(l.P[:,:2]); dr,_=s.kr.query(l.P[:,:2]); g=G(l.P[:,0],l.P[:,1]); br=(d<4.6)|(dr<2.2)&(k!='path')
             if k!='path': br|=clean(l.P[:,2]-g>5.2,l.h,6,7)
-            l.bridge=clean(br,l.h,5,1); l.on=~l.bridge; s.fit(l,G,k=='path'); s.ways[nm]=l
-    def fit(s,l,G,path=False):
+            l.bridge=clean(br,l.h,5,1); l.start=START.get(nm,0.); l.on=~l.bridge&(l.s>=l.start); s.fit(l,s.beside(l,G)); s.ways[nm]=l
+        s.ways={n:s.ways[n] for n in WAYS}; s.plots=plots(s,G); s.order=sorted(s.ways,key=lambda k:(dict(path=0,track=1,road=2)[s.ways[k].kind],k not in SIDE))
+        L=[s.rail]+[l for l in s.ways.values() if l.kind!='path']; B=[s.beside(l,s.laid(G,l)) for l in L]                 # once more, now with everything else already in the ground: walls also stand where another road below has taken the hill away
+        for l,b in zip(L,B): s.fit(l,b)
+        g=s.laid(G)
+        for l in s.ways.values():                                                             # a footpath lies on the ground, on a small bench, and is never steeper than stairs
+            if l.kind=='path': z=soft(l.s,g(l.P[:,0],l.P[:,1]).astype(float),3.); l.P[:,2]=soft(l.s,envelope(l.s,z,.42),2.5); l.cut[:]=1.3; l.fill[:]=.9; l.wall[:]=False
+    def laid(s,G,but=None):
+        """the ground with railway, roads, tracks and level places in it, without the line 'but'"""
+        def f(x,y):
+            h=np.asarray(G(x,y),float)
+            for p in s.plots: h=p.lay(h,x,y)[0]
+            for n in s.order:
+                if s.ways[n].kind!='path' and s.ways[n] is not but: h=s.cut(s.ways[n],h,x,y)[0]
+            return h if s.rail is but else s.cut(s.rail,h,x,y)[0]
+        return f
+    def beside(s,l,G):
+        """height of the ground at three distances from both rims"""
+        n=l.right(); return [[G(l.P[:,0]+n[:,0]*sg*(l.hw+o),l.P[:,1]+n[:,1]*sg*(l.hw+o)) for o in(.6,6.6,8.6)] for sg in(1.,-1.)]
+    def join(s,nm,l):
+        """ends of a road where another one goes on, or where it opens into another one"""
+        l.mouth=np.zeros(len(l.s)); l.dip=np.ones(len(l.s)); L=l.s[-1]; l.inside=[]
+        for e,j in((l.s,JOIN.get(nm,(None,None))[0]),(L-l.s,JOIN.get(nm,(None,None))[1])):
+            if j is None: l.dip*=ss(0,3.5,e)
+            elif j[0]=='through': k=ss(0,12,e); l.hw=(3.1 if nm=='corner' else 2.85)*(1-k)+l.hw*k
+            else:
+                m=s.ways[j[1]]; i=int(np.argmin(e)); a=int(np.argmin(np.hypot(*(m.P[:,:2]-l.P[i,:2]).T))); g=np.gradient(m.P[:,2],m.s)[a]*m.t[a]; w=1-ss(3.5,13,e); l.cs=l.cs+w*(l.right()@g); l.P[:,2]=s.leave(l,m,e,l.P[:,2]*(1-w)+(m.P[a,2]+(l.P[:,:2]-m.P[a,:2])@g)*w); l.mouth=np.maximum(l.mouth,w); m.calm*=ss(9,14,np.abs(m.s-m.s[a])); l.calm*=ss(9,14,e); l.into=m; l.at=l.P[i,:2].copy(); b=int(np.argmin(np.abs(e-14))); sw=np.sign(m.near(l.P[b:b+1,0],l.P[b:b+1,1],60.)[2][0])
+                k=np.flatnonzero(e<18); n_=l.right()[k]; tt=np.arange(0,8.01,.1)                       # rounded corners: both roads melt into each other
+                for sd,sg in((0,1.),(1,-1.)):
+                    o=l.hw[k][:,None]+tt[None]; X=l.P[k,0][:,None]+n_[:,0][:,None]*sg*o; Y=l.P[k,1][:,None]+n_[:,1][:,None]*sg*o; f=smin(m.rim(X.ravel(),Y.ravel()).reshape(X.shape),np.broadcast_to(tt[None],X.shape),6.5)<=0; f[:,0]=True; l.ext[sd,k]=np.maximum(l.ext[sd,k],tt[np.cumprod(f,1).sum(1)-1])
+                l.inside.append((m,sw,float(l.s[i])))
+    def leave(s,l,m,e,z,most=.19):
+        """e: way from the mouth. A road that turns off at a sharp angle runs along on the main road for a while"""
+        ok,_,r,zm=m.near(l.P[:,0],l.P[:,1],40.); o=np.argsort(e); on=ok[o]&(np.abs(r[o])<m.hw.min()+l.hw[o]+.5); k=int(np.argmin(on)) if not on.all() else len(on); e0=float(e[o[min(k,len(o)-1)]])
+        if e0<9: return z
+        z0=float(zm[o[k]]); q=np.where(e<=e0,zm,np.where(z>z0,np.minimum(z,z0+most*np.maximum(e-e0,0)),np.maximum(z,z0-most*np.maximum(e-e0,0)))); w=1-ss(70,90,e); return z*(1-w)+soft(l.s,q,2.5)*w
+    def fit(s,l,B):
         """walls below and slopes above, from the ground beside the line"""
-        n=l.right(); z=l.P[:,2]
-        for j,sg in((0,1.),(1,-1.)):
-            f=lambda o:G(l.P[:,0]+n[:,0]*sg*(l.hw+o),l.P[:,1]+n[:,1]*sg*(l.hw+o)); a,b,c=f(.6),f(6.6),f(8.6); w=(z-a>(.7 if not path else 1.4))&(z-b>4.0); l.wall[j]=clean(w,l.h,8,5)&l.on; e=np.clip((c-z)/8.6,0,9.)
-            near_=np.convolve(~l.on,np.ones(int(9/l.h)|1),'same')>.5; l.cut[j]=soft(l.s,np.where((e>1.0)|(a-z<.3),3.4,1.15),9.); l.fill[j]=soft(l.s,np.where(l.wall[j]|near_|(z-a<.35)|(z-b>4.0),9.,.67),7.)           # steep where nothing or a wall is needed, a grassy bank elsewhere
+        z=l.P[:,2]
+        for j in(0,1):
+            a,b,c=B[j]; w=(z-a>.7)&(z-b>4.0); l.wall[j]=clean(w,l.h,8,5)&l.on; e=np.clip((c-z)/8.6,0,9.)
+            near_=np.convolve(~l.on&(l.s>=getattr(l,'start',-1e9)),np.ones(int(9/l.h)|1),'same')>.5; l.cut[j]=soft(l.s,np.where((e>1.0)|(a-z<.3),3.4,1.15),9.); l.fill[j]=soft(l.s,np.where(l.wall[j]|near_|(z-a<.35)|(z-b>4.0),9.,.67),7.)           # steep where nothing or a wall is needed, a grassy bank elsewhere
     def cut(s,l,h,x,y,n=None,far=30.):
         """ground with this line laid in"""
-        ok,u,r,z=l.near(x,y,far,True); j=np.clip(np.round(u/l.h).astype(int),0,len(l.s)-1); sd=(r<0).astype(int); a=np.maximum(np.abs(r)-l.hw[j],0); hi=z+np.maximum(a-.35*(l.x is None),0)*l.cut[sd,j]*(1+(0 if n is None else n*.5)); lo=z-np.maximum(a-.3*(l.fill[sd,j]>2),0)*l.fill[sd,j]; k=.7*ss(0,1.6,a)+1e-6; g=np.where(h>hi-k,smin(h,hi,k),h); g=np.where((g<lo+k)&(lo>-1e5),smax(g,lo,k),g); g=np.where(a<=0,z,g); return np.where(ok,g,h),np.where(ok,np.abs(r),99.),j
+        ok,u,r,z=l.near(x,y,far,True); q=u/l.h; j=np.clip(np.round(q).astype(int),0,len(l.s)-1); i=np.clip(q.astype(int),0,len(l.s)-2); t=np.clip(q-i,0,1); sd=(r<0).astype(int); v=lambda a:a[i]*(1-t)+a[i+1]*t; w=lambda a:a[sd,i]*(1-t)+a[sd,i+1]*t; hw,ext,cut,fill=v(l.hw),w(l.ext),w(l.cut),w(l.fill); path=getattr(l,'kind','')=='path'
+        z=l.melt(x,y,z+v(l.cs)*np.clip(r,-hw-ext,hw+ext)); r=np.abs(r)-ext; a=np.maximum(r-hw,0); e=np.maximum(a-.35*(l.x is None),0); hi=z+e*cut*(1+(0 if n is None else n*.5))+(np.maximum(e-1.,0)*2.5 if path else np.maximum(e-6.,0)*1.6); e=np.maximum(a-.3*ss(1.,2.5,fill),0); lo=z-e*fill-(np.maximum(e-.8,0)*3. if path else 0); k=(.35 if path else .7)*ss(0,1.6,a)+1e-6; g=np.where(h>hi-k,smin(h,hi,k),h); g=np.where((g<lo+k)&(lo>-1e5),smax(g,lo,k),g); g=np.where(a<=0,z,g); return np.where(ok,g,h),np.where(ok,r,99.),j,np.where(ok&(a<=0),z,np.nan)
 def cover():
     """where forest and where meadow, on an 8 m grid; steepness of the ground"""
     G=base2(); q=G.a; st=8.; a=cv2.resize(cv2.GaussianBlur(q,(0,0),3),(q.shape[1]//4,q.shape[0]//4),interpolation=cv2.INTER_AREA); g=cv2.GaussianBlur(a,(0,0),1.6); s=np.hypot(np.gradient(g,axis=0),np.gradient(g,axis=1))/st; X,Y=Grid(a,G.x0,G.y0,st).xy(); n=fbm(X,Y,scale=230,oct=4,seed=641); n2=fbm(X,Y,scale=70,oct=3,seed=642)
@@ -72,21 +145,28 @@ def reach():
     """points one can stand on or drive along: roads, paths and the open railway"""
     q=np.load(V+'rail.npz'); x=q['x']; o=np.ones(len(x),bool)
     for a,b in TUNNEL: o&=~((x>a+6)&(x<b-6))
-    return np.concatenate([q['P'][o][::3]]+[np.load(V+'way_%s.npz'%n)['P'][::4,:2] for n in WAYS])
+    return np.concatenate([q['P'][o][::3]]+[np.load(V+'way_%s.npz'%n)['P'][::4,:2] for n in WAYS]+[p.points(6.) for p in Net(base2()).plots])
 def crags():
     """where the ground is steep enough for bare broken rock, and how large that rock is"""
     G=base2(); st=G.st; a=cv2.GaussianBlur(G.a,(0,0),1.2); s=np.hypot(np.gradient(a,axis=0),np.gradient(a,axis=1))/st; H,W=a.shape; X,Y=np.meshgrid(G.x0+(np.arange(W)+.5)*st,G.y0+(np.arange(H)+.5)*st); m=s>.55; c=np.zeros((H,W),np.float32); c[m]=ss(1.12,1.55,s[m]+fbm(X[m],Y[m],scale=22,oct=4,seed=86)*.9)
     d=np.full((H,W),255,np.uint8); P=reach(); i=((P-[G.x0,G.y0])/st).astype(int); o=(i[:,0]>0)&(i[:,1]>0)&(i[:,0]<W)&(i[:,1]<H); d[i[o,1],i[o,0]]=0; d=cv2.distanceTransform(d,cv2.DIST_L2,5)*st; c*=ss(900,780,d)
-    c*=(1-ss(-9,-2,inpoly(CORE,X,Y)))*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2900); c[v]*=1-ss(-30,-10,vin(X[v],Y[v]))
+    c*=(1-ss(-9,-2,inpoly(CORE,X,Y)))*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2990); c[v]*=1-ss(-30,-10,vin(X[v],Y[v]))
     b=np.clip(cv2.GaussianBlur((c>.4).astype(np.float32),(0,0),9/st)*1.25-.05,.10,1.); k=label(c>.3)[0]; n=np.bincount(k.ravel())*st*st; c*=np.where(n[k]<22,0,1)*(k>0); c=cv2.GaussianBlur(c,(0,0),.7); np.savez(V+'crags.npz',c=c.astype(np.float16),b=b.astype(np.float16),d=np.minimum(d,2000).astype(np.float16),x0=G.x0,y0=G.y0,st=st)
     for a_,b_ in((0,22),(22,70),(70,220),(220,900)): q=(d>=a_)&(d<b_)&(c>.3); print('rock %d to %d m from a road: %d m2 on the map, %d m2 of wall'%(a_,b_,q.sum()*st*st,(np.sqrt(1+s[q]**2)).sum()*st*st))
+MOVED={(-18,2820):(-15.9,2816.2),(-52,2796):(-59.2,2788.8)}                             # two houses at the shore stood half on the street: place in the film, new place
+def village():
+    """the ground of the village without the ripples it had in the film"""
+    v=np.load(GEO+'vil.npz',allow_pickle=True)['v']; X,Y,z=v[...,0]+DX,v[...,1]+DY,v[...,2]; a,b=vraw_film(X,Y),vraw(X,Y)[0]; k=1-ss(.03,.15,np.abs(z-a)); n=z+np.clip(b-a,-.25,.25)*k; w=np.clip(cv2.GaussianBlur((np.abs(b-a)>.003).astype(np.float32),(0,0),4)*2,0,1)*cv2.GaussianBlur(k.astype(np.float32),(0,0),1.5)*k; g_=np.hypot(np.gradient(z,axis=0),np.gradient(z,axis=1))/.5; w=w*(1-ss(.0,.25,cv2.GaussianBlur((g_>.6).astype(np.float32),(0,0),2.5))); n=n*(1-w)+cv2.GaussianBlur(n.astype(np.float32),(0,0),2.2)*w;
+    for h,(x_,y_) in MOVED.items():                                                       # level ground for the houses that moved
+        q=next(p for p in np.load(GEO+'vil.npz',allow_pickle=True)['pads'] if abs(p[1]+DX-h[0])<.6 and abs(p[2]+DY-h[1])<.6); n=Plot('house',x_,y_,np.degrees(float(q[4])),6.2,6.1,float(q[3]),cut=.6,fill=.35).lay(n,X,Y)[0]
+    np.save(V+'vil_z.npy',n.astype(np.float32)); print('village ground',n.shape,'changed by up to %.3f m, more than 1 cm on %d m2'%(np.abs(n-z).max(),(np.abs(n-z)>.01).sum()*.25))
 def rough(X,Y,h,st,rk0=None):
     """small forms of the old near ground: ribs and hollows"""
     s=np.hypot(np.gradient(h,axis=1),np.gradient(h,axis=0))/st; rk=ss(.75,1.5,s); wx=fbm(X,Y,h,scale=17,oct=3,seed=81)*6; wy=fbm(X,Y,h,scale=17,oct=3,seed=82)*6; return (ridged(X+wx,Y+wy,h*.5,scale=13,oct=6,seed=83)-.4)*(1.0+4.2*rk)+fbm(X,Y,scale=5,oct=4,seed=84)*(.55+.5*rk)
 class Ground:
     def __init__(s):
         s.base=Base(Fine()); s.net=Net(base2()); q=np.load(GEO+'near.npz'); v=q['v']; st=float(v[0,1,0]-v[0,0,0]); X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=v[...,2]+3.*(1-ss(0,14,e)); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2,Y[0,0]-st/2,st); s.nh=Soft(cv2.GaussianBlur(z,(0,0),.9),X[0,0]-st/2,Y[0,0]-st/2,st); s.nm={k:g(q[k]) for k in('rock','gravel','mead','path','wet')}; s.hole=g(q['hole'])
-        q=np.load(GEO+'vil.npz',allow_pickle=True); v=q['v']; st=.5; X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=v[...,2]+3.*(1-ss(0,16,e))*(v[...,2]>0); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vh=Soft(z,X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vm={k:g(q[k]) for k in NAMES}; s.nogrow=g(q['nogrow'])
+        q=np.load(GEO+'vil.npz',allow_pickle=True); v=q['v']; st=.5; X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=np.load(V+'vil_z.npy').astype(float); z=z+3.*(1-ss(0,16,e))*(v[...,2]>0); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vh=Soft(z,X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vm={k:g(q[k]) for k in NAMES}; s.nogrow=g(q['nogrow']); c=np.array(VI.LANES['cam'][1],float)+[DX,DY]; d=cKDTree(resample(np.c_[c,c[:,0]*0],.5)[:,:2]).query(np.stack([X.ravel()+DX,Y.ravel()+DY],-1),distance_upper_bound=4.)[0].reshape(X.shape); w=1-ss(1.6,2.6,d); s.vm['mead']=g(np.maximum(q['mead'],q['path']*w)); s.vm['path']=g(q['path']*(1-w)); c=resample(np.c_[np.array(VI.LANES['main'][1],float),np.zeros(len(VI.LANES['main'][1]))],1.)[:81]+[DX,DY,0]; s.climb=Line(c,1.); q=np.array(VI.LANES['water'][1],float); c=resample(np.c_[q,np.zeros(len(q))],1.)+[DX,DY,0]; a=np.load(V+'way_corner.npz')['P'][0]; s.rest=Line(c[int(np.argmin(np.hypot(c[:,0]-a[0],c[:,1]-a[1])))+1:],1.)
         import os; s.creek=None
         if os.path.exists(V+'creek_bed.npz'): q=np.load(V+'creek_bed.npz'); s.creek={k:Grid(q[k],float(q['x0'])-.25,float(q['y0'])-.25,.5) for k in 'HKTAL' if k in q}
         q=np.load(V+'lakes2.npz'); from scipy.ndimage import distance_transform_edt as _d; s.tarn=Grid((1-ss(24,34,_d(~(q['tarn']>0))*2.)).astype(np.float32),-3600.,-2600.,2.); s.lv=float(q['lv'])
@@ -105,13 +185,15 @@ class Ground:
         kv=ss(0,12,vin(x,y)) if (x.max()>-300)&(x.min()<100)&(y.max()>2540)&(y.min()<2960) else np.zeros(len(x)); m=kv>0
         if m.any(): h[m]=h[m]*(1-kv[m])+s.vh(x[m],y[m])*kv[m]
         wob=fbm(x,y,scale=3.,oct=4,seed=310); n1=fbm(x,y,scale=9.,oct=3,seed=651); N=s.net; free=1-np.maximum(kv,0)
-        D={}; order=sorted(N.ways,key=lambda k:dict(path=0,track=1,road=2)[N.ways[k].kind])
+        D={}; bed={}; order=N.order; FL={}
+        for p_ in N.plots:                                                               # level places for buildings
+            if x.max()<p_.x-60 or x.min()>p_.x+60 or y.max()<p_.y-60 or y.min()>p_.y+60: continue
+            h,FL[p_.nm]=p_.lay(h,x,y,n1)
         for nm in order:
-            l=N.ways[nm]
-            if l.kind=='path':
-                ok,u,r,z=l.near(x,y,12.); r=np.abs(r); w=1-ss(.75,2.2,r); hs=s.smooth(h.reshape(X.shape),1.6/st).ravel(); h=np.where(ok,h*(1-w)+hs*w,h); D[nm]=(np.where(ok,r,99.),None); continue
-            h,r,j=N.cut(l,h,x,y,n1); D[nm]=(r,j)
-        h,rr,jr=N.cut(N.rail,h,x,y,n1); H=h.reshape(X.shape); hs=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1./st,.6)); sl=np.hypot(np.gradient(hs,axis=1),np.gradient(hs,axis=0)).ravel()/st; da,_=to_line(N.B,N.tb,N.kb,x,y,40.); db,_=to_line(N.R,N.tr,N.kr,x,y,40.); db=db+1.; dw=np.minimum(da,db)
+            l=N.ways[nm]; h,r,j,bed[nm]=N.cut(l,h,x,y,n1,9. if l.kind=='path' else 30.); D[nm]=(r,j)
+        h,rr,jr,zb=N.cut(N.rail,h,x,y,n1); done=np.isfinite(zb)
+        for nm in reversed(order): zb=bed[nm]; u=np.isfinite(zb)&~done; h[u]=zb[u]; done|=u            # no road takes away the bed of another one
+        H=h.reshape(X.shape); hs=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1./st,.6)); sl=np.hypot(np.gradient(hs,axis=1),np.gradient(hs,axis=0)).ravel()/st; da,_=to_line(N.B,N.tb,N.kb,x,y,40.); db,_=to_line(N.R,N.tr,N.kr,x,y,40.); db=db+1.; dw=np.minimum(da,db)
         M['rock']=ss(.95,1.45,sl+fbm(x,y,scale=22,oct=4,seed=86)*.9); shore=(1-ss(.35,1.3,h+wob*.6+n1*.5)); M['gravel']=np.maximum.reduce([1-ss(3.2,6.2,dw+n1*4),shore,1-ss(2.7,3.3,rr+wob*.3)]); M['wet']=np.maximum(1-ss(2,9,dw),1-ss(.1,.55,h))
         t=s.tarn(x,y) if x.min()<-1000 and y.max()>500 and y.min()<1600 else np.zeros(len(x))
         if t.max()>0: ht=h-s.lv; M['gravel']=np.maximum(M['gravel'],t*(1-ss(.35,1.6,ht+wob*.6+n1*.5))); M['wet']=np.maximum(M['wet'],t*(1-ss(.1,.5,ht)))
@@ -130,10 +212,25 @@ class Ground:
             elif l.kind=='track': M['path']=np.maximum(M['path'],np.maximum((1-ss(.24,.46,np.abs(r-.80)+wob*.16)),(1-ss(1.2,1.7,r+wob*.4))*.45)); M['mead']=np.maximum(M['mead'],(1-ss(1.3,2.6,r+wob*.6)))
             else: e=r-l.lane[j]; M['edge']=np.maximum(M['edge'],(1-ss(.35,1.0,e+wob*.7))*(1-M['lane'])); M['rock']=np.where(e<.4,0,M['rock']); M['path']=np.where(e<.3,0,M['path'])
         M['rock']=np.where(rr<3.2,0,M['rock'])
+        for p_ in N.plots:
+            if p_.nm not in FL: continue
+            a=p_.signed(x,y)+wob*.35; k=1-ss(-.1,.35,a); near_=1-ss(2.,6.,a+n1*2)
+            if p_.top!='mead':
+                for q in NAMES: M[q]=np.where(q==p_.top,np.maximum(M[q],k),M[q]*(1-k))
+                M['gravel']=np.maximum(M['gravel'],(1-ss(.3,1.3,a))*(1-k)*(1-M['lane']))
+            M['mead']=np.maximum(M['mead'],near_*(1-k if p_.top!='mead' else 1)); M['rock']=np.where(a<.6,0,M['rock'])
+        if (kv>0).any() and hasattr(s,'climb'):                                            # above the last house the village street becomes a footpath: far too steep for cars
+            ok,u,r,_=s.climb.near(x,y,7.); k=np.where(ok,ss(s.climb.s[-1]+.4,s.climb.s[-1]-.4,u+wob*.3),0)*ss(.1,.8,np.min([D[nm][0]-N.ways[nm].hw[D[nm][1]] for nm in order if N.ways[nm].kind=='road'],0)); old=np.maximum(M['lane'],M['edge'])*k; M['lane']=M['lane']*(1-k); M['edge']=M['edge']*(1-k); M['quay']=M['quay']*(1-k); M['path']=np.maximum(M['path'],np.where(ok,1-ss(.65,1.15,np.abs(r)+wob*.4),0)*k); M['mead']=np.maximum(M['mead'],old)
+        if (kv>0).any():                                                                 # the last metres of the lake street are meadow now: the street turns off in a bend
+            ok,u,r,_=s.rest.near(x,y,5.); k=np.where(ok,ss(-.2,1.2,u+wob*.3)*(1-ss(3.2,4.2,np.abs(r))),0)*ss(.0,.6,D['corner'][0]-N.ways['corner'].hw[D['corner'][1]]); old=np.maximum(M['lane'],M['edge'])*k
+            for q in('lane','edge','quay','path'): M[q]=M[q]*(1-k)
+            M['mead']=np.maximum(M['mead'],old); k=(1-ss(7.5,8.5,np.hypot(x-51.5,y-2851)))*ss(.6,1.4,np.minimum(*[D[q][0]-N.ways[q].hw[D[q][1]] for q in('corner','east')])); M['path']=M['path']*(1-k); M['edge']=M['edge']*(1-k); M['mead']=np.maximum(M['mead'],k)      # a house stood here in the film, now the lake road does
         w=np.clip(s.wood(x,y),0,1)*(1-np.maximum(kn,np.maximum(kv,0)))*(1-ss(.05,.6,M['mead'])); M['mead']=np.where(M['mead']>w*.25,M['mead'],-w)                   # below nothing: how dense the wood is (dark floor under trees)
         A=np.maximum(rr-2.9,0); Zr=N.rail.P[jr,2]
+        for p_ in N.plots:
+            if p_.nm in FL: a_=FL[p_.nm]; c=a_<A; A=np.where(c,a_,A); Zr=np.where(c,p_.z,Zr)
         for nm in order:
-            l=N.ways[nm]; r,j=D[nm]; a_=np.maximum((r-l.hw[j]) if j is not None else r-.7,0); c=a_<A; A=np.where(c,a_,A); Zr=np.where(c,l.P[j,2] if j is not None else h,Zr)
+            l=N.ways[nm]; r,j=D[nm]; a_=np.maximum(r-l.hw[j],0); c=a_<A; A=np.where(c,a_,A); Zr=np.where(c,l.P[j,2],Zr)
         E=s.rc(x,y); bw=None
         if s.creek is not None and st<=1. and (s.creek['K'](x,y)>0).any():               # new steep banks along the stream: broken rock there too
             K=s.creek['K'](x,y); hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.7/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=int(round(2.5/st)); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); E=np.maximum(E*(1-K*(1-s.creek['T'](x,y))*(1-ss(1.,1.5,gr))),ss(0,.25,K)*ss(1.02,1.5,gr+n1*.25)*ss(1.7,3.2,rg)); bw=np.clip(rg/15.,.1,.42)
@@ -150,6 +247,7 @@ def picture(H,M,st):
 if __name__=='__main__':
     if sys.argv[1]=='cover': cover()
     if sys.argv[1]=='crags': crags()
+    if sys.argv[1]=='village': village()
     if sys.argv[1]=='lines':
         N=Net(base2()); G=base2()
         for nm,l in list(N.ways.items())+[('rail',N.rail)]: print('%-7s'%nm,'walls right %d m left %d m'%tuple(l.wall.sum(1)*l.h),'' if nm=='rail' else 'bridges '+str([(round(l.s[a]),round(l.s[b]),l.P[(a+b)//2].round(1).tolist()) for a,b in runs(l.bridge)]))

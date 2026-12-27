@@ -1,0 +1,17 @@
+# made by Content/Python/gl_setup.py from ../models, ../looks, ../sounds, ../data and ../story: about 3000 files, some GB
+/Content/World/
+/Content/Data/
+
+# made by the engine and by the compiler
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Build/
+/.vs/
+/.idea/
+/.vsconfig
+*.sln
+*.slnx
+*.sln.DotSettings.user
+__pycache__/

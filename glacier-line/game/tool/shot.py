@@ -153,13 +153,24 @@ def put_(name,q,i,s):
     me,at,H=model(name); src=bpy.data.objects.new('src_'+name+str(len(bpy.data.objects)),me); src.pass_index=9; o=points('for_'+name,np.stack([q['x'][i],q['y'][i],q['z'][i]],-1),np.stack([q['a'][i],q['b'][i],q['turn'][i]],-1),np.repeat(s[:,None],3,1),src); o.pass_index=9; coll('forest').objects.link(o)
 def heights():
     for w in range(5): me,_,_=model('broad_bf%d'%w); a=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',a); BF[w]=float(a[2::3].max())
+def lamp_(r):
+    """a lamp as the game describes it: x y z, direction, colour, lumen, reach, cone, size, only in the dark. One unit of light is worth 1000 cd/m2"""
+    from mathutils import Vector; spot=r[12]>0; L=bpy.data.lights.new('lamp','SPOT' if spot else 'POINT'); L.energy=r[9]/1000.*(2./(1.-math.cos(min(r[12],1.55))) if spot else 1.); L.color=r[6:9]; L.shadow_soft_size=max(r[13],.02); o=bpy.data.objects.new('lamp',L); o.location=r[:3]; coll('world').objects.link(o)
+    if spot: o.rotation_euler=Vector(r[3:6]).to_track_quat('-Z','Y').to_euler(); L.spot_size=min(2*r[12],3.1); L.spot_blend=min(max(1-r[11]/r[12],.05),1.)
 def build(J):
-    global PIX; E=Eye(J); EYE[:]=E.p; PIX=0. if J.get('full') else J.get('lod',.35)/.35*2*math.tan(math.radians(J.get('fov',60.)/2))/J.get('W',960); R=J.get('reach',9000.); W=J.get('what',['land','road','rail','bridge','water','lake','fall','walls','bridges','track','tunnel','stream','town','forest','far']); t=time.time(); say=lambda n:print('  %-8s'%n,round(time.time()-t,1),'s',{k:v for k,v in STAT.items()},flush=True)
+    global PIX; E=Eye(J); EYE[:]=E.p; PIX=0. if J.get('full') else J.get('lod',.35)/.35*2*math.tan(math.radians(J.get('fov',60.)/2))/J.get('W',960); R=J.get('reach',9000.); W=J.get('what',['land','road','rail','bridge','water','lake','fall','walls','bridges','track','tunnel','stream','town','forest','far','story']); t=time.time(); say=lambda n:print('  %-8s'%n,round(time.time()-t,1),'s',{k:v for k,v in STAT.items()},flush=True)
     if 'land' in W: got=land(E,R); wide='far' in W; got+=far(E,J.get('wide',30000.)) if wide else []; coarse(E,got,wide); say('land')
     if 'road' in W: boxes('road',E,R); boxes('bridge',E,R); say('road')
     if 'rail' in W: boxes('track',E,min(R,4000.))
     for n in('walls','bridges','track','tunnel','stream','town'):
         if n in W and os.path.exists(PL+n+'.npz'): listed(n,E,R); say(n)
+    if 'story' in W:                                                                    # the places of the story (st_NAME.py) and their lamps
+        for f in sorted(os.listdir(PL)):
+            if not(f.startswith('st_') and f.endswith('.json')): continue
+            if os.path.exists(PL+f[:-5]+'.npz'): listed(f[:-5],E,R)
+            for r in json.load(open(PL+f))['lamps']:
+                if math.dist(r[:3],E.p)<J.get('lamps',60.): lamp_(r)
+        say('story')
     if J.get('cover'): listed('cover',E,R,9,J['cover']); say('cover')                                  # made for this standpoint by cover.py eye X Y
     if 'bridge' in W: [add(f[:-4]) for f in sorted(os.listdir(PK)) if f.startswith(('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_stones','portal_mortar','portal_kit'))]; say('bridge')
     if 'water' in W: boxes('water',E,R,7); say('water')

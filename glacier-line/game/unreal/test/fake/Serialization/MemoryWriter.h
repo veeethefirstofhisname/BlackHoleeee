@@ -1,0 +1,4 @@
+// Core: Serialization/MemoryWriter.h
+#pragma once
+#include "Serialization/Archive.h"
+class FMemoryWriter : public FArchive { public: explicit FMemoryWriter(TArray<uint8>& InBytes, bool = false, bool bSetOffset = false) : Bytes(InBytes) { SetIsSaving(true); if (bSetOffset) Offset = InBytes.Num(); } virtual FString GetArchiveName() const override { return TEXT("FMemoryWriter"); } virtual int64 TotalSize() override { return Bytes.Num(); } virtual int64 Tell() override { return Offset; } virtual void Seek(int64 p) override { Offset = p; } virtual void Serialize(void* Data, int64 Num) override { const int64 Add = Offset + Num - Bytes.Num(); if (Add > 0) Bytes.AddUninitialized((int32)Add); if (Num) { FMemory::Memcpy(Bytes.GetData() + Offset, Data, (SIZE_T)Num); Offset += Num; } } private: TArray<uint8>& Bytes; int64 Offset = 0; };

@@ -1,0 +1,9 @@
+// SlateCore: Types/SlateVector2.h
+#pragma once
+#include "CoreMinimal.h"
+/// Slate counts in floats since 5.2. These three take and give both kinds, so that old code with FVector2D still compiles
+namespace UE::Slate {
+struct FDeprecateVector2DParameter : public FVector2f { FDeprecateVector2DParameter() : FVector2f(ForceInit) {} explicit FDeprecateVector2DParameter(float InX, float InY) : FVector2f(InX, InY) {} FDeprecateVector2DParameter(const FVector2f& v) : FVector2f(v) {} FDeprecateVector2DParameter(const FVector2D& v) : FVector2f((float)v.X, (float)v.Y) {} FDeprecateVector2DParameter(const FIntPoint& v) : FVector2f((float)v.X, (float)v.Y) {} };
+struct FDeprecateVector2DResult : public FVector2f { FDeprecateVector2DResult() : FVector2f(ForceInit) {} explicit FDeprecateVector2DResult(float InX, float InY) : FVector2f(InX, InY) {} FDeprecateVector2DResult(const FVector2f& v) : FVector2f(v) {} explicit FDeprecateVector2DResult(const FVector2D& v) : FVector2f((float)v.X, (float)v.Y) {} operator FVector2D() const { return FVector2D(X, Y); } };
+inline FVector2f CastToVector2f(const FVector2D& v) { return FVector2f((float)v.X, (float)v.Y); } inline FVector2f CastToVector2f(const FVector2f& v) { return v; } }
+struct FDeprecateSlateVector2D : public FVector2f { FDeprecateSlateVector2D() : FVector2f(ForceInit) {} explicit FDeprecateSlateVector2D(float InX, float InY) : FVector2f(InX, InY) {} FDeprecateSlateVector2D(const FVector2f& v) : FVector2f(v) {} FDeprecateSlateVector2D(const FVector2D& v) : FVector2f((float)v.X, (float)v.Y) {} operator FVector2D() const { return FVector2D(X, Y); } FDeprecateSlateVector2D& operator=(const FVector2D& v) { X = (float)v.X; Y = (float)v.Y; return *this; } FDeprecateSlateVector2D& operator=(const FVector2f& v) { X = v.X; Y = v.Y; return *this; } };

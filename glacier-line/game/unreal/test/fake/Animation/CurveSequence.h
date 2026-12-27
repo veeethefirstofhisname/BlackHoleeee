@@ -1,0 +1,6 @@
+// SlateCore: Animation/CurveSequence.h
+#pragma once
+#include "CoreMinimal.h"
+#include "Animation/CurveHandle.h"
+class SWidget;
+struct SLATECORE_API FCurveSequence { FCurveSequence() = default; FCurveSequence(const float InStartTimeSeconds, const float InDurationSeconds, const ECurveEaseFunction::Type InEaseFunction = ECurveEaseFunction::Linear) { AddCurve(InStartTimeSeconds, InDurationSeconds, InEaseFunction); } FCurveHandle AddCurve(const float InStartTimeSeconds, const float InDurationSeconds, const ECurveEaseFunction::Type InEaseFunction = ECurveEaseFunction::Linear); void Play(const TSharedRef<SWidget>& InOwnerWidget, const bool bPlayLooped = false, const float StartAtTime = 0.0f, bool bRequiresActiveTimer = true); void PlayReverse(const TSharedRef<SWidget>& InOwnerWidget, const bool bPlayLooped = false, const float StartAtTime = 0.0f, bool bRequiresActiveTimer = true); void JumpToStart(); void JumpToEnd(); bool IsPlaying() const; bool IsAtStart() const; bool IsAtEnd() const; float GetLerp() const; float FakeLerp(int32 i) const; private: struct FOne { float Start, Length; ECurveEaseFunction::Type Ease; }; TArray<FOne> Curves; double Began = -1.0; bool bBack = false, bLoop = false, bPlaying = false; float Total = 0.f; float Now() const; };

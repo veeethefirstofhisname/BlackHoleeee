@@ -1,0 +1,59 @@
+// What one computer has to show and to play in this moment. The rules (gl_game.h) fill it once for every picture; the engine around
+// them only draws it, plays the sounds and writes the words. So everything that matters can be tested without an engine.
+// Metres, seconds, radians. Models look along +y, their right side is +x, z is up: Pose.forward is the +y of the model, -Pose.left its +x.
+#pragma once
+#include "gl_math.h"
+
+namespace gl {
+
+/// a model that stands or moves somewhere. The same thing keeps the same key from picture to picture.
+/// If a model <name>_glass exists as well, it belongs to it and moves with it (the engine looks that up).
+struct Drawn {
+    std::uint64_t key = 0; std::string model; Pose at; double size = 1;
+    std::uint32_t lamps = 0;                          // which lamps burn: 1 front, 2 rear, 4 brake, 8 inside, 16 left indicator, 32 right indicator
+    std::uint64_t on = 0;                             // not 0: fixed to the thing with this key; then at is a place in the model of that thing and never changes
+    std::string act; double act_time = 0;             // people that move: name of the movement ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock (walking: metres that were walked)
+    bool own = false;                                 // belongs to the player at this computer (own body, own vehicle)
+};
+
+/// a lamp that moves or changes. The lamps that never change stand in the list of the world (gl_world.h)
+struct Shining { std::uint64_t key = 0; V3 at, to{0, 0, -1}; double r = 1, g = 1, b = 1; double lumen = 800, reach = 20, inner = 0, outer = 0, size = .03; bool shadow = false; };     // outer 0: shines everywhere, otherwise half the angle of the cone
+
+/// a sound. loop: goes on as long as it is in the list; otherwise it is played once when its key appears for the first time
+struct Heard { std::uint64_t key = 0; std::string sound; V3 at; double volume = 1, pitch = 1, near = 3, far = 120; bool loop = true, head = false; };                                     // near: full volume inside, far: silent outside. head: in the ears, without a place
+
+/// the eye
+struct View { V3 at; double yaw = 0, pitch = 0, roll = 0, fov = 78; double shake = 0; bool inside = false, under_water = false; };                                                            // yaw: 0 looks to +y, grows towards +x; roll grows when the head leans to the right. fov: across, degrees. inside: in a room or vehicle
+
+/// weather and time of the day; every number moves slowly by itself
+struct Air { double clock = 10.5; int day = 0; double cloud = .3, rain = 0, fog = .1, wind = .2, wind_heading = 0, wet = 0, flash = 0, storm = 0; };                                              // clock in hours; wet: how wet the ground is; flash: lightning now
+
+/// everything that is written on the screen
+struct Words {
+    std::string title, under_title; double title_left = 0;                                                                   // big text in the middle for some seconds
+    std::string goal; std::vector<std::string> extras;                                                                       // what to do now
+    std::string who, said, line; std::vector<std::string> answers; int chosen = 0;                                           // the conversation; line: number of the spoken line for its voice
+    std::string hint; std::vector<std::string> news;                                                                         // "E  Get in"; short messages at the edge
+    std::string page_title, page;                                                                                            // a letter or a map that is being read
+    std::string ride;                                                                                                        // "train", "car", "boat" or nothing: which instruments
+    double kmh = 0, limit = 0, lever = 0, air = 0, gas = 0, rpm = 0; int gear = 0; bool hand_brake = false, slipping = false;
+    std::vector<std::pair<std::string, V3>> names;                                                                           // other players and where their heads are
+    double black = 0;                                                                                                        // 0 clear picture, 1 black
+};
+
+/// the waves of the big lake now: the shader gets the same numbers as the boats feel
+struct LakeNow { std::array<double, 8> height{}, phase{}, number{}, heading{}; };
+
+struct Show { double time = 0; unsigned saves = 0; std::vector<Drawn> things; std::vector<Shining> lights; std::vector<Heard> sounds; View view; Air air; Words words; LakeNow lake; };      // saves: grows when the host should write Session::save() to the disk
+
+/// what the hands of one player do. Every device (keys, mouse, gamepad) is turned into this by the engine
+struct Hands {
+    double ahead = 0, side = 0;                       // -1 to 1: walking, and gas / steering on a keyboard
+    double yaw = 0, pitch = 0;                        // where the player looks, radians, added up by the engine (yaw grows to the right, pitch up)
+    double gas = 0, brake = 0, steer = 0;             // triggers and stick of a gamepad, 0 to 1 and -1 to 1 (+1 right)
+    bool run = false, jump = false, crouch = false, use = false, back = false, horn = false, lamps = false, hand_brake = false, camera = false, next = false, sand = false, emergency = false, change = false;     // held down now. change: the train the other way round
+    int answer = 0;                                   // 1 to 9: chosen answer in a conversation
+    double lever = 0, air = 0;                        // change of the driver's lever and of the air brake: -1, 0, +1 while the key is held
+};
+
+}  // namespace gl

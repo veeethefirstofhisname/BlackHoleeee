@@ -1,0 +1,179 @@
+// From the game (gl_play.h) to what one computer draws and plays (gl_show.h): vehicles and their wheels, people, lamps, the eye, every sound, the words on the screen.
+// Nothing in here changes the game.
+#pragma once
+#include "gl_play.h"
+
+namespace gl {
+
+/// people of the story that the computer plays: where, who, in which chapters, from which step on and until which one
+struct Figure { const char *spot, *who, *chapters, *from, *until, *act; };
+inline const std::vector<Figure>& figures() {
+    static const std::vector<Figure> f{{"mira", "mira", "c1", "", "", "sit"}, {"boy", "boy", "c1 letters", "", "", "sit"}, {"conductor", "conductor", "c1 letters", "", "", "stand"}, {"klara", "klara", "c2 c3 c4 letters", "", "", "stand"}, {"nelly", "nelly", "c2 c3 c4 letters", "", "", "sit"},
+        {"coach_seat_far", "old_man", "letters", "", "", "sit"}, {"sepp", "sepp", "c5", "", "c5_up", "stand"}, {"kobel", "kobel", "c7", "c7_out", "", "stand"}, {"nelly_bridge", "nelly", "c7", "", "", "stand"}};
+    return f;
+}
+/// the players: the host is the grandson, the others are his friends
+inline const char* player_model(int number) { static const char* const n[] = {"people/jonas", "people/mira", "people/tomas", "people/aylin", "people/guest_1", "people/guest_2", "people/guest_3", "people/guest_4"}; return n[std::max(0, std::min(number, 7))]; }
+
+struct Stage {
+    static constexpr std::uint64_t kRide = 1000, kWheel = 2000, kFixed = 10000, kBoat = 20000, kPerson = 30000, kFigure = 31000, kDriver = 32000, kLight = 40000, kLoop = 50000;
+
+    // what has to be remembered from picture to picture
+    double now = -1, turn = 0, away = 0, indoors = 0, forest = 0, shore = 0, look_again = 0, air_flow = 0, pipe = 1, last_speed = 0, wind_at_head = 0, bell_left = 0, bell_wait = 0; int last_hour = -1; bool horned = false; std::map<int, char> horns; std::map<int, double> rpm; V3 shore_at, eye_was; double heard_flash = -100, chimed = 0; std::vector<Bang> bangs; std::uint64_t count = 0;
+
+    static bool list_has(const char* list, const std::string& w) { std::istringstream f(list); std::string q; while (f >> q) if (q == w) return true; return false; }
+    static bool in_vehicle(const Play& p) { return p.own().s.ride >= 0; }
+    static bool under_roof(const Play& p) { const int r = p.own().s.ride; return r >= 0 && Play::sheet(r).closed; }
+    static bool tunnel(const Play& p, int r) { const int i = p.rail.index(r); return i >= 0 && p.rail.line().is(p.rail.t.middle(static_cast<std::size_t>(i)), Line::Tunnel); }
+
+    // ------------------------------------------------------------------ the eye
+    /// yaw, pitch and roll of a head that looks along f, with this direction as up
+    static void angles(const V3& f, const V3& up, View& v) { v.pitch = std::asin(clamp(f.z, -1, 1)); v.yaw = yaw_of(f); const V3 r(std::cos(v.yaw), -std::sin(v.yaw), 0), u = cross(r, f); v.roll = std::atan2(dot(up, r), dot(up, u)); }
+    static bool outside_view(const Play& p) { return p.camera > 0 && p.own().s.seat >= 0; }
+    View view(const Play& p) const {
+        View v; const Stand& s = p.own().s; v.shake = p.shake; v.inside = in_vehicle(p) && Play::sheet(s.ride).kind != RideKind::Boat; Pose q; const bool in = s.ride >= 0 && p.pose(s.ride, q);
+        if (outside_view(p) && in) { const V3 d = direction(p, q); angles(d, {0, 0, 1}, v); v.at = middle(p, q) - d * away; v.inside = false; v.fov = 72; }
+        else { v.at = p.eye() + p.swing; angles(p.look(s), in ? q.up : V3(0, 0, 1), v); v.yaw += p.swing_yaw; if (s.act == Act::Drive && in && Play::sheet(s.ride).kind == RideKind::Car) v.fov = 78 + 6 * clamp((p.speed(s.ride) - 10) / 12, 0, 1); }
+        const WaterLook w = p.v->water.at(v.at, p.lake, p.clock); v.under_water = w.surface > v.at.z && w.surface - v.at.z < 60 && !in; return v;
+    }
+    V3 middle(const Play& p, const Pose& q) const { const RideSheet& c = Play::sheet(p.own().s.ride); return from_ride(q, {0, 0, c.mid.z + c.half.z * .55 + .2}); }
+    V3 direction(const Play& p, const Pose&) const { const Stand& s = p.own().s; const double y = turn + s.yaw, h = clamp(s.pitch - .16, -1.3, .8); return {std::sin(y) * std::cos(h), std::cos(y) * std::cos(h), std::sin(h)}; }
+
+    /// once per step
+    void move(const Play& p, double dt) {
+        now = p.clock; const Stand& s = p.own().s; Pose q; const bool in = s.ride >= 0 && p.pose(s.ride, q); indoors = towards(indoors, v_inside(p) ? 1 : 0, dt / .25); for (std::size_t i = bangs.size(); i-- > 0;) if (bangs[i].until < now) bangs.erase(bangs.begin() + static_cast<std::ptrdiff_t>(i));
+        if (outside_view(p) && in) {
+            const double h = Play::heading(q); if (away <= 0) turn = h; turn += turn_between(turn, h) * (1 - std::exp(-dt / .28)); const RideSheet& c = Play::sheet(s.ride); const bool rail = c.kind == RideKind::Engine || c.kind == RideKind::Coach; const double want = rail ? (p.camera == 1 ? 15 : 34) : c.half.y * 2 + (p.camera == 1 ? 1.8 : 6.5);
+            const V3 m = middle(p, q), d = direction(p, q); double o = want; const Touch t = p.v->world.ray(m, -d, want + .35); if (t.ok) o = std::max(t.t - .35, .4); for (const double k : {.35, .7, 1.}) { const V3 a = m - d * (o * k); const double w = p.lake.height(a.x, a.y, p.clock); if (a.y > 2300 && a.z < w + .25 && a.z > w - 8 && d.z > 0) o = std::min(o, o * k * .8); } away = away <= 0 || o < away ? o : towards(away, o, dt * 9);
+        } else away = 0;
+        const V3 e = view(p).at; const V3 v = dt > 0 && length(e - eye_was) < 40 * std::max(dt, .02) + 1 ? (e - eye_was) / std::max(dt, 1e-3) : V3(); eye_was = e; wind_at_head += (std::min(length(v), 60.) - wind_at_head) * (1 - std::exp(-dt / .2));
+        if ((look_again -= dt) < 0) surroundings(p, e);
+        const Train& t = p.rail.t; air_flow += (clamp(std::abs(t.pipe - pipe) / std::max(dt, 1e-3) * 4, 0, 1) - air_flow) * (1 - std::exp(-dt / .12)); pipe = t.pipe; if (std::abs(last_speed) > .12 && std::abs(t.speed) <= .12) hear(p, "air_release", train_at(p, 0), .8, 1, 4, 120); last_speed = t.speed;
+        if (p.rail.horn && !horned) hear(p, "loco_horn", train_at(p, 0), 1, 1, 25, 2600); horned = p.rail.horn; const double left = p.rail.leaves(); if (left >= 0 && left < 5 && now - chimed > 20) { chimed = now; for (std::size_t i = 1; i < p.rail.ride.size(); ++i) hear(p, "door_chime", train_at(p, i), .7, 1, 4, 45); }
+        for (int r = 5; r < static_cast<int>(Play::rides()); ++r) { bool h = p.mach(r).there && p.mach(r).horn; const int c = p.traffic.index(r); if (c >= 0) h = p.traffic.car[static_cast<std::size_t>(c)].horn; char& was = horns[r]; Pose k; if (h && !was && p.pose(r, k)) hear(p, "car_horn", k.at + V3(0, 0, .8), 1, Play::sheet(r).name == "post_bus" ? .74 : 1, 8, 600); was = h; if (p.mach(r).there && Play::sheet(r).kind == RideKind::Boat && p.mine(r) && p.mach(r).d.boat && p.mach(r).d.boat->slam > .55) { double& at = rpm[1000 + r]; if (now - at > .5) { at = now; hear(p, "boat_slam", p.mach(r).b.at, p.mach(r).d.boat->slam, .95 + .1 * roll(), 3, 120); } } }
+        thunder(p); bells(p, dt);
+    }
+
+private:
+    std::uint32_t dice = 99;
+    double roll() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.; }
+    static bool v_inside(const Play& p) { return under_roof(p) && !outside_view(p); }
+    void hear(const Play& p, const std::string& n, const V3& at, double loud, double pitch, double near, double far, bool head = false) { Bang b; b.key = (std::uint64_t{50} << 40) + ++count; b.sound = n; b.at = at; b.loud = loud; b.pitch = pitch; b.near = near; b.far = far; b.until = p.clock + .6; b.head = head; bangs.push_back(b); }
+    static V3 train_at(const Play& p, std::size_t i) { return p.rail.pose(i).at + V3(0, 0, 1.5); }
+
+    /// woods, shore: looked at twice a second
+    void surroundings(const Play& p, const V3& e) {
+        look_again = .5; int n = 0; p.v->world.posts_near(e.x, e.y, 24, [&](const Post&) { ++n; }); forest += (clamp(n / 34., 0, 1) - forest) * .5; int w = 0; V3 sum; if (e.y > 2200 && e.z < p.lake.level + 25) for (int i = 0; i < 12; ++i) { const double a = i * kPi / 6, r = i % 2 ? 9 : 22; const V3 q(e.x + std::cos(a) * r, e.y + std::sin(a) * r, p.lake.level + 1.5); const Touch t = p.v->world.down(q, 12); if (!t.ok || t.at.z < p.lake.level - .05) { ++w; sum += q; } }
+        const double high = clamp(1 - (e.z - p.lake.level) / 22, 0, 1); shore += (clamp(w / 5., 0, 1) * high - shore) * .5; if (w) shore_at = sum / w;
+    }
+    void thunder(const Play& p) {
+        const Weather::Flash& f = p.weather.flash; if (f.at <= heard_flash || p.clock < f.at) return; const double far = length(f.where - eye_was); if (p.clock < f.at + far / 340) return; heard_flash = f.at; if (p.clock > f.at + far / 340 + 3) return; hear(p, far < 1100 ? "thunder_1" : far < 2400 ? "thunder_2" : "thunder_3", f.where, clamp(1.25 - far / 5200, .25, 1) * f.strong, .94 + .12 * roll(), 2000, 9000, true);
+    }
+    /// the bells of the church count the hours, at noon and at six they ring
+    void bells(const Play& p, double dt) {
+        const int h = static_cast<int>(p.weather.hour); if (last_hour < 0) last_hour = h; if (h != last_hour) { last_hour = h; if (h >= 6 && h <= 22) { bell_left = (h + 11) % 12 + 1; bell_wait = 0; } } if (bell_left > 0 && (bell_wait -= dt) <= 0) { bell_wait = 1.7; --bell_left; hear(p, "bell_hour", church(), .9, 1, 30, 2600); if (bell_left <= 0 && (last_hour == 12 || last_hour == 18)) hear(p, "church_bell", church(), .9, 1, 30, 2600); }
+    }
+    static V3 church() { return {-134.6, 2698.8, 27}; }
+
+public:
+    // ------------------------------------------------------------------ everything together
+    void fill(const Play& p, Show& s) const {
+        s.time = p.clock; s.saves = p.saves; s.things.clear(); s.lights.clear(); s.sounds.clear(); s.view = view(p); p.weather.fill(s.air, p.clock); for (int i = 0; i < 8; ++i) { const auto k = static_cast<std::size_t>(i); s.lake.height[k] = p.lake.size(i); s.lake.phase[k] = p.lake.phase(i, p.clock); s.lake.number[k] = Lake::number(p.lake.waves[k]); s.lake.heading[k] = p.lake.heading + p.lake.waves[k].heading; }
+        things(p, s); people(p, s); lamps(p, s); sounds(p, s); words(p, s);
+    }
+
+    // ------------------------------------------------------------------ vehicles
+    static Pose wheel(const Pose& c, const V3& hub, double steer, double turned, bool left) {
+        const V3 f = c.forward * std::cos(steer) + c.left * std::sin(steer), l = c.left * std::cos(steer) - c.forward * std::sin(steer), a = f * std::cos(turned) - c.up * std::sin(turned); Pose w; w.at = hub; w.up = c.up * std::cos(turned) + f * std::sin(turned); w.forward = left ? -a : a; w.left = left ? -l : l; return w;
+    }
+    static bool lit(const Play& p, int r) { const Machine& m = p.mach(r); return p.traffic.index(r) >= 0 ? p.weather.dark() || p.weather.rain > .2 || p.weather.fog > .5 : m.there && (m.lamps || (m.driver >= 0 && p.weather.dark())); }
+    void things(const Play& p, Show& s) const {
+        for (int r = 0; r < static_cast<int>(Play::rides()); ++r) {
+            Drawn d; if (!p.pose(r, d.at)) continue; const RideSheet& c = Play::sheet(r); d.key = kRide + static_cast<std::uint64_t>(r); d.model = c.model; d.own = p.own().s.ride == r; const Machine& m = p.mach(r); const int t = p.traffic.index(r);
+            if (c.kind == RideKind::Engine) d.lamps = 1u | 8u; else if (c.kind == RideKind::Coach) d.lamps = 8; else if (c.kind == RideKind::Car) { const bool on = lit(p, r); d.lamps = (on ? 3u : 0u) | ((t >= 0 ? p.traffic.car[static_cast<std::size_t>(t)].wait > 0 : m.driver >= 0 && m.gas < -.03) ? 4u : 0u) | (c.name == "post_bus" && p.weather.dark() ? 8u : 0u); }
+            s.things.push_back(d); if (c.kind != RideKind::Car) continue;
+            const CarSetup& k = c.car; double steer = m.steer, turned = m.roll; if (t >= 0) { const Cruise& q = p.traffic.car[static_cast<std::size_t>(t)]; steer = std::atan(k.wheelbase * q.bend(p.routes)); turned = q.turned; }
+            for (int i = 0; i < 4; ++i) { const bool front = i < 2, left = i % 2 == 0; V3 hub; if (t < 0 && p.mine(r) && m.d.car) hub = m.b.at + m.b.turn.turn(m.d.car->hub(i)); else hub = from_ride(d.at, {left ? -k.track / 2 : k.track / 2, front ? k.model_front : k.model_front - k.wheelbase, k.radius}); Drawn w; w.key = kWheel + static_cast<std::uint64_t>(r * 4 + i); w.model = c.wheel; w.own = d.own; w.at = wheel(d.at, hub, front ? steer : 0, std::fmod(turned, 2 * kPi), left); s.things.push_back(w); }
+        }
+        for (std::size_t i = 0; i < p.moorings.size(); ++i) { Drawn d; d.key = kBoat + i; d.model = p.moorings[i].model; d.at = p.moorings[i].at; s.things.push_back(d); }
+    }
+
+    // ------------------------------------------------------------------ people
+    /// people models look along -y
+    static Pose person(const V3& feet, double yaw) { return level_pose(feet, yaw + kPi); }
+    static const char* act_name(Act a) { static const char* const n[] = {"stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive"}; return n[std::min<std::size_t>(static_cast<std::size_t>(a), 7)]; }
+    static bool there(const Play& p, const Figure& f) { const std::string& c = p.plot.chapter(); if (!list_has(f.chapters, c.empty() ? "letters" : c)) return false; const auto& done = p.plot.now().done; if (*f.from && !done.count(f.from)) return false; if (*f.until && done.count(f.until)) return false; for (const Person& q : p.people) if (q.here && q.role == f.who) return false; return true; }
+    void people(const Play& p, Show& s) const {
+        const auto on = [&](int r) { return kRide + static_cast<std::uint64_t>(r); }; const auto busy = [&](int r, int k) { for (const Person& q : p.people) if (q.here && q.s.ride == r && q.s.seat == k) return true; return false; };
+        // who sits in the train, and what lies on the tables
+        for (std::size_t i = 0; i < p.v->stands.fixed.size(); ++i) { const Stands::Fixed& f = p.v->stands.fixed[i]; const int r = p.fixed_ride[i]; if (r < 0) continue; if (p.rail.index(r) < 0) continue; Drawn d; d.key = kFixed + i; d.on = on(r); d.model = f.model; d.at = level_pose(f.at, f.yaw); if (f.model.compare(0, 7, "people/") == 0) { d.act = "sit"; d.act_time = p.clock + static_cast<double>(i) * 3.7; } s.things.push_back(d); }
+        for (int i = 0; i < kPlayers; ++i) {
+            const Person& q = p.people[static_cast<std::size_t>(i)]; if (!q.here) continue; Drawn d; d.key = kPerson + static_cast<std::uint64_t>(i); d.model = player_model(i); d.act = act_name(q.s.act); d.act_time = q.s.act == Act::Walk || q.s.act == Act::Run || q.s.act == Act::Crouch ? (i == p.me ? p.walk.walked : q.legs) : p.clock; d.own = i == p.me && !outside_view(p);
+            if (q.s.ride >= 0) { d.at = person(q.s.at, q.s.seat >= 0 ? Play::sheet(q.s.ride).seats[static_cast<std::size_t>(q.s.seat)].yaw : q.s.yaw); Pose c; if (!p.pose(q.s.ride, c)) continue; if (q.s.seat >= 0) d.on = on(q.s.ride); else { const Pose a = d.at; d.at.at = from_ride(c, a.at); d.at.forward = -c.left * a.forward.x + c.forward * a.forward.y; d.at.left = -c.left * a.left.x + c.forward * a.left.y; d.at.up = c.up; } } else d.at = person(q.s.at, q.s.yaw); s.things.push_back(d);
+        }
+        // drivers whom the computer plays
+        const auto driver = [&](int r, const char* model) { Pose c; if (!p.pose(r, c) || busy(r, 0)) return; Drawn d; d.key = kDriver + static_cast<std::uint64_t>(r); d.on = on(r); d.model = model; d.act = "drive"; d.act_time = p.clock; d.at = person(Play::sheet(r).seats[0].at, 0); s.things.push_back(d); };
+        const bool out = p.on.count("beat mast_telephone") > 0; if (!out) driver(0, "people/driver"); else if (const Spot* m = p.v->places.find("mast_telephone")) { Drawn d; d.key = kDriver; d.model = "people/driver"; d.act = "stand"; d.act_time = p.clock; V3 g; d.at = person(p.ground(m->at, 2.5, g) ? g : m->at, m->yaw + kPi / 2); s.things.push_back(d); }
+        for (const Cruise& c : p.traffic.car) { const std::string& n = Play::sheet(c.ride).name; driver(c.ride, n == "post_bus" ? "people/bus_driver" : n == "silver_car" ? "people/kobel" : n == "red_car" ? "people/man_1" : "people/woman_1"); }
+        for (std::size_t i = 0; i < figures().size(); ++i) {
+            const Figure& f = figures()[i]; const Spot* q = p.v->places.find(f.spot); if (!q || !there(p, f)) continue; Drawn d; d.key = kFigure + i; d.model = std::string("people/") + f.who; d.act = f.act; d.act_time = p.clock + static_cast<double>(i); d.at = person(q->at, q->yaw); if (!q->in.empty()) { const int r = ride_number(q->in); if (r < 0 || (p.rail.index(r) < 0 && !p.mach(r).there)) continue; d.on = on(r); } s.things.push_back(d);
+        }
+        const auto& done = p.plot.now().done; if (p.plot.chapter() == "c3" && done.count("c3_pickup") && !done.count("c3_back")) { const int r = ride_number("blue_car"); if (!busy(r, 1)) { Drawn d; d.key = kFigure + 100; d.on = on(r); d.model = "people/ruedi"; d.act = "sit"; d.act_time = p.clock; d.at = person(Play::sheet(r).seats[1].at, 0); s.things.push_back(d); } }
+    }
+
+    // ------------------------------------------------------------------ lamps
+    static Shining beam(std::uint64_t key, const Pose& c, const V3& at, double down, double lumen, double reach, double inner, double outer, bool shadow) { Shining l; l.key = key; l.at = from_ride(c, at); l.to = unit(c.forward - c.up * down); l.r = 1; l.g = .92; l.b = .80; l.lumen = lumen; l.reach = reach; l.inner = inner; l.outer = outer; l.size = .06; l.shadow = shadow; return l; }
+    void lamps(const Play& p, Show& s) const {
+        const V3 e = s.view.at; for (int r = 0; r < static_cast<int>(Play::rides()); ++r) {
+            Pose c; if (!p.pose(r, c)) continue; const double far = length(c.at - e); if (far > 700) continue; const RideSheet& k = Play::sheet(r); const std::uint64_t key = kLight + static_cast<std::uint64_t>(r * 16); const bool dim = p.weather.dark() || tunnel(p, r) || p.weather.fog > .45;
+            if (k.kind == RideKind::Engine) { if (dim) for (std::size_t i = 0; i < k.front.size(); ++i) s.lights.push_back(beam(key + i, c, k.front[i], .045, i ? 5200 : 2600, 240, .07, i ? .26 : .40, i == 1)); if (dim && far < 60) { Shining l; l.key = key + 9; l.at = from_ride(c, {.3, 4.9, 3.2}); l.r = 1; l.g = .85; l.b = .65; l.lumen = 60; l.reach = 4; s.lights.push_back(l); } }
+            else if (k.kind == RideKind::Coach) { if (k.name != "mail_1974" && far < 55 && dim) for (int i = 0; i < 4; ++i) { Shining l; l.key = key + static_cast<std::uint64_t>(i); const double y = i == 0 ? -6.6 : i == 1 ? -2.2 : i == 2 ? 2.2 : 6.6; l.at = from_ride(c, {0, y, 3.30}); l.to = -c.up; l.r = 1; l.g = .89; l.b = .74; l.lumen = 950; l.reach = 7.5; l.inner = .9; l.outer = 1.45; l.size = .35; s.lights.push_back(l); } }
+            else if (k.kind == RideKind::Car && lit(p, r)) { const bool bus = k.name == "post_bus"; for (std::size_t i = 0; i < k.front.size(); ++i) s.lights.push_back(beam(key + i, c, k.front[i], .055, bus ? 1900 : 1300, 90, .20, .60, p.own().s.ride == r || far < 40)); if (far < 80) for (std::size_t i = 0; i < k.rear.size(); ++i) { Shining l; l.key = key + 4 + i; l.at = from_ride(c, k.rear[i]); l.to = -c.forward; l.r = 1; l.g = .03; l.b = .01; l.lumen = p.mach(r).gas < -.03 ? 90 : 22; l.reach = 7; l.inner = .6; l.outer = 1.3; l.size = .05; s.lights.push_back(l); } }
+        }
+        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (!q.here || !q.s.lamp) continue; const V3 d = p.look(q.s); const double y = yaw_of(d); Shining l; l.key = kLight + 900 + static_cast<std::uint64_t>(i); l.at = p.world(q.s, V3(0, 0, q.s.seat >= 0 ? .95 : 1.28)) + V3(std::cos(y) * .22, -std::sin(y) * .22, 0) + yaw_forward(y) * .25; l.to = d; l.r = 1; l.g = .95; l.b = .86; l.lumen = 620; l.reach = 55; l.inner = .13; l.outer = .42; l.size = .02; l.shadow = i == p.me; s.lights.push_back(l); }
+        const auto lamp = [&](std::uint64_t n, const V3& at, double lumen, double reach, bool shadow) { Shining l; l.key = kLight + 950 + n; l.at = at; l.r = 1; l.g = .80; l.b = .55; l.lumen = lumen; l.reach = reach; l.size = .05; l.shadow = shadow; s.lights.push_back(l); };
+        if (p.on.count("light boathouse")) if (const Spot* b = p.v->places.find("boathouse_room")) lamp(0, b->at + V3(0, 0, 2.6), 900, 14, true); if (p.on.count("other_light")) { const double a = p.clock * .011; lamp(1, {240 + 60 * std::sin(a), 3560 + 40 * std::cos(a * .8), p.lake.height(240, 3560, p.clock) + 1.9}, 1800, 60, false); }
+    }
+
+    // ------------------------------------------------------------------ sounds
+    static double gears(double v) { static const double top[] = {4.6, 8.8, 13.2, 18.5, 60}; double lo = 0; for (const double t : top) { if (v < t) return lerp(lo > 0 ? 1500 : 900, 2700, (v - lo * .55) / (t - lo * .55)); lo = t; } return 2700; }
+    void loop(Show& s, std::uint64_t n, const char* name, const V3& at, double volume, double pitch, double near, double far, bool head = false) const { if (volume < .004) return; if (!head && length(at - s.view.at) > far * 1.15) return; Heard h; h.key = kLoop + n; h.sound = name; h.at = at; h.volume = clamp(volume, 0, 1); h.pitch = clamp(pitch, .1, 4); h.near = near; h.far = far; h.head = head; s.sounds.push_back(h); }
+    void sounds(const Play& p, Show& s) const {
+        const V3 e = s.view.at; const Stand& me = p.own().s; const double in = indoors, out = 1 - .72 * in; const Train& t = p.rail.t; const bool aboard = me.ride >= 0 && p.rail.index(me.ride) >= 0 && !outside_view(p), below = aboard && tunnel(p, me.ride); const Weather& w = p.weather;
+        // the train: the wheels are heard at the nearest place of the train
+        if (!p.rail.ride.empty()) {
+            const double v = std::abs(t.speed), k = v / (40 / 3.6); V3 near_ = train_at(p, 0); double best = 1e18; for (std::size_t i = 0; i < t.v.size(); ++i) { const Pose c = p.rail.pose(i); const double y = clamp(dot(e - c.at, c.forward), -t.v[i].length / 2, t.v[i].length / 2); const V3 q = c.at + c.forward * y + V3(0, 0, .5); const double d = length(e - q); if (d < best) { best = d; near_ = q; } }
+            const double far = p.rail.hidden() && !aboard ? .05 : 1; loop(s, 1, "rail_roll", near_, far * out * clamp(k * 1.1, 0, 1), clamp(.55 + .45 * k, .5, 1.6), 7, 900); loop(s, 2, "rail_joints", near_, far * (aboard ? .55 : out) * clamp(k * 2.4, 0, 1), clamp(k, .12, 2), 6, 420); const double bend = std::abs(p.rail.line().curvature(t.middle(0))); loop(s, 3, "rail_squeal", train_at(p, 0), far * out * clamp((bend * 95 - .32) * 1.6, 0, 1) * clamp(k * 1.7, 0, 1) * (1 - .8 * w.wet), .96 + .08 * k, 10, 700);
+            const V3 L = train_at(p, 0); loop(s, 4, "loco_hum", L, far * .8 * out, 1, 4, 110); loop(s, 5, "loco_motor", L, far * out * clamp(k * 3, 0, 1) * (.35 + .65 * clamp(std::abs(t.hands.lever) * 1.4, 0, 1)), clamp(k, .15, 2.4), 6, 420); loop(s, 6, "loco_brake_air", L, far * out * air_flow, 1, 4, 90); const double braking = clamp(std::max(t.hands.air, t.hands.emergency ? 1. : 0.) * 1.3 + std::max(-t.hands.lever, 0.) * .4, 0, 1); loop(s, 7, "brake_squeal", near_, far * out * braking * soft(.25, .8, v) * soft(7, 2.2, v) * (1 - .5 * w.wet), 1, 8, 500);
+            if (aboard) { loop(s, 8, "coach_inside", e, clamp(.16 + .84 * k, 0, 1) * in, clamp(.7 + .3 * k, .6, 1.35), 1, 5, true); if (below) loop(s, 9, "tunnel_rumble", e, clamp(k * 1.1, 0, 1), clamp(.75 + .25 * k, .6, 1.3), 1, 5, true); }
+        }
+        // cars and boats
+        for (int r = 5; r < static_cast<int>(Play::rides()); ++r) {
+            Pose c; if (!p.pose(r, c)) continue; const double d = length(c.at - e); if (d > 420) continue; const RideSheet& k = Play::sheet(r); const Machine& m = p.mach(r); const std::uint64_t n = 100 + static_cast<std::uint64_t>(r) * 8; const double v = p.speed(r), mute = me.ride == r && !outside_view(p) ? 1 : out; const V3 at = c.at + c.up * .6;
+            if (k.kind == RideKind::Car) {
+                const int q = p.traffic.index(r); const bool runs = q >= 0 || m.driver >= 0; double turns = q >= 0 ? gears(v) : m.rpm, load = q >= 0 ? .45 : std::max(m.gas, 0.); if (q >= 0 && k.name == "post_bus") turns *= .72; const char* engine = k.name == "post_bus" ? "bus_engine" : k.model == "jeep_body" ? "jeep_engine" : "car_engine"; const double normal = k.name == "post_bus" ? 1400 : k.model == "jeep_body" ? 2000 : 2500, up = soft(950, 1500, turns);
+                if (runs) { loop(s, n, engine, at, mute * (.40 + .60 * load) * (k.model == "bus_body" ? 1 : up), turns / normal, 3.5, 330); if (k.model != "bus_body") loop(s, n + 1, "car_idle", at, mute * .8 * (1 - up), turns / 850, 2.5, 70); } bool loose = false; if (q < 0) loose = m.d.s && p.mine(r) ? m.d.ground != Ground::Asphalt && m.d.ground != Ground::Stone : p.v->surface(c.at, Ground::Asphalt) != Ground::Asphalt; loop(s, n + 2, loose ? "gravel_roll" : "car_roll", at, mute * clamp(v / 15, 0, 1), loose ? clamp(.75 + v / 28, .7, 1.4) : clamp(.8 + v / 80, .8, 1.2), 3.5, 260); if (q < 0 && p.mine(r)) loop(s, n + 3, "tyre_skid", at, mute * m.d.skid * (loose ? .15 : 1), 1, 5, 260);
+            } else if (k.kind == RideKind::Boat) { const double g = std::abs(m.rpm); if (m.driver >= 0 && !m.dead) loop(s, n, "boat_motor", from_ride(c, {0, -k.half.y, .5}), mute * (.35 + .65 * clamp(g, 0, 1)), .34 + .66 * g, 3, 500); if (m.there && !m.moored) loop(s, n + 1, "boat_wash", at, mute * clamp((v - .4) / 5, 0, 1), clamp(.7 + v / 20, .7, 1.4), 3, 160); }
+        }
+        // water
+        loop(s, 20, "water_lap", shore_at, shore * out * (.45 + .55 * w.wind), 1, 14, 60); { std::array<std::pair<double, std::size_t>, 4> best; best.fill({0, 0}); const auto& all = p.v->water.voices; for (std::size_t i = 0; i < all.size(); ++i) { const double d = std::max(length(all[i].at - e), 4.), x = all[i].loud / (d * d) * (all[i].fall ? 30 : 1); std::size_t k = 4; while (k > 0 && x > best[k - 1].first) --k; if (k < 4) { for (std::size_t j = 3; j > k; --j) best[j] = best[j - 1]; best[k] = {x, i}; } } for (const auto& b : best) if (b.first > 0) { const auto& q = all[b.second]; loop(s, 3000 + b.second, q.fall ? "waterfall" : "stream", q.at, out * (q.fall ? 1 : clamp(.25 + .75 * q.loud, 0, 1)), q.fall ? 1 : .92 + .16 * ((b.second * 37 % 100) / 100.), q.fall ? 22 : 5, q.fall ? 1300 : 130); } }
+        // air, rain, animals. In a tunnel nothing of it is heard
+        const double sky = below ? 0 : 1, day = Weather::daylight(w.hour), calm = (1 - clamp(w.rain * 2.2, 0, 1)) * (1 - .6 * w.wind), high = clamp((e.z - 200) / 500, 0, 1); loop(s, 30, "wind_open", e, sky * out * clamp((.18 + 1.05 * w.wind) * (.35 + .65 * std::max(high, 1 - forest)), 0, 1), .9 + .25 * w.wind, 1, 5, true); loop(s, 31, "wind_trees", e, sky * out * forest * clamp(.12 + 1.2 * w.wind, 0, 1), .92 + .2 * w.wind, 1, 5, true);
+        const bool open = me.ride < 0 || Play::sheet(me.ride).kind == RideKind::Boat || outside_view(p); if (open) loop(s, 32, "wind_head", e, clamp((wind_at_head - 3.5) / 22, 0, 1), .8 + wind_at_head / 60, 1, 5, true); loop(s, 33, "rain", e, sky * w.rain * (1 - in), 1, 1, 5, true); loop(s, 34, "rain_roof", e, sky * w.rain * in, 1, 1, 5, true); loop(s, 35, "storm_wind", e, sky * w.storm * out, 1, 1, 5, true);
+        const double lake_ = p.lake.level + 2 > e.z && shore > .95 && forest < .02 ? .35 : 1, land = sky * out * calm * lake_ * (e.z < 1500 ? 1 : 0); loop(s, 36, "birds_day", e, land * day * soft(20.2, 18.6, w.hour) * (.35 + .65 * forest), 1, 1, 5, true); const double dusk = std::max(soft(4.4, 5.4, w.hour) * soft(7.6, 6.4, w.hour), soft(17.8, 19, w.hour) * soft(21.3, 20.4, w.hour)); loop(s, 37, "birds_evening", e, land * dusk, 1, 1, 5, true); loop(s, 38, "crickets", e, land * std::max(1 - day, dusk * .5) * (e.z < 700 ? 1 : 0) * (1 - forest * .6), 1, 1, 5, true); loop(s, 39, "cowbells", {-330, 470, 300}, out * calm * std::max(day, .15), 1, 50, 950);
+        // things of the story
+        const auto spot = [&](const char* n, V3& at) { const Spot* q = p.v->places.find(n); if (!q || !q->in.empty()) return false; at = q->at; return true; }; V3 at; if (p.on.count("phone") && spot("boathouse_phone", at)) loop(s, 40, "phone_ring", at, 1, 1, 3, 160); if (p.on.count("concrete")) loop(s, 41, "concrete_pump", p.v->rail.at(842), out, 1, 12, 700); if (spot("mast_telephone", at)) loop(s, 42, "telegraph_hum", at + V3(0, 0, 1.5), .7 * out, 1, 1.5, 14);
+        for (const std::vector<Bang>* q : {&p.bangs, &bangs}) for (const Bang& b : *q) { Heard h; h.key = b.key; h.sound = b.sound; h.at = b.at; h.volume = b.loud * (b.head ? lerp(1, .6, in) : 1); h.pitch = b.pitch; h.near = b.near; h.far = b.far; h.loop = false; h.head = b.head; s.sounds.push_back(h); }
+    }
+
+    // ------------------------------------------------------------------ words
+    void words(const Play& p, Show& s) const {
+        Words& w = s.words; p.plot.words(p.me, w); const Stand& me = p.own().s; if (w.hint.empty() && !p.plot.talks(p.me)) { if (p.use_.what != Do::None) w.hint = "E  " + p.use_.hint; else w.hint = p.use_.hint; if (p.back_.what != Do::None && p.back_.what != p.use_.what) w.hint += (w.hint.empty() ? "Q  " : "      Q  ") + p.back_.hint; } w.black = p.black; w.names.clear(); if (w.goal.empty() && w.title.empty() && !p.plot.talks(p.me) && p.rail.story && std::abs(p.rail.t.speed) > .3 && me.ride >= 0 && p.rail.index(me.ride) >= 0) w.goal = "The train is rolling towards the great bridge.";
+        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (i == p.me || !q.here) continue; const V3 at = p.world(q.s, V3(0, 0, Play::tall(q.s) + .34)); if (length(at - s.view.at) < 90) w.names.emplace_back(q.name, at); }
+        w.ride.clear(); w.kmh = w.limit = w.lever = w.air = w.gas = w.rpm = 0; w.gear = 0; w.hand_brake = w.slipping = false; if (me.act != Act::Drive || me.ride < 0) return; const RideSheet& c = Play::sheet(me.ride); const Machine& m = p.mach(me.ride);
+        if (c.kind == RideKind::Engine) { const Train& t = p.rail.t; w.ride = "train"; w.kmh = std::abs(t.speed) * 3.6; w.limit = p.rail.limit(t.x) * 3.6; w.lever = p.own().train.lever; w.air = p.own().train.air; w.gear = p.own().train.reverser < 0 ? -1 : 1; w.slipping = t.slipping; if (p.rail.tripped) w.news.insert(w.news.begin(), "Too fast: the safety brake is on."); if (p.clock - p.turned_at < 8) w.news.insert(w.news.begin(), "End of the line. The engine has gone round to the other end of the train."); }
+        else { w.ride = c.kind == RideKind::Boat ? "boat" : "car"; w.kmh = std::abs(m.there ? dot(m.b.speed, m.b.turn.turn({1, 0, 0})) : 0) * 3.6; w.gas = m.gas; w.rpm = m.rpm; w.gear = m.d.car ? m.d.car->gear : 0; w.hand_brake = p.now.hand_brake; w.slipping = m.d.skid > .4; }
+    }
+};
+
+}  // namespace gl

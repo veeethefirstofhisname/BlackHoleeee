@@ -314,10 +314,10 @@ step c7_kobel
 step c7_decide
   goal   Nelly is waiting at the end of the bridge.
   need   c7_kobel
-  on     use nelly
+  on     use nelly_bridge
   do     say c7_decide
 step c7_watch
   goal   Give Nelly the watch.
   need   c7_decide
-  on     use nelly
+  on     use nelly_bridge
   do     say c7_watch

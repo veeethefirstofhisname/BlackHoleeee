@@ -1,9 +1,9 @@
 """the whole ground cut into tiles: small and fine beside roads and railway, large and coarse far away.
-tiles.py plan | make [x0 y0 x1 y1] | far"""
+tiles.py plan | make [x0 y0 x1 y1 | water | way NAME ...] | far"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from model import *; import os,multiprocessing as mp
 OUT=W0+'b3d/game/pkg/land/'; X0,Y0,NX,NY,ROOT=-3584.,-2560.,7,8,1024.; N=256; ERR={.5:.025,1.:.07,2.:.22,4.:.6}; DEEP={.5:.7,1.:1.6,2.:4.,4.:9.}; NEAR={2.:900.,1.:270.,.5:48.}
 def lines():
-    q=np.load(V+'rail.npz'); a=[q['P'][::2]]; [a.append(np.load(V+'way_%s.npz'%n)['P'][::3,:2]) for n in WAYS]; g=np.stack(np.meshgrid(np.arange(-290,70,14.),np.arange(2540,2900,14.)),-1).reshape(-1,2); g=g[vin(g[:,0],g[:,1])>-10]; f=np.stack(np.meshgrid(np.arange(-250,-130,14.),np.arange(380,600,14.)),-1).reshape(-1,2); f=f[inpoly(FARM,f[:,0],f[:,1])>0]; B=np.load(V+'stream.npy')[:,:2]; B=B[np.r_[0,np.cumsum(np.hypot(*np.diff(B,axis=0).T))]>1690][::6]; return cKDTree(np.concatenate(a+[g,f,B]))
+    q=np.load(V+'rail.npz'); a=[q['P'][::2]]; [a.append(np.load(V+'way_%s.npz'%n)['P'][::3,:2]) for n in WAYS]; g=np.stack(np.meshgrid(np.arange(-290,70,14.),np.arange(2540,2900,14.)),-1).reshape(-1,2); g=g[vin(g[:,0],g[:,1])>-10]; f=np.stack(np.meshgrid(np.arange(-250,-130,14.),np.arange(380,600,14.)),-1).reshape(-1,2); f=f[inpoly(FARM,f[:,0],f[:,1])>0]; B=np.load(V+'stream.npy')[:,:2]; B=B[np.r_[0,np.cumsum(np.hypot(*np.diff(B,axis=0).T))]>1690][::6]; return cKDTree(np.concatenate(a+[g,f,B]+[p.points(5.) for p in Net(base2()).plots]))
 def plan():
     """[(x,y,size)]: a square is split as long as a road is close enough"""
     k=lines(); T=[]
@@ -21,6 +21,9 @@ def watery(x,y,s):
     if 'k' not in WAT: q=np.load(V+'creek_bed.npz'); i,j=np.nonzero((q['K']>0)|(q['L']>-1e3)); l=np.load(V+'lakes2.npz'); a,b=np.nonzero(l['tarn']>0); WAT['k']=np.concatenate([np.stack([float(q['x0'])+j*.5,float(q['y0'])+i*.5],-1),np.stack([-3599.+b*2,-2599.+a*2],-1)])
     p=WAT['k']; return bool(((p[:,0]>x-36)&(p[:,0]<x+s+36)&(p[:,1]>y-36)&(p[:,1]<y+s+36)).any()) if x<-1000 and y>400 else bool(((p[:,0]>x-3)&(p[:,0]<x+s+3)&(p[:,1]>y-3)&(p[:,1]<y+s+3)).any())
 WAT={}
+def beside(ways,x,y,s,far=34.):
+    """does one of these roads come close to the square?"""
+    p=np.concatenate([np.load(V+'way_%s.npz'%n)['P'][:,:2] for n in ways]); return bool((np.hypot(np.maximum(np.abs(p[:,0]-x-s/2)-s/2,0),np.maximum(np.abs(p[:,1]-y-s/2)-s/2,0))<far).any())
 def tile(q):
     x,y,s=q; t=time.time(); st=s/N; X,Y,H,M,O=G.patch(x-st,y-st,N+3,N+3,st); n=np.stack([-(H[1:-1,2:]-H[1:-1,:-2])/(2*st),-(H[2:,1:-1]-H[:-2,1:-1])/(2*st),np.ones((N+1,N+1))],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); c=slice(1,-1); X,Y,H,M,O,U=X[c,c],Y[c,c],H[c,c].copy(),M[c,c].copy(),O[c,c],G.parts['pull'][c,c].copy()
     for side,(xa,ya) in dict(w=(x-1,y+s/2),e=(x+s+1,y+s/2),s=(x+s/2,y-1),n=(x+s/2,y+s+1)).items():                        # beside a coarser tile: lie exactly on its edge
@@ -37,7 +40,7 @@ if __name__=='__main__':
     PLAN=plan(); os.makedirs(OUT,exist_ok=True)
     if sys.argv[1]=='plan': print({s:sum(1 for p in PLAN if p[2]==s) for s in(1024.,512.,256.,128.)},len(PLAN))
     if sys.argv[1]=='make':
-        wa=sys.argv[2:3]==['water']; w=[] if wa else [float(a) for a in sys.argv[2:6]]; w=w or [-1e9,-1e9,1e9,1e9]; todo=[p for p in PLAN if p[0]<w[2] and p[0]+p[2]>w[0] and p[1]<w[3] and p[1]+p[2]>w[1] and (not wa or watery(*p))]; cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
+        wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; w=[] if wa or wy else [float(a) for a in sys.argv[2:6]]; w=w or [-1e9,-1e9,1e9,1e9]; todo=[p for p in PLAN if p[0]<w[2] and p[0]+p[2]>w[0] and p[1]<w[3] and p[1]+p[2]>w[1] and (not wa or watery(*p))]; todo=[p for p in todo if not wy or beside(wy,*p)]; cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
         with mp.get_context('fork').Pool(4) as p:
             for r in p.imap_unordered(tile,sorted(todo,key=lambda q:q[2]),chunksize=2):
                 R.append(r)

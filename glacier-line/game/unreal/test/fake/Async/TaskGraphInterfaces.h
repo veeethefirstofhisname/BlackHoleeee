@@ -1,0 +1,5 @@
+// Core: Async/TaskGraphInterfaces.h
+#pragma once
+#include "Templates/Function.h"
+namespace ENamedThreads { enum Type : int32 { UnusedAnchor = -1, RHIThread, GameThread, ActualRenderingThread = GameThread + 1, AnyThread = 0xff, LocalQueue = 0x100, NormalTaskPriority = 0, HighTaskPriority = 0x200, NormalThreadPriority = 0, HighThreadPriority = 0x400, BackgroundThreadPriority = 0x800, GameThread_Local = GameThread | LocalQueue, AnyHiPriThreadNormalTask = AnyThread | HighThreadPriority, AnyHiPriThreadHiPriTask = AnyThread | HighThreadPriority | HighTaskPriority, AnyNormalThreadNormalTask = AnyThread, AnyNormalThreadHiPriTask = AnyThread | HighTaskPriority, AnyBackgroundThreadNormalTask = AnyThread | BackgroundThreadPriority, AnyBackgroundHiPriTask = AnyThread | BackgroundThreadPriority | HighTaskPriority }; }
+namespace fake { CORE_API void RunOnGameThread(std::function<void()> F); CORE_API void RunOnWorker(std::function<void()> F); CORE_API void RunOnOwnThread(std::function<void()> F); CORE_API int32 PumpGameThread(); CORE_API bool OnWorker(); }

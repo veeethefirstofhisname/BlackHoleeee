@@ -1,106 +1,122 @@
-# Places and things of the story: name, kind, where it is, how near one has to be (metres), what it is.
-# where:  x,y,z in metres of the valley (z + = above the ground) | rail:metres | road:name:metres | in:vehicle:x,y,z (x right, y ahead, z up, in the vehicle) | at:name of another place
-# kind:   spot (reach), thing (use, look, see), person (use), vehicle (enter)
-# "new" at the end: the model still has to be built.
+# Places, things, people and vehicles of the story, and the places of the 24 letters. core/gl_places.h reads this file and explains it at its top.
+# name kind where reach [conditions] what it is | what the key E does   stop   new
+# where:  x,y,z in metres of the valley (+z: above the ground) | rail:metre:right,up | road:name:metre:right,up | in:vehicle:x,y,z (x right, y ahead, z up) | at:other entry. A fourth number is a direction in degrees: 0 north, 90 east
+# kind:   spot (reach it), thing (use it, look at it, see it), person (talk to), vehicle (get in), item (only the name of something that is carried)
+# stop:   a train has to stand here.   new: the model still has to be built.   planned=other: nobody can get there yet, until then people are put to the other place
+# The village stands at its final place. Houses that are still to be built have their floor at the height written here.
 
 # --- in the train
-coach_seat          spot     in:coach_1:-0.52,1.30,1.02      1.0   the seat where you wake up
-watch_table         thing    in:coach_1:-0.80,1.85,1.78      1.6   the watch on your table                          new
-mira                person   in:coach_1:0.52,1.30,1.02       2.0   Mira, on the other side of the aisle
-boy                 person   in:coach_1:-1.00,-3.60,1.02     2.0   the boy by the window
-conductor           person   in:coach_2:0.00,6.90,1.02       2.0   the conductor
-cab_door            spot     in:loco:0.00,3.60,1.40          1.5   door to the driver's cab
-cab_seat            spot     in:loco:-0.42,4.62,1.40         1.0   the driver's seat
-timetable_book      thing    in:loco:0.45,5.10,2.20          1.2   Jakob's old timetable                            new
-bridge_signal       spot     rail:-30                        4     the red signal at the lower end of the bridge    new
-mast_telephone      thing    rail:-52                        2     telephone on the mast                            new
-tunnel_mouth        spot     rail:4                          6     tunnel entrance at the end of the bridge
-rock_gate           thing    rail:300                        9     the painted concrete gate that looks like rock   new
-platform            spot     rail:4500                       3     the platform of the station by the lake          new
+coach_seat          spot     in:coach_1:-0.52,1.855,1.02,0        1.0   the seat where you wake up
+watch_table         thing    in:coach_1:-0.72,2.32,1.78           1.6   the watch on your table | Pick up the watch                                new
+mira                person   in:coach_1:0.52,2.945,1.02,180       2.0   Mira, on the other side of the aisle
+boy                 person   in:coach_1:1.005,4.545,1.02,180      2.0   the boy by the window | Talk to the boy
+conductor           person   in:coach_2:0.00,6.90,1.02,0          2.0   the conductor
+cab_door            spot     in:loco:0.00,3.55,1.30                  1.5   the door to the driver's cab
+cab_seat            spot     in:loco:-0.42,4.62,1.40              1.0   the driver's seat
+timetable_book      thing    in:loco:0.45,5.50,2.25                  1.4   the old timetable of Jakob | Open the old book                          new
+bridge_signal       spot     rail:-30:2.10,3.20                      4     the red signal at the lower end of the bridge                              new
+mast_telephone      thing    rail:-52:2.20,0.70                      2     the telephone on the mast                                                  new
+tunnel_mouth        spot     rail:4                                  6     the tunnel at the end of the bridge
+rock_gate           thing    rail:300:-2.75,1.20                     14    the painted concrete gate that looks like rock | Look at the wall          new
+platform            spot     rail:4500:5.00,0.35                     3     the platform of the station by the lake                                    stop new
 
-# --- the village
-tunnel_plan         thing    -196,2374,27.6                   2.0   nine sheets of the tunnel plan in the station hall  new
-church_door         spot     -132,2696,+0.1                  3     in front of the church
-photo_wall          thing    -132,2703,+1.6                  2.0   old photographs in the church                    new
-bell_frame          thing    -134,2708,+1.7                  1.6   the first banknote in its frame                  new
-photo_spot          spot     -148,2376,26.2                   1.2   where the photograph of 1974 was taken
-cafe_door           spot     at:klara                        6     in front of the café
-klara               person   -181,2737.5,1.4                 2.2   Klara Brunner
-nelly               person   -178.6,2741,1.4                 2.2   Nelly Brunner, who is Anna Rieder
-house_deed          thing    -182,2736.4,3.1                 1.6   the contract on the wall of the café             new
-blue_car            vehicle  -148,2741,+0.0                  2.5   the blue car behind the house
+# --- the village. The station stands on the north side of the track. Its hall and the room of the church are not built yet:
+# until then the plan hangs on the station square, and the photographs and the frame hang outside on the tower of the church
+tunnel_plan         thing    -215,2403.2,27.9                        2.5   nine sheets of the tunnel plan | Look at the plan                          new
+church_door         spot     -131,2693.4,5.05                        3     in front of the church
+photo_wall          thing    -133.6,2696.6,6.6                       2.0   old photographs | Look at the photographs                                  new
+bell_frame          thing    -134.6,2698.8,6.6                       1.6   the frame below the church bells | Look at the frame                       new
+photo_spot          spot     -193,2394,26.35,272                     1.2   the place where the photograph was taken | Hold up the photograph
+cafe_door           spot     at:klara                                6     in front of the café
+klara               person   -181,2739.2,1.5,180                     2.2   Klara Brunner | Talk to Klara
+nelly               person   -178.6,2741,1.4                         2.2   Nelly Brunner | Talk to Nelly
+house_deed          thing    -181.6,2732.65,3.85                     1.6   the contract on the wall of the café | Read the contract                   new
+blue_car            vehicle  -148,2741,+0.0,81                       2.5   [has:car_key] the blue car
 
 # --- the lake road
-ruedi_house         spot     road:east:2480                  12    the house of Ruedi Zaugg                         new
-ruedi_drawer        thing    at:ruedi_house                  4     the drawer under the window                      new
-silver_car          vehicle  road:east:2900                  3     the silver car
-lake_road_bridge    spot     road:east:620                   15    where the road crosses the stream
+ruedi_house         spot     road:east:2151:4.40,1.20                12    the house of Ruedi Zaugg                                                   new
+ruedi_drawer        thing    1561.1,1867.6,4.8                       3     the drawer under the window | Open the drawer                              new
+silver_car          vehicle  road:east:2900:1.50,0                   3     [never] the silver car
+lake_road_bridge    spot     road:east:620                           15    where the road crosses the stream
 
-# --- the lake and the boathouse
-jetty               spot     -159,2764,0.6                   5     the landing stage
-jetty_chain         thing    -158,2769,0.8                   2     the chain on the boats                           new
-motor_boat          vehicle  -164,2776,0                     3     the motor boat                                   new
-lake_middle         spot     30,3480,0                       120   the middle of the lake
-motor_cord          thing    in:motor_boat:0,-2.90,0.80      1.6   the cord of the motor                            new
-boathouse_slip      spot     96,4188,0.4                     14    the slip of the old boathouse                    new
-boathouse_lock      thing    96,4196,1.4                     2     the new padlock                                  new
-boathouse_room      spot     96,4202,1.0                     4     inside the boathouse                             new
-fuel_tap            thing    92,4204,1.4                     1.4   fuel tap of the generator                        new
-choke_lever         thing    92,4205,1.6                     1.4   choke of the generator                           new
-generator_crank     thing    91,4204,1.5                     1.4   crank of the generator                           new
-fuse_box            thing    98,4207,2.2                     1.6   the fuse box                                     new
-boathouse_phone     thing    100,4204,2.2                    1.6   the telephone                                    new
-tin_box             thing    99,4200,2.6                     1.6   the tin with receipts                            new
+# --- the lake and the boathouse. The boathouse gets 8.6 x 11.2 m around (96, 4247.5) with its floor at 1.0 and its gate to the lake
+jetty               spot     -159,2764,0.75                          5     the landing stage
+jetty_chain         thing    -160.5,2773.6,0.9                       2     the chain on the boats | Open the chain                                    new
+motor_boat          vehicle  -161.9,2775.35,0,77                  3     [c4_chain] the motor boat                                                  new
+# the middle of the lake is a wide circle round the boathouse: whoever crosses the lake comes through it, whichever way they take
+lake_middle         spot     96,4240,0                               760   the middle of the lake
+motor_cord          thing    in:motor_boat:0,-2.25,0.80           2.6   the cord of the motor | Pull the cord                                      new
+boathouse_slip      spot     96,4240,-0.4                            14    the slip of the old boathouse                                              new
+boathouse_lock      thing    96,4242,1.4                             2     the new padlock | Open the padlock                                         new
+boathouse_room      spot     96,4247,1.0                             4     inside the boathouse                                                       new
+fuel_tap            thing    92.5,4248.4,1.9                         1.4   the fuel tap of the generator | Open the fuel tap                          new
+generator_crank     thing    92.6,4249.4,1.8                         1.4   the crank of the generator | Turn the crank                                new
+choke_lever         thing    92.5,4250.4,2.0                         1.4   the choke of the generator | Pull out the choke                            new
+fuse_box            thing    98,4252.4,2.4                           1.6   the fuse box | Look behind the fuse box                                    new
+boathouse_phone     thing    99.7,4249,2.2                           1.6   the telephone | Pick up the telephone                                      new
+tin_box             thing    99.6,4245,2.3                           1.6   a tin on the shelf | Open the tin                                          new
 
 # --- farm, stream and waterfall
-river_mouth         spot     150,2440,0.3                    14    where the stream runs into the lake
-farm_yard           spot     -190,431,+0.1                   16    the yard of Sepp's farm
-barn_nail           thing    -204,470,+1.7                   2     the paper strip on the nail                      new
-stream_near         spot     42,236,+0.2                     8     the bank on the near side
-stream_far          spot     58,205,+0.2                     8     the bank on the far side
-rope_ring_3         thing    64,160,+1.6                     2     the third iron ring                              new
-rope_ledge          spot     64,158,+0.1                     3     the ledge at the end of the rope                 new
-gallery_mouth       spot     60,128,262                      4     behind the water                                 new
-iron_door           spot     72,124,262                      2     the iron door, number seven                      new
-door_wheel          thing    72,124,263.2                    1.6   the wheel of the iron door                       new
+river_mouth         spot     150,2440,+0.1                           14    where the stream runs into the lake
+green_car           vehicle  102,2440,+0.0,185                    2.5   [has:jeep_key] the green car
+farm_yard           spot     -190,431,+0.1                           16    the yard of Sepp's farm
+barn_nail           thing    -151.1,486,254.1                        2     the paper strip on the nail | Look at the paper strip                      new
+stream_near         spot     -18,262,+0.1                            8     the bank on the near side
+stream_far          spot     8,255,+0.1                              8     the bank on the far side
+# the way behind the water is planned together with the gallery: the rings, the ledge, the mouth of the gallery and the iron door keep their old places until then
+rope_ring_3         thing    64,160,+1.6                             2     the third iron ring | Fix the rope                                         planned=stream_far
+rope_ledge          spot     64,158,+0.1                             3     the ledge at the end of the rope                                           planned=stream_far
+gallery_mouth       spot     60,128,262                              4     behind the water                                                           planned=stream_far
+iron_door           spot     72,124,262                              2     the iron door, number seven                                                planned=siding_end
+door_wheel          thing    72,124,263.2                            1.6   the wheel of the iron door | Turn the wheel                                planned=stream_far
 
-# --- in the mountain
-siding_end          spot     rail:300                        20    the end of the hidden siding                     new
-mail_carriage       thing    at:siding_end                   25    the mail carriage of 1974                        new
-brake_tap           thing    in:mail_1974:-0.55,6.40,0.75    1.4   the brake tap at the front                       new
-mail_inside         spot     in:mail_1974:0,0,1.05           3     inside the mail carriage                         new
-mail_bag            thing    in:mail_1974:0.80,-2.10,1.50    1.4   the bag with 24 letters                          new
-strongbox           thing    in:mail_1974:-0.85,-4.30,1.40   1.4   the box for the pay                              new
-lunch_box           thing    in:mail_1974:0.90,3.80,1.60     1.4   the foreman's lunch box                          new
-pencil_wall         thing    in:mail_1974:-1.10,1.20,2.10    1.6   the writing on the wall                          new
-drain_valve         thing    at:siding_end                   12    the valve of the drain                           new
-gate_lever_a        thing    at:rock_gate                    14    the left lever of the gate                       new
-gate_lever_b        thing    at:rock_gate                    14    the right lever of the gate                      new
-siding_points       spot     rail:262                        8     the points of the siding                         new
+# --- in the mountain. The hidden siding is planned together with the gallery: until it is there, the mail carriage stands on the track of the tunnel below the painted gate, from chapter 6 on. Its front looks uphill, to the bridge
+siding_end          spot     rail:345:1.50,-0.80                     20    the end of the hidden siding                                               new
+mail_1974           vehicle  rail:312:0,0,170                        3     [never] the mail carriage of 1974                                          new
+mail_carriage       thing    in:mail_1974:0,0,1.80                   25    the mail carriage of 1974 | Look at the carriage                           new
+brake_tap           thing    in:mail_1974:-0.55,6.40,0.75            1.6   the brake tap at the front | Look at the brake tap                         new
+mail_inside         spot     in:mail_1974:0,0,1.05                   3     inside the mail carriage                                                   new
+mail_bag            thing    in:mail_1974:0.80,-2.10,1.50            1.4   the bag with 24 letters | Open the mail bag                                new
+strongbox           thing    in:mail_1974:-0.85,-4.30,1.40           1.4   the strongbox | Open the strongbox                                         new
+lunch_box           thing    in:mail_1974:0.90,3.80,1.60             1.4   an old lunch box | Open the lunch box                                      new
+pencil_wall         thing    in:mail_1974:-1.10,1.20,2.10            1.6   the writing on the wall | Read the wall                                    new
+drain_valve         thing    rail:324:2.40,0.20                      2     the valve of the drain | Open the drain                                    new
+gate_lever_a        thing    rail:294:-2.50,0.30                     2     the left lever of the gate | Pull the lever                                new
+gate_lever_b        thing    rail:306:-2.50,0.30                     2     the right lever of the gate | Pull the lever                               new
+siding_points       spot     rail:262                                8     the points of the siding                                                   new
 
 # --- sunset
-bridge_end          spot     rail:-150                       5     the end of the bridge at the farm side
-kobel               person   rail:-158                       3     the big man from the silver car
+bridge_end          spot     rail:-150                               20    the end of the bridge at the farm side                                     stop
+kobel               person   rail:-158:-2.60,-0.80,90                3     the big man from the silver car | Talk to the big man
+nelly_bridge        person   rail:-166:-2.60,-0.80,45                3     Nelly, at the end of the bridge
+
+# --- things that are carried
+watch               item     -                                       0     the watch with the letters J. S.
+photo_1974          item     -                                       0     the photograph of the night train
+car_key             item     -                                       0     the key of the blue car
+map_sheet           item     -                                       0     sheet seven of the tunnel plan
+jeep_key            item     -                                       0     the key of the green car
+pay_list            item     -                                       0     the list of the wages
 
 # --- for the letters (after the story)
-grave_jakob         spot     -121,2712,+0.1                  3     the grave of Jakob Steiner beside the church       new
-cafe_table          person   -178.6,2741,1.4                 2.2   Nelly at her table
-bridge_lookout      spot     -80,462,+0.1                    4     the bench that looks at the great bridge
-bakery              spot     -174,2681,+0.1                  5     the bakery
-fort_hut            spot     -1120,1010,+0.1                 10    the hut at the mountain lake                      new
-boat_yard           spot     -68,2814,+0.1                   8     the boat yard by the landing stage
-vreni_garden        spot     -110,2663,+0.1                  6     the house with the pear tree
-heinrich_door       spot     -78,2765,+0.1                   5     the door of Heinrich Vogt
-far_farm            spot     420,4010,+0.1                   10    the farm on the other shore                       new
-ernst_kitchen       spot     -52,2796,+0.1                   5     the kitchen of Ernst Lauber
-football_meadow     spot     60,2640,+0.1                    20    the meadow by the lake
-demir_house         spot     road:east:1700                  12    the house of the Demir family                     new
-post_bus            vehicle  road:west:140                   4     the post bus at its stop
-nonna_kitchen       spot     at:klara                        4     the kitchen of the café
-far_chapel          spot     -260,4330,+0.1                  10    the small house on the other shore                new
-coach_seat_far      person   in:coach_3:0.52,2.40,1.02       2.0   the old man in the last coach
-bee_house           spot     road:forest:900                 8     the bee house beside the forest track             new
-band_room           spot     at:jetty                        8     the band on the pier
-grauholz_hotel      spot     road:west:620                   12    the hotel by the lake                             new
-lake_boat           vehicle  -210,3300,0                     6     the small boat in the middle of the lake
-mira_rosmarie       spot     -106,2690,+0.1                  5     the house beside the church
+grave_jakob         spot     -121,2712,+0.1                          3     the grave of Jakob Steiner beside the church                               new
+cafe_table          person   -178.6,2741,1.4                         2.2   Nelly, at her table
+bridge_lookout      spot     path:trail:230                          5     the bench that looks at the great bridge                                   new
+bakery              spot     -173.4,2673.3,+0.1                      5     the bakery
+fort_hut            spot     -1118,862,340.3                         10    the hut at the mountain lake                                               new
+boat_yard           spot     -65,2803,+0.1                           8     the boat yard by the landing stage
+vreni_garden        spot     -106,2657.1,+0.1                        6     the house with the pear tree
+heinrich_door       spot     -74.6,2758.1,+0.1                       5     the door of Heinrich Vogt
+far_farm            spot     -769,4680,9.0                           10    the farm on the other shore                                                new
+ernst_kitchen       spot     -54.8,2781.3,+0.1                       5     the kitchen of Ernst Lauber
+football_meadow     spot     60,2640,+0.1                            20    the meadow by the lake
+demir_house         spot     569.7,2010.1,3.0                        12    the house of the Demir family                                              new
+post_bus            vehicle  road:west:140:1.60,0                    4     the post bus, at its stop
+nonna_kitchen       spot     at:klara                                4     the kitchen of the café
+far_chapel          spot     -79,4241,13.5                           10    the small house on the other shore                                         new
+coach_seat_far      person   in:coach_4:0.52,1.855,1.02,0         2.0   the old man in the last coach
+bee_house           spot     -609,717,347.6                          10    the bee house beside the forest track                                      new
+band_room           spot     at:jetty                                8     the band on the pier
+grauholz_hotel      spot     -295,2791.3,2.6                         14    the hotel by the lake                                                      new
+lake_boat           vehicle  -210,3300,0                             6     the small boat, in the middle of the lake
+mira_rosmarie       spot     -106,2717.1,+0.1                        5     the house beside the church

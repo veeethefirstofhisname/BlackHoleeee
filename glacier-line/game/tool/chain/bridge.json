@@ -1,0 +1,1 @@
+{"out": "/tmp/claude-0/s/952884577171/scratchpad/dem/bridge.exr", "eye": [78, -112, 366], "yaw": -9, "pitch": -11.5, "fov": 66, "W": 1920, "H": 1080, "spp": 40, "ad": 0.04, "strips": 1, "sun": [218, 40], "cover": "/tmp/claude-0/s/952884577171/scratchpad/dem/covb.npz", "near": 230, "train": {"x": -14, "coaches": 4, "way": 1, "near": 0, "faces": 6}, "woods": 12000, "lod": 0.5}

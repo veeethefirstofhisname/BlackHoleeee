@@ -4,14 +4,17 @@ import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',
 W0='/tmp/claude-0/s/952884577171/scratchpad/b3d/'; PL=W0+'game/place/'; PK=W0+'game/pkg/'; sys.path.append(W0+'py'); import village as VV
 def M(x,y,z,a=0.,s=1.,tilt=0.): c,n,b,d=math.cos(a),math.sin(a),math.cos(tilt),math.sin(tilt); R=np.array([[c,-n,0],[n,c,0],[0,0,1.]])@np.array([[b,0,d],[0,1,0],[-d,0,b]]); return np.c_[R*s,[x,y,z]]
 def main():
-    Hh=height(); g=np.random.default_rng(4); W={}; J=dict(cars=[],boats=[],people=[]); has=lambda n:os.path.exists(PK+n+'.glm')
+    VV.VILH[:]=[(h[0],*next(((b[0]-DX,b[1]-DY) for a,b in MOVED.items() if abs(a[0]-DX-h[1])<.6 and abs(a[1]-DY-h[2])<.6),(h[1],h[2])),*h[3:]) for h in VV.VILH]; Hh=height(); g=np.random.default_rng(4); W={}; J=dict(cars=[],boats=[],people=[]); has=lambda n:os.path.exists(PK+n+'.glm')
     def add(n,m,glass=True):
         W.setdefault(n,[]).append(m)
         if glass and has(n+'_glass'): W.setdefault(n+'_glass',[]).append(m)
     h1=lambda x,y:float(Hh(x,y)[0])
     # the village: pads were made for exactly these houses
     q=np.load(W0+'geo/vil.npz',allow_pickle=True)
-    for t,p in zip(q['types'],q['pads']): x,y=float(p[1])+DX,float(p[2])+DY; z=float(p[3]); add(str(t),M(x,y,z,float(p[4]))); r=np.radians(np.arange(0,360,30)); w,d=VV.SIZE[str(t)]; e=Hh(x+np.cos(r)*w*.55,y+np.sin(r)*d*.55); (abs(np.nanmedian(e)-z)>.8 and str(t)!='boathouse') and print('  look at',t,round(x),round(y),'floor',round(z,2),'ground',np.nanpercentile(e,[0,50,100]).round(2))
+    from ground import Net,base2; PL_={p.nm:p for p in Net(base2()).plots}; h=PL_['lakehouse']; add('chalet_b',M(h.x,h.y,h.z,math.radians(h.turn)))           # this chalet had to make room for the lake road
+    for t,p in zip(q['types'],q['pads']):
+        if abs(p[1]+DX-54)<3 and abs(p[2]+DY-2850)<3: continue
+        x,y=float(p[1])+DX,float(p[2])+DY; x,y=next((b for a,b in MOVED.items() if abs(a[0]-x)<.6 and abs(a[1]-y)<.6),(x,y)); z=float(p[3]); add(str(t),M(x,y,z,float(p[4]))); r=np.radians(np.arange(0,360,30)); w,d=VV.SIZE[str(t)]; e=Hh(x+np.cos(r)*w*.55,y+np.sin(r)*d*.55); (abs(np.nanmedian(e)-z)>.8 and str(t)!='boathouse') and print('  look at',t,round(x),round(y),'floor',round(z,2),'ground',np.nanpercentile(e,[0,50,100]).round(2))
     for t,x,y,z,a in VV.stand(VV.ALPH,lambda X,Y:Hh(X,Y)): add(t,M(x,y,z,a)); print('  farm',t,round(x),round(y),round(z,2))
     add('lakeside',M(DX,DY,0)); 
     # boats at the jetty and out on the lake

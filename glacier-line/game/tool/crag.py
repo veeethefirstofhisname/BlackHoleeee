@@ -1,5 +1,5 @@
 """real broken rock on every steep wall of the valley, as own models in front of the ground: fine beside the roads, coarser far away.
-crag.py make [x0 y0 x1 y1]"""
+crag.py make [x0 y0 x1 y1 | water | way NAME ...]"""
 import sys; sys.dont_write_bytecode=True; import os; os.environ.setdefault('NUMBA_NUM_THREADS','1'); sys.path.insert(0,__file__.rsplit('/',1)[0]); from model import *; import multiprocessing as mp; from rock import facet,bedded; from noise import _fbm; from scipy.ndimage import map_coordinates as mc,spline_filter as sf
 OUT=W0+'b3d/game/pkg/crag/'; S_=64.; CLASS=((20.,.16,.030,.5),(70.,.25,.065,.5),(220.,.5,.17,1.),(900.,1.,.42,2.))          # up to this distance: spacing, allowed error, grid of the ground it stands on
 LEV=[((12.,12.,24.),2.5,.055,1.25,1),((4.8,4.8,9.0),1.05,.055,1.35,1),((2.0,2.0,2.7),.30,.06,1.25,0),((.85,.85,.80),.085,.08,1.2,0)]
@@ -24,11 +24,15 @@ def cell(q):
     if len(f)<20: return None
     g1,g2=np.gradient(V,axis=1),np.gradient(V,axis=0); no=np.cross(g1,g2); no/=np.linalg.norm(no,axis=-1,keepdims=True)+1e-12; at=np.array([x0+S_/2,y0+S_/2,0.]); v=(V-at).reshape(-1,3).astype(np.float32); no=no.reshape(-1,3).astype(np.float32); L=L.reshape(-1,8); wv=np.full(8,.02,np.float32); wv[5]=.05; wv[6]=.04; out=np.empty(f.size,np.uint32); rr=np.zeros(1,np.float32); kk=mo.simplify_with_attributes(out,f.reshape(-1).copy(),v,L.copy(),wv*(err/.03)**.7,target_index_count=0,target_error=err,options=mo.SIMPLIFY_LOCK_BORDER|mo.SIMPLIFY_ERROR_ABSOLUTE,result_error=rr); f=out[:kk].reshape(-1,3); us=np.unique(f); rm=np.zeros(len(v),np.int64); rm[us]=np.arange(len(us)); f=rm[f]; v,no,L=v[us],no[us],L[us]
     nm='c%d_%d'%(round(x0),round(y0)); by=save(nm,at,v,no,L,f,mat='crag',lib='game',folder=OUT,step=.002 if k<2 else .005); return nm,x0,y0,S_,float(v[:,2].min()),float(v[:,2].max()),len(f),by,k,round(time.time()-t,1)
+def beside(ways,x,y,s,far):
+    """does one of these roads come close to the square?"""
+    p=np.concatenate([np.load(V+'way_%s.npz'%n)['P'][:,:2] for n in ways]); return bool((np.hypot(np.maximum(np.abs(p[:,0]-x-s/2)-s/2,0),np.maximum(np.abs(p[:,1]-y-s/2)-s/2,0))<far).any())
 if __name__=='__main__':
-    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); wa=sys.argv[2:3]==['water']; w=([] if wa else [float(a) for a in sys.argv[2:6]]) or [-1e9,-1e9,1e9,1e9]; todo=[]; B_=np.load(V+'creek_bed.npz'); bi,bj=np.nonzero(B_['K']>0); wp=np.stack([float(B_['x0'])+bj*.5,float(B_['y0'])+bi*.5],-1); gx,gy=float(q['x0']),float(q['y0'])
+    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; w=([] if wa or wy else [float(a) for a in sys.argv[2:6]]) or [-1e9,-1e9,1e9,1e9]; todo=[]; B_=np.load(V+'creek_bed.npz'); bi,bj=np.nonzero(B_['K']>0); wp=np.stack([float(B_['x0'])+bj*.5,float(B_['y0'])+bi*.5],-1); gx,gy=float(q['x0']),float(q['y0'])
     for x in np.arange(-3584,3584,S_):
         for y in np.arange(-2560,5632,S_):
             if x+S_<=w[0] or x>=w[2] or y+S_<=w[1] or y>=w[3]: continue
+            if wy and not beside(wy,x,y,S_,30.): continue
             if wa and not ((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any(): continue
             i=slice(max(int((y-gy)/2),0),int((y+S_-gy)/2)),slice(max(int((x-gx)/2),0),int((x+S_-gx)/2)); m=c[i]>.3
             cr=((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any()

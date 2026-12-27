@@ -1,0 +1,8 @@
+// SlateCore: Layout/BasicLayoutWidgetSlot.h
+#pragma once
+#include "CoreMinimal.h"
+#include "SlotBase.h"
+/// a slot with alignment and padding
+template <typename SlotType> class TBasicLayoutWidgetSlot : public TSlotBase<SlotType> { public: using TSlotBase<SlotType>::TSlotBase; TBasicLayoutWidgetSlot() = default; TBasicLayoutWidgetSlot(const EHorizontalAlignment h, const EVerticalAlignment v) { FakePlace.H = h; FakePlace.V = v; }
+	struct FSlotArguments : public TSlotBase<SlotType>::FSlotArguments { using Base = typename TSlotBase<SlotType>::FSlotArguments; using Base::Base; typedef typename Base::Mine Mine; Mine& HAlign(EHorizontalAlignment a) { this->FakeSlot->FakePlace.H = a; return this->Me(); } Mine& VAlign(EVerticalAlignment a) { this->FakeSlot->FakePlace.V = a; return this->Me(); } Mine& Padding(TAttribute<FMargin> p) { this->FakeSlot->FakePlace.Pad = MoveTemp(p); return this->Me(); } Mine& Padding(float u) { this->FakeSlot->FakePlace.Pad = FMargin(u); return this->Me(); } Mine& Padding(float h, float v) { this->FakeSlot->FakePlace.Pad = FMargin(h, v); return this->Me(); } Mine& Padding(float l, float t, float r, float b) { this->FakeSlot->FakePlace.Pad = FMargin(l, t, r, b); return this->Me(); } };
+	void SetHorizontalAlignment(EHorizontalAlignment a) { FakePlace.H = a; } EHorizontalAlignment GetHorizontalAlignment() const { return FakePlace.H; } void SetVerticalAlignment(EVerticalAlignment a) { FakePlace.V = a; } EVerticalAlignment GetVerticalAlignment() const { return FakePlace.V; } void SetPadding(TAttribute<FMargin> p) { FakePlace.Pad = MoveTemp(p); } const FMargin& GetPadding() const { return FakePlace.Pad.Get(); } fake::FPlace FakePlace; };

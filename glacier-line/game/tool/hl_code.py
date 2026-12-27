@@ -62,19 +62,21 @@ def body(g,target):
     def sub(t,inside): t=re.sub(r'GL_S\((\w+)\)',r'SS',t); t=TOK.sub(lambda x:m[x[1]].replace('G.','') if inside else m[x[1]],t); return t if inside else call.sub(r'G.\1(',t)
     g.ext=ext; return own+'\n'+sub(lib,True),sub(code,False),lambda e:sub(e,False)
 # ---- the text of the Custom node itself. What comes in has the axes and units of Unreal (centimetres, Y the other way), what goes out too
-CH=dict(lane=(0,),quay=(1,),a=(2,),rock=(2,),c=(2,),la=(2,),tip=(2,),h=(2,),sid=(3,),gravel=(3,),rnd=(3,),tone=(4,),mead=(4,),foam=(4,),cr=(5,),path=(5,),dep=(5,),cav=(6,),edge=(6,),wet=(7,),tc=(3,4,5),Attribute=(3,4,5),flow=(2,3),UVMap=(0,1),UVTex=(0,1),UV=(0,1))
+CH=dict(lane=(0,),quay=(1,),a=(2,),rock=(2,),c=(2,),la=(2,),tip=(2,),h=(2,),snow=(2,),sid=(3,),gravel=(3,),rnd=(3,),rib=(3,),tone=(4,),mead=(4,),foam=(4,),bed=(4,),cr=(5,),path=(5,),dep=(5,),wood=(5,),cav=(6,),edge=(6,),bare=(6,),spd=(6,),wet=(7,),green=(7,),lake=(7,),tc=(3,4,5),Attribute=(3,4,5),flow=(2,3),UVMap=(0,1),UVTex=(0,1),UV=(0,1))
 RAW=dict(WP=3,WR=3,LP=3,WN=3,LN=3,TW=3,BW=3,MX=3,MY=3,MZ=3,OP=3,Side=1,PixelAngle=1,UV0=2,UV1=2,UV2=2,UV3=2)
 # world place, place seen from the camera, place in the model, direction of the surface (world, model), the two directions of the picture coordinates (world), the three axes of the world seen from the model, foot of the model, front or back, angle of one pixel, coordinates
 OUTS=dict(metal=('Metallic',1),rough=('Roughness',1),spec=('Specular',1),nrm=('NormalWS',3),emis=('Emissive',3),alpha=('Opacity',1),trans=('Through',3),coat=('Coat',1),coatr=('CoatRoughness',1),coatn=('CoatNormalWS',3))
 PIVOT=dict(via=(32.,96.,256.),cliff=(32.,96.,256.),lakeside=(-128.,2240.,0.))          # the middle point that all parts of one place share: small numbers stay exact
+WORLD=set('ground_game far_game road bed_game crag crag_cut ashlar_game coping_game mortar_game lining_stone lining_game tunnel_rock concrete'.split())      # of the library game: patterns that run on from one model into the next, and walls made of many copies of a few pieces
+def runs_on(l,m): return l in('x_land','water','water_game') or l=='game' and m in WORLD or l=='cliff' and m.startswith('limestone') or (l,m)==('plants','blade')          # the old cliff goes on in the new crags; the meadow has patches of colour some metres wide. Never for a thing that moves: the pattern would swim over it
 def ch(k): return '(1.0-UV0.y)' if k==1 else 'UV%d.%s'%(k//2,'xy'[k%2])          # the first set lies upside down in the file, as Unreal wants it
 def node(g,sampler='Material.Wrap_WorldGroupSettings'):
     """(text, raw inputs, parameters, textures, outputs). The first value the text returns is the colour"""
     ins=inputs(g); lib,code,sub=body(g,'unreal'); names={n for n,_,_ in ins}; pre=[]; raw=set(); E=g.S; t=lib+'\n'+code
     full=code+' '+' '.join(str(x) for x in E.values()); has=lambda w:re.search(r'\b%s\b'%w,full) is not None
     def need(*r): raw.update(r)
-    # places far from the middle of the world are too coarse for fine grain: everything that stands still uses the place in its own model (all parts of the bridge share one middle), only the ground needs the real one
-    far=any(l in('x_land','water','game') for l,_,_ in g.m); z0=PIVOT.get(g.m[0][0],(0,0,0))[2]
+    # places far from the middle of the world are too coarse for fine grain: single things use the place in their own model (all parts of the bridge share one middle), only what is made of many pieces needs the real one
+    far=any(runs_on(l,m) for l,m,_ in g.m); z0=PIVOT.get(g.m[0][0],(0,0,0))[2]
     if 'PW' in names: need('WP' if far else 'LP'); pre.append('float3 PW=%s*float3(0.01,-0.01,0.01);'%('WP' if far else 'LP'))
     if z0 and not far: code=re.sub(r'(float3 n\d+v)=PW;',r'\1=PW+float3(%.1f,%.1f,%.1f);'%PIVOT[g.m[0][0]],code); code=code.replace('distance(PW,','distance(PW+float3(%.1f,%.1f,%.1f),'%PIVOT[g.m[0][0]])
     code=re.sub(r'\((fac_at_sid)\*(1\.37|0\.73|0\.41)\)',lambda m:'(frac(%s*%.6f)*31.0)'%(m[1],float(m[2])/31.),code)              # stone numbers go up to 16000: a shift of 31 m at most is enough
@@ -91,8 +93,8 @@ def node(g,sampler='Material.Wrap_WorldGroupSettings'):
     if 'TX' in names: need('TW','BW'); pre.append('float3 TX=normalize(TW*float3(1,-1,1)),TY=normalize(BW*float3(1,-1,1));')
     if re.search(r'\b(dX|MJ|AN)\b',code) or ext:                                       # one step along the surface as large as a pixel, in two directions, and the shape of the pixel on the surface
         need('PixelAngle'); pre.append('float px=max(dist*PixelAngle,0.00005);float3 t1=normalize(cross(NW,abs(NW.z)<0.9?float3(0,0,1):float3(1,0,0)));float3 t2=cross(NW,t1);float3 dX=t1*px,dY=t2*px;float cs=max(abs(dot(NW,VW)),0.0625);float MJ=rsqrt(cs);float4 AN=float4(1,0,0,1);float3 a1=cross(NW,VW);if(dot(a1,a1)>0.0001){a1=normalize(a1);float3 a2=cross(NW,a1)/cs;AN=float4(dot(a1,t1),dot(a1,t2),dot(a2,t1),dot(a2,t2));}')
-    if 'PW' in ext: pre.append('float3 PW_x=PW+dX,PW_y=PW+dY;')
-    if 'P' in ext: need('MX','MY','MZ'); pre.append('float3 P_x=P+(MX*dX.x-MY*dX.y+MZ*dX.z)*float3(1,-1,1),P_y=P+(MX*dY.x-MY*dY.y+MZ*dY.z)*float3(1,-1,1);')
+    for q in('PW','P'):                                                               # a step along the surface, seen from the model if the place is one in the model
+        if q in ext: own=q=='P' or not far; own and need('MX','MY','MZ'); pre.append('float3 %s;'%','.join('%s_%s=%s+%s'%(q,s.lower(),q,('(MX*d%s.x-MY*d%s.y+MZ*d%s.z)*float3(1,-1,1)'%(s,s,s)) if own else 'd'+s) for s in 'XY'))
     late=[]
     if any(t not in('PW','P') for t in ext): late.append('float3 e1=DDX(PR),e2=DDY(PR);float g11=dot(e1,e1),g12=dot(e1,e2),g22=dot(e2,e2);float gd=g11*g22-g12*g12;gd=gd>1e-22?1.0/gd:0.0;float4 GQ=float4(dot(dX,e1)*g22-dot(dX,e2)*g12,dot(dX,e2)*g11-dot(dX,e1)*g12,dot(dY,e1)*g22-dot(dY,e2)*g12,dot(dY,e2)*g11-dot(dY,e1)*g12)*gd;')
     if 'UV' in ext: late.append('float2 UV_x=UV+DDX(UV)*GQ.x+DDY(UV)*GQ.y,UV_y=UV+DDX(UV)*GQ.z+DDY(UV)*GQ.w;')

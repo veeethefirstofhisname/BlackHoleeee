@@ -1,0 +1,298 @@
+# Glacier Line in Unreal Engine 5.9: how the parts fit together
+
+**The rules decide, Unreal shows.** Everything that happens (walking, train, cars, boats, story, several players)
+lives in `../core/`: plain C++17 without an engine, tested by `../core/test/run.sh`. The Unreal project is a thin layer:
+it draws models, light, sky and water, plays sounds, reads keys, carries bytes between the players and writes words on
+the screen. No Unreal physics, no Unreal collision, no Unreal character movement, no Blueprints.
+
+Nobody has opened this project in Unreal before the first build on the rented PC. So: use only parts of the engine whose
+names you are sure of, prefer the simple old way over the new clever one, and never hide an error: write it to the log.
+
+## 1. Folders
+
+```
+glacier-line/game/
+  core/       the rules, gl_*.h, and core/test/ (test_*.cpp, run.sh)
+  data/       rail.line, road_*.line, path_*.line, lane_*.line, hull_*.bin, posts.bin, cover.txt, masks.bin, waters.bin, stands.txt, world.bin (section 4)
+  story/      story.txt, c1..c7.talk, places.txt, letters.txt
+  models/     one .glm file for every model (section 3), folders as in its name: models/land/<tile>.glm, models/loco.glm
+  looks/      materials.json, pictures.json (section 5), own pictures as png
+  sounds/     *.wav and sounds.json (section 6)
+  tool/       Python tools that make data, models, looks and sounds (they run on Linux, not in Unreal)
+  unreal/     the project: GlacierLine.uproject, Config/, Source/, Content/Python/, test/
+```
+
+Made on the PC and never committed: `Content/World/` (imported models, pictures, materials), `Content/Data/` (copy of
+data, story and sounds.json for the finished game), Binaries, Intermediate, Saved, DerivedDataCache.
+
+## 2. Axes and units
+
+Rules and files: metres, x east, y north, z up, right handed. Unreal: centimetres, `(x, y, z)` becomes `(100x, -100y, 100z)`.
+Models look along **+y**, right is **+x**, up is **+z**. `gl::Pose` has forward, left, up: the matrix of a model has the columns
+`x = -left, y = forward, z = up`. A 3x4 matrix `M` (rows, column 4 = place in metres) becomes in Unreal `D R D` for the turning part
+(`D = diag(1,-1,1)`, scale stays) and `(100x, -100y, 100z)` for the place. Mirrored matrices (negative determinant) exist: keep them.
+Triangles: a corner order that is counter clockwise in the file is counter clockwise seen from outside in a right handed world. Mirroring y
+turns that round, and Unreal wants the front side clockwise in its left handed world: so the order of the corners **stays as it is**
+(check the reasoning once more in the importer, and make it one single flag).
+
+## 3. Models: `.glm`
+
+`"GLM1"`, uint32 length of the header, header (JSON, utf-8), then four xz streams one after the other (lengths in `size`):
+
+- header: `nv` points, `nt` triangles, `lo` [3] and `step`: place = lo + step * whole number (metres, seen from `at`), `m`: normal = whole number / m,
+  `cl`, `cs`: lowest value and step of every channel (0 to 8 channels), `parts`: [[slot, first triangle, triangles], ...], `size` [4], `bytes` [4]: bytes per number in
+  every stream, `name`, `lib`, `kind` ("solid", "glass", "water", "spray"), `at` [3]: where the model stands when it has a place of its own (missing = 0,0,0).
+- all numbers are stored column by column and in every column byte plane by byte plane (lowest byte of all rows first).
+- stream 0, one column, 3*nt rows: corner codes. `new = (code == 0)`, `highest = number of new corners before this one`, `corner = highest - code`.
+- streams 1, 2, 3 (3, 2 and `len(cs)` columns, nv rows): differences to the row before (first row: to zero), zigzag coded: `v = (u >> 1) ^ -(u & 1)`.
+  1 = place, 2 = octahedral normal (`tool/glm.py: unocta`), 3 = channels. An empty stream (size 0) means: no such data.
+- `tool/glm.py` is the reference, `core/gl_model.h` reads the same file in C++:
+
+```cpp
+namespace gl {
+bool unxz(const std::uint8_t* d, std::size_t n, std::vector<std::uint8_t>& out);              // gl_xz.h: whole .xz stream, LZMA2, any number of blocks, any check
+struct ModelPart { std::string slot; std::uint32_t first = 0, count = 0; };                       // triangles
+struct Model {                                                                                    // gl_model.h
+    std::string name, lib, kind; V3 at; double step = 0; std::uint32_t nv = 0, nt = 0; int channels = 0; std::vector<double> channel_step;
+    std::vector<float> point, normal, channel; std::vector<std::uint32_t> corner; std::vector<ModelPart> parts;      // point, normal: 3 per point; channel: `channels` per point
+};
+bool read_model(const std::uint8_t* d, std::size_t n, Model& out, std::string& error, bool only_header = false);
+}
+```
+
+Channels become texture coordinates in Unreal: set k (0 to 3) = (channel 2k, channel 2k+1). **Set 0 is stored as (u, 1 - v)**, sets 1 to 3 as they are.
+Number of sets = max(1, (channels + 1) / 2).
+
+**Names.** `clean(s)`: every character outside `A-Za-z0-9_` becomes `_`, but `-` becomes `m`.
+Model `land/3_-2` becomes the asset `/Game/World/Models/land/SM_land_3_m2`; a model without a folder, `loco`, becomes `/Game/World/Models/one/SM_loco`
+(asset name = `SM_` + clean(name with `/` as `_`)). The material of slot `wood_dark` of a model of library `houses` is `/Game/World/Looks/MI_houses__wood_dark`;
+a slot with a colour, `paint#aabbcc`, is `MI_houses__paint__aabbcc`. Pictures: `/Game/World/Pictures/T_<clean(id)>`.
+Sounds: `/Game/World/Sounds/S_<clean(name)>`.
+
+Meshes: solid = Nanite on; glass, water and spray = Nanite off. Normals from the file, tangents computed by Unreal (they only matter for the few materials with picture
+coordinates). No collision, no lightmap coordinates, no distance fields (hardware ray tracing is used). `lerp UVs` off when `channel_step[3] == 1` (stone numbers live there).
+Position precision of Nanite: the smallest n with 2^-n cm <= step.
+
+## 4. What stands where: `data/world.bin`
+
+The file is one xz stream (`gl::unxz`). Inside, little endian:
+
+```
+"GLW1"
+uint32 number of models, each: uint16 length + name, uint8 kind (0 solid, 1 glass, 2 water, 3 spray), uint8 what, uint8 shadow (0/1), uint8 0,
+                               float radius (metres, around at), float far (metres; not drawn beyond; 0 = always), double at[3]
+uint32 number of groups, each: uint32 model, uint32 count, count * 12 float: matrix 3x4 by rows, metres.
+                               The points of a model are relative to at, so the full matrix is M * translate(at).
+                               A model with a place of its own has one group with one unit matrix.
+uint32 number of lamps, each: 16 float: at x y z, to x y z, r g b (0 to 1, linear), lumen, reach, inner, outer (radians, half angle; outer 0 = all around), size, when (0 always, 1 only in the dark), 0
+```
+
+`what`: 0 land, 1 rock (crag), 2 far land, 3 road, 4 bridge, 5 track, 6 wall, 7 tunnel, 8 stone, 9 house, 10 thing, 11 tree, 12 bush, 13 wood (pieces of forest), 14 far wood,
+15 stream, 16 lake, 17 fall, 18 spray. `core/gl_world.h` reads it:
+
+```cpp
+namespace gl {
+enum class What : std::uint8_t { Land, Rock, FarLand, Road, Bridge, Track, Wall, Tunnel, Stone, House, Thing, Tree, Bush, Wood, FarWood, Stream, Lake, Fall, Spray };
+struct WorldModel { std::string name; std::uint8_t kind = 0; What what = What::Land; bool shadow = true; float radius = 0, far = 0; V3 at; };
+struct WorldGroup { std::uint32_t model = 0, count = 0; std::vector<float> m; };                 // 12 numbers for every copy
+struct WorldLamp { V3 at, to; float r, g, b, lumen, reach, inner, outer, size; bool dark_only; };
+struct WorldList { std::vector<WorldModel> models; std::vector<WorldGroup> groups; std::vector<WorldLamp> lamps; bool read(const std::vector<std::uint8_t>& packed); };
+}
+```
+
+Moving things (loco, coach, cars, boats that sail, people) are models but have no group: the rules place them.
+
+## 5. Looks: `looks/materials.json` and `looks/pictures.json`
+
+Every surface is a piece of HLSL (translated from the Blender material) inside one **Custom node**. Materials with the same text share one parent; every slot is an instance.
+
+```json
+{ "masters": [ { "name": "M_ashlar_1a2b", "kind": "opaque", "two_sided": false, "nanite": true,
+                 "inputs": ["WP", "WN", "Side", "WR", "PixelAngle", "UV0"],
+                 "params": [["p3_Scale", "F", [0.5]], ["p7_Color", "C", [0.1, 0.2, 0.3]]],
+                 "textures": [["T0", "rock_face_03_diff", "color"]],
+                 "outputs": [["Metallic", 1], ["Roughness", 1], ["Specular", 1], ["NormalWS", 3]],
+                 "code": "...", "lift": "" } ],
+  "instances": [ { "name": "MI_via__stone", "master": "M_ashlar_1a2b", "params": { "p3_Scale": [0.7] }, "textures": { "T0": "rock_wall_08_diff" } } ] }
+```
+
+`F` = float (ScalarParameter), `C`, `V` = float3 (VectorParameter, rgb used). `Tint` is a `C` parameter for slots with a colour. Order of the arguments of the text: inputs, params, textures
+(each `T0` brings its `T0Sampler`), then the additional outputs. The text returns the base colour.
+
+| kind | blend | shading model | two sided | extra |
+| --- | --- | --- | --- | --- |
+| opaque | Opaque | Default Lit | as given | Emissive if there is one |
+| masked | Masked | Two Sided Foliage | yes | Opacity goes to Opacity Mask (clip .5), Through to Subsurface Color |
+| foliage | Opaque | Two Sided Foliage | yes | Through to Subsurface Color |
+| coat | Opaque | Clear Coat | as given | Coat, CoatRoughness |
+| glass | Translucent | Default Lit, surface per pixel lighting | yes | Opacity |
+| water | Opaque | Single Layer Water | no | Scatter, Absorb (per metre, the node wants per cm: x 0.01), Lift = World Position Offset (cm), Time |
+| fall | Masked, dithered | Two Sided Foliage | yes | Time |
+| spray | Translucent | Default Lit, volumetric non directional | yes | cards turned to the eye by `lift` |
+
+Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unreal axes and centimetres; the text converts them itself):
+
+| input | node |
+| --- | --- |
+| WP | Absolute World Position, excluding offsets |
+| WR | the same minus the camera (Camera Relative World Position, excluding offsets) |
+| LP | Local Position, instance space, excluding offsets |
+| WN, TW | Vertex Normal WS, Vertex Tangent WS |
+| BW | minus cross(WN, TW) * sign: direction in which Blender's v grows (= direction of falling Unreal v) |
+| LN | WN turned into local space (Transform Vector, World to Instance / Local) |
+| MX, MY, MZ | the world axes (1,0,0), (0,1,0), (0,0,1) turned into local space |
+| OP | foot of the instance: Object Position WS / instance pivot |
+| Side | Two Sided Sign |
+| PixelAngle | Custom node: `2.0*View.ViewSizeAndInvSize.z/View.ViewToClip[0][0]` |
+| UV0..UV3 | Texture Coordinate 0..3 |
+| Time | scalar `Time` of the Material Parameter Collection `/Game/World/Looks/MPC_Valley` (clock of the host in seconds, wrapped at 4096) |
+| Near, CR, CU, MXs | see `tool/water_hl.py` |
+
+`MPC_Valley`: scalars `Time`, `Wet` (0 to 1), `Wind` (0 to 1), `WindHeading`, `Snow`, `Dark`; vectors `Wave0`..`Wave7` = (height m, phase, 2 pi / length, heading) of the lake.
+
+`pictures.json`: `{ "pictures": [ { "id": "rock_face_03_diff", "srgb": true, "from": "polyhaven", "asset": "rock_face_03", "map": "Diffuse", "size": "4k", "format": "jpg", "url": "...", "md5": "..." }
+or { "id": "water_foam", "srgb": false, "from": "own", "file": "water_foam.png" }, or with "volume": [256, 256, 96] for a volume picture stored as an atlas ] }`.
+In Unreal: BC7, wrap, sRGB as given, no virtual texture streaming. Normal pictures are **not** marked as normal maps: the text reads the plain numbers.
+
+## 6. Sounds: `sounds/sounds.json`
+
+`{ "sounds": [ { "name": "rail_roll", "file": "rail_roll.wav", "loop": true, "gain": 0.8, "about": "wheels on the rail at 40 km/h" } ] }`, wav, 48 kHz, 16 bit, mono (stereo only for sounds in the head).
+
+## 7. The rules seen from Unreal (`core/gl_game.h`, `core/gl_play.h`, `core/gl_show.h`)
+
+```cpp
+namespace gl {
+using Files = std::function<bool(const std::string& name, std::vector<std::uint8_t>& out)>;      // "rail.line", "hull_0.bin", "story.txt", "world.bin" ...
+struct Valley;                                                                                    // everything that never changes: lines, solid world, story, plants
+std::shared_ptr<const Valley> read_valley(const Files&, std::vector<std::string>& errors, const std::function<void(double)>& progress);      // about 2 seconds: on a worker thread
+struct Settings { std::string name = "Player"; bool host = true; std::string chapter; std::string saved; };                                       // chapter "" = the open valley, "c1" to "c7"; saved: text of Session::save()
+class Session {                                                                                   // the game on one computer
+public:
+    struct Parcel { int to = 0; bool safe = false; std::vector<std::uint8_t> bytes; };            // to: number of the guest, 0 = the host. safe: must arrive, in order
+    Session(std::shared_ptr<const Valley>, const Settings&);
+    void hands(const Hands&);                                                                     // newest state of the hands of the own player
+    void step(double seconds);                                                                    // real seconds since the last call
+    void show(Show&) const;                                                                       // what to draw, to play and to write now
+    std::vector<Parcel> take();                                                                   // after every step: what has to go out
+    void receive(int from, const std::uint8_t* d, std::size_t n);                                 // guest: from is always 0
+    void came(int guest); void gone(int guest);                                                   // host: a guest has connected, has left. Numbers 1 to 7
+    bool ready() const;                                                                           // guest: the host has let us in
+    std::string save() const;
+};
+}
+```
+
+- One computer is the host (`Settings::host`), it decides. A guest sends everything to number 0 and gets everything from number 0. A lone player is a host without guests.
+- Parcels that are not safe have at most 900 bytes. Safe ones can be some kilobytes: the engine cuts them into pieces of at most 900 bytes and joins them again (reliable calls arrive in order).
+- `Show.saves` grows when the host should write `Session::save()` to the disk.
+- `Drawn::on` != 0: the thing is fixed to the thing with that key. Then `at` is a place in the model of that thing and never changes: attach once, do not move every frame. The thing it hangs on can come later in the list.
+- `Drawn::model` is the name of a model file: `coach`, `people/p05`. A person has a movement in `act` ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock `act_time`
+  (seconds; for walking and running: metres that were walked). See `GlTheatre` in section 8 for the order in which models are looked for.
+- `View.roll` grows when the head leans to the right, `yaw` grows to the right (0 looks to +y, north), `pitch` up. `View.fov` is the angle across.
+- `Heard`: a key that appears for the first time starts the sound; `loop` ones play until they are missing in the list, the others play once to their end. Volume in the end: `gain` of sounds.json x `volume`.
+- Macros: windows.h defines `near`, `far`, `small`, `interface`, `min`, `max`, `IN`, `OUT`; the engine defines `check`, `verify`, `PI`, `TEXT`. The headers in `core/` use some of these as names.
+  Only `GlCore.h` includes them, with all these macros pushed away before and brought back afterwards. Everybody else includes `GlCore.h`, never a file of `core/` directly.
+- `core/` is C++17 without exceptions of its own; `std::vector` and `std::string` stay on the side of the rules.
+
+## 8. The project
+
+```
+unreal/GlacierLine.uproject, Config/DefaultEngine.ini DefaultGame.ini DefaultInput.ini DefaultEditor.ini
+unreal/Source/GlacierLine.Target.cs GlacierLineEditor.Target.cs
+unreal/Source/GlacierLine/        (runtime)
+    GlacierLine.Build.cs  GlacierLine.h .cpp      module, log category LogGlacierLine
+    GlCore.h .cpp       the rules, axes, texts, reading files, names of assets
+    GlPlay.h .cpp       UGlPlay: reads the valley, holds the session, leads the actors, saves; FGlChoices: what the player has set
+    GlPlayer.h .cpp     AGlPlayerController, AGlPawn, AGlGameMode
+    GlWorld.h .cpp      AGlWorld: everything of world.bin, also as a preview in the editor
+    GlTheatre.h .cpp    AGlTheatre: Show.things, Show.lights, Show.sounds
+    GlSky.h .cpp        AGlSky: sun, moon, stars, atmosphere, clouds, fog, rain, lightning, light of the sky, exposure, MPC_Valley
+    GlMeadow.h .cpp     AGlMeadow: grass, flowers and stones around the eye (finished)
+    GlHud.h .cpp        words, instruments, menu, in plain Slate
+unreal/Source/GlacierLineEditor/  (editor): GlImport.h .cpp  UGlImport, a function library: models from .glm (called from Python)
+unreal/Content/Python/gl_setup.py  (and helpers gl_*.py)   does everything on the PC: data, pictures, looks, models, people, sounds, level, check
+unreal/test/                       small stand-ins for the parts of Unreal that are used, to compile and run the sources here (never part of the game)
+```
+
+Build settings of both modules: `CppStandard = Cpp20`, `bUseUnity = false`, `PCHUsage = UseExplicitOrSharedPCHs`, `bEnableExceptions = false`, include path `../../../core` seen from the module folder.
+Config: DirectX 12, Shader Model 6, Lumen with hardware ray tracing, MegaLights, virtual shadow maps, Nanite, Substrate off, no static light, no distance fields,
+TSR, motion blur weak, automatic exposure in a narrow range, `r.Streaming.FullyLoadUsedTextures=1`.
+
+`UGlImport` for Python: `import_models(files: Array[str], names: Array[str]) -> int` (number of models made, builds many at once, saves them, writes errors to the log),
+`model_is_new(name, stamp) -> bool`, `clean(text) -> str`.
+
+The one map, `/Game/Maps/Valley`, holds only a PlayerStart, one `AGlSky` and one `AGlWorld`. Theatre and meadow are spawned while the game runs, on every computer for itself. No actor is
+replicated except the player controllers, and these carry nothing but bytes.
+
+### The order inside one picture
+
+1. `AGlPlayerController::PlayerTick` (before physics) turns keys, mouse and gamepad into `gl::Hands` and gives them to `UGlPlay::Hands`.
+2. `UGlPlay::Tick` (a tickable object of the game's world: after the actors, before the camera): `Session::hands`, `step`, sends `take()`, `Session::show(Now)`, then
+   `AGlWorld::Follow`, `AGlTheatre::Show`, `AGlSky::Show`, `AGlMeadow::Follow`.
+3. The camera manager asks `AGlPawn::CalcCamera`, which answers with `UGlPlay::Now().view`.
+4. The widgets of `GlHud` read `UGlPlay::Now().words` when they are painted.
+
+### Interfaces between the files (the owner may add more, these stay as they are)
+
+```cpp
+// GlCore.h: includes gl_game.h, gl_world.h, gl_cover.h, gl_meadow.h, gl_json.h, gl_model.h
+namespace GlCore {
+    inline FVector Place(const gl::V3& P) { return FVector(100 * P.x, -100 * P.y, 100 * P.z); }              // metres to centimetres
+    inline FVector Way(const gl::V3& D) { return FVector(D.x, -D.y, D.z); }                                      // a direction
+    inline gl::V3 Metres(const FVector& P) { return gl::V3(P.X / 100, -P.Y / 100, P.Z / 100); }
+    FTransform Transform(const gl::Pose& At, double Size = 1);                                                    // place of a model (section 2)
+    FMatrix Matrix(const float* M, const gl::V3& At);                                                            // one copy of world.bin: M (3x4, rows) x translate(At), as Unreal wants it, mirrored ones stay mirrored
+    FRotator Look(double Yaw, double Pitch, double Roll);                                                         // View of the rules
+    FString Text(const std::string& Utf8); std::string Text(const FString& T);
+    bool Read(const std::string& Name, std::vector<std::uint8_t>& Out);                                           // a file of the game: Content/Data, in the editor also ../data, ../story, ../sounds, ../looks, ../models. Any thread
+    gl::Files Files();                                                                                          // the same for the rules
+    FString Clean(const std::string& Name);
+    FString Model(const std::string& Name);                                                                      // "/Game/World/Models/one/SM_coach.SM_coach"
+    FString Look(const std::string& Lib, const std::string& Slot); FString Picture(const std::string& Id); FString Sound(const std::string& Name);      // full object paths
+}
+
+// GlPlay.h (forward declarations of the rules only, no file of core/ in here)
+enum class EGlState : uint8 { Reading, Menu, Joining, Playing };                   // Reading: the valley is being read; Menu: the valley lives behind the menu; Joining: waiting for the host
+struct FGlStart { FString Chapter; FString Slot; bool bFriends = false; FString Address; };                    // Slot: a saved game; bFriends: others may join; Address: join somebody ("" = play here)
+struct FGlSaved { FString Slot, Title; FDateTime When; };
+/// what the player has chosen in the settings, kept in GameUserSettings.ini
+struct FGlChoices { FString Name; double Mouse = 1, Volume = 1, Music = .7, Fov = 78, Shake = 1; bool bInvert = false, bSubtitles = true, bInstruments = true; int32 Quality = 3; static FGlChoices& Get(); void Save(); void Apply(); };
+class UGlPlay : public UGameInstanceSubsystem, public FTickableGameObject {
+public:
+    static UGlPlay* Get(const UObject* Near);                                       // null in the editor when no game runs
+    EGlState State() const; double Progress() const;                                // 0 to 1, reading and building together
+    const FString& Trouble() const;                                                 // a sentence for the player when something went wrong, otherwise empty
+    const gl::Show& Now() const;                                                    // always valid, empty before the valley has been read
+    std::shared_ptr<const gl::Valley> Valley() const;
+    void Begin(const FGlStart& How); void ToMenu(); void Continue();                // the menu calls these. Continue: closes the pause
+    bool IsPaused() const; void Pause(bool bOn);                                    // the pause menu is open. A lone player stops the world, with friends it goes on
+    TArray<FGlSaved> Saves() const; void SaveNow(); TArray<FString> Friends() const;
+    void Hands(const gl::Hands& H);
+    void Came(int32 Guest); void Gone(int32 Guest); void Arrived(int32 From, const TArray<uint8>& Bytes);      // from GlPlayer.cpp
+};
+
+// GlPlayer.h
+class AGlPlayerController : public APlayerController { public: int32 Number = 0; void Send(const uint8* Bytes, int32 Size, bool bSafe); /* cuts safe parcels */ };
+class AGlPawn : public APawn;  class AGlGameMode : public AGameModeBase;
+
+// GlWorld.h
+class AGlWorld : public AActor { public: void Follow(const gl::Show& Now, float Seconds); bool IsReady() const; double Progress() const; void Clear(); };
+
+// GlTheatre.h
+class AGlTheatre : public AActor { public: void Show(const gl::Show& Now, float Seconds); void Clear(); };
+
+// GlSky.h
+class AGlSky : public AActor { public: void Show(const gl::Show& Now, float Seconds); /* once per picture; without it (editor) a beautiful morning at Hour */ };
+
+// GlHud.h
+namespace GlHud { TSharedRef<SWidget> Make(UGlPlay* Play); bool WantsMouse(); bool Escape(); /* key Esc or the menu button of the gamepad: true if the menu used it */ }
+```
+
+Models of people (`GlTheatre`), first one that exists: `/Game/World/People/SK_<who>` with the movement `/Game/World/People/A_<who>_<act>` or `/Game/World/People/A_<act>` (skeletal mesh, later),
+then `/Game/World/Models/people/SM_people_<who>_<act>`, then `SM_people_<who>`. If there is none, nothing is drawn and the log says so once.
+A model that has a second model `<name>_glass` (or `_glass` beside it in the world list) gets it as a second part in the same place.
+
+## 9. Style
+
+Short, dense, readable C++ and Python as in the files that exist: long lines are fine, plain words for names, a comment says why and not what, no empty phrases.
+Text that a player or the user reads: simple English without dashes inside sentences.

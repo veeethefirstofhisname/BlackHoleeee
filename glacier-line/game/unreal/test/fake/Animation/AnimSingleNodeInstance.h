@@ -1,0 +1,6 @@
+// Engine: Animation/AnimSingleNodeInstance.h
+#pragma once
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+class UAnimationAsset;
+class ENGINE_API UAnimSingleNodeInstance : public UAnimInstance { FAKE_CLASS(UAnimSingleNodeInstance, UAnimInstance) UAnimSingleNodeInstance(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get()); TObjectPtr<UAnimationAsset> CurrentAsset; virtual void SetAnimationAsset(UAnimationAsset* NewAsset, bool bIsLooping = true, float InPlayRate = 1.f); UAnimationAsset* GetAnimationAsset() const { return CurrentAsset; } void SetPosition(float InPosition, bool bFireNotifies = true) { (void)bFireNotifies; FakeAt = InPosition; } void SetPlaying(bool bIsPlaying) { bFakePlays = bIsPlaying; } void SetLooping(bool bIsLooping) { bFakeLoops = bIsLooping; } void SetPlayRate(float InPlayRate) { FakeRate = InPlayRate; } float GetCurrentTime() const { return FakeAt; } float GetLength(); bool IsPlaying() const { return bFakePlays; } bool IsLooping() const { return bFakeLoops; } float GetPlayRate() const { return FakeRate; } float FakeAt = 0.f, FakeRate = 1.f; bool bFakePlays = false, bFakeLoops = true; protected: virtual void FakeVisit(fake::FRefs& r) override; };

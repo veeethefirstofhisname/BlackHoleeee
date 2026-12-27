@@ -6,6 +6,7 @@ from view import Scene,T; V=T+'valley/'
 def stand(w):
     nm,s,turn,*o=w.split(':'); s,turn=float(s),float(turn); r=float(o[0]) if o else 0.; h=float(o[1]) if len(o)>1 else 1.7; pit=float(o[2]) if len(o)>2 else None
     if nm=='rail': q=np.load(V+'rail.npz'); P=np.c_[q['P'],q['z']]; S=q['x']
+    elif nm=='stream': P=np.load(V+'stream.npy'); S=np.r_[0,np.cumsum(np.hypot(*np.diff(P[:,:2],axis=0).T))]
     else: P=np.load(V+'way_%s.npz'%nm)['P']; S=np.r_[0,np.cumsum(np.hypot(*np.diff(P[:,:2],axis=0).T))]
     f=lambda u:np.array([np.interp(u,S,P[:,i]) for i in(0,1,2)]); a,b=f(s-3),f(s+3); t=(b-a)/np.hypot(*(b-a)[:2]); p=f(s)+np.array([t[1],-t[0],0])*r+[0,0,h]; yaw=np.degrees(np.arctan2(t[0],t[1]))+turn; return p,yaw,(np.degrees(np.arctan(t[2]))*np.cos(np.radians(turn)) if pit is None else pit)
 def floor(x,y):
@@ -35,6 +36,9 @@ if __name__=='__main__':
             for k in q.files:
                 a=q[k]; d=a[:,:2,3]-p[:2]; c=(np.hypot(*d.T)<min(reach,110. if k.startswith('ballast') else 260. if 'panel' in k or 'hooks' in k else 1e9))&(d@f>-30); 
                 if c.any(): S.add(k.replace('__','/'),a[c])
+        elif m=='fall': S.add('lake/fall'); S.add('lake/puff',np.load(T+'place/mist.npz')['lake__puff'])
+        elif m=='lake': S.add('lake/lake'); S.add('lake/tarn')
+        elif m=='water': [S.add('water/'+k) for k,v in json.load(open(T+'pkg/water/index.json')).items() if max(v[0]-p[0],p[0]-v[3],v[1]-p[1],p[1]-v[4])<reach]
         elif m=='bridge': [S.add(f[:-4]) for f in L if f.startswith(('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_stones','portal_mortar'))]
         else: S.add(m)
-    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=sun,size=float(os.environ.get('SIZE',160. if 'bridge' not in ms else 220.)),centre=p+f*float(os.environ.get('SIZE',160.))*.69,mode=float(os.environ.get('MODE',0)))
+    print('eye',p.round(1),'yaw %.0f pitch %.0f'%(yaw,pit)); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw)),0]); S.draw(out,p,yaw,pit,fov,1280,720,sun=sun,size=float(os.environ.get('SIZE',160. if 'bridge' not in ms else 220.)),centre=p+f*float(os.environ.get('SIZE',160.))*.69,mode=float(os.environ.get('MODE',0)),now=float(os.environ.get('NOW',3.)))

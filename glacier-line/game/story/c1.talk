@@ -1,0 +1,136 @@
+# Chapter 1: Train 614
+
+== c1_wake
+mira: Hey. Sleeping beauty. You are missing the best part.
+mira: That is the old line out there. Last morning ever. Tonight they fill the tunnel with concrete.
+you: I know. That is why I came.
+mira: Do you like trains that much?
+* My grandfather drove this one. -> grand
+* I am just a visitor. -> visitor
+= grand
+do add trust_mira 1; set told_mira 1
+mira: This engine? Six one four?
+you: Six one four.
+mira: Then we have to talk. I am Mira. I write for the student paper, and today I am writing about exactly this.
+-> table
+= visitor
+mira: Nobody is just a visitor on a train that runs for the last time. I am Mira. I write for the student paper. I ask too many questions, everybody says so.
+-> table
+= table
+mira: By the way, you should not leave your watch lying around like that.
+you: I do not have a watch.
+mira: Then whose is it?
+-> end
+
+== c1_watch
+you: It is running. Somebody wound it this morning.
+mira: Turn it over. There is something on the back.
+you: J. S. 1961.
+mira: And? Say something. You have gone completely white.
+you: My grandfather owned one watch in his life. He lent it to somebody on the night when the carriage disappeared. It was never found. Neither was she.
+mira: She?
+you: The mail clerk. Anna Rieder. She was twenty three.
+mira: There is a note under the strap.
+you: "He told the truth. Look in the mountain. Sunset is too late."
+mira: That is not a souvenir. That is a message.
+-> end
+
+== c1_boy
+luca: I saw her. The lady in the grey coat.
+you: What did she look like?
+luca: Old. Older than Grandpa. She walked without holding on to anything. Not even in the bends.
+luca: She put it down very carefully. Like an egg. And then she touched the wall of the train, like this, with her flat hand.
+you: Why did she do that?
+luca: I do it with horses. When I say goodbye.
+do add clue 1
+-> end
+
+== c1_conductor
+conductor: Grey coat, and a scarf up to here? She got on at the top stop, at five to six. She paid in coins. Exactly the fare of nineteen seventy four. I told her that it costs a little more today.
+you: What did she say?
+conductor: She laughed. Then she walked through the train once, from one end to the other, and got off again before we left. In the dark, up there.
+* Did she say where she was going? -> where
+* Do you know her? -> know
+= where
+conductor: Home, she said. And that she would be down before us. I took that for a joke.
+do add clue 1
+-> end
+= know
+conductor: She does not travel with us, I would know. But the voice. I have heard that voice, and it was asking me something else. With milk or without. Something like that.
+do add clue 1; set voice 1
+-> end
+
+== c1_camera
+mira: Wait. I had the camera running. The last ride in one long shot, very artistic. Look.
+mira: There. A grey sleeve. A hand. It puts the watch down and then it stays. Four seconds. She is standing there and looking at you.
+you: Can you make it bigger?
+mira: There is a scar. Across the back of the right hand, straight as a ruler.
+you: Keep that picture.
+mira: I can do better than that. I can look at hands all day.
+do set scar 1; add clue 1
+-> end
+
+== c1_stop
+mira: Why are we stopping? This is the middle of the bridge.
+tomas: Stay away from the doors, please. Everybody. There are forty metres of nothing on the other side.
+tomas: I am Tomas, the mechanic. I am only here because the old lady needs oil every hour. The engine, I mean.
+you: What is wrong?
+tomas: The signal is red, and it has no reason to be red. There is nobody ahead of us and nobody behind us. We are the last train.
+mira: Then who made it red?
+tomas: That is what I would like to know. Come with me to the front, if you are not afraid of a locomotive.
+-> end
+
+== c1_beat
+beat: No passengers in the cab. Tomas, you know the rules.
+tomas: Look at him first.
+beat: Turn to the light, boy.
+beat: Steiner. That is the chin of Jakob Steiner. I would know it in a snowstorm.
+you: You knew him?
+beat: When I was six he taught me every bend of this line. On a kitchen chair, with a pot lid for a wheel. They never let him drive again, so he drove the kitchen.
+* Do you believe that he did it? -> believe
+* [has:watch] Somebody gave me his watch today. -> watch
+= believe
+beat: That he forgot a whole carriage? He never once forgot to dry the pot lid.
+do add trust_beat 1
+-> work
+= watch
+do set beat_knows_watch 1; add trust_beat 1
+beat: Put it away. Put it away before anybody sees it.
+beat: That watch was in the mail carriage, and the mail carriage is gone. So where have you been, little watch?
+-> work
+= work
+beat: Listen. The signal is red and the signal box does not answer. I have to go out to the telephone on the mast. That is the rule. The rule also says that nobody touches anything while I am outside. Look at me when I say that.
+-> end
+
+== c1_order
+beat: The cable is cut. Not torn. Cut, as clean as a sausage.
+tomas: Who cuts a signal cable on the last day?
+beat: Somebody who wants us to stand here until it is too late for something. A red signal and a dead telephone. Then we drive on sight. Walking pace, and one man goes ahead with the lamp and looks at every metre of the track. That is me.
+beat: Which leaves the lever.
+you: Me?
+beat: Fifteen kilometres an hour. Not sixteen. This one is power. This one is the electric brake. This one is air, and air is for when you are frightened.
+tomas: He is not allowed to do that.
+beat: It is the last day, Tomas. What do they want to do, dismiss me?
+beat: Stand up straight, Steiner. Your grandfather drove over this bridge eleven thousand times.
+-> end
+
+== c1_wall
+you: Stop. There, on the wall.
+tomas: That is rock.
+you: The rock is wet today. Everywhere. Look at it. This piece is dry.
+beat: I have driven past here for twenty six years.
+beat: At sixty kilometres an hour. I have never once driven past here at fifteen.
+radio: Six one four, this is control. We have you on the screen again. Why are you standing in the tunnel? The sealing team needs the lower end. Please drive on. Now.
+beat: Understood, control.
+beat: Remember the place. And now take us down to the lake.
+do set saw_gate 1
+-> end
+
+== c1_timetable
+you: What is this old book?
+beat: His timetable. His wife gave it to me. Be careful, it only holds together out of habit.
+you: There is a strip of paper in it. "Cantonal Bank. One hundred notes of one hundred francs. 13 February 1974."
+beat: The bookmark? I found that in the tunnel drain when I was a boy, dry as a biscuit. I thought it was a ticket from somewhere far away.
+mira: That is the band from a bundle of money. One day before the carriage disappeared.
+do add traces 1; set trace_cab 1
+-> end

@@ -1,0 +1,323 @@
+# Glacier Line: The Lost Carriage. The seven chapters and their steps.
+# How to read this file: see the top of core/gl_story.h. Every name after use, reach, see, look, take, enter, train is a place or a thing in places.txt.
+
+chapter c1 "Train 614" clock 6:40 weather dawn at coach_seat
+step c1_wake
+  goal   Wake up.
+  on     start
+  do     train go bridge_signal; say c1_wake
+step c1_watch
+  goal   There is a watch on your table. Pick it up.
+  need   c1_wake
+  on     use watch_table
+  do     give watch; say c1_watch
+step c1_ask
+  goal   Somebody left the watch while you were asleep. Ask the people in the train.
+  need   c1_watch
+  until  clue>=2
+  do     train stop bridge_signal; save coach_seat; say c1_stop
+extra c1_boy
+  goal   The boy by the window is looking at you.
+  need   c1_watch
+  on     use boy
+  do     say c1_boy
+extra c1_conductor
+  goal   The conductor knows everybody on this train.
+  need   c1_watch
+  on     use conductor
+  do     say c1_conductor
+extra c1_camera
+  goal   Mira had her camera running.
+  need   c1_watch
+  on     use mira
+  do     say c1_camera
+step c1_cab
+  goal   Go to the front, to the engine.
+  need   c1_ask
+  on     reach cab_door
+  do     say c1_beat; beat walk mast_telephone; wait 20 beat_back
+step c1_order
+  goal   The driver is at the telephone on the mast. Wait for him.
+  need   c1_cab
+  on     wait beat_back
+  do     say c1_order; train free 15
+step c1_drive
+  goal   Drive the train over the bridge. Not faster than 15 kilometres an hour.
+  need   c1_order
+  on     train at tunnel_mouth
+  do     save cab_seat
+step c1_wall
+  goal   Look out for anything that does not belong in the tunnel.
+  need   c1_drive
+  on     see rock_gate
+  do     train stop here; say c1_wall; train free 60
+step c1_station
+  goal   Bring the train down to the lake and stop at the platform.
+  need   c1_wall
+  on     train at platform
+  do     chapter c2
+extra c1_timetable
+  goal   There is an old book beside the driver's seat.
+  need   c1_order
+  on     use timetable_book
+  do     say c1_timetable
+
+chapter c2 "The village" clock 8:10 weather morning at platform
+step c2_arrive
+  goal   Get off the train.
+  on     start
+  do     say c2_martin
+step c2_map
+  goal   Tomas wants to show you something in the station hall.
+  need   c2_arrive
+  on     use tunnel_plan
+  do     say c2_map
+step c2_photo
+  goal   There is an exhibition in the church. Look at the old photographs.
+  need   c2_map
+  on     use photo_wall
+  do     give photo_1974; say c2_photo; save church_door
+step c2_stand
+  goal   Stand where the photograph was taken and hold it up.
+  need   c2_photo
+  on     match photo_spot
+  do     say c2_match
+step c2_klara
+  goal   You need a car. Klara at the café has one.
+  need   c2_stand
+  on     use klara
+  do     say c2_klara
+step c2_nelly
+  goal   Talk to Klara's mother, Nelly.
+  need   c2_klara
+  on     use nelly
+  do     say c2_nelly; silver_car leave east
+step c2_go
+  goal   The silver car has just driven off along the lake road. Get to the blue car.
+  need   c2_nelly
+  on     enter blue_car
+  do     chapter c3
+extra c2_bells
+  goal   There is a frame on the wall below the church bells.
+  need   c2_arrive
+  on     use bell_frame
+  do     say c2_bells
+extra c2_deed
+  goal   An old contract hangs on the wall of the café.
+  need   c2_klara
+  on     use house_deed
+  do     say c2_deed
+
+chapter c3 "The lake road" clock 11:50 weather clouds at blue_car
+step c3_drive
+  goal   Drive along the lake road to the house of Ruedi Zaugg.
+  on     reach ruedi_house
+  do     say c3_ruedi; save ruedi_house
+step c3_pickup
+  goal   Help Ruedi into the car.
+  need   c3_drive
+  on     enter blue_car
+  do     silver_car chase; weather wind; say c3_chase1
+step c3_escape
+  goal   Shake off the silver car.
+  need   c3_pickup
+  on     escape silver_car
+  do     say c3_chase2; save lake_road_bridge
+step c3_back
+  goal   Bring Ruedi to the café. He will be safe there.
+  need   c3_escape
+  on     reach cafe_door
+  do     say c3_anna; chapter c4
+extra c3_envelope
+  goal   Ruedi says there is something in the drawer under his window.
+  need   c3_drive !c3_pickup
+  on     use ruedi_drawer
+  do     say c3_envelope
+
+chapter c4 "Across the water" clock 15:20 weather storm at jetty
+step c4_boats
+  goal   Go down to the boats.
+  on     start
+  do     say c4_chain
+step c4_chain
+  goal   The boats are chained up. Open the chain with the tools.
+  need   c4_boats
+  on     use jetty_chain
+  do     sound chain_falls
+step c4_aboard
+  goal   Get into the motor boat.
+  need   c4_chain
+  on     enter motor_boat
+  do     save motor_boat; sound motor_starts
+step c4_middle
+  goal   Cross the lake to the old boathouse. Take the waves with the bow, and keep bailing.
+  need   c4_aboard
+  on     reach lake_middle
+  do     boat motor_dies; say c4_middle
+step c4_restart
+  goal   The motor has died. Pull the cord.
+  need   c4_middle
+  on     use motor_cord
+  do     boat motor_runs; other_light on
+step c4_land
+  goal   Reach the old boathouse on the other shore.
+  need   c4_restart
+  on     reach boathouse_slip
+  do     say c4_land; save boathouse_slip
+step c4_inside
+  goal   Get into the boathouse. There is a new padlock on the gate.
+  need   c4_land
+  on     use boathouse_lock
+  do     open boathouse_gate
+step c4_fuel
+  goal   It is pitch dark. Find the generator and open the fuel tap.
+  need   c4_inside
+  on     use fuel_tap
+step c4_choke
+  goal   Pull out the choke of the generator.
+  need   c4_inside
+  on     use choke_lever
+step c4_crank
+  goal   Turn the crank of the generator.
+  need   c4_fuel c4_choke
+  on     use generator_crank
+  do     light boathouse; say c4_light
+step c4_sheet
+  goal   Look behind the fuse box.
+  need   c4_crank
+  on     use fuse_box
+  do     give map_sheet; say c4_sheet; phone ring; save boathouse_room
+step c4_phone
+  goal   The telephone is ringing.
+  need   c4_sheet
+  on     use boathouse_phone
+  do     say c4_phone
+step c4_leave
+  goal   Back to the boat. The storm is moving on.
+  need   c4_phone
+  on     enter motor_boat
+  do     chapter c5
+extra c4_receipt
+  goal   There is a tin box on the shelf.
+  need   c4_crank
+  on     use tin_box
+  do     say c4_receipt
+
+chapter c5 "Behind the waterfall" clock 17:30 weather clearing at river_mouth
+step c5_sepp
+  goal   Get out of the boat.
+  on     start
+  do     say c5_sepp
+step c5_up
+  goal   The canyon road is blocked. Drive up to the farm on the forest track.
+  need   c5_sepp
+  on     reach farm_yard
+  do     say c5_farm; save farm_yard
+step c5_walk
+  goal   Go down to the stream above the waterfall.
+  need   c5_up
+  on     reach stream_near
+step c5_stream
+  goal   Cross the stream on the stones. The green ones are slippery.
+  need   c5_walk
+  on     reach stream_far
+  do     save stream_far
+step c5_rope
+  goal   Fix the rope at the three iron rings and climb along the wall.
+  need   c5_stream
+  on     use rope_ring_3
+  do     save rope_ledge
+step c5_behind
+  goal   Go behind the waterfall.
+  need   c5_rope
+  on     reach gallery_mouth
+  do     say c5_behind; save gallery_mouth
+step c5_door
+  goal   Turn the wheel of the iron door. It takes two.
+  need   c5_behind
+  on     use door_wheel
+  two    20
+  do     open iron_door; chapter c6
+extra c5_barn
+  goal   A paper strip hangs on a nail in Sepp's barn.
+  need   c5_up
+  on     use barn_nail
+  do     say c5_barn
+
+chapter c6 "The lost carriage" clock 18:40 weather inside at iron_door
+step c6_gallery
+  goal   Go into the mountain.
+  on     start
+  do     say c6_gallery
+step c6_follow
+  goal   Follow the old rails.
+  need   c6_gallery
+  on     see mail_carriage
+  do     say c6_there; save siding_end
+step c6_brake
+  goal   Look at the brake tap at the front of the carriage.
+  need   c6_follow
+  on     use brake_tap
+  do     say c6_brake
+step c6_letters
+  goal   There is a mail bag inside.
+  need   c6_follow
+  on     use mail_bag
+  do     give mail_bag; say c6_letters
+step c6_paylist
+  goal   Look into the strongbox.
+  need   c6_follow
+  on     use strongbox
+  do     give pay_list; say c6_paylist
+step c6_wall
+  goal   Something is written on the wall beside the stove.
+  need   c6_brake c6_letters c6_paylist
+  on     look pencil_wall
+  do     say c6_wall; save mail_inside; concrete start; water rise; say c6_radio
+step c6_drain
+  goal   The water is rising. Open the drain behind the carriage.
+  need   c6_wall
+  on     use drain_valve
+  do     water slow
+step c6_levers
+  goal   Open the rock gate. Two levers, twelve metres apart, at the same time.
+  need   c6_drain
+  on     use gate_lever_a | use gate_lever_b
+  two    4
+  do     open rock_gate; chapter c7
+extra c6_lunchbox
+  goal   Somebody left a lunch box on the bench.
+  need   c6_follow
+  on     use lunch_box
+  do     give lunch_box; say c6_lunchbox
+
+chapter c7 "Sunset" clock 19:50 weather evening at rock_gate
+step c7_beat
+  goal   Somebody is coming down the tunnel.
+  on     start
+  do     train place siding_points; say c7_beat
+step c7_couple
+  goal   Move the engine back and couple the carriage. Not faster than walking.
+  need   c7_beat
+  on     train coupled mail_carriage
+  do     sound coupling; say c7_couple; save cab_seat
+step c7_out
+  goal   Pull the lost carriage out of the mountain and over the bridge. If the wheels slip, use the sand.
+  need   c7_couple
+  on     train at bridge_end
+  do     band stops; say c7_bridge; save cab_seat
+step c7_kobel
+  goal   The big man from the silver car is standing beside the engine.
+  need   c7_out
+  on     use kobel
+  do     say c7_kobel
+step c7_decide
+  goal   Nelly is waiting at the end of the bridge.
+  need   c7_kobel
+  on     use nelly
+  do     say c7_decide
+step c7_watch
+  goal   Give Nelly the watch.
+  need   c7_decide
+  on     use nelly
+  do     say c7_watch

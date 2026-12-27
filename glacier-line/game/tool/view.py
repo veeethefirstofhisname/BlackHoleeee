@@ -1,6 +1,6 @@
 """a small stand-in for the game engine: draws the packed models with the translated materials, sun, shadow and sky. Everything the materials get has the form Unreal gives them"""
 import sys; sys.dont_write_bytecode=True; T='/tmp/claude-0/s/952884577171/scratchpad/b3d/game/'; sys.path.insert(0,T+'tool')
-import json,time,os,numpy as np,slangpy as spy,hl_gen,hl_code,glm,PIL.Image as I; I.MAX_IMAGE_PIXELS=None
+import json,time,os,numpy as np,slangpy as spy,hl_gen,hl_code,glm,water_hl,view_water,PIL.Image as I; I.MAX_IMAGE_PIXELS=None
 from check import D,picture as _p,INV; import check
 BU,TU,F=spy.BufferUsage,spy.TextureUsage,spy.Format; TEX={}
 def picture(lib,name):
@@ -12,12 +12,17 @@ def picture(lib,name):
     if p.endswith('.exr'):
         import OpenEXR
         with OpenEXR.File(p) as f: c=f.channels(); a=next(iter(c.values())).pixels if len(c)==1 else np.dstack([c[q].pixels for q in 'RGB'])
-        a=a[:,:,:3] if a.ndim==3 else np.repeat(a[:,:,None],3,2); a=np.concatenate([a,np.ones_like(a[:,:,:1])],2); a=(np.clip(a,0,1)*65535).astype(np.uint16); fm=F.rgba16_unorm
+        a=np.asarray(a,np.float32); a=a[:,:,:3] if a.ndim==3 else np.repeat(a[:,:,None],3,2); a=np.concatenate([a,np.ones_like(a[:,:,:1])],2); a=(np.clip(a,0,1)*65535).astype(np.uint16); fm=F.rgba16_unorm
     else:
         im=I.open(p)
         if im.mode in('I;16','I;16B','I'): a=np.asarray(im).astype(np.uint16); a=np.repeat(a[:,:,None],4,2); a[:,:,3]=65535; fm=F.rgba16_unorm
         else: a=np.asarray(im.convert('RGBA')).copy(); fm=F.rgba8_unorm_srgb if m['space']=='sRGB' else F.rgba8_unorm
     n=int(np.log2(max(a.shape[:2])))+1; t=D.create_texture(format=fm,width=a.shape[1],height=a.shape[0],mip_count=n,usage=TU.shader_resource|TU.render_target|(TU.unordered_access if fm!=F.rgba8_unorm_srgb else TU.none)); e=D.create_command_encoder(); e.upload_texture_data(t,0,0,a.copy(order='C')); e.generate_mips(t); D.submit_command_buffer(e.finish()); TEX[k]=TEX[(p,)]=t; return t
+def own(name):
+    """a picture made here, plain numbers"""
+    if name not in TEX:
+        a=np.asarray(I.open(T+'packed/'+name).convert('RGBA')).copy(); n=int(np.log2(max(a.shape[:2])))+1; t=D.create_texture(format=F.rgba8_unorm,width=a.shape[1],height=a.shape[0],mip_count=n,usage=TU.shader_resource|TU.render_target|TU.unordered_access); e=D.create_command_encoder(); e.upload_texture_data(t,0,0,a.copy(order='C')); e.generate_mips(t); D.submit_command_buffer(e.finish()); TEX[name]=t
+    return TEX[name]
 HEAD='''
 StructuredBuffer<float4> U;StructuredBuffer<float> VB;StructuredBuffer<uint> IB;StructuredBuffer<float4> IN_;StructuredBuffer<float4> Q;Texture2D<float> SH;SamplerComparisonState SC;SamplerState SW;uniform uint first;uniform uint mid;
 struct VO{float4 pos:SV_Position;float3 wr:A0;float3 lp:A1;float3 wn:A2;float3 ln:A3;float4 c0:A4;float4 c1:A5;nointerpolation float3 op:A6;nointerpolation float3 m0:A7;nointerpolation float3 m1:A8;nointerpolation float3 m2:A9;};
@@ -54,7 +59,7 @@ def look(eye,yaw,pitch,fov,W,H,near=.05,far=6000.):
     y,p=np.radians(yaw),np.radians(pitch); f=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); r=np.array([np.cos(y),-np.sin(y),0.]); u=np.cross(r,f); s=1/np.tan(np.radians(fov)/2); return np.array([[*r*s,0],[*u*s*W/H,0],[*f*(-near/(far-near)),near*far/(far-near)],[*f,0]],np.float32)         # nearest = 1, far away = 0
 class Scene:
     FMT=F.rgba16_float
-    def __init__(s): s.items=[]; s.mesh={}; s.ids={}; L,_=hl_gen.build(); s.G={(l,m):(g,k) for g in L for k,(l,m,_) in enumerate(g.m)}; s.pipe={}
+    def __init__(s): s.items=[]; s.mesh={}; s.ids={}; L,_=hl_gen.build(); s.G={(l,m):(g,k) for g in L for k,(l,m,_) in enumerate(g.m)}; s.G.update({('water_game',n):(g,0) for n,g in water_hl.ALL.items()}); s.pipe={}
     def add(s,name,places=None):
         """places: list of 3x4 matrices"""
         if name not in s.mesh:
@@ -66,21 +71,24 @@ class Scene:
         src,par,tex,mask=shader(g,kind); M=D.load_module_from_source('v_'+g.name+kind,src); pr=D.link_program([M],[M.entry_point('vs'),M.entry_point('ps')]); tg=dict(format=s.FMT)
         if kind=='glass': b=dict(src_factor=spy.BlendFactor.src_alpha,dst_factor=spy.BlendFactor.inv_src_alpha,op=spy.BlendOp.add); tg=dict(format=s.FMT,enable_blend=True,color=b,alpha=b)
         s.pipe[k]=(D.create_render_pipeline(program=pr,input_layout=None,targets=[tg],depth_stencil=dict(format=F.d32_float,depth_test_enable=True,depth_write_enable=kind!='glass',depth_func=spy.ComparisonFunc.greater),rasterizer=dict(cull_mode=spy.CullMode.none,front_face=spy.FrontFaceMode.counter_clockwise)),par,tex,mask); return s.pipe[k]
-    def draw(s,path,eye,yaw,pitch,fov,W=1280,H=720,sun=(148.,36.),size=60.,centre=None,strength=4.6,expo=1.,near=.05,ss=1,mode=0):
+    def draw(s,path,eye,yaw,pitch,fov,W=1280,H=720,sun=(148.,36.),size=60.,centre=None,strength=4.6,expo=1.,near=.05,ss=1,mode=0,now=0.):
         t0=time.time(); W0,H0=W,H; W,H=W*ss,H*ss; az,el=map(np.radians,sun); Ld=np.array([np.sin(az)*np.cos(el),np.cos(az)*np.cos(el),np.sin(el)]); eye=np.array(eye,float); VP=look(eye,yaw,pitch,fov,W,H,near); c=np.array(centre,float)-eye if centre is not None else np.zeros(3); r=np.cross([0,0,1.],Ld); r/=np.linalg.norm(r); u=np.cross(Ld,r); R=size*6; SVP=np.array([[*r/size,-(r@c)/size],[*u/size,-(u@c)/size],[*(-Ld/(2*R)),.5+(Ld@c)/(2*R)],[0,0,0,1]],np.float32); S=4096
-        U=np.zeros((16,4),np.float32); U[:4]=VP; U[4:8]=SVP; U[8,:3]=eye; U[9,:3]=Ld; U[10,:3]=np.array([1.,.93,.82])*strength; U[11,:3]=(1/S,1/S,.0006); U[12,0]=mode; U[12,1]=2*np.tan(np.radians(fov)/2)/W; UB=D.create_buffer(element_count=16,struct_size=16,usage=BU.shader_resource,data=U)
+        U=np.zeros((16,4),np.float32); U[:4]=VP; U[4:8]=SVP; U[8,:3]=eye; U[9,:3]=Ld; U[10,:3]=np.array([1.,.93,.82])*strength; U[11,:3]=(1/S,1/S,.0006); U[12,0]=mode; U[12,1]=2*np.tan(np.radians(fov)/2)/W; U[12,2:]=(now,near); U[13]=(W,H,6000.,float(os.environ.get('WDBG',0))); UB=D.create_buffer(element_count=16,struct_size=16,usage=BU.shader_resource,data=U)
         M=D.load_module_from_source('zonly',HEAD); dp=lambda e,fn,bias=0:D.create_render_pipeline(program=D.link_program([M],[M.entry_point(e),M.entry_point('pz')]),input_layout=None,targets=[],depth_stencil=dict(format=F.d32_float,depth_test_enable=True,depth_write_enable=True,depth_func=fn),rasterizer=dict(cull_mode=spy.CullMode.none,front_face=spy.FrontFaceMode.counter_clockwise)); s.zs=getattr(s,'zs',None) or (dp('vsh',spy.ComparisonFunc.less),dp('vs',spy.ComparisonFunc.greater))
         shm=D.create_texture(format=F.d32_float,width=S,height=S,usage=TU.depth_stencil|TU.shader_resource); dep=D.create_texture(format=F.d32_float,width=W,height=H,usage=TU.depth_stencil|TU.shader_resource); col=D.create_texture(format=s.FMT,width=W,height=H,usage=TU.render_target|TU.shader_resource|TU.copy_source); sc=D.create_sampler(comparison_func=spy.ComparisonFunc.less_equal,reduction_op=spy.TextureReductionOp.comparison,address_u=spy.TextureAddressingMode.clamp_to_edge,address_v=spy.TextureAddressingMode.clamp_to_edge); sw=D.create_sampler(max_anisotropy=8)
         def bind(e,p,name,first,ib,extra=None):
             H_,vb,xb,_,_=s.mesh[name]; cu=spy.ShaderCursor(e.bind_pipeline(p)); cu.U=UB; cu.VB=vb; cu.IB=xb; cu.IN_=ib; cu.first=first
             for k,v in (extra or {}).items(): cu[k]=v
-        st=lambda w,h:dict(viewports=[spy.Viewport.from_size(w,h)],scissor_rects=[spy.ScissorRect.from_size(w,h)]); solid=[]; late=[]
+        st=lambda w,h:dict(viewports=[spy.Viewport.from_size(w,h)],scissor_rects=[spy.ScissorRect.from_size(w,h)]); solid=[]; late=[]; wat=[]; spr=[]
         for name,P,ib in s.items:
             H_=s.mesh[name][0]
             for slot,a,n in H_['parts']:
                 b,_,tint=slot.partition('#'); q=s.G.get((H_['lib'],b))
                 if q is None: continue
-                g,k=q; kd=H_['kind']; pi=s.pipeline(g,kd); (late if kd=='glass' else solid).append((name,ib,len(P),a,n,g,k,pi,tint))
+                g,k=q; kd=H_['kind']
+                if kd=='water': wat.append((name,ib,len(P),a,n,g)); continue
+                if kd=='spray': spr.append((name,ib,len(P),a,n,g)); continue
+                pi=s.pipeline(g,kd); (late if kd=='glass' else solid).append((name,ib,len(P),a,n,g,k,pi,tint))
         print('ready',len(solid)+len(late),'parts',len(s.pipe),'materials',round(time.time()-t0,1),'s',flush=True); enc=D.create_command_encoder()
         with enc.begin_render_pass(dict(color_attachments=[],depth_stencil_attachment=dict(view=shm.create_view({}),depth_load_op=spy.LoadOp.clear,depth_store_op=spy.StoreOp.store,depth_clear_value=1.))) as e:
             for name,ib,ni,a,n,g,k,pi,_ in solid: bind(e,s.zs[0],name,a*3,ib); e.set_render_state(st(S,S)); e.draw(dict(vertex_count=n*3,instance_count=ni))
@@ -92,7 +100,10 @@ class Scene:
                 ex=dict(mid=s.ids.setdefault((s.mesh[name][0]['lib'],g.m[k][1]),len(s.ids)+1),SH=shm,SC=sc,SW=sw,Q=D.create_buffer(element_count=len(Q),struct_size=16,usage=BU.shader_resource,data=Q))
                 for tn,_,im in g.tex: ex[tn+'_']=picture(g.m[k][0],im[k])
                 bind(e,pi[0],name,a*3,ib,ex); e.set_render_state(st(W,H)); e.draw(dict(vertex_count=n*3,instance_count=ni))
-        D.submit_command_buffer(enc.finish()); D.wait(); im=col.to_numpy().astype(np.float32).reshape(H,W,4)[:,:,:3]
-        if mode: return im
+        D.submit_command_buffer(enc.finish()); D.wait(); im=col.to_numpy().astype(np.float32).reshape(H,W,4)[:,:,:3] if not wat else view_water.draw(s,D,wat,HEAD,UB,W,H,col,dep,shm,sc,sw,st,T,own)
+        if spr and not mode: im=view_water.spray(s,D,spr,HEAD,UB,W,H,dep,shm,sc,sw,st,T,own,im,U)
+        if mode:
+            if mode<3: q=im[::ss,::ss]; I.fromarray((np.clip(q*.5+.5 if mode==1 else np.maximum(q,0)**(1/2.2),0,1)*255).astype(np.uint8)).save(path,quality=92); print('VIEW',path,flush=True)
+            return im
         im=im*expo; im=im.reshape(H0,ss,W0,ss,3).mean((1,3)); im=np.clip((im*(2.51*im+.03))/(im*(2.43*im+.59)+.14),0,1)**(1/2.2); I.fromarray((im*255+.5).astype(np.uint8)).save(path,quality=92); print('VIEW',path,round(time.time()-t0,1),'s',flush=True)
 def turn(x,y,z,deg,scale=1.): a=np.radians(deg); c,s=np.cos(a)*scale,np.sin(a)*scale; return [[c,-s,0,x],[s,c,0,y],[0,0,scale,z]]

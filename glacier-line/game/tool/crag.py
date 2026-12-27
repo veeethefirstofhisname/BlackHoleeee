@@ -25,16 +25,18 @@ def cell(q):
     g1,g2=np.gradient(V,axis=1),np.gradient(V,axis=0); no=np.cross(g1,g2); no/=np.linalg.norm(no,axis=-1,keepdims=True)+1e-12; at=np.array([x0+S_/2,y0+S_/2,0.]); v=(V-at).reshape(-1,3).astype(np.float32); no=no.reshape(-1,3).astype(np.float32); L=L.reshape(-1,8); wv=np.full(8,.02,np.float32); wv[5]=.05; wv[6]=.04; out=np.empty(f.size,np.uint32); rr=np.zeros(1,np.float32); kk=mo.simplify_with_attributes(out,f.reshape(-1).copy(),v,L.copy(),wv*(err/.03)**.7,target_index_count=0,target_error=err,options=mo.SIMPLIFY_LOCK_BORDER|mo.SIMPLIFY_ERROR_ABSOLUTE,result_error=rr); f=out[:kk].reshape(-1,3); us=np.unique(f); rm=np.zeros(len(v),np.int64); rm[us]=np.arange(len(us)); f=rm[f]; v,no,L=v[us],no[us],L[us]
     nm='c%d_%d'%(round(x0),round(y0)); by=save(nm,at,v,no,L,f,mat='crag',lib='game',folder=OUT,step=.002 if k<2 else .005); return nm,x0,y0,S_,float(v[:,2].min()),float(v[:,2].max()),len(f),by,k,round(time.time()-t,1)
 if __name__=='__main__':
-    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); w=[float(a) for a in sys.argv[2:6]] or [-1e9,-1e9,1e9,1e9]; todo=[]; gx,gy=float(q['x0']),float(q['y0'])
+    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); wa=sys.argv[2:3]==['water']; w=([] if wa else [float(a) for a in sys.argv[2:6]]) or [-1e9,-1e9,1e9,1e9]; todo=[]; B_=np.load(V+'creek_bed.npz'); bi,bj=np.nonzero(B_['K']>0); wp=np.stack([float(B_['x0'])+bj*.5,float(B_['y0'])+bi*.5],-1); gx,gy=float(q['x0']),float(q['y0'])
     for x in np.arange(-3584,3584,S_):
         for y in np.arange(-2560,5632,S_):
             if x+S_<=w[0] or x>=w[2] or y+S_<=w[1] or y>=w[3]: continue
+            if wa and not ((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any(): continue
             i=slice(max(int((y-gy)/2),0),int((y+S_-gy)/2)),slice(max(int((x-gx)/2),0),int((x+S_-gx)/2)); m=c[i]>.3
-            if m.sum()*4<18: continue
-            near=float(np.min(d[i][m])); todo.append((x,y,next(k for k,a in enumerate(CLASS) if near<a[0] or k==3)))
+            cr=((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any()
+            if m.sum()*4<18 and not cr: continue
+            near=float(np.min(d[i][m])) if m.any() else 60.; near=min(near,60.) if cr else near; todo.append((x,y,next(k for k,a in enumerate(CLASS) if near<a[0] or k==3)))
     print('cells',len(todo),np.bincount([a[2] for a in todo]),flush=True); cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
     with mp.get_context('fork').Pool(4) as p:
         for r in p.imap_unordered(cell,sorted(todo,key=lambda a:a[2]),chunksize=1):
             if r: R.append(r)
             if r and len(R)%100==0: print(len(R),'%.2f M triangles %.1f MB'%(sum(a[6] for a in R)/1e6,sum(a[7] for a in R)/1e6),round(time.time()-t),'s',flush=True)
-    old=json.load(open(OUT+'index.json')) if os.path.exists(OUT+'index.json') and len(sys.argv)>2 else {}; old.update({r[0]:r[1:] for r in R}); json.dump(old,open(OUT+'index.json','w')); [os.remove(OUT+f) for f in os.listdir(OUT) if f.endswith('.glm') and f[:-4] not in old]; print('done',len(R),'all',len(old),[(k,sum(1 for a in R if a[8]==k),'%.2f M'%(sum(a[6] for a in R if a[8]==k)/1e6)) for k in range(4)],'%.1f MB'%(sum(a[6] for a in old.values())/1e6),round(time.time()-t),'s')
+    old=json.load(open(OUT+'index.json')) if os.path.exists(OUT+'index.json') and len(sys.argv)>2 else {}; [old.pop('c%d_%d'%(round(a[0]),round(a[1])),None) for a in todo]; old.update({r[0]:r[1:] for r in R}); json.dump(old,open(OUT+'index.json','w')); [os.remove(OUT+f) for f in os.listdir(OUT) if f.endswith('.glm') and f[:-4] not in old]; print('done',len(R),'all',len(old),[(k,sum(1 for a in R if a[8]==k),'%.2f M'%(sum(a[6] for a in R if a[8]==k)/1e6)) for k in range(4)],'%.1f MB'%(sum(a[6] for a in old.values())/1e6),round(time.time()-t),'s')

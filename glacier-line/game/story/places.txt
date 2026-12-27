@@ -1,0 +1,83 @@
+# Places and things of the story: name, kind, where it is, how near one has to be (metres), what it is.
+# where:  x,y,z in metres of the valley (z + = above the ground) | rail:metres | road:name:metres | in:vehicle:x,y,z (x right, y ahead, z up, in the vehicle) | at:name of another place
+# kind:   spot (reach), thing (use, look, see), person (use), vehicle (enter)
+# "new" at the end: the model still has to be built.
+
+# --- in the train
+coach_seat          spot     in:coach_1:-0.52,1.30,1.02      1.0   the seat where you wake up
+watch_table         thing    in:coach_1:-0.80,1.85,1.78      1.6   the watch on your table                          new
+mira                person   in:coach_1:0.52,1.30,1.02       2.0   Mira, on the other side of the aisle
+boy                 person   in:coach_1:-1.00,-3.60,1.02     2.0   the boy by the window
+conductor           person   in:coach_2:0.00,6.90,1.02       2.0   the conductor
+cab_door            spot     in:loco:0.00,3.60,1.40          1.5   door to the driver's cab
+cab_seat            spot     in:loco:-0.42,4.62,1.40         1.0   the driver's seat
+timetable_book      thing    in:loco:0.45,5.10,2.20          1.2   Jakob's old timetable                            new
+bridge_signal       spot     rail:-30                        4     the red signal at the lower end of the bridge    new
+mast_telephone      thing    rail:-52                        2     telephone on the mast                            new
+tunnel_mouth        spot     rail:4                          6     tunnel entrance at the end of the bridge
+rock_gate           thing    rail:300                        9     the painted concrete gate that looks like rock   new
+platform            spot     rail:4530                       3     the platform of the station by the lake          new
+
+# --- the village
+tunnel_plan         thing    -150,2388,+1.6                  2.0   nine sheets of the tunnel plan in the station hall  new
+church_door         spot     -132,2696,+0.1                  3     in front of the church
+photo_wall          thing    -132,2703,+1.6                  2.0   old photographs in the church                    new
+bell_frame          thing    -134,2708,+1.7                  1.6   the first banknote in its frame                  new
+photo_spot          spot     -146,2402,+0.1                  1.2   where the photograph of 1974 was taken
+cafe_door           spot     at:klara                        6     in front of the café
+klara               person   36,2790,+0.1                    2.2   Klara Brunner
+nelly               person   40,2794,+0.1                    2.2   Nelly Brunner, who is Anna Rieder
+house_deed          thing    38,2788,+1.7                    1.6   the contract on the wall of the café             new
+blue_car            vehicle  30,2782,+0.0                    2.5   the blue car behind the house
+
+# --- the lake road
+ruedi_house         spot     road:east:2480                  12    the house of Ruedi Zaugg                         new
+ruedi_drawer        thing    at:ruedi_house                  4     the drawer under the window                      new
+silver_car          vehicle  road:east:2900                  3     the silver car
+lake_road_bridge    spot     road:east:620                   15    where the road crosses the stream
+
+# --- the lake and the boathouse
+jetty               spot     -70,2800,+0.4                   5     the landing stage
+jetty_chain         thing    -68,2806,+0.6                   2     the chain on the boats                           new
+motor_boat          vehicle  -64,2812,0                      3     the motor boat                                   new
+lake_middle         spot     30,3480,0                       120   the middle of the lake
+motor_cord          thing    in:motor_boat:0,-2.90,0.80      1.6   the cord of the motor                            new
+boathouse_slip      spot     96,4188,0.4                     14    the slip of the old boathouse                    new
+boathouse_lock      thing    96,4196,1.4                     2     the new padlock                                  new
+boathouse_room      spot     96,4202,1.0                     4     inside the boathouse                             new
+fuel_tap            thing    92,4204,1.4                     1.4   fuel tap of the generator                        new
+choke_lever         thing    92,4205,1.6                     1.4   choke of the generator                           new
+generator_crank     thing    91,4204,1.5                     1.4   crank of the generator                           new
+fuse_box            thing    98,4207,2.2                     1.6   the fuse box                                     new
+boathouse_phone     thing    100,4204,2.2                    1.6   the telephone                                    new
+tin_box             thing    99,4200,2.6                     1.6   the tin with receipts                            new
+
+# --- farm, stream and waterfall
+river_mouth         spot     150,2440,0.3                    14    where the stream runs into the lake
+farm_yard           spot     -190,431,+0.1                   16    the yard of Sepp's farm
+barn_nail           thing    -204,470,+1.7                   2     the paper strip on the nail                      new
+stream_near         spot     42,236,+0.2                     8     the bank on the near side
+stream_far          spot     58,205,+0.2                     8     the bank on the far side
+rope_ring_3         thing    64,160,+1.6                     2     the third iron ring                              new
+rope_ledge          spot     64,158,+0.1                     3     the ledge at the end of the rope                 new
+gallery_mouth       spot     60,128,262                      4     behind the water                                 new
+iron_door           spot     72,124,262                      2     the iron door, number seven                      new
+door_wheel          thing    72,124,263.2                    1.6   the wheel of the iron door                       new
+
+# --- in the mountain
+siding_end          spot     rail:300                        20    the end of the hidden siding                     new
+mail_carriage       thing    at:siding_end                   25    the mail carriage of 1974                        new
+brake_tap           thing    in:mail_1974:-0.55,6.40,0.75    1.4   the brake tap at the front                       new
+mail_inside         spot     in:mail_1974:0,0,1.05           3     inside the mail carriage                         new
+mail_bag            thing    in:mail_1974:0.80,-2.10,1.50    1.4   the bag with 24 letters                          new
+strongbox           thing    in:mail_1974:-0.85,-4.30,1.40   1.4   the box for the pay                              new
+lunch_box           thing    in:mail_1974:0.90,3.80,1.60     1.4   the foreman's lunch box                          new
+pencil_wall         thing    in:mail_1974:-1.10,1.20,2.10    1.6   the writing on the wall                          new
+drain_valve         thing    at:siding_end                   12    the valve of the drain                           new
+gate_lever_a        thing    at:rock_gate                    14    the left lever of the gate                       new
+gate_lever_b        thing    at:rock_gate                    14    the right lever of the gate                      new
+siding_points       spot     rail:262                        8     the points of the siding                         new
+
+# --- sunset
+bridge_end          spot     rail:-150                       5     the end of the bridge at the farm side
+kobel               person   rail:-158                       3     the big man from the silver car

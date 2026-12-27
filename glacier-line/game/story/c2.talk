@@ -1,0 +1,130 @@
+# Chapter 2: The village
+
+== c2_martin
+martin: Welcome, welcome! The last passengers of the old line. Coffee for everybody. Today everything is on the house.
+martin: Beat, what happened up there? Twenty minutes! I was worried.
+beat: Somebody cut the signal cable, Mr Grauholz.
+martin: Children. It is always children. And who is this young man?
+* {name} Steiner. -> honest
+* Nobody. A visitor. -> hide
+= honest
+do set martin_knows 1
+martin: Steiner. The grandson of Jakob. My God. Give me your hand.
+martin: What a sad story that was. My father always said, not one bad word about Jakob Steiner. Any man can forget something once in his life.
+you: He did not forget anything.
+martin: Of course not. Of course. You know, we are making a little museum in the hotel. If you have something of his, I pay well. And I pay for the ticket home too.
+-> bye
+= hide
+martin: Nobody! I like that. I was nobody once. Then my father died, and I had to be somebody.
+-> bye
+= bye
+martin: Enjoy the day. At sunset there is a brass band at the bridge, and then we close the old hole for ever. One should know when a thing is over. Don't you think?
+-> end
+
+== c2_map
+tomas: I should be greasing an axle. Instead I am looking at wallpaper with you.
+tomas: This is the tunnel. Nine sheets, drawn in nineteen forty two. One, two, three, four, five, six, eight, nine.
+you: Where is seven?
+tomas: The list says: sheet seven, lent to Viktor Grauholz, building company, February nineteen seventy four. Not returned.
+mira: February nineteen seventy four. The month when the carriage disappeared.
+tomas: And sheet seven is the piece with your dry rock.
+* Will you help us? -> help
+* You will lose your job over this. -> job
+= help
+tomas: I have a toolbox, a key for every lock on this line, and no common sense. So, yes.
+do add trust_tomas 1
+-> church
+= job
+tomas: The job ends at sunset anyway. From tomorrow the trains go through the new tunnel, and they drive themselves.
+do add trust_tomas 2
+-> church
+= church
+mira: There is an exhibition in the church, for the last day. Old photographs. I want to see every picture from that month.
+-> end
+
+== c2_photo
+mira: Here. "The night train before departure, 14 February 1974." That is it. That is the very night.
+you: The engine. One carriage. Two. Three.
+mira: The last one is the mail carriage. And there is a man standing on the step.
+you: With a lamp. That is not a railway lamp.
+mira: Whoever took this stood right outside. Same corner, same wall. Come on, I want to try something.
+-> end
+
+== c2_match
+mira: Left a little. Stop. Now the roof fits. The mountain fits. Everything fits.
+you: Except the end. There is an empty piece of track where the mail carriage was.
+mira: Look at the signal box. In the picture there is light in it, and a man at the window. He is looking straight into the camera.
+aylin: That is Ruedi Zaugg.
+mira: And who are you?
+aylin: Aylin. I take people up the mountains, and mostly down again. Old Zaugg lives out on the lake road. He does not talk about that night. He does not talk about it so loudly that the whole village can hear it.
+* Why are you helping us? -> why
+* Can you take us to him? -> take
+= why
+do add trust_aylin 1
+aylin: My father worked in the Grauholz quarry. A rope broke. Everybody knew that the rope was old, and nobody said a word, because everybody lives in a house that belongs to Grauholz.
+aylin: I would like to hear somebody say something. Just once.
+-> take
+= take
+aylin: You need a car. Mine has three wheels at the moment. Ask Klara at the café.
+-> end
+
+== c2_klara
+klara: If you want the terrace, it is full. If you want to sit inside, it is full. If you want to work, the apron is behind the door.
+you: I need a car.
+klara: That is new. Mostly they need the toilet.
+you: Only for an hour. To Mr Zaugg, out on the lake road.
+klara: What do you want from old Ruedi?
+* The truth about the lost carriage. -> truth
+* My grandfather knew him. -> knew
+= truth
+klara: You as well. My mother looks up at the mountain every morning at twenty to seven, as if a train was late. Ask her. Maybe she tells you. She has never told me.
+-> key
+= knew
+klara: Then he will be pleased. Nobody visits him but Aylin's dog.
+-> key
+= key
+klara: The blue one, behind the house. If you scratch it, you will be washing dishes until Christmas. Mother! Somebody for you!
+do give car_key
+-> end
+
+== c2_nelly
+nelly: Sit down. You are too thin. With milk or without?
+you: Without, please.
+nelly: Without. Of course.
+* [has:watch] Do you know this watch? -> watch
+* You look up at the mountain every morning. -> bridge
+* [scar] What happened to your hand? -> hand
+= watch
+nelly: A nice old thing. Wind it in the evening, not in the morning. He always did.
+you: He?
+nelly: Everybody. Everybody did that in those days.
+do add slip 1; add trust_nelly 1
+-> last
+= bridge
+nelly: I look if it is still there. At my age one is pleased when things are still there in the morning.
+-> last
+= hand
+nelly: A door. A long time ago. An iron door, and I was too slow.
+do add slip 1
+-> last
+= last
+nelly: Go to Ruedi. Go now, before others have the same idea.
+you: How do you know where I am going?
+nelly: This is a café, child. The walls have ears, and I have two as well.
+-> end
+
+== c2_bells
+mira: "The new bells. A gift of Viktor Grauholz. Easter 1974."
+tomas: Bells like these cost as much as a house. My grandfather always said that Viktor could not even pay for his petrol that winter.
+you: Look at the frame. The first banknote, for luck, with its paper band. 13 February 1974.
+mira: Smile, little banknote.
+do add traces 1; set trace_bells 1
+-> end
+
+== c2_deed
+klara: That? The contract for the house. Father hung it up so that we never forget who we pay the rent to.
+you: "Bought by Viktor Grauholz, 4 March 1974. Paid in cash." The clip that holds it together is a paper band. 13 February.
+klara: Who pays for a house in cash?
+you: Somebody who does not want to be asked where it comes from.
+do add traces 1; set trace_deed 1
+-> end

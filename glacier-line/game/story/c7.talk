@@ -1,0 +1,108 @@
+# Chapter 7: Sunset
+
+== c7_beat
+beat: Thirty years without a scratch. And now I have driven through a barrier, two ribbons, and a sign that said, do not drive through this barrier.
+beat: So that is her. Good evening, old girl.
+tomas: I can couple her, but the tap is rusted solid. She has no brakes. Not one kilo.
+beat: Six and a half in the hundred, wet rails, fifteen tons without brakes behind us, and wet concrete below. Whoever lets her roll now does not get a second try.
+beat: And I cannot do it.
+you: What?
+beat: The barrier came in through the side window. Look at my hand. I can sand, I can count, and I can shout. But I cannot hold a lever.
+beat: Stand up straight, Steiner.
+-> end
+
+== c7_couple
+tomas: Coupled! Count to three before you pull, or she jumps.
+mira: Everybody up there thinks that this train is not coming any more.
+beat: Then let us not be late.
+-> end
+
+== c7_bridge
+mira: They are all there. The whole village. The band has stopped playing.
+martin: Dear friends, what you see there is, that must be...
+ruedi: Three.
+ruedi: I count three carriages.
+-> end
+
+== c7_kobel
+kobel: Get down from there. Give me the list, and nothing happens to anybody.
+* [has:lunch_box] This belonged to your father. -> box
+* The whole village is watching. -> crowd
+= box
+do take lunch_box; set kobel_turns 1
+kobel: That is his. He did the crossword every day. Every single day.
+kobel: He told me that he had earned it. The house. All of it.
+you: Look at the bookmark.
+kobel: Go. Go past me. I did not see you.
+-> end
+= crowd
+kobel: Yes. So they are.
+-> end
+
+== c7_decide
+nelly: You have found it.
+you: You found it. You were there every year.
+nelly: Every fourteenth of February. I dusted. Silly, isn't it? But one cannot leave a carriage like that.
+you: Why me? Why today?
+nelly: Because after today nobody could have looked. And because you have his chin. I wanted to see if you have the rest of him too.
+mira: The story is written. One finger, and the whole country reads it. Her name, his name, everything. He is finished. {name}, say something!
+klara: Mother? What are they talking about? Who is Anna?
+* Send it, Mira. Now. -> send
+* It is her story. She decides. -> hers
+* [traces>=7 has:pay_list] Wait. The house does not belong to him. -> bands
+= send
+do set ending 1
+mira: Sent.
+martin: Do you know what you have done? The bank will take everything. By Christmas there will not be one light on in this village.
+klara: The café belongs to him. Did anybody think of that? Did anybody ask us?
+nelly: No, child. Nobody asked. It is like the last time.
+ruedi: But it is out. It is out, Anna.
+do ending a
+-> end
+= bands
+do set ending 3
+you: The bells. The boats. This contract. The hay. The envelope. The lunch box. And a bookmark. Seven bands, and here is the list. Every number fits.
+tomas: He paid for all of it with the wages of six hundred men.
+aylin: My grandfather was one of them.
+mira: Then it does not belong to Grauholz. It belongs to them.
+ruedi: The workers' fund. It still exists. We have twelve members, and I am the treasurer. We meet every Thursday. In the café.
+klara: In our café?
+ruedi: In your café. And I do not think that we would raise the rent.
+-> speech
+= hers
+do set ending 2
+mira: It is the story of my life.
+you: It is the story of hers.
+mira: You are right. I hate that. Here, I am putting it away. Look.
+do add trust_mira 1
+-> speech
+= speech
+nelly: Give me your arm, Klara. No, the other side. I want them to see me.
+nelly: Good evening. You all know me. Most of you still owe me for a coffee.
+nelly: My name is not Nelly. My name is Anna Rieder. On the fourteenth of February nineteen seventy four I was in that carriage, and I was twenty three.
+nelly: One man closed the tap. One man moved a lever. One man had a very good spring that year. And one man got the blame for it, and he had lent me his watch.
+nelly: Jakob Steiner did not forget anything. I did. I forgot my own name for fifty years, because I was afraid for my brother. He has three children now. I would do it again. But I would like to have my name back, please.
+ruedi: I moved the lever. It was me. I would like to say that here, while I can still stand.
+martin: I was eight. They told me that it was an accident.
+nelly: I know, Martin. You take two sugars, and you never sit facing the mountain. I have always known that you know.
+-> after
+= after
+if ending=3 else quiet
+klara: Mother. Anna. What do I call you now?
+nelly: Mother is fine. The other one I only need for the papers.
+do ending c
+-> end
+= quiet
+klara: And the house? If he goes, we lose the café.
+aylin: Then we will find you another house. All of us. Won't we?
+sepp: I have a barn.
+do ending b
+-> end
+
+== c7_watch
+nelly: Is it running?
+you: It has not stopped all day.
+nelly: Then give it. No. Keep it. He only lent it to me.
+nelly: And wind it in the evening. Not in the morning.
+do credits night_train
+-> end

@@ -1,0 +1,70 @@
+# Chapter 3: The lake road
+
+== c3_ruedi
+ruedi: You are late.
+you: Did you know that I was coming?
+ruedi: I have been waiting for fifty years. Somebody had to come. I have had my coat on since breakfast.
+ruedi: A silver car went past, twice, slowly. They did not look at the lake. People who do not look at the lake want something.
+* [has:watch] I have brought something. -> watch
+* I am the grandson of Jakob Steiner. -> grandson
+= watch
+ruedi: It was on her wrist. She held it up to me that evening, through the window. Look, Ruedi, for once I am on time.
+do set ruedi_watch 1
+-> step
+= grandson
+ruedi: I know. I am old, but I am not blind. You walk like him. As if there was a rail in front of you.
+-> step
+= step
+ruedi: Help me down the step. I will tell you the rest in the car. I would like to be sitting down, and I would like to be moving.
+-> end
+
+== c3_envelope
+ruedi: In the drawer under the window. Take it with you. Two thousand francs. He pushed it under my door the next morning.
+you: It has never been opened.
+ruedi: One does not open a thing like that. But one does not burn it either. One keeps it in the drawer and eats beside it.
+you: The bands are still on the money. 13 February.
+do add traces 1; set trace_envelope 1; add trust_ruedi 1
+-> end
+
+== c3_chase1
+aylin: Behind us. Silver.
+ruedi: Good. I was afraid that I had only imagined them.
+ruedi: That night the telephone rang in my signal box. It was him, Viktor Grauholz. He had paid the doctor for my wife that winter. He said: Ruedi, there is a wagon with dynamite for the dam on the night train. For safety it goes into the old army siding. Set the points as soon as the train is past them. And do not write it down.
+you: And you did it.
+ruedi: I moved one lever. It takes about as long as saying hello.
+aylin: Hold tight. He is trying to get past us.
+-> end
+
+== c3_chase2
+aylin: They are gone. They will not stay gone.
+ruedi: At half past nine the train came out on the bridge with two carriages. Jakob stopped. He ran back into the tunnel with his lamp. He ran the whole way, and there was nothing. Only rock.
+ruedi: He came to me. He said: Ruedi, I felt a jolt. I saw a light in the mountain. You must have seen something on your board.
+ruedi: And I said no.
+* You let them destroy him. -> hard
+* You were afraid. -> soft
+= hard
+do add trust_ruedi -1
+ruedi: Yes. That is the word. I have been looking for a smaller one for fifty years.
+-> rest
+= soft
+do add trust_ruedi 1
+ruedi: I was. But he was alone, and that is worse.
+-> rest
+= rest
+ruedi: There is a sheet that shows the siding. Number seven. I took it from Viktor's desk on the day of his funeral, and I put it where no Grauholz ever looks. Into something that belongs to Grauholz.
+mira: Where?
+ruedi: The old boathouse, on the other side of the lake. Behind the fuse box. Where the light would be, if there was any light.
+-> end
+
+== c3_anna
+klara: Ruedi! In this weather! Mother, bring a blanket!
+ruedi: Good evening. I hope that I am not...
+do sound cup_breaks
+klara: Mother? You have never dropped a cup in your life.
+ruedi: Forgive me. For a moment I thought. No. It is the light. An old man sees people everywhere.
+nelly: Sit down, Ruedi. You are wet. With milk, I think.
+you: She did not ask him.
+mira: What?
+you: She asks everybody. With milk or without.
+do add slip 1
+-> end

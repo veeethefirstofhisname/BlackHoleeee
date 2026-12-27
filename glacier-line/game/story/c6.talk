@@ -1,0 +1,79 @@
+# Chapter 6: The lost carriage
+
+== c6_gallery
+tomas: The air is good. I can feel it moving.
+aylin: But the water is new. Look at the line on the wall. It has never been as high as this.
+you: The storm. All that rain has to go somewhere.
+mira: Do you hear that? That ticking?
+you: It is the watch. It is getting louder.
+-> end
+
+== c6_there
+you: There it is.
+tomas: Not a scratch. Look at the paint. She is standing there as if she had to leave in five minutes.
+mira: Fifty years. They told everybody that it was lying at the bottom of the gorge.
+you: He told the truth.
+-> end
+
+== c6_brake
+tomas: This is the brake pipe. When a carriage breaks loose, the hose tears, the air goes out, and every brake in the train closes by itself. Nobody can prevent it. That is the whole idea.
+you: But the brakes did not close.
+tomas: Because somebody turned this tap first. By hand. You stand on the step of the last carriage, you bend down, and you turn it. And the driver is fifty metres away, at the front, with both hands on the levers.
+you: So it cannot have been him.
+tomas: It can have been anybody in the world. Except him.
+do set proof_tap 1
+-> end
+
+== c6_letters
+mira: Letters. Twenty four of them. All stamped on the fourteenth of February.
+aylin: Valentine's Day.
+mira: Somebody was waiting for these.
+you: Then we will bring them. Fifty years late is better than never.
+-> end
+
+== c6_paylist
+tomas: The pay for six hundred men. The box is empty, of course. But he forgot the list.
+mira: Every bundle has a number. With this list, every paper band is as good as a fingerprint.
+* [traces>=1] We already have some of those. -> some
+* What band? -> what
+= some
+you: Here. The numbers fit.
+mira: So he spent it here. In the village. He bought their village with their own money.
+-> end
+= what
+mira: The paper strip that holds a bundle of money together. If he spent it here in the valley, some of them must still be here.
+-> end
+
+== c6_lunchbox
+you: A lunch box. "O. Kobel." And a crossword puzzle, with a paper band for a bookmark. 13 February.
+aylin: Kobel. That is the name of the big one from the silver car.
+tomas: His father was the foreman on the dam. He tells everybody that his father earned the house with honest work.
+do add traces 1; set trace_lunch 1
+-> end
+
+== c6_wall
+you: "14 February. I am alive. The door does not open from here. A. R."
+you: "15 February. Grauholz came himself. He says that I can choose."
+you: "My brother is eleven. What is there to choose."
+mira: He did not kill her. He sent her away.
+you: Here is her railway pass. Anna Rieder, twenty three. I know this face.
+* [slip>=2] That is Nelly. -> sure
+* She looks like somebody. -> think
+= think
+mira: Give it to me. Imagine her with white hair. Imagine her with a coffee pot.
+-> sure
+= sure
+mira: Nelly. She has been serving coffee to a Grauholz for forty years.
+you: She greased the door. She came up here, again and again. She brought me the watch.
+tomas: Fifty years she has been looking up at this mountain. And nobody ever asked her why.
+do set know_anna 1
+-> end
+
+== c6_radio
+radio: Grauholz site to everybody. We are starting. I repeat, we are starting now. The boss does not want to wait for the evening.
+tomas: That is the lower end of the tunnel. They are pouring the concrete. A whole hour too early!
+beat: Tomas? Tomas, can you hear me? I am sitting at the station in a locomotive with nothing to do.
+tomas: Beat! We are inside the mountain. We have got it. We have found the carriage.
+beat: Then I had better come and fetch it.
+aylin: The way we came is under water. There is only one door left.
+-> end

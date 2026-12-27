@@ -1,0 +1,69 @@
+# Chapter 4: Across the water
+
+== c4_chain
+aylin: The ferry is not running, and all the boats are chained up. That is new.
+tomas: "By order of the harbour office, M. Grauholz." Since when do we have a harbour office?
+aylin: That one belongs to my uncle. It is old and it leaks, and it has never let anybody down. But I cannot look after the ropes and the motor at the same time, not in these waves.
+you: Then I will steer.
+mira: Have you ever steered a boat?
+you: I drove a train this morning.
+mira: That is not an answer. That is worrying.
+-> end
+
+== c4_middle
+aylin: The motor. It has swallowed water.
+tomas: Take the cover off. Hold the lamp. Higher. Not in my eyes.
+mira: There is a light behind us, out on the lake. Who else would go out in this?
+tomas: Now pull the cord. Slowly until it bites, and then as if you mean it.
+-> end
+
+== c4_land
+aylin: Throw me the line. Not at me. To me.
+mira: I have water in my shoes, in my bag, and in my opinion of this plan.
+you: Is that the boathouse?
+aylin: It was one, before I was born. Nobody comes here. But look at the gate. A new padlock.
+-> end
+
+== c4_light
+tomas: Listen to that. Built in nineteen fifty one, and it starts at the third turn. I think I am in love.
+mira: Light! Oh. I liked it better in the dark. There is a boat hanging right above our heads.
+you: Behind the fuse box, he said.
+-> end
+
+== c4_sheet
+tomas: Sheet seven. He folded it like a love letter.
+tomas: Here is the tunnel. Here is your dry rock. And behind it there is not just a hole. There are a hundred and twenty metres of track.
+you: "Siding F. Built in 1943. Secret."
+aylin: The army. In the war they hid everything in the mountains. Whole hospitals. They painted concrete until it looked like rock. My father once ate his lunch leaning against a door like that, and he only noticed because it hummed.
+tomas: The gate opens from the inside only. Two levers, twelve metres apart, both at once. One man alone cannot do it.
+mira: So we cannot get in.
+aylin: Yes, we can. Look at the thin line. That is an air shaft. It comes out here.
+you: Behind the waterfall.
+-> end
+
+== c4_phone
+martin: Good afternoon. I hope that you are dry over there.
+you: How do you know that we are here?
+martin: I pay the telephone bill of that house, my friend. I have paid it for thirty years, and it has never rung.
+martin: Let me tell you something that nobody in the village will tell you. Every second roof down there belongs to me. The hotel, the ferry, the car of the doctor. If my name falls, it falls on them.
+martin: I will pay for your studies. Anywhere in the world. And you go home with a nice watch and a nice story.
+* What did your father do with the money? -> money
+* What happened to Anna Rieder? -> anna
+* (Hang up.) -> end
+= money
+martin: He built a valley with it.
+do set martin_admits 1
+-> bye
+= anna
+martin: I was eight years old. They told me that there had been an accident. I have been telling it ever since. One gets very good at it.
+do set martin_doubts 1
+-> bye
+= bye
+martin: The concrete comes at sunset. Between you and me, it can also come a little earlier. Drive carefully.
+-> end
+
+== c4_receipt
+tomas: A tin full of receipts. "Four boats. Paid in cash, 9 March 1974." And round it a paper band, because why should one throw away a good band.
+mira: He could not even part with the wrapping. That is the thing with misers. They keep the evidence.
+do add traces 1; set trace_boats 1
+-> end

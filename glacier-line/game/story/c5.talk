@@ -1,0 +1,40 @@
+# Chapter 5: Behind the waterfall
+
+== c5_sepp
+sepp: Are you the ones with the boat? That was the worst landing I have ever seen, and I have seen my brother in law.
+aylin: Sepp. We have to get up to the waterfall.
+sepp: The canyon road is closed. There is a silver car standing across it, and a man who says that it is for my own safety. I am sixty seven. Nobody has done anything for my safety since the army.
+you: You live up there. Did you ever see anything? Fifty years ago?
+sepp: Lights. Behind the water. I was seventeen. I went to the policeman, and he asked me how much I had been drinking. I had been drinking milk.
+sepp: The key is in it. You drive. I want to look out of the window and be right for once.
+do give jeep_key
+-> end
+
+== c5_farm
+sepp: From here you walk. Through the meadow, past the bridge, down to the stream. And do not step on the green stones. The green ones are the bad ones.
+aylin: Everybody on the rope. I go first. {name} goes last and looks after the knots.
+* I have never climbed before. -> never
+* Ready. -> ready
+= never
+do add trust_aylin 1
+aylin: Good. Then you have no bad habits. Three things. Look where your feet are going, not where they are. Never let go of two things at once. And when I say stop, you are a stone.
+-> end
+= ready
+aylin: Nobody is ready. But you said it nicely.
+-> end
+
+== c5_behind
+mira: I cannot hear myself think. That has never happened to me before.
+you: Here! There is a floor. Somebody has cut steps into the rock.
+aylin: And an iron door, with a wheel on it. Number seven.
+tomas: Somebody has opened it. Not today, but not fifty years ago either. There is fresh grease on the hinge.
+mira: Who climbs up here to grease a hinge?
+do add slip 1
+-> end
+
+== c5_barn
+sepp: The strip on the nail? That was my father's. In the spring of seventy four old Grauholz came and bought our hay. All of it, for five times the price. He never came to fetch it.
+you: He was not paying for the hay. You had told the police about the lights.
+sepp: I was angry with my father for forty years, because he told me to be quiet. And he hung that thing up here, where I would see it every day. The stubborn old goat.
+do add traces 1; set trace_barn 1
+-> end

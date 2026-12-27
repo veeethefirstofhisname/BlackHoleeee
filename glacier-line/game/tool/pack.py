@@ -4,7 +4,7 @@ import json,re,os,time,numpy as np,hl_gen,glm
 from hl_code import PIVOT
 import meshoptimizer as mo
 # where every layer of the models goes: four pairs of texture coordinates are all that Nanite keeps
-CH=dict(UV=(0,1),lane=(0,),quay=(1,),a=(2,),rock=(2,),c=(2,),la=(2,),tip=(2,),h=(2,),sid=(3,),gravel=(3,),rnd=(3,),tone=(4,),mead=(4,),foam=(4,),cr=(5,),path=(5,),dep=(5,),cav=(6,),edge=(6,),wet=(7,),tc=(3,4,5),Attribute=(3,4,5),flow=(2,3))
+CH=dict(UV=(0,1),lane=(0,),quay=(1,),a=(2,),rock=(2,),c=(2,),la=(2,),tip=(2,),h=(2,),sid=(3,),gravel=(3,),rnd=(3,),tone=(4,),mead=(4,),foam=(4,),cr=(5,),path=(5,),dep=(5,),cav=(6,),edge=(6,),wet=(7,),tc=(3,4,5),Attribute=(3,4,5),flow=(2,3),snow=(2,),rib=(3,),bed=(4,),wood=(5,),bare=(6,),green=(7,))
 STEP=dict(UV=1/8192.,sid=1.,tc=1/4096.,flow=1/1024.)                                   # everything else: 1/255 of a mask or finer
 SPLIT=dict(via=64.,cliff=64.,water=80.,x_land=0.); FINE=dict(loco=.0002,coach=.0002,cars=.0002,table=.00005,props=.0002,plants=.0002,houses=.0004,village=.0004)
 def kind(g):

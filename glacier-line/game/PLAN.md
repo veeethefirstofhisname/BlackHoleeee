@@ -3,8 +3,15 @@
 The plan for the game. It is a realistic mystery adventure in the valley of Glacier Line, for one
 to four players online, made with Unreal Engine 5.9.
 
-**Status:** this is the plan. The valley, the bridge, the train, the village and the people exist in
-Blender. Nothing runs in Unreal yet.
+**Status, 27 December 2026:** the parts of the game are being made here, without Unreal. Nothing runs
+in Unreal yet; that starts on a strong PC.
+
+- **The valley** exists as game data: 7 by 8 kilometres of real laser scanned mountains with the bridge,
+  the railway, the roads, the stream, two lakes, the village, the farm and the forests in it.
+- **The rules** exist in plain C++ and are tested: the train on its real line, the cars and the post bus
+  on the real canyon road, the boat in storm waves, the plants, the whole course of the story.
+- **The story** is written: seven chapters with 63 steps, 48 conversations, three endings and the 24
+  letters. A test has played it 6,000 times with random choices. Nobody got stuck.
 
 ## The game in short
 
@@ -24,17 +31,25 @@ The winter of 1974. The dam high up in the valley is almost finished, and 600 wo
 pay. The money travels in the mail carriage of the night train, watched by the mail clerk Anna
 Rieder, 23 years old. The driver Jakob Steiner has lent her his watch, because hers has stopped.
 
-The builder of the dam, Viktor Grauholz, is broke and nobody knows it. His foreman hides on the train,
-closes the brake tap by hand and pulls the coupling. The signalman, who owes Grauholz money, sets the
-points to a forgotten side track inside the tunnel. The mail carriage rolls in, and a wall that looks
-like rock closes behind it. Jakob feels a jolt and sees a light in the mountain. Nobody believes him.
+The builder of the dam, Viktor Grauholz, is broke and nobody knows it. His foreman Otto Kobel hides on
+the train, closes the brake tap by hand and pulls the coupling. The signalman Ruedi, whose wife's
+doctor Grauholz has paid, sets the points to a side track inside the tunnel. The army built it in secret
+in 1943, and its gate is painted like rock. The mail carriage rolls in, and the gate closes behind it.
+Jakob feels a jolt and sees a light in the mountain. Nobody believes him.
 
 Anna has seen everything. Grauholz lets her choose: she disappears, or her little brother has an
 accident in his quarry. She goes away. Ten years later she comes back under another name and opens
 the café at the lake. Every day she looks up at the bridge.
 
-The proof is still in the mountain: the brake tap that was closed by hand. A driver cannot reach it
-while he drives. Grauholz's son knows that, and so he has the tunnel sealed today.
+The proof is still in the mountain: the brake tap that was closed by hand, which a driver cannot reach
+while he drives, the list of the wages, and what Anna wrote on the wall with a pencil. Grauholz's son
+knows that, and so he has the tunnel filled with concrete today.
+
+**Seven paper bands.** The stolen money was packed in bundles, and every bundle had a paper band of the
+bank. Grauholz spent it in the valley, so the bands are still there: in the old timetable in the cab, in
+a frame below the church bells, on the contract of the café, in Ruedi's drawer, in the tin of the
+boathouse, on a nail in Sepp's barn and in the foreman's lunch box. Whoever finds all seven can prove
+that the house of the café was paid with the workers' wages.
 
 ## The people
 
@@ -48,7 +63,7 @@ while he drives. Grauholz's son knows that, and so he has the tunnel sealed toda
 | **Klara Brunner**, 45 | Nelly's daughter. Runs the café and does not know who her mother is. |
 | **Ruedi Zaugg**, 81 | The signalman of that night. He wants to tell someone before it is too late. |
 | **Martin Grauholz**, 58 | Owns the hotel, the boats and the firm that seals the tunnel. Friendly to everyone. |
-| **The two in the silver car** | They work for Grauholz. They block roads, lock doors and take things away from you. |
+| **The two in the silver car** | They work for Grauholz. They block roads, lock doors and take things away from you. The big one is Kobel, the son of the foreman. |
 | **Beat Gerber**, 50 | Drives train 614 today. He knew your grandfather. |
 | **Sepp**, 67 | The farmer above the village, with the green off-roader. He has seen lights at the waterfall. |
 
@@ -65,10 +80,10 @@ All persons are invented.
 | 4 | **Across the water** | Afternoon, storm | In the boat | Reach the old boathouse through the waves. Start the generator in the dark and find the sheet that is missing from the railway's map. |
 | 5 | **Behind the waterfall** | Late afternoon | Farm, stream, gorge | Up the path, over wet rocks, along the rope. Behind the water is the way in. |
 | 6 | **The lost carriage** | Evening | Inside the mountain | Lamps, old rails, rising water and switches. You find the carriage and the truth. Then the work outside starts too early, and the way back is closed. |
-| 7 | **Sunset** | Last light | Tunnel and bridge | You bring the lost carriage out over the bridge, with bad brakes, while the whole village looks up. Then you decide what happens with the truth. |
+| 7 | **Sunset** | Last light | Tunnel and bridge | Beat comes with engine 614, but his hand is hurt. You couple the lost carriage, which has no brakes, and pull it uphill out of the mountain and over the bridge. The whole village stands at the other end. Then you decide what happens with the truth. |
 
 **Three endings.** Print the story, and Grauholz falls, but the café falls with him, because he owns the
-house. Leave the choice to Nelly. Or find every trace in the valley, and there is a way that saves both.
+house. Leave the choice to Nelly. Or find all seven bands, and there is a way that saves both.
 
 **If something goes wrong,** you go back to the last safe place. Nobody has to start again.
 
@@ -86,7 +101,7 @@ house. Leave the choice to Nelly. Or find every trace in the valley, and there i
 
 ## After the story
 
-In the lost carriage there is a mail bag with 24 letters. They are fifty years late. You bring them to
+In the lost carriage there is a mail bag with 24 letters (`story/letters.txt`). They are fifty years late. You bring them to
 the people they were written to, by train, car, boat and on foot, and every letter tells a small
 story of its own.
 
@@ -110,16 +125,16 @@ The measure is the film. Everything a player can walk up to has to look real fro
 
 ## What exists and what is missing
 
-| Exists in Blender | Has to be built for the game |
+| Exists | Has to be built |
 | --- | --- |
-| Bridge, track, overhead line, tunnel entrance | The inside of the tunnel, the side track, the hidden wall |
+| Six kilometres of railway with 11 bridges, 11 tunnels, masts and wires | The side track of 1943, the painted gate, signals |
 | Engine 614 and the coaches, inside and out | The mail carriage of 1974, controls in the cab that work |
-| Gorge, cliff, stream, waterfall | The climbing path and the gallery behind the water |
-| Village street, church, houses, café, landing stage | The station, rooms you can enter: café, church, boathouse |
-| Four car models, the post bus, boats | Driving, steering, water that carries the boat |
-| Farm above the village | The road from the lake up to the farm |
+| Gorge, cliff, stream, waterfall, footpaths | The iron rings and the gallery behind the water |
+| Village, church, houses, café, landing stage, farm | The station, rooms you can enter: café, church, boathouse |
+| Canyon road, two lake roads, two forest tracks | Fences, road signs, the houses of Ruedi and of the Demir family |
+| Four car models, the post bus, boats, and the rules how they drive | The motor boat, the old boathouse on the other shore |
 | Driver, passengers, walkers, seated or walking | The people of the story, who talk and move freely |
-| Mountains, forest, lake, sky | Weather, times of day, sound |
+| Mountains, forest, meadows, two lakes, sky | Weather, times of day, sound |
 
 ## How it is built
 
@@ -131,7 +146,10 @@ The measure is the film. Everything a player can walk up to has to look real fro
 - **MetaHumans** for the people of the story. Their tool is part of Unreal.
 - **Rules in C++,** the level by scripts, so that everything can be built again at any time.
 - **The train** runs on the line of the track. You can walk around in it while it moves.
-- **Story and dialogue in plain text files,** so that they can be changed without touching the game.
+- **Story and dialogue in plain text files** (`story/`), so that they can be changed without touching
+  the game.
+- **Rules tested without Unreal** (`core/`): `core/test/run.sh` drives the train, the cars and the boat
+  and plays the whole story.
 
 ## Order of the work
 

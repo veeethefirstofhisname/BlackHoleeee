@@ -1,5 +1,5 @@
 """trains, cars and people for the pictures of the game world (used by shot.py inside Blender). Keys of the job:
-train    {"x":front buffer in metres of the railway,"coaches":4,"way":1 (engine ahead downhill) or -1 (uphill),"people":true,"near":26}
+train    {"x":front buffer in metres of the railway,"coaches":4,"way":1 (engine ahead downhill) or -1 (uphill),"people":true,"near":26,"faces":6 (only so many different people beyond "near", 0 = all)}
 cars     [{"n":"coupe_silver","way":"gorge","s":metres,"back":false,"driver":"driver","guests":[["p05",0]],"steer":0.0,"side":1.45}, ...]
 walkers  [{"n":name from lib/walk,"at":[x,y],"turn":degrees (0 looks to +y),"d":metres walked so far}, ...]"""
 import sys,importlib.util,json,math; import numpy as np,bpy; from mathutils import Matrix,Vector
@@ -15,6 +15,7 @@ def frame(a,b,z=(0,0,1)):
     """model axes: y ahead (from b to a), z up"""
     y=(a-b)/np.linalg.norm(a-b); x=np.cross(y,np.array(z,float)); x/=np.linalg.norm(x); u=np.cross(x,y); c=(a+b)/2; M=np.eye(4); M[:3,0],M[:3,1],M[:3,2],M[:3,3]=x,y,u,c; return Matrix(M.tolist())
 def the_train(J,eye):
+    faces=J.get('faces',0); P0=getattr(TR,'person0',TR.person); TR.person0=P0; TR.person=(lambda n,near: P0(n if near or n=='driver' or not n.startswith('p') else 'p%02d'%(FAR[int(n[1:])%min(faces,len(FAR))]),near)) if faces else P0        # far away a few different people are enough (memory)
     W=Way('rail'); w=J.get('way',1); TR.pose=lambda d,h: frame(W.p(w*(d+h)),W.p(w*(d-h))); return TR.train(d0=w*J['x']-6.45,coaches=J.get('coaches',4),eye=eye,near=J.get('near',26.),people=J.get('people',True))
 class Road:
     """height of the asphalt (or of the ground beside it) under a point"""
@@ -34,7 +35,7 @@ class Road:
         for n,(a,b,q,*_) in s.G.items():
             if a<=x<=a+q and b<=y<=b+q: return s.hit(s.tri('land/'+n),x,y)
         return None
-RD=None
+RD=None; FAR=[1,3,6,11,15,16,7,14]                                                 # the lightest models, women and men
 def car(C):
     """a car on its lane, its wheels on the real surface"""
     global RD; RD=RD or Road(); n=C['n']; I=TF.info(n); H=TF.home(); W=Way('road_'+C['way']) if 'way' in C else None; side=C.get('side',1.45)

@@ -35,10 +35,25 @@ def tinted(lib,slot):
     if (lib,slot) not in MAT:
         m=MAT[lib,b].copy(); t=m.node_tree; c=t.nodes.new('ShaderNodeRGB'); c.outputs[0].default_value=[int(h[i:i+2],16)/255 for i in(0,2,4)]+[1]; [t.links.new(c.outputs[0],l.to_socket) for q in list(t.nodes) if q.type=='OBJECT_INFO' for l in list(q.outputs['Color'].links)]; MAT[lib,slot]=m
     return MAT[lib,slot]
-def model(name,keep=None):
+import meshoptimizer as mo,ctypes as ct; _f=mo.simplifier.lib.meshopt_simplifyWithAttributes; _u,_p=ct.c_size_t,ct.POINTER; _f.argtypes=[_p(ct.c_uint),_p(ct.c_uint),_u,_p(ct.c_float),_u,_u,_p(ct.c_float),_u,_p(ct.c_float),_u,_p(ct.c_ubyte),_u,ct.c_float,ct.c_uint,_p(ct.c_float)]; _f.restype=_u
+EYE=np.zeros(3); PIX=0.; WHOLE=('arm','mast','railing','hooks','sail','boat_','pr_','rail_guard','coupe','jeep','bus','anchor','trees','broad','plants','panel','woods','lake/','ballast','loco','coach','lamp')
+def thinner(v,n,c,f,P,e):
+    """as few triangles as one can see from here: no point moves more than e metres, light and layers stay (Nanite does this in Unreal)"""
+    L=np.c_[n,c[:,:8]].astype(np.float32); w=np.r_[np.full(3,1.5*e),np.full(L.shape[1]-3,e)].astype(np.float32); o=[]; Q=[]; k=0
+    for s,a,b in P: q=f[a:a+b].astype(np.uint32).ravel().copy(); g=np.empty(q.size,np.uint32); r=np.zeros(1,np.float32); m=mo.simplify_with_attributes(g,q,v.astype(np.float32),L,w,target_index_count=0,target_error=e,options=mo.SIMPLIFY_LOCK_BORDER|mo.SIMPLIFY_ERROR_ABSOLUTE,result_error=r); o.append(g[:m].reshape(-1,3)); Q.append((s,k,m//3)); k+=m//3
+    f=np.concatenate(o); u,i=np.unique(f,return_inverse=True); return v[u],n[u],c[u],i.reshape(-1,3),[q for q in Q if q[2]]
+def away(v,at,M):
+    """how far the nearest point of the model, or of its nearest copy, is from the eye"""
+    if M is None: return float(np.sqrt(((v+(at-EYE))**2).sum(1).min()))
+    M=np.asarray(M,float).reshape(-1,3,4); r=np.linalg.norm(v+at,axis=1).max(); return float((np.linalg.norm(M[:,:,3]-EYE,axis=1)-r*np.linalg.norm(M[:,:,:3],axis=1).max(1)).min())
+def model(name,M=None,keep=None):
     """file -> mesh with its layers, once"""
     if name in MESH: return MESH[name]
-    H,v,n,c,f=glm.read(PK+name+'.glm'); lib=H['lib']; P=[p for p in H['parts'] if p[2] and p[0]]; materials(lib,sorted({p[0].split('#')[0] for p in P})); me=bpy.data.meshes.new(name.replace('/','_')); nt=len(f); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); me.loops.add(3*nt); me.loops.foreach_set('vertex_index',f.astype(np.int32).ravel()); me.polygons.add(nt); me.polygons.foreach_set('loop_start',np.arange(0,3*nt,3,dtype=np.int32)); mi=np.zeros(nt,np.int32); need=set()
+    H,v,n,c,f=glm.read(PK+name+'.glm'); lib=H['lib']; P=[p for p in H['parts'] if p[2] and p[0]]; STAT['all']=STAT.get('all',0)+len(f)
+    if PIX and len(f)>300 and not any(w in name for w in WHOLE):
+        e=.35*PIX*away(v,np.array(H.get('at',[0,0,0]),float),M)
+        if e>.004: v,n,c,f,P=thinner(v,n,c,f,P,e)
+    materials(lib,sorted({p[0].split('#')[0] for p in P})); me=bpy.data.meshes.new(name.replace('/','_')); nt=len(f); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); me.loops.add(3*nt); me.loops.foreach_set('vertex_index',f.astype(np.int32).ravel()); me.polygons.add(nt); me.polygons.foreach_set('loop_start',np.arange(0,3*nt,3,dtype=np.int32)); mi=np.zeros(nt,np.int32); need=set()
     for k,(s,a,b) in enumerate(P):
         m=tinted(lib,s); me.materials.append(m); mi[a:a+b]=k; need|=NEED.get((lib,s.split('#')[0]),set())
     me.polygons.foreach_set('material_index',mi); me.polygons.foreach_set('use_smooth',np.ones(nt,bool)); me.update(calc_edges=False); at=me.attributes.new('custom_normal','FLOAT_VECTOR','POINT'); at.data.foreach_set('vector',n.astype(np.float32).ravel())
@@ -65,7 +80,7 @@ def points(name,p,r,s,ob):
     L(i.outputs[0],ip.inputs['Points']); L(oi.outputs['Geometry'],ip.inputs['Instance']); L(attr('rot'),ip.inputs['Rotation']); L(attr('siz'),ip.inputs['Scale']); L(ip.outputs[0],u.inputs[0]); md=o.modifiers.new('i','NODES'); md.node_group=ng; STAT['inst']+=n; return o
 def add(name,M=None,index=0,where='world'):
     """a model once (at its own place) or at every matrix of the list"""
-    me,at,H=model(name); S=coll(where)
+    me,at,H=model(name,M); S=coll(where)
     if M is None: o=bpy.data.objects.new(name,me); o.location=at; o.pass_index=index; S.objects.link(o); STAT['obj']+=1; return o
     M=np.asarray(M,float).reshape(-1,3,4).copy(); M[:,:,3]+=M[:,:,:3]@at; p,r,s=split(M)
     if len(M)<9:
@@ -139,7 +154,7 @@ def put_(name,q,i,s):
 def heights():
     for w in range(5): me,_,_=model('broad_bf%d'%w); a=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',a); BF[w]=float(a[2::3].max())
 def build(J):
-    E=Eye(J); R=J.get('reach',9000.); W=J.get('what',['land','road','rail','bridge','water','lake','fall','walls','bridges','track','tunnel','stream','town','forest','far']); t=time.time(); say=lambda n:print('  %-8s'%n,round(time.time()-t,1),'s',{k:v for k,v in STAT.items()},flush=True)
+    global PIX; E=Eye(J); EYE[:]=E.p; PIX=0. if J.get('full') else J.get('lod',.35)/.35*2*math.tan(math.radians(J.get('fov',60.)/2))/J.get('W',960); R=J.get('reach',9000.); W=J.get('what',['land','road','rail','bridge','water','lake','fall','walls','bridges','track','tunnel','stream','town','forest','far']); t=time.time(); say=lambda n:print('  %-8s'%n,round(time.time()-t,1),'s',{k:v for k,v in STAT.items()},flush=True)
     if 'land' in W: got=land(E,R); wide='far' in W; got+=far(E,J.get('wide',30000.)) if wide else []; coarse(E,got,wide); say('land')
     if 'road' in W: boxes('road',E,R); boxes('bridge',E,R); say('road')
     if 'rail' in W: boxes('track',E,min(R,4000.))
@@ -155,7 +170,7 @@ def build(J):
     if 'far' in W: pieces(E,'woods_far',J.get('woods',16000.)); say('far')
     return E
 if __name__=='__main__':
-    J=json.load(open(args()[0])); reset(); W,H=J.get('W',960),J.get('H',540); cycles(W,H,J.get('spp',32),threads=J.get('threads',4),adaptive=J.get('ad',.03),bounces=tuple(J.get('bounces',(4,2,3,5,12)))); s=bpy.context.scene; az,el=J.get('sun',(160.,38.)); daylight(az=az,el=el,view=J.get('sky',80.),up=tuple(J.get('up',(6.,1.6)))); water_cy.NOW=J.get('now',3.); E=build(J); y,p=math.radians(J['yaw']),math.radians(J['pitch']); e=J['eye']; camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=J.get('fov',60.),clip=(.05,60000)); s.cycles_curves.shape='RIBBONS'
+    J=json.load(open(args()[0])); reset(); W,H=J.get('W',960),J.get('H',540); cycles(W,H,J.get('spp',32),threads=J.get('threads',4),adaptive=J.get('ad',.03),bounces=tuple(J.get('bounces',(4,2,3,5,12)))); s=bpy.context.scene; s.render.use_simplify=True; s.cycles.texture_limit_render=str(J.get('tex','2048')); az,el=J.get('sun',(160.,38.)); daylight(az=az,el=el,view=J.get('sky',80.),up=tuple(J.get('up',(6.,1.6)))); water_cy.NOW=J.get('now',3.); E=build(J); y,p=math.radians(J['yaw']),math.radians(J['pitch']); e=J['eye']; camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=J.get('fov',60.),clip=(.05,60000)); s.cycles_curves.shape='RIBBONS'
     if any(J.get(k) for k in('train','cars','walkers')): import life; life.all_(J)
     if J.get('extra'): exec(open(J['extra']).read())
     if J.get('quick'): s.view_settings.exposure=.5; render(J['out'])

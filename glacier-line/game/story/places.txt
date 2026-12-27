@@ -16,19 +16,19 @@ bridge_signal       spot     rail:-30                        4     the red signa
 mast_telephone      thing    rail:-52                        2     telephone on the mast                            new
 tunnel_mouth        spot     rail:4                          6     tunnel entrance at the end of the bridge
 rock_gate           thing    rail:300                        9     the painted concrete gate that looks like rock   new
-platform            spot     rail:4530                       3     the platform of the station by the lake          new
+platform            spot     rail:4500                       3     the platform of the station by the lake          new
 
 # --- the village
-tunnel_plan         thing    -150,2388,+1.6                  2.0   nine sheets of the tunnel plan in the station hall  new
+tunnel_plan         thing    -196,2374,27.6                   2.0   nine sheets of the tunnel plan in the station hall  new
 church_door         spot     -132,2696,+0.1                  3     in front of the church
 photo_wall          thing    -132,2703,+1.6                  2.0   old photographs in the church                    new
 bell_frame          thing    -134,2708,+1.7                  1.6   the first banknote in its frame                  new
-photo_spot          spot     -146,2402,+0.1                  1.2   where the photograph of 1974 was taken
+photo_spot          spot     -148,2376,26.2                   1.2   where the photograph of 1974 was taken
 cafe_door           spot     at:klara                        6     in front of the café
-klara               person   36,2790,+0.1                    2.2   Klara Brunner
-nelly               person   40,2794,+0.1                    2.2   Nelly Brunner, who is Anna Rieder
-house_deed          thing    38,2788,+1.7                    1.6   the contract on the wall of the café             new
-blue_car            vehicle  30,2782,+0.0                    2.5   the blue car behind the house
+klara               person   -181,2737.5,1.4                 2.2   Klara Brunner
+nelly               person   -178.6,2741,1.4                 2.2   Nelly Brunner, who is Anna Rieder
+house_deed          thing    -182,2736.4,3.1                 1.6   the contract on the wall of the café             new
+blue_car            vehicle  -148,2741,+0.0                  2.5   the blue car behind the house
 
 # --- the lake road
 ruedi_house         spot     road:east:2480                  12    the house of Ruedi Zaugg                         new
@@ -37,9 +37,9 @@ silver_car          vehicle  road:east:2900                  3     the silver ca
 lake_road_bridge    spot     road:east:620                   15    where the road crosses the stream
 
 # --- the lake and the boathouse
-jetty               spot     -70,2800,+0.4                   5     the landing stage
-jetty_chain         thing    -68,2806,+0.6                   2     the chain on the boats                           new
-motor_boat          vehicle  -64,2812,0                      3     the motor boat                                   new
+jetty               spot     -159,2764,0.6                   5     the landing stage
+jetty_chain         thing    -158,2769,0.8                   2     the chain on the boats                           new
+motor_boat          vehicle  -164,2776,0                     3     the motor boat                                   new
 lake_middle         spot     30,3480,0                       120   the middle of the lake
 motor_cord          thing    in:motor_boat:0,-2.90,0.80      1.6   the cord of the motor                            new
 boathouse_slip      spot     96,4188,0.4                     14    the slip of the old boathouse                    new
@@ -81,3 +81,26 @@ siding_points       spot     rail:262                        8     the points of
 # --- sunset
 bridge_end          spot     rail:-150                       5     the end of the bridge at the farm side
 kobel               person   rail:-158                       3     the big man from the silver car
+
+# --- for the letters (after the story)
+grave_jakob         spot     -121,2712,+0.1                  3     the grave of Jakob Steiner beside the church       new
+cafe_table          person   -178.6,2741,1.4                 2.2   Nelly at her table
+bridge_lookout      spot     -80,462,+0.1                    4     the bench that looks at the great bridge
+bakery              spot     -174,2681,+0.1                  5     the bakery
+fort_hut            spot     -1120,1010,+0.1                 10    the hut at the mountain lake                      new
+boat_yard           spot     -68,2814,+0.1                   8     the boat yard by the landing stage
+vreni_garden        spot     -110,2663,+0.1                  6     the house with the pear tree
+heinrich_door       spot     -78,2765,+0.1                   5     the door of Heinrich Vogt
+far_farm            spot     420,4010,+0.1                   10    the farm on the other shore                       new
+ernst_kitchen       spot     -52,2796,+0.1                   5     the kitchen of Ernst Lauber
+football_meadow     spot     60,2640,+0.1                    20    the meadow by the lake
+demir_house         spot     road:east:1700                  12    the house of the Demir family                     new
+post_bus            vehicle  road:west:140                   4     the post bus at its stop
+nonna_kitchen       spot     at:klara                        4     the kitchen of the café
+far_chapel          spot     -260,4330,+0.1                  10    the small house on the other shore                new
+coach_seat_far      person   in:coach_3:0.52,2.40,1.02       2.0   the old man in the last coach
+bee_house           spot     road:forest:900                 8     the bee house beside the forest track             new
+band_room           spot     at:jetty                        8     the band on the pier
+grauholz_hotel      spot     road:west:620                   12    the hotel by the lake                             new
+lake_boat           vehicle  -210,3300,0                     6     the small boat in the middle of the lake
+mira_rosmarie       spot     -106,2690,+0.1                  5     the house beside the church

@@ -1,7 +1,7 @@
 """what grows on the ground around the player: grass, ferns, herbs, flowers, small bushes, stones. Nothing of this is stored plant by plant: the rules below
 and the masks of the ground are enough. Every square of the ground draws its plant from a number made of its own place, so the preview here and
 the game (C++, same sums) grow the same meadow, for every player.
-cover.py rules             place/cover.json   the rules for the game
+cover.py rules             data/cover.txt     the rules for the game (core/gl_cover.h)
 cover.py masks             place/cover/       masks of every ground tile near the ways, 1 m steps, two pictures with four channels each
 cover.py eye X Y [reach]   place/cover.npz    the plants around one standpoint (for shot.py)"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from ground import *; import json,os,time,glm; sys.path.insert(0,__file__.rsplit('/',1)[0]); from roads import mesh_of
@@ -101,10 +101,22 @@ def grow(ex,ey,look,reach=420.):
             if i.any(): out.setdefault(R['kinds'][q],[]).append(Q[i])
         print('  %-10s'%R['name'],len(x),flush=True)
     return {k:np.concatenate(v).astype(np.float32) for k,v in out.items()}
-def rules(): json.dump(dict(masks=MASKS,layers=RULES),open(PL+'cover.json','w'),indent=1); print('rules',len(RULES))
+def rules():
+    """the rules as plain text for the game (core/gl_cover.h)"""
+    n=lambda a:('%.6g'%a); o=['# what grows on the ground, written by tool/cover.py; read by core/gl_cover.h','# layer name cell from to chance smallest biggest sink lean tilt | factor or size: mask from to +/- how much; n7:402 = random hills of 7 m, number 402']
+    for R in RULES: o+=['layer '+' '.join([R['name']]+[n(a) for a in(R['cell'],*R['ring'],R['p'],*R['scale'],R['sink'],R['lean'],R['tilt'])]),'kinds '+' '.join(R['kinds'])]+['factor '+' '.join([f[0],n(f[1]),n(f[2]),f[3],n(f[4])]) for f in R['f']]+['size '+' '.join([f[0],n(f[1]),n(f[2]),f[3],n(f[4])]) for f in R['size']]
+    f=__file__.rsplit('/',2)[0]+'/data/cover.txt'; open(f,'w').write('\n'.join(o)+'\n'); print('rules',len(RULES),os.path.getsize(f),'bytes')
+def sample(f):
+    """a made up hill with paths and rocks: the test in C++ grows the same place and compares"""
+    def look(x,y): z=30+4*np.sin(x*.05)+3*np.cos(y*.07); gx,gy=.2*np.cos(x*.05),-.21*np.sin(y*.07); w=lambda a,b,c:np.clip(np.sin(x*a+b)*np.cos(y*c)*1.4,0,1); return z,gx,gy,dict(rock=w(.31,1,.27),gravel=w(.23,2,.19),path=w(.17,3,.29),bare=w(.11,4,.13)*.2,wet=w(.2,5,.2),shade=w(.09,0,.08),mown=w(.05,2,.06),mead=w(.04,1,.03))
+    o=[]
+    for j,R in enumerate(RULES):
+        c=R['cell']; I=np.arange(int(np.ceil(-30/c)),int(np.ceil(50/c))); J=np.arange(int(np.ceil(100/c)),int(np.ceil(170/c))); I,J=(a.ravel() for a in np.meshgrid(I,J)); h=h32(I,J,1000+j); x,y=(I+rnd(h,1))*c,(J+rnd(h,2))*c; z,gx,gy,m=look(x,y); m['slope']=np.hypot(gx,gy); p=R['p']*factor(R['f'],m,x,y,{}); k=rnd(h,3)<p; s=(R['scale'][0]+(R['scale'][1]-R['scale'][0])*rnd(h,4))*factor(R['size'],m,x,y,{}); kd=np.minimum((rnd(h,5)*len(R['kinds'])).astype(int),len(R['kinds'])-1); o+=['%d %d %.6f %.6f %.6f'%(j,a,b,c_,d) for a,b,c_,d in zip(kd[k],x[k],y[k],s[k])]
+    open(f,'w').write('\n'.join(o)+'\n'); print('sample',len(o))
 if __name__=='__main__':
     w=sys.argv[1]; t0=time.time()
     if w=='rules': rules()
+    if w=='sample': sample(sys.argv[2])
     if w=='eye':
         ex,ey=float(sys.argv[2]),float(sys.argv[3]); re_=float(sys.argv[4]) if len(sys.argv)>4 else 420.; T_=Tiles(); sh=Shade((ex-460,ey-460,ex+460,ey+460))
         def look(x,y): z,gx,gy,M=T_(x,y); return z,gx,gy,layers_of(M,x,y,sh)

@@ -19,8 +19,8 @@ struct Vehicle {
     double fade() const { return 1.0 - .55 * soft(320, 620, heat); }
 };
 
-inline Vehicle engine614() { Vehicle v; v.model = "loco"; v.length = 16.0; v.bogies = 11.0; v.mass = 62000; v.brake = 72000; v.engine = true; return v; }
-inline Vehicle coach() { Vehicle v; v.model = "coach"; v.length = 18.5; v.bogies = 12.8; v.mass = 21500; v.brake = 24000; return v; }
+inline Vehicle engine614() { Vehicle v; v.model = "loco"; v.length = 12.9; v.bogies = 6.2; v.mass = 62000; v.brake = 72000; v.engine = true; return v; }
+inline Vehicle coach() { Vehicle v; v.model = "coach"; v.length = 18.9; v.bogies = 13.0; v.mass = 21500; v.brake = 24000; return v; }
 inline Vehicle mail_carriage() { Vehicle v; v.model = "mail_1974"; v.length = 13.0; v.bogies = 8.2; v.mass = 15500; v.brake = 15000; return v; }
 
 /// what the driver's hands do

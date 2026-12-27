@@ -101,23 +101,30 @@ def bend(st=8.,x0=-2000.,y0=-2200.,x1=2200.,y1=3800.):
     for a,b,c in st_:
         ii,jj=I+a,J+b; g=idx[ii,jj]; o=g>=0; rows.append(np.nonzero(o)[0]); cols.append(g[o]); vals.append(np.full(o.sum(),float(c))); rhs[~o]-=c*D[ii[~o],jj[~o]]
     A=sp.csc_matrix((np.concatenate(vals),(np.concatenate(rows),np.concatenate(cols))),shape=(N,N)); u=splu(A,permc_spec='MMD_AT_PLUS_A',options=dict(SymmetricMode=True)).solve(rhs); D[free]=u; np.savez(V+'bend.npz',D=D.astype(np.float32),x0=x0,y0=y0,st=st); print('bend',D.min().round(1),D.max().round(1),round(time.time()-t0,1),'s')
+def to_line(P,t,k,x,y,far=np.inf):
+    """distance to a line of points (exact, also between the points), and the place on it as a broken number"""
+    x,y=np.ravel(x),np.ravel(y); d,i=k.query(np.stack([x,y],-1),distance_upper_bound=far); ok=np.isfinite(d); i=np.where(ok,i,0); n=len(P)-1; best=np.where(ok,d,99.); u=i.astype(float)
+    for o in(-1,0):
+        a=np.clip(i+o,0,n-1); ax,ay=P[a,0],P[a,1]; vx,vy=P[a+1,0]-ax,P[a+1,1]-ay; f=np.clip(((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy),0,1); e=np.hypot(x-ax-f*vx,y-ay-f*vy); m=ok&(e<best); best[m]=e[m]; u[m]=(a+f)[m]
+    return best,u
+def tangents(P): t=np.gradient(P[:,:2],axis=0); return t/np.linalg.norm(t,axis=1,keepdims=True)
 class Base:
     """ground without railway and roads"""
     def __init__(s,fine=None):
-        q=np.load(V+'bend.npz'); s.D=Grid(q['D'],float(q['x0']),float(q['y0']),float(q['st'])); s.S=Grid(np.load(V+'scan2.npy'),-3600,-2600,2.); s.F=fine; s.B=np.load(V+'stream.npy'); from scipy.spatial import cKDTree; s.k=cKDTree(s.B[:,:2]); r=resample(RAVINE,2.); s.R=r; s.kr=cKDTree(r[:,:2])
+        q=np.load(V+'bend.npz'); s.D=Grid(q['D'],float(q['x0']),float(q['y0']),float(q['st'])); s.S=Grid(np.load(V+'scan2.npy'),-3600,-2600,2.); s.F=fine; s.B=np.load(V+'stream.npy'); from scipy.spatial import cKDTree; s.k=cKDTree(s.B[:,:2]); r=resample(RAVINE,2.); s.R=r; s.kr=cKDTree(r[:,:2]); s.tb,s.tr=tangents(s.B),tangents(r)
     def stream(s,x,y):
         """distance from the middle of the stream and its height there"""
-        d,i=s.k.query(np.stack([np.ravel(x),np.ravel(y)],-1),workers=-1); return d.reshape(np.shape(x)),s.B[i,2].reshape(np.shape(x))
+        d,u=to_line(s.B,s.tb,s.k,x,y); return d.reshape(np.shape(x)),np.interp(u,np.arange(len(s.B)),s.B[:,2]).reshape(np.shape(x))
     def __call__(s,x,y):
         x=np.asarray(x,float); y=np.asarray(y,float); sh=x.shape; x=x.ravel(); y=y.ravel(); g=s.S if s.F is None else s.F; h=g(x,y).astype(float); m=s.D.inside(x,y); h[m]+=s.D(x[m],y[m],3)
         m=(x>-300)&(x<40)&(y>-170)&(y<400)                                                 # side stream
         if m.any():
-            X,Y,H=x[m],y[m],h[m]; d,i=s.kr.query(np.stack([X,Y],-1)); f=s.R[i,2]; w=fbm(X,Y,scale=18,oct=4,seed=621)*3.; q=np.maximum(d+w*.6-1.6,0); c=f+q*.62+q*q*.004+w*ss(2,14,d)*.8; e=ss(0,22,i*2.)*ss(0,16,(len(s.R)-1-i)*2.); H=np.where(d<90,H*(1-e)+np.minimum(H,smin(H,c,2.5))*e,H); h[m]=H
+            X,Y,H=x[m],y[m],h[m]; d,i=to_line(s.R,s.tr,s.kr,X,Y); f=np.interp(i,np.arange(len(s.R)),s.R[:,2]); w=fbm(X,Y,scale=18,oct=4,seed=621)*3.; q=np.maximum(d+w*.6-1.6,0); c=f+q*.62+q*q*.004+w*ss(2,14,d)*.8; e=ss(0,22,i*2.)*ss(0,16,(len(s.R)-1-i)*2.); H=np.where(d<90,H*(1-e)+np.minimum(H,smin(H,c,2.5))*e,H); h[m]=H
         for P,f,w in((CORE,T.height,24.),(FARM,T.height,34.)):
             lo,hi=P.min(0)-w,P.max(0)+w; m=(x>lo[0])&(x<hi[0])&(y>lo[1])&(y<hi[1])
             if m.any(): X,Y=x[m],y[m]; k=ss(-w,0,inpoly(P,X,Y)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+f(X[n],Y[n])*k[n]; h[m]=H
         m=(x>-340)&(x<120)&(y>2500)&(y<2900)
-        if m.any(): X,Y=x[m],y[m]; k=ss(-30,0,vin(X,Y)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+vraw(X[n],Y[n])[0]*k[n]; h[m]=H
+        if m.any(): X,Y=x[m],y[m]; v=vin(X,Y); k=ss(-34,0,v+fbm(X,Y,scale=55,oct=4,seed=623)*34*ss(0,-12,v)); n=k>0; H=h[m]; H[n]=H[n]*(1-k[n])+vraw(X[n],Y[n])[0]*k[n]; h[m]=H
         m=(y>-2300)&(y<2440)&(x>-300)&(x<2200)                                              # bed of the stream
         if m.any():
             X,Y,H=x[m],y[m],h[m]; d,f=s.stream(X,Y); n=d<60; X,Y,Hn,d,f=X[n],Y[n],H[n],d[n],f[n]; i=ss(6,-6,inpoly(CORE,X,Y)); q=np.maximum(d-2.6+fbm(X,Y,scale=16,oct=3,seed=622)*1.6,0); L=f+.05+q*.42+q*q*.03; Hn=np.where(L<Hn,Hn*(1-i)+smin(Hn,L,1.)*i,Hn); Hn-=i*.75*(1-ss(1.,4.2,d)); H[n]=Hn; h[m]=H

@@ -67,7 +67,7 @@ RAW=dict(WP=3,WR=3,LP=3,WN=3,LN=3,TW=3,BW=3,MX=3,MY=3,MZ=3,OP=3,Side=1,PixelAngl
 # world place, place seen from the camera, place in the model, direction of the surface (world, model), the two directions of the picture coordinates (world), the three axes of the world seen from the model, foot of the model, front or back, angle of one pixel, coordinates
 OUTS=dict(metal=('Metallic',1),rough=('Roughness',1),spec=('Specular',1),nrm=('NormalWS',3),emis=('Emissive',3),alpha=('Opacity',1),trans=('Through',3),coat=('Coat',1),coatr=('CoatRoughness',1),coatn=('CoatNormalWS',3))
 PIVOT=dict(via=(32.,96.,256.),cliff=(32.,96.,256.),lakeside=(-128.,2240.,0.))          # the middle point that all parts of one place share: small numbers stay exact
-def ch(k): return 'UV%d.%s'%(k//2,'xy'[k%2])
+def ch(k): return '(1.0-UV0.y)' if k==1 else 'UV%d.%s'%(k//2,'xy'[k%2])          # the first set lies upside down in the file, as Unreal wants it
 def node(g,sampler='Material.Wrap_WorldGroupSettings'):
     """(text, raw inputs, parameters, textures, outputs). The first value the text returns is the colour"""
     ins=inputs(g); lib,code,sub=body(g,'unreal'); names={n for n,_,_ in ins}; pre=[]; raw=set(); E=g.S; t=lib+'\n'+code

@@ -121,6 +121,8 @@
   {"id": "shrub_04_mask", "srgb": false, "from": "polyhaven", "asset": "shrub_04", "map": "Mask", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/shrub_04/shrub_04_mask_4k.png", "md5": "2fa0d7b1762096144ef4355f10a7b578"},
   {"id": "shrub_04_nor_gl", "srgb": false, "from": "polyhaven", "asset": "shrub_04", "map": "nor_gl", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/shrub_04/shrub_04_nor_gl_4k.png", "md5": "c495d80f0fc8c74e67a0e58c15931c19"},
   {"id": "shrub_04_rough", "srgb": false, "from": "polyhaven", "asset": "shrub_04", "map": "Rough", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/shrub_04/shrub_04_rough_4k.png", "md5": "4e534d13d2c0ce8fe5f79766277809c3"},
+  {"id": "sky_milky", "srgb": false, "from": "own", "file": "sky_milky.png"},
+  {"id": "sky_stars", "srgb": false, "from": "own", "file": "sky_stars.png", "exact": true},
   {"id": "table_book", "srgb": true, "from": "own", "file": "table_book.png"},
   {"id": "table_card", "srgb": true, "from": "own", "file": "table_card.png"},
   {"id": "table_label", "srgb": true, "from": "own", "file": "table_label.png"},

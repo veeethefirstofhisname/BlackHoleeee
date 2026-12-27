@@ -74,6 +74,9 @@ private:
 	/// drops around the eye
 	UPROPERTY(VisibleAnywhere, Category = "Sky")
 	TObjectPtr<UInstancedStaticMeshComponent> Rain;
+	/// the fine water around the eye, with the waves on which the boats swim (models/lake/near.glm). It never moves: its material lays it around the eye, and leaves out the inside of the boats
+	UPROPERTY(VisibleAnywhere, Category = "Sky")
+	TObjectPtr<UStaticMeshComponent> NearLake;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> CloudLook;

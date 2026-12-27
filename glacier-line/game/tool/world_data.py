@@ -23,7 +23,7 @@ SMALL=.25                                                                       
 WARM,LANTERN,STREET=((1.,.76,.50),900,14,(.95,1.39),.05,0),((1.,.64,.33),450,9,(0,0),.035,1),((1.,.66,.36),1600,18,(.95,1.39),.05,1)
 SINGLE=('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_')              # the great bridge and its rock, made in one piece
 MOVES=('boat_','sail_','coupe_','jeep_','bus_')                                    # stands in town.npz, but the rules place it
-TRAVEL=('story/','people/','loco','coach','coupe_','jeep_','bus_','boat_','sail_','table_')           # models without a place in the list
+TRAVEL=('story/','people/','lake/near','loco','coach','coupe_','jeep_','bus_','boat_','sail_','table_')           # models without a place in the list
 def stop(t): sys.exit('world_data: '+t)
 def head(n):
     p=PK+n+'.glm'
@@ -118,7 +118,7 @@ def the_list(save=True):
     print('list ready, %.0f s'%(time.time()-t)); return names
 def models(names):
     """models/: what the list names, what moves, what the meadow draws (cover.txt), nothing else"""
-    want=set(names); have=[(d+'/')*(d!='')+f[:-4] for d in('','story','people') if os.path.isdir(PK+d) for f in sorted(os.listdir(PK+d)) if f.endswith('.glm')]; want|={n for n in have if n.startswith(TRAVEL)}; plants={k for l in open(HOME+'data/cover.txt') if l.startswith('kinds') for k in l.split()[1:]}; [head(n) for n in plants]; want|=plants
+    want=set(names); have=[(d+'/')*(d!='')+f[:-4] for d in('','lake','story','people') if os.path.isdir(PK+d) for f in sorted(os.listdir(PK+d)) if f.endswith('.glm')]; want|={n for n in have if n.startswith(TRAVEL)}; plants={k for l in open(HOME+'data/cover.txt') if l.startswith('kinds') for k in l.split()[1:]}; [head(n) for n in plants]; want|=plants
     D=HOME+'models/'; new=same=gone=0; size=tri=0
     for d,_,F in os.walk(D):
         for f in F:

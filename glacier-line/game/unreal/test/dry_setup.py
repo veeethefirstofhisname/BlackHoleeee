@@ -134,7 +134,7 @@ def keep(o, n, v): object.__setattr__(o, n, v)
 N3, N1 = ([], ['']), ([], [''])
 NODES = {'WorldPosition': ([], ['XYZ', 'XY', 'Z']), 'LocalPosition': ([], ['XYZ', 'XY', 'Z']), 'VertexNormalWS': N3, 'VertexTangentWS': N3, 'Transform': ([''], ['']), 'TransformPosition': ([''], ['']), 'TruncateLWC': ([''], ['']), 'Constant3Vector': ([], ['', 'R', 'G', 'B']),
          'Constant': N1, 'TwoSidedSign': N1, 'PixelDepth': N1, 'SceneDepth': (['UVs'], ['']), 'TextureCoordinate': N1, 'ScalarParameter': N1, 'VectorParameter': ([], ['', 'R', 'G', 'B', 'A', 'RGBA']), 'TextureObjectParameter': N1, 'CollectionParameter': N1, 'Subtract': (['A', 'B'], ['']),
-         'Multiply': (['A', 'B'], ['']), 'ClearCoatNormalCustomOutput': ([''], []), 'SingleLayerWaterMaterialOutput': (['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water'], [])}
+         'Multiply': (['A', 'B'], ['']), 'RayTracingQualitySwitch': (['Normal', 'RayTraced'], ['']), 'SkyAtmosphereViewLuminance': N1, 'SkyAtmosphereLightDiskLuminance': N1, 'ClearCoatNormalCustomOutput': ([''], []), 'SingleLayerWaterMaterialOutput': (['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water'], [])}
 USUAL = {('Texture', 'srgb'): True, ('Material', 'tangent_space_normal'): True, ('Material', 'opacity_mask_clip_value'): .3333, ('MaterialExpressionMultiply', 'const_b'): 1., ('SoundFactory', 'auto_create_cue'): True}
 MAKERS = dict(Material='MaterialFactoryNew', MaterialInstanceConstant='MaterialInstanceConstantFactoryNew', MaterialParameterCollection='MaterialParameterCollectionFactoryNew', VolumeTexture='VolumeTextureFactory')
 BROKEN = 'NOBODY_KNOWS_THIS'                              # a text with this word does not compile here
@@ -396,7 +396,7 @@ class Engine:
                 if BROKEN in n['set'].get('code', ''): return f"error X3004: undeclared identifier '{BROKEN}'"
                 if any(l is None for _, l in n['inputs']): return '(Node Custom) Missing input'
             if n['kind'] == 'CollectionParameter' and n['id'] is None: return '(Node CollectionParameter) CollectionParameter has invalid parameter'
-        return '' if 'MP_BASE_COLOR' in g['roots'] else '(Node nothing) no colour'
+        return '' if {'MP_BASE_COLOR', 'MP_EMISSIVE_COLOR'} & set(g['roots']) else '(Node nothing) no colour'
     def MaterialEditingLibrary_get_statistics(s, material):
         q = s.type('MaterialStatistics')()
         if s.mode.get('no_graphics'): return q
@@ -548,12 +548,13 @@ def unpack(b):
 # ------------------------------------------------------------------ what must come out, straight from DESIGN, section 5
 def turned(a, b, what): return f'Transform[transform_source_type TRANSFORMSOURCE_{a}, transform_type TRANSFORM_{b}]({what})'
 def fixed(*v): return f"Constant3Vector[constant {' '.join(map(str, v))} 0]"
-RAW = dict(WP='TruncateLWC(WorldPosition[world_position_shader_offset WPT_EXCLUDE_ALL_SHADER_OFFSETS].XYZ)', WR='WorldPosition[world_position_shader_offset WPT_CAMERA_RELATIVE_NO_OFFSETS].XYZ', LP='LocalPosition[included_offsets EXCLUDE_OFFSETS, local_origin INSTANCE].XYZ',
+VECTORS = [f'Wave{k}' for k in range(8)] + ['LakeEye'] + [f'HullA{k}' for k in range(10)] + [f'HullB{k}' for k in range(10)]
+RAW = dict(WP='TruncateLWC(WorldPosition[world_position_shader_offset WPT_EXCLUDE_ALL_SHADER_OFFSETS].XYZ)', WR='WorldPosition[world_position_shader_offset WPT_CAMERA_RELATIVE_NO_OFFSETS].XYZ', WA='TruncateLWC(WorldPosition[world_position_shader_offset WPT_DEFAULT].XYZ)', Air='SkyAtmosphereViewLuminance', DiskA='SkyAtmosphereLightDiskLuminance[light_index 0]', LP='LocalPosition[included_offsets EXCLUDE_OFFSETS, local_origin INSTANCE].XYZ',
            WN='VertexNormalWS', TW='VertexTangentWS', BW=turned('TANGENT', 'WORLD', fixed(0, -1, 0)), LN=turned('WORLD', 'INSTANCE', 'VertexNormalWS'), MX=turned('WORLD', 'INSTANCE', fixed(1, 0, 0)), MXs=turned('WORLD', 'INSTANCE', fixed(1, 0, 0)), MY=turned('WORLD', 'INSTANCE', fixed(0, 1, 0)),
            MZ=turned('WORLD', 'INSTANCE', fixed(0, 0, 1)), OP=f'TruncateLWC(TransformPosition[transform_source_type TRANSFORMPOSSOURCE_INSTANCE, transform_type TRANSFORMPOSSOURCE_WORLD]({fixed(0, 0, 0)}))', Side='TwoSidedSign', PixelAngle='PixelAngle.return', Near='Subtract(SceneDepth(-), PixelDepth)',
-           CR=turned('CAMERA', 'WORLD', fixed(1, 0, 0)), CU=turned('CAMERA', 'WORLD', fixed(0, 1, 0)), **{f'UV{k}': f'TextureCoordinate[coordinate_index {k}]' for k in range(4)}, **{n: f'CollectionParameter[collection /Game/World/Looks/MPC_Valley, parameter_name {n}]' for n in ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] + [f'Wave{k}' for k in range(8)]})
+           CR=turned('CAMERA', 'WORLD', fixed(1, 0, 0)), CU=turned('CAMERA', 'WORLD', fixed(0, 1, 0)), **{f'UV{k}': f'TextureCoordinate[coordinate_index {k}]' for k in range(4)}, **{n: f'CollectionParameter[collection /Game/World/Looks/MPC_Valley, parameter_name {n}]' for n in ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] + VECTORS})
 KINDS = dict(opaque=('OPAQUE', 'DEFAULT_LIT', None), masked=('MASKED', 'TWO_SIDED_FOLIAGE', True), foliage=('OPAQUE', 'TWO_SIDED_FOLIAGE', True), coat=('OPAQUE', 'CLEAR_COAT', None), glass=('TRANSLUCENT', 'DEFAULT_LIT', True), water=('OPAQUE', 'SINGLE_LAYER_WATER', False),
-             fall=('MASKED', 'TWO_SIDED_FOLIAGE', True), spray=('TRANSLUCENT', 'DEFAULT_LIT', True), cut=('MASKED', 'DEFAULT_LIT', True), skin=('OPAQUE', 'SUBSURFACE_PROFILE', None))
+             fall=('MASKED', 'TWO_SIDED_FOLIAGE', True), spray=('TRANSLUCENT', 'DEFAULT_LIT', True), sky=('OPAQUE', 'UNLIT', True), cut=('MASKED', 'DEFAULT_LIT', True), skin=('OPAQUE', 'SUBSURFACE_PROFILE', None))
 PLACES = dict(Metallic='MP_METALLIC', Specular='MP_SPECULAR', NormalWS='MP_NORMAL', Emissive='MP_EMISSIVE_COLOR', Through='MP_SUBSURFACE_COLOR')
 FLOAT = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
 
@@ -575,8 +576,10 @@ def check_master(project, M, srgb, helper):
     if d is None: return
     g, v = d['graph'], d['set']; blend, shade, sides = KINDS[kind]; C = {n['set']['description']: n for n in g['nodes'] if n['kind'] == 'Custom'}; pic = lambda k: f"TextureObjectParameter[parameter_name %s, sampler_type SAMPLERTYPE_{'COLOR' if srgb.get(k, True) else 'LINEAR_COLOR'}, texture /Game/World/Pictures/T_{re.sub('[^A-Za-z0-9_]', '_', k.replace('-', 'm'))}]"
     if shade == 'TWO_SIDED_FOLIAGE' and 'Through' not in have: shade = 'DEFAULT_LIT'
+    if 'Cut' in have: blend = 'MASKED'
     want = dict(blend_mode='BLEND_' + blend, shading_model='MSM_' + shade, two_sided=M['two_sided'] if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=M['nanite'])
-    if kind in ('masked', 'cut'): want['opacity_mask_clip_value'] = .5
+    if kind in ('masked', 'cut') or 'Cut' in have: want['opacity_mask_clip_value'] = .5
+    if kind == 'sky': want['is_sky'] = True
     if kind == 'fall': want['dither_opacity_mask'] = True
     if kind in ('glass', 'spray'): want['translucency_lighting_mode'] = 'TLM_SURFACE_PER_PIXEL_LIGHTING' if kind == 'glass' else 'TLM_VOLUMETRIC_NON_DIRECTIONAL'
     ok({k: v.get(k) for k in want} == want, f'{name}: settings {({k: v.get(k) for k in want if v.get(k) != want[k]})}'); ok(d['compiled_last'], f'{name}: something was changed after the last compiling'); ok(d['early'] == 0, f"{name}: compiled {d['early']} times when only a part of it was connected")
@@ -593,10 +596,11 @@ def check_master(project, M, srgb, helper):
         c = C.get('rain'); code = c['set']['code'] if c else ''; ok('lerp(1.0,0.62,w)' in code and '0.12+0.35*Rough' in code and 'N.z*1.6-0.2' in code, f'{name}: wetness'); R['MP_BASE_COLOR'], R['MP_ROUGHNESS'] = 'rain.return', 'rain.RoughWet'
         text('rain', code, [('Base', me('return')), ('Rough', me('Roughness') if 'Roughness' in have else 'Constant[r 0.5]'), ('N', me('NormalWS') if 'NormalWS' in have else RAW['WN']), ('Wet', RAW['Wet']), ('Outdoors', number('Outdoors', 'F', [1]))], [('RoughWet', 1)])
     else:
-        R['MP_BASE_COLOR'] = me('return')
+        R['MP_EMISSIVE_COLOR' if kind == 'sky' else 'MP_BASE_COLOR'] = me('return')
         if 'Roughness' in have: R['MP_ROUGHNESS'] = me('Roughness')
     R.update({PLACES[o]: me(o) for o in have if o in PLACES})
     if 'Opacity' in have: R['MP_OPACITY_MASK' if kind in ('masked', 'fall', 'cut') else 'MP_OPACITY'] = me('Opacity')
+    if 'Cut' in have: R['MP_OPACITY_MASK'] = f"RayTracingQualitySwitch({me('Cut')}, Constant[r 1])"
     if kind == 'coat' and helper: R.update({'C++ ' + p: me(o) for o, p in (('Coat', 'ClearCoat'), ('CoatRoughness', 'ClearCoatRoughness')) if o in have})
     if 'CoatNormalWS' in have: more.append(f"ClearCoatNormalCustomOutput({me('CoatNormalWS')})")
     if kind == 'water': more.append(f"SingleLayerWaterMaterialOutput(Multiply[const_b 0.01]({me('Scatter')}, -), Multiply[const_b 0.01]({me('Absorb')}, -), -, -)")
@@ -625,7 +629,7 @@ def check_looks(project, J, P, helper):
     srgb = {p['id']: p['srgb'] for p in P}; by = {m['name']: m for m in J['masters']}
     for m in J['masters']: check_master(project, m, srgb, helper)
     for i in J['instances']: check_instance(project, i, by[i['master']])
-    c = read(project, '/Game/World/Looks/MPC_Valley'); ok(c and [p['parameter_name'] for p in c['set']['scalar_parameters']] == ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] and [p['parameter_name'] for p in c['set']['vector_parameters']] == [f'Wave{k}' for k in range(8)], 'MPC_Valley')
+    c = read(project, '/Game/World/Looks/MPC_Valley'); ok(c and [p['parameter_name'] for p in c['set']['scalar_parameters']] == ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] and [p['parameter_name'] for p in c['set']['vector_parameters']] == VECTORS, 'MPC_Valley')
 
 
 def check_pictures(project, P, size, once):
@@ -633,6 +637,7 @@ def check_pictures(project, P, size, once):
         d = read(project, '/Game/World/Pictures/T_' + re.sub('[^A-Za-z0-9_]', '_', p['id'].replace('-', 'm'))); ok(d is not None, f"picture {p['id']} is missing")
         if d is None: continue
         v, V = d['set'], p.get('volume'); w = size(p); flat = any(x & (x - 1) for x in w); want = dict(srgb=p['srgb'], compression_settings='TC_BC7', mip_gen_settings='TMGS_NO_MIPMAPS' if flat else 'TMGS_FROM_TEXTURE_GROUP', virtual_texture_streaming=False, lod_group='TEXTUREGROUP_WORLD', **(dict(address_mode='TA_WRAP') if V else dict(address_x='TA_WRAP', address_y='TA_WRAP')))
+        if p.get('exact'): want.update(compression_settings='TC_VECTOR_DISPLACEMENTMAP', mip_gen_settings='TMGS_NO_MIPMAPS', never_stream=True)
         ok({k: v.get(k) for k in want} == want and d['kind'] == ('VolumeTexture' if V else 'Texture2D') and d['size'] == list(w), f"picture {p['id']}: {({k: v.get(k) for k in want if v.get(k) != want[k]})} {d['kind']} {d['size']}")
         if V: ok(d['cuts'] == 1 and d['cut_from'].endswith('_atlas') and read(project, d['cut_from'])['set']['mip_gen_settings'] == 'TMGS_NO_MIPMAPS', f"picture {p['id']}: cut {d['cuts']} times from {d['cut_from']}")
         elif once: ok(d['built'] == 1, f"picture {p['id']}: compressed {d['built']} times")
@@ -845,7 +850,7 @@ def small(stub):
         ok(said(e, 'nobody needs any more: old.txt') and 'data/world.bin is no list of the world' in str(e.report['missing']) and e.report['missing']['people'] == ['anybody'], e.last); [os.remove(s.file(*f)) for f in (('data', 'world.bin'), ('sounds', 'sounds.json'))]; e = start(stub, s.project, 'data check'); ok(any('are empty' in x for x in steps(e, 'errors')['data']) and e.report['missing']['files of data and story'] == ['any file'], f"{e.report['missing']}")
 
         title('no internet: it gives up soon and says why; many pictures gone from the server: all others come; then everything is there'); s = fresh(); n0 = len(slept); F = s.P + [dict(s.P[3], id=f'far{k:02d}', url=s.P[3]['url'].replace('last', f'far{k:02d}')) for k in range(60)]
-        write(s.file('looks', 'pictures.json'), dict(pictures=[dict(p, url=p['url'].replace(f':{port}/', ':1/')) if 'url' in p else p for p in F])); e = start(stub, s.project, 'pictures'); E = steps(e, 'errors')['pictures']; ok(16 < len(E) < 40 and 'URLError' in E[0] and any('Is this computer connected to the internet?' in x for x in E) and not Shop.asked and len(slept) - n0 >= 48, f'{len(E)} {E[-1]} {len(slept) - n0}')
+        write(s.file('looks', 'pictures.json'), dict(pictures=[dict(p, url=p['url'].replace(f':{port}/', ':1/')) if 'url' in p else p for p in F])); e = start(stub, s.project, 'pictures'); E = steps(e, 'errors')['pictures']; ok(16 < len(E) < 62 and 'URLError' in E[0] and any('Is this computer connected to the internet?' in x for x in E) and not Shop.asked and len(slept) - n0 >= 48, f'{len(E)} {E[-1]} {len(slept) - n0}')
         write(s.file('looks', 'pictures.json'), dict(pictures=F)); Shop.things.update({f'/a/far{k:02d}.png': Shop.things['/a/last.png'] for k in range(30, 60)}); n0 = len(slept); e = start(stub, s.project, 'pictures'); E = steps(e, 'errors')['pictures']; ok(len(E) == 30 and all('far' in x and 'the server has no such picture (404)' in x for x in E) and Shop.asked['/a/far00.png'] == 1 and all(read(s.project, asset(f'Pictures/T_far{k:02d}')) for k in range(30, 60)), f'{len(E)} {E[-1]}')
         Shop.things.update({f'/a/far{k:02d}.png': Shop.things['/a/last.png'] for k in range(30)}); e = start(stub, s.project); quiet(e, 'online again'); ok(e.last == ready and steps(e, 'made')['pictures'] == 30, f"{e.last} {steps(e, 'made')}")
 

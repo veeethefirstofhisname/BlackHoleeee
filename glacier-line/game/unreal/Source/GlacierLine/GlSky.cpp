@@ -262,8 +262,9 @@ AGlSky::AGlSky()
 
 	Dome = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Dome"));
 	Rain = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Rain"));
+	NearLake = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NearLake"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Ball(TEXT("/Engine/BasicShapes/Sphere.Sphere")), Stick(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	for (UStaticMeshComponent* Part : {Dome.Get(), static_cast<UStaticMeshComponent*>(Rain.Get())})
+	for (UStaticMeshComponent* Part : {Dome.Get(), static_cast<UStaticMeshComponent*>(Rain.Get()), NearLake.Get()})
 	{
 		Add(Part);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -279,6 +280,7 @@ AGlSky::AGlSky()
 	}
 	if (Ball.Succeeded()) Dome->SetStaticMesh(Ball.Object);
 	if (Stick.Succeeded()) Rain->SetStaticMesh(Stick.Object);
+	NearLake->BoundsScale = 40;                       // the mesh stays in the middle of the world and is shown up to 7 km away
 
 	Picture = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Picture"));
 	Picture->SetupAttachment(RootComponent);
@@ -382,6 +384,13 @@ void AGlSky::Prepare()
 	if (!Water) Water = LoadObject<UMaterialInterface>(nullptr, *GlCore::Look("village", "window_glass"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	RainLook = Own(Water);
 	if (RainLook) Rain->SetMaterial(0, RainLook);
+
+	if (GetWorld() && GetWorld()->IsGameWorld())      // in the editor the coarse lake is enough, and nothing of this may be saved with the map
+	{
+		UStaticMesh* Fine = LoadObject<UStaticMesh>(nullptr, *GlCore::Model("lake/near"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Fine) NearLake->SetStaticMesh(Fine);
+		else UE_LOG(LogGlacierLine, Warning, TEXT("sky: no fine water, so the lake is flat and shows inside the boats"));
+	}
 }
 
 void AGlSky::Still()
@@ -567,16 +576,18 @@ void AGlSky::Apply(bool bJump)
 	if (DomeLook)
 	{
 		S.Stars(soft(-5, -13, SunHigh), .004, [this](float X) { DomeLook->SetScalarParameterValue(Scalar_Stars, X); });
-		S.MoonSaid(L.MoonLux, .0005, [this](float X) { DomeLook->SetScalarParameterValue(Scalar_Moon, X); });
+		// its face really shines with 4200 cd/m2 when it is full. No screen can show that beside the night, so there it is about one and a half stops brighter than white, and its dark seas stay visible
+		S.MoonSaid(FMath::Min(4200., 3.5 * FMath::Exp2(L.EV)), .005, [this](float X) { DomeLook->SetScalarParameterValue(Scalar_Moon, X); });
+		static const FName SunWay(TEXT("SunWay")), MoonWay(TEXT("MoonWay"));
+		DomeLook->SetVectorParameterValue(SunWay, FLinearColor(GlCore::Way(Towards(L.Heaven.Sun))));
+		DomeLook->SetVectorParameterValue(MoonWay, FLinearColor(GlCore::Way(Towards(L.Heaven.Moon))));
 		if (SunHigh < -4)
 		{
 			// the sky of the stars seen from here: rows of the turn from the world of Unreal to an axis x at the point of spring, z at the pole
-			static const FName Names[] = {FName(TEXT("StarX")), FName(TEXT("StarY")), FName(TEXT("StarZ"))}, SunWay(TEXT("SunWay")), MoonWay(TEXT("MoonWay"));
+			static const FName Names[] = {FName(TEXT("StarX")), FName(TEXT("StarY")), FName(TEXT("StarZ"))};
 			const double C = FMath::Cos(L.Heaven.Turn), D = FMath::Sin(L.Heaven.Turn), P = FMath::Sin(Lat), Q = FMath::Cos(Lat);
 			const gl::V3 Row[3] = {{-D, -P * C, Q * C}, {C, -P * D, Q * D}, {0, Q, P}};
 			for (int32 I = 0; I < 3; ++I) DomeLook->SetVectorParameterValue(Names[I], FLinearColor(GlCore::Way(Row[I])));
-			DomeLook->SetVectorParameterValue(SunWay, FLinearColor(GlCore::Way(Towards(L.Heaven.Sun))));
-			DomeLook->SetVectorParameterValue(MoonWay, FLinearColor(GlCore::Way(Towards(L.Heaven.Moon))));
 		}
 	}
 
@@ -666,6 +677,12 @@ void AGlSky::Drops(const gl::Show& Now, float Seconds)
 }
 
 // ------------------------------------------------------------------ numbers for all materials
+namespace
+{
+	/// Name0, Name1, ...
+	TArray<FName> Row(const TCHAR* Name, int32 Count) { TArray<FName> A; for (int32 I = 0; I < Count; ++I) A.Add(FName(*FString::Printf(TEXT("%s%d"), Name, I))); return A; }
+}
+
 void AGlSky::Tell(const gl::Show* Now)
 {
 	UWorld* World = GetWorld();
@@ -688,6 +705,39 @@ void AGlSky::Tell(const gl::Show* Now)
 		const FLinearColor V = Now ? FLinearColor(static_cast<float>(Now->lake.height[K]), static_cast<float>(Now->lake.phase[K]), static_cast<float>(Now->lake.number[K]), static_cast<float>(Now->lake.heading[K]))
 			: FLinearColor(static_cast<float>(Calm.size(I)), static_cast<float>(Calm.phase(I, 0)), static_cast<float>(gl::Lake::number(Calm.waves[K])), static_cast<float>(Calm.waves[K].heading));
 		bAll &= To->SetVectorParameterValue(Wave[I], V);
+	}
+	// The fine water lies in a square around the eye. It moves in steps of 8 m, so its points always come back to the same places of the lake and the waves do not shiver. The coarse lake leaves this square out
+	static const FName LakeEye(TEXT("LakeEye"));
+	constexpr double Step = 8;
+	const bool bFine = Now && NearLake->GetStaticMesh() && Now->view.at.z < 300;      // higher up nobody sees waves
+	const gl::V3 Eye = bFine ? Now->view.at : gl::V3();
+	if (NearLake->IsVisible() != bFine) NearLake->SetVisibility(bFine);
+	FVector Middle = GlCore::Place(gl::V3(Step * FMath::RoundToDouble(Eye.x / Step), Step * FMath::RoundToDouble(Eye.y / Step), 0));
+	bAll &= To->SetVectorParameterValue(LakeEye, FLinearColor(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), 0, bFine ? 51200.f : 0.f));
+	// and no water inside the ten nearest boats: A = place of the model and its number in the table of the material (-1: no boat), B = where its bow or stern (+y) looks, and how much it leans along and across
+	struct FHull { double Far; const gl::Pose* At; int32 Kind; };
+	TArray<FHull, TInlineAllocator<32>> Hulls;
+	if (bFine) for (const gl::Drawn& Thing : Now->things)
+	{
+		static const char* const Kinds[] = {"boat_a", "boat_b", "sail_0", "sail_1"};
+		if (Thing.on || Thing.at.at.z > 1) continue;      // lies on land
+		for (int32 K = 0; K < 4; ++K) if (Thing.model == Kinds[K]) { Hulls.Add({gl::length(Thing.at.at - Eye), &Thing.at, K}); break; }
+	}
+	Hulls.Sort([](const FHull& A, const FHull& B) { return A.Far < B.Far; });
+	static const TArray<FName> HullA = Row(TEXT("HullA"), 10), HullB = Row(TEXT("HullB"), 10);
+	for (int32 I = 0; I < 10; ++I)
+	{
+		FLinearColor A(0, 0, 0, -1), B(0, 1, 0, 0);
+		if (Hulls.IsValidIndex(I))
+		{
+			const gl::Pose& P = *Hulls[I].At;
+			const FVector At = GlCore::Place(P.at), Along = GlCore::Way(P.forward);
+			const double Flat = FMath::Max(FMath::Sqrt(P.forward.x * P.forward.x + P.forward.y * P.forward.y), .01), Side = FMath::Max(FMath::Sqrt(P.left.x * P.left.x + P.left.y * P.left.y), .01);
+			A = FLinearColor(static_cast<float>(At.X), static_cast<float>(At.Y), static_cast<float>(At.Z), static_cast<float>(Hulls[I].Kind));
+			B = FLinearColor(static_cast<float>(Along.X / Flat), static_cast<float>(Along.Y / Flat), static_cast<float>(P.forward.z / Flat), static_cast<float>(-P.left.z / Side));
+		}
+		bAll &= To->SetVectorParameterValue(HullA[I], A);
+		bAll &= To->SetVectorParameterValue(HullB[I], B);
 	}
 	if (!bAll && !State->bTold) { State->bTold = true; UE_LOG(LogGlacierLine, Warning, TEXT("sky: MPC_Valley lacks some of its numbers, make the looks again (gl_setup.py)")); }
 }

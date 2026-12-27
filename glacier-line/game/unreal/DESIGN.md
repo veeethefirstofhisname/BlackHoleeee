@@ -129,12 +129,17 @@ Every surface is a piece of HLSL (translated from the Blender material) inside o
 | water | Opaque | Single Layer Water | no | Scatter, Absorb (per metre, the node wants per cm: x 0.01), Lift = World Position Offset (cm), Time |
 | fall | Masked, dithered | Two Sided Foliage | yes | Time |
 | spray | Translucent | Default Lit, volumetric non directional | yes | cards turned to the eye by `lift` |
+| sky | Opaque | Unlit, Is Sky | yes | the only colour is Emissive, cd/m2 |
+
+An output `Cut` makes any of them Masked (clip 0.5, 0 = left out); rays see it whole (Ray Tracing Quality Switch). The lake uses it twice: `M_lake_game` (coarse, whole lake) leaves out the square around the eye,
+`M_lake_near` (fine, model `lake/near`, moved by its material, shown by AGlSky) leaves out the inside of the ten nearest boats. `M_sky_dome` and `M_sky_rain` belong to no model: AGlSky loads them by name.
 
 Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unreal axes and centimetres; the text converts them itself):
 
 | input | node |
 | --- | --- |
 | WP | Absolute World Position, excluding offsets |
+| WA | the same including offsets |
 | WR | the same minus the camera (Camera Relative World Position, excluding offsets) |
 | LP | Local Position, instance space, excluding offsets |
 | WN, TW | Vertex Normal WS, Vertex Tangent WS |
@@ -147,11 +152,13 @@ Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unre
 | UV0..UV3 | Texture Coordinate 0..3 |
 | Time | scalar `Time` of the Material Parameter Collection `/Game/World/Looks/MPC_Valley` (clock of the host in seconds, wrapped at 4096) |
 | Near, CR, CU, MXs | see `tool/water_hl.py` |
+| Air, DiskA | Sky Atmosphere View Luminance, Sky Atmosphere Light Disk Luminance of light 0 |
 
-`MPC_Valley`: scalars `Time`, `Wet` (0 to 1), `Wind` (0 to 1), `WindHeading`, `Snow`, `Dark`; vectors `Wave0`..`Wave7` = (height m, phase, 2 pi / length, heading) of the lake.
+`MPC_Valley`: scalars `Time`, `Wet` (0 to 1), `Wind` (0 to 1), `WindHeading`, `Snow`, `Dark`; vectors `Wave0`..`Wave7` = (height m, phase, 2 pi / length, heading) of the lake; `LakeEye` = (x, y of the middle of the fine water in cm, 0, half its width in cm or 0 when there is none); `HullA0`..`HullA9` = (place of a boat in cm, number of its model
+in the table of the text: 0 boat_a, 1 boat_b, 2 sail_0, 3 sail_1, -1 none), `HullB0`..`HullB9` = (where the +y of the boat looks, x and y in world axes, how much it rises along and across).
 
 `pictures.json`: `{ "pictures": [ { "id": "rock_face_03_diff", "srgb": true, "from": "polyhaven", "asset": "rock_face_03", "map": "Diffuse", "size": "4k", "format": "jpg", "url": "...", "md5": "..." }
-or { "id": "water_foam", "srgb": false, "from": "own", "file": "water_foam.png" }, or with "volume": [256, 256, 96] for a volume picture stored as an atlas ] }`.
+or { "id": "water_foam", "srgb": false, "from": "own", "file": "water_foam.png" }, or with "volume": [256, 256, 96] for a volume picture stored as an atlas, or with "exact": true for a table that must arrive as it is (no compression, no mips, never streamed) ] }`.
 In Unreal: BC7, wrap, sRGB as given, no virtual texture streaming. Normal pictures are **not** marked as normal maps: the text reads the plain numbers.
 
 ## 6. Sounds: `sounds/sounds.json`

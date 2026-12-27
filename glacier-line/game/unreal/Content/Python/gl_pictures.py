@@ -29,7 +29,7 @@ def file_of(p): return os.path.join(FOLDER, f"T_{clean(p['id'])}{'_atlas' if p.g
 def own_file(p): return p.get('path') or os.path.join(GAME, 'looks', p['file'])
 
 
-def stamp(p): return f"1 {p.get('md5') or (md5(own_file(p)) if own(p) else p.get('url'))} {bool(p.get('srgb'))} {p.get('volume')}".lower()
+def stamp(p): return f"1 {p.get('md5') or (md5(own_file(p)) if own(p) else p.get('url'))} {bool(p.get('srgb'))} {p.get('volume')}{' exact' if p.get('exact') else ''}".lower()
 
 
 def own(p): return p.get('from') == 'own' or not p.get('url')
@@ -98,8 +98,9 @@ def maker():
     return f
 
 
-def settings(t, srgb):
-    put(t, srgb=bool(srgb), compression_settings=unreal.TextureCompressionSettings.TC_BC7, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP, lod_group=unreal.TextureGroup.TEXTUREGROUP_WORLD, virtual_texture_streaming=False)
+def settings(t, srgb, exact=False):
+    """exact: the picture is a table (the stars). Every number has to arrive as it is: no compression, no smaller copies, always there"""
+    put(t, srgb=bool(srgb), compression_settings=unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if exact else unreal.TextureCompressionSettings.TC_BC7, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS if exact else unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP, **(dict(never_stream=True) if exact else {}), lod_group=unreal.TextureGroup.TEXTUREGROUP_WORLD, virtual_texture_streaming=False)
     if isinstance(t, unreal.VolumeTexture): put(t, address_mode=unreal.TextureAddress.TA_WRAP)
     else: put(t, address_x=unreal.TextureAddress.TA_WRAP, address_y=unreal.TextureAddress.TA_WRAP)
     tell(t, defer_compression=False)                      # only now the engine works on the picture, once
@@ -148,8 +149,8 @@ def group(part):
             if p.get('volume'):
                 put(a, srgb=bool(p.get('srgb')), mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS, compression_settings=unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP); tell(a, defer_compression=False)      # the atlas itself is never drawn: no work for it
                 keep.append((p, asset, a)); a = volume(p, a); asset = picture_asset(p['id'])
-            settings(a, p.get('srgb')); keep.append((p, asset, a))
-            if a.get_editor_property('mip_gen_settings') == unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS: note(f"picture {p['id']} got no smaller copies for the distance, so it will flicker far away: its sides have to be powers of two")
+            settings(a, p.get('srgb'), p.get('exact')); keep.append((p, asset, a))
+            if not p.get('exact') and a.get_editor_property('mip_gen_settings') == unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS: note(f"picture {p['id']} got no smaller copies for the distance, so it will flicker far away: its sides have to be powers of two")
     for p, asset, a in keep:
         with care(f"picture {p['id']}"):
             save(a, asset)

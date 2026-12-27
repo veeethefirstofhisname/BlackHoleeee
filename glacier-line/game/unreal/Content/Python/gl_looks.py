@@ -9,9 +9,9 @@ import unreal
 from gl_base import *
 from gl_pictures import STAND_IN
 
-VERSION = 1                                               # a new number makes all materials again
+VERSION = 2                                               # a new number makes all materials again
 SCALARS = dict(Time=0., Wet=0., Wind=.2, WindHeading=0., Snow=0., Dark=0.)                  # of MPC_Valley, with their values in the editor
-VECTORS = {f'Wave{k}': (0., 0., 1., 0.) for k in range(8)}
+VECTORS = {**{f'Wave{k}': (0., 0., 1., 0.) for k in range(8)}, 'LakeEye': (0., 0., 0., 0.), **{f'HullA{k}': (0., 0., 0., -1.) for k in range(10)}, **{f'HullB{k}': (0., 1., 0., 0.) for k in range(10)}}
 MPC = LOOKS + '/MPC_Valley'
 B, S, P, L = unreal.BlendMode, unreal.MaterialShadingModel, unreal.MaterialProperty, unreal.TranslucencyLightingMode
 # kind: blend, shading model, two sided (None: as the file says), where Opacity goes, further settings. The last two are for the people only
@@ -24,9 +24,10 @@ KIND = dict(
     water=(B.BLEND_OPAQUE, S.MSM_SINGLE_LAYER_WATER, False, P.MP_OPACITY, {}),
     fall=(B.BLEND_MASKED, S.MSM_TWO_SIDED_FOLIAGE, True, P.MP_OPACITY_MASK, dict(dither_opacity_mask=True)),
     spray=(B.BLEND_TRANSLUCENT, S.MSM_DEFAULT_LIT, True, P.MP_OPACITY, dict(translucency_lighting_mode=L.TLM_VOLUMETRIC_NON_DIRECTIONAL)),
+    sky=(B.BLEND_OPAQUE, S.MSM_UNLIT, True, None, dict(is_sky=True)),
     cut=(B.BLEND_MASKED, S.MSM_DEFAULT_LIT, True, P.MP_OPACITY_MASK, dict(opacity_mask_clip_value=.5)),
     skin=(B.BLEND_OPAQUE, S.MSM_SUBSURFACE_PROFILE, None, P.MP_OPACITY, {}))
-WHERE = dict(Metallic=P.MP_METALLIC, Roughness=P.MP_ROUGHNESS, Specular=P.MP_SPECULAR, NormalWS=P.MP_NORMAL, Emissive=P.MP_EMISSIVE_COLOR, Through=P.MP_SUBSURFACE_COLOR)
+WHERE = dict(Metallic=P.MP_METALLIC, Roughness=P.MP_ROUGHNESS, Specular=P.MP_SPECULAR, NormalWS=P.MP_NORMAL, Emissive=P.MP_EMISSIVE_COLOR, Through=P.MP_SUBSURFACE_COLOR, Cut=P.MP_OPACITY_MASK)
 WIDE = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3, 4: unreal.CustomMaterialOutputType.CMOT_FLOAT4}
 # rain: wet ground is darker and smoother. Only what looks up gets wet, and only where the instance says that it can rain there
 WET = 'float w=saturate(Wet)*Outdoors*saturate(N.z*1.6-0.2);RoughWet=lerp(Rough,0.12+0.35*Rough,w);return Base*lerp(1.0,0.62,w);'
@@ -39,7 +40,7 @@ def words(text): return set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*|/\*.*?
 # ------------------------------------------------------------------ one material
 class Nodes:
     """the nodes of one material. Inputs, parameters and pictures are made when a text asks for them, and only once"""
-    RAW = ('WP', 'WR', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Near', 'CR', 'CU') + tuple(SCALARS) + tuple(VECTORS)
+    RAW = ('WP', 'WR', 'WA', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Near', 'CR', 'CU', 'Air', 'DiskA') + tuple(SCALARS) + tuple(VECTORS)
     def __init__(s, material, collection): s.m, s.mpc, s.got, s.n = material, collection, {}, 0
 
     def add(s, kind, **values):
@@ -75,6 +76,7 @@ class Nodes:
         u, From, To = unreal, unreal.MaterialVectorCoordTransformSource, unreal.MaterialVectorCoordTransform
         if n == 'WP': return s.plain(s.add(u.MaterialExpressionWorldPosition, world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS))
         if n == 'WR': return s.add(u.MaterialExpressionWorldPosition, world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+        if n == 'WA': return s.plain(s.add(u.MaterialExpressionWorldPosition, world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_DEFAULT))
         if n == 'LP': return s.add(u.MaterialExpressionLocalPosition, included_offsets=u.PositionIncludedOffsets.EXCLUDE_OFFSETS, local_origin=u.LocalPositionOrigin.INSTANCE)
         if n == 'WN': return s.add(u.MaterialExpressionVertexNormalWS)
         if n == 'TW': return s.add(u.MaterialExpressionVertexTangentWS)
@@ -90,6 +92,8 @@ class Nodes:
         if n in ('UV0', 'UV1', 'UV2', 'UV3'): return s.add(u.MaterialExpressionTextureCoordinate, coordinate_index=int(n[2]))
         if n == 'Near':
             d = s.add(u.MaterialExpressionSubtract); s.wire(s.add(u.MaterialExpressionSceneDepth), '', d, 'A'); return s.wire(s.add(u.MaterialExpressionPixelDepth), '', d, 'B')
+        if n == 'Air': return s.add(u.MaterialExpressionSkyAtmosphereViewLuminance)               # cd/m2 of the air in this direction, and of the sun behind it
+        if n == 'DiskA': return s.add(u.MaterialExpressionSkyAtmosphereLightDiskLuminance, light_index=0)
         if n in SCALARS or n in VECTORS:
             c = s.add(u.MaterialExpressionCollectionParameter, collection=s.mpc); tell(c, parameter_name=n); return c      # the node finds its parameter only when it is told
         raise RuntimeError(f'nobody knows the raw input {n}')
@@ -149,6 +153,7 @@ def master(M, mpc, get):
         if not MEL.get_num_material_expressions(m): break
         MEL.delete_all_material_expressions(m)
     outs = [(n, int(w)) for n, w in M['outputs']]; have = {n for n, _ in outs}
+    if 'Cut' in have: blend, more = B.BLEND_MASKED, dict(more, opacity_mask_clip_value=.5)      # the lake: a square around the eye and the inside of the boats are left out
     if shade == S.MSM_TWO_SIDED_FOLIAGE and 'Through' not in have: shade = S.MSM_DEFAULT_LIT                       # a net or a flower pot: without a colour of its own the engine would let white light shine through
     g = Nodes(m, mpc); c = g.text(M['name'], M['code'], feed(g, M['inputs'], M['params'], M['textures'], get), outs); lift = g.text(M['name'] + ' lift', M['lift'], feed(g, *asks(M), get), []) if M.get('lift') else None
     base, rough = (c, ''), (c, 'Roughness') if 'Roughness' in have else None
@@ -156,11 +161,13 @@ def master(M, mpc, get):
         if not rough: rough = (g.add(unreal.MaterialExpressionConstant, r=.5), '')
         e = g.text('rain', WET, [('Base', *base), ('Rough', *rough), ('N', *((c, 'NormalWS') if 'NormalWS' in have else (g.raw('WN'), ''))), ('Wet', g.raw('Wet'), ''), ('Outdoors', g.param('Outdoors', 'F', [1.]), '')], [('RoughWet', 1)])
         base, rough = (e, ''), (e, 'RoughWet')
-    g.direct(*base, P.MP_BASE_COLOR)
+    g.direct(*base, P.MP_EMISSIVE_COLOR if M['kind'] == 'sky' else P.MP_BASE_COLOR)
     if rough: g.direct(*rough, P.MP_ROUGHNESS)
     for n, _ in outs:
         if n == 'Roughness' or n in ('Scatter', 'Absorb') and M['kind'] == 'water': continue
-        if n in WHERE: g.direct(c, n, WHERE[n])
+        if n == 'Cut':                                    # rays that come from somewhere else (mirrors, bounced light) see the whole lake
+            q = g.add(unreal.MaterialExpressionRayTracingQualitySwitch); g.wire(c, n, q, 'Normal'); g.wire(g.add(unreal.MaterialExpressionConstant, r=1.), '', q, 'RayTraced', 'Ray Traced', 'Raytraced'); g.direct(q, '', WHERE[n])
+        elif n in WHERE: g.direct(c, n, WHERE[n])
         elif n == 'Opacity' and opacity: g.direct(c, n, opacity)
         elif n == 'Coat' and M['kind'] == 'coat': coat(c, n, m, 'ClearCoat')
         elif n == 'CoatRoughness' and M['kind'] == 'coat': coat(c, n, m, 'ClearCoatRoughness')

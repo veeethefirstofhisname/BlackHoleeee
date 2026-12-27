@@ -6,7 +6,8 @@
 #include <cstdio>
 #include <fstream>
 using namespace gl;
-inline bool load_file(const std::string& n, std::vector<std::uint8_t>& o) { for (const char* d : {"/home/user/BlackHoleeee/glacier-line/game/data/", "/home/user/BlackHoleeee/glacier-line/game/story/"}) { std::ifstream f(d + n, std::ios::binary); if (f) { o.assign(std::istreambuf_iterator<char>(f), {}); return true; } } return false; }
+/// GL_WORLD: a folder whose files go before those of the project, for things that are not finished yet
+inline bool load_file(const std::string& n, std::vector<std::uint8_t>& o) { const char *w = std::getenv("GL_WORLD"), *r = std::getenv("GL_GAME"); const std::string g = r ? r : "/home/user/BlackHoleeee/glacier-line/game/"; for (const std::string& d : {w ? std::string(w) + "/" : g + "data/", g + "data/", g + "story/"}) { std::ifstream f(d + n, std::ios::binary); if (f) { o.assign(std::istreambuf_iterator<char>(f), {}); return true; } } return false; }
 inline bool load_text(const std::string& n, std::string& o) { std::vector<std::uint8_t> b; if (!load_file(n, b)) return false; o.assign(b.begin(), b.end()); return true; }
 struct Bot {
     Session& s; Hands h; double t = 0, dt = 1 / 60.; Show show; std::function<void(double)> other; bool quiet = false; long bad = 0;

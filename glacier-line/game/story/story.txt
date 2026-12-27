@@ -253,7 +253,7 @@ step c6_follow
   goal   Follow the old rails.
   need   c6_gallery
   on     see mail_carriage
-  do     say c6_there; save siding_end
+  do     light mail_1974; say c6_there; save siding_end
 step c6_brake
   goal   Look at the brake tap at the front of the carriage.
   need   c6_follow

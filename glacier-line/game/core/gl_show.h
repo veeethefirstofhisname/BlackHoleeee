@@ -11,7 +11,7 @@ namespace gl {
 struct Drawn {
     std::uint64_t key = 0; std::string model; Pose at; double size = 1;
     std::uint32_t lamps = 0;                          // which lamps burn: 1 front, 2 rear, 4 brake, 8 inside, 16 left indicator, 32 right indicator
-    std::uint64_t on = 0;                             // not 0: fixed to the thing with this key; then at is a place in the model of that thing and never changes
+    std::uint64_t on = 0;                             // not 0: fixed to the thing with this key; then at is a place in the model of that thing and hardly ever changes (a door in a carriage)
     std::string act; double act_time = 0;             // people that move: name of the movement ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock (walking: metres that were walked)
     bool own = false;                                 // belongs to the player at this computer (own body, own vehicle)
 };

@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "gl_places.h"
+#include "gl_things.h"
 #include "gl_train.h"
 #include "gl_waters.h"
 
@@ -33,7 +34,7 @@ struct Stands {
 struct Valley {
     struct Cover_ { float z = 0; Ground kind = Ground::Asphalt; }; std::unordered_map<std::uint64_t, Cover_> paved; Stands stands;       // paved: lanes and paths, square by square of one metre
     Line rail, up, side, side_up; std::map<std::string, Line> ways; Hull world, coach, loco, mail;                                        // up: the railway seen from the other end; side: the way into the hidden siding, with the same metres as the railway; mail: the carriage of 1974 from inside
-    WaterMap water; Story story; PlaceBook places; std::string letters;
+    WaterMap water; Story story; PlaceBook places; Things things; std::string letters;                                                // things: gates, doors, water and lamps of the story
 
     const Line* line(const std::string& n) const { if (n == "rail") return &rail; if (n == "siding") return side.empty() ? nullptr : &side; const auto i = ways.find(n); return i == ways.end() ? nullptr : &i->second; }
     static std::uint64_t square(double x, double y) { return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(x)))) << 32) | static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(y))); }
@@ -77,7 +78,7 @@ inline std::shared_ptr<const Valley> read_valley(const Files& files, std::vector
     // the trees of boxes are made now, by several threads: later many readers use them at once
     { std::vector<const Block*> all; for (const Hull* h : {&v->world, &v->coach, &v->loco, &v->mail}) for (const Block& b : h->blocks) all.push_back(&b); std::size_t next = 0, done = 0; std::mutex lock; const auto work = [&](bool tells) { for (;;) { std::size_t i; { std::lock_guard<std::mutex> g(lock); if (next >= all.size()) return; i = next++; } all[i]->grow(); { std::lock_guard<std::mutex> g(lock); ++done; } if (tells && (i & 15) == 0) tell(.55 + .4 * static_cast<double>(done) / static_cast<double>(all.size())); } }; std::vector<std::thread> w; for (int k = 0; k < 3; ++k) w.emplace_back(work, false); work(true); for (auto& t : w) t.join(); }
     v->story.read_story(text("story.txt")); for (int c = 1; c <= 7; ++c) v->story.read_talk(text("c" + std::to_string(c) + ".talk")); for (const auto& e : v->story.errors) errors.push_back("story: " + e);
-    if (!v->places.read(text("places.txt"), [&](const std::string& n) { return v->line(n); }, &v->world)) for (const auto& e : v->places.errors) errors.push_back(e); v->letters = text("letters.txt"); tell(1); return v;
+    if (!v->places.read(text("places.txt"), [&](const std::string& n) { return v->line(n); }, &v->world)) for (const auto& e : v->places.errors) errors.push_back(e); v->letters = text("letters.txt"); if (!v->things.read(text("things.txt"))) for (const auto& e : v->things.errors) errors.push_back(e); tell(1); return v;
 }
 
 }  // namespace gl

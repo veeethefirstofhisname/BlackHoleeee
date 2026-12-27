@@ -1,6 +1,7 @@
 # ride NAME x y z yaw           a vehicle of core/gl_rides.h at its place. yaw in degrees: 0 looks to +y, grows towards +x
 # boat MODEL x y yaw            a boat that only lies there
 # sail MODEL x y yaw            a sailing boat, on a wide round over the lake
+# In the rules every vehicle drives towards its +y, the pictures of the boats have the bow at -y (gl_stage.h turns them): ride gives the way of the bow, boat and sail the +y of the picture
 # on VEHICLE MODEL x y z yaw    a person or a thing that is fixed in a vehicle: place and turning of the model
 ride blue_car -148 2741 1.9 81
 ride silver_car -196.2 2717.6 2.998 52
@@ -8,11 +9,11 @@ ride green_car -56.602 2780.001 2.448 -14
 ride farm_car -194 437.3 259.62 -165.4
 ride motor_boat -161.9 2775.35 0 77
 ride lake_boat -210 3300 0 20
-ride boat_1 -160.378 2754.979 0 -13.1
+ride boat_1 -160.378 2754.979 0 166.9
 boat boat_b -161.395 2762.41 -4.5
 boat boat_a -162.069 2768.373 -9.7
 boat boat_b -155.861 2757.079 177.8
-ride boat_2 -156.972 2766.01 0 169.2
+ride boat_2 -156.972 2766.01 0 -10.8
 boat sail_1 -167.389 2768.185 -27.5
 sail sail_0 -20 3020 -114.6
 sail sail_1 -295 3260 -143.2
@@ -21,70 +22,70 @@ sail sail_1 -80 4000 -126.1
 sail sail_0 -520 3800 -137.5
 boat boat_a -120 2792 -126.1
 boat boat_b -222 2810 -51.6
-on loco people/driver -0.42 4.62 1.398 -180
-on coach_1 people/p00 -1.005 5.055 1.02 -180
-on coach_1 people/p01 -1.005 6.145 1.02 0
-on coach_1 people/p02 1.005 5.055 1.02 -180
-on coach_1 people/p04 1.005 6.145 1.02 0
-on coach_1 people/p17 0.52 6.145 1.02 0
-on coach_1 people/p15 -0.52 3.455 1.02 -180
-on coach_1 people/p03 -1.005 4.545 1.02 0
-on coach_1 people/p12 -0.52 4.545 1.02 0
-on coach_1 people/p00 1.005 4.545 1.02 0
-on coach_1 people/p01 0.52 4.545 1.02 0
-on coach_1 people/p02 -1.005 1.855 1.02 -180
-on coach_1 people/p17 0.52 1.855 1.02 -180
-on coach_1 people/p15 1.005 2.945 1.02 0
-on coach_1 people/p03 -1.005 0.255 1.02 -180
-on coach_1 people/p12 1.005 0.255 1.02 -180
-on coach_2 people/p00 -1.005 5.055 1.02 -180
-on coach_2 people/p01 -0.52 5.055 1.02 -180
-on coach_2 people/p02 -1.005 6.145 1.02 0
-on coach_2 people/p04 -0.52 6.145 1.02 0
-on coach_2 people/p17 1.005 5.055 1.02 -180
-on coach_2 people/p15 0.52 5.055 1.02 -180
-on coach_2 people/p03 1.005 6.145 1.02 0
-on coach_2 people/p12 0.52 6.145 1.02 0
-on coach_2 people/p00 -0.52 3.455 1.02 -180
-on coach_2 people/p01 -1.005 4.545 1.02 0
-on coach_2 people/p02 -0.52 4.545 1.02 0
-on coach_2 people/p04 1.005 3.455 1.02 -180
-on coach_2 people/p17 0.52 4.545 1.02 0
-on coach_2 people/p15 -1.005 1.855 1.02 -180
-on coach_2 people/p03 -1.005 2.945 1.02 0
-on coach_2 people/p12 1.005 1.855 1.02 -180
-on coach_3 people/p00 -1.005 5.055 1.02 -180
-on coach_3 people/p01 -1.005 6.145 1.02 0
-on coach_3 people/p02 1.005 5.055 1.02 -180
-on coach_3 people/p04 0.52 5.055 1.02 -180
-on coach_3 people/p17 0.52 6.145 1.02 0
-on coach_3 people/p15 -1.005 3.455 1.02 -180
-on coach_3 people/p03 -1.005 4.545 1.02 0
-on coach_3 people/p12 1.005 4.545 1.02 0
-on coach_3 people/p00 -1.005 2.945 1.02 0
-on coach_3 people/p01 1.005 1.855 1.02 -180
-on coach_3 people/p02 0.52 1.855 1.02 -180
-on coach_3 people/p04 1.005 2.945 1.02 0
-on coach_3 people/p17 0.52 2.945 1.02 0
-on coach_3 people/p15 -1.005 0.255 1.02 -180
-on coach_3 people/p03 -1.005 1.345 1.02 0
-on coach_3 people/p12 1.005 0.255 1.02 -180
-on coach_4 people/p00 -1.005 5.055 1.02 -180
-on coach_4 people/p01 -1.005 6.145 1.02 0
-on coach_4 people/p02 1.005 5.055 1.02 -180
-on coach_4 people/p04 0.52 5.055 1.02 -180
-on coach_4 people/p17 1.005 6.145 1.02 0
-on coach_4 people/p15 0.52 6.145 1.02 0
-on coach_4 people/p03 -1.005 3.455 1.02 -180
-on coach_4 people/p12 -0.52 3.455 1.02 -180
-on coach_4 people/p00 1.005 3.455 1.02 -180
-on coach_4 people/p01 0.52 3.455 1.02 -180
-on coach_4 people/p02 1.005 4.545 1.02 0
-on coach_4 people/p04 -1.005 2.945 1.02 0
-on coach_4 people/p17 1.005 1.855 1.02 -180
-on coach_4 people/p15 0.52 1.855 1.02 -180
-on coach_4 people/p03 1.005 2.945 1.02 0
-on coach_4 people/p12 -0.52 0.255 1.02 -180
+on loco people/driver -0.42 4.62 1.398 0
+on coach_1 people/p00 -1.005 5.055 1.02 0
+on coach_1 people/p01 -1.005 6.145 1.02 -180
+on coach_1 people/p02 1.005 5.055 1.02 0
+on coach_1 people/p04 1.005 6.145 1.02 -180
+on coach_1 people/p17 0.52 6.145 1.02 -180
+on coach_1 people/p15 -0.52 3.455 1.02 0
+on coach_1 people/p03 -1.005 4.545 1.02 -180
+on coach_1 people/p12 -0.52 4.545 1.02 -180
+on coach_1 people/p00 1.005 4.545 1.02 -180
+on coach_1 people/p01 0.52 4.545 1.02 -180
+on coach_1 people/p02 -1.005 1.855 1.02 0
+on coach_1 people/p17 0.52 1.855 1.02 0
+on coach_1 people/p15 1.005 2.945 1.02 -180
+on coach_1 people/p03 -1.005 0.255 1.02 0
+on coach_1 people/p12 1.005 0.255 1.02 0
+on coach_2 people/p00 -1.005 5.055 1.02 0
+on coach_2 people/p01 -0.52 5.055 1.02 0
+on coach_2 people/p02 -1.005 6.145 1.02 -180
+on coach_2 people/p04 -0.52 6.145 1.02 -180
+on coach_2 people/p17 1.005 5.055 1.02 0
+on coach_2 people/p15 0.52 5.055 1.02 0
+on coach_2 people/p03 1.005 6.145 1.02 -180
+on coach_2 people/p12 0.52 6.145 1.02 -180
+on coach_2 people/p00 -0.52 3.455 1.02 0
+on coach_2 people/p01 -1.005 4.545 1.02 -180
+on coach_2 people/p02 -0.52 4.545 1.02 -180
+on coach_2 people/p04 1.005 3.455 1.02 0
+on coach_2 people/p17 0.52 4.545 1.02 -180
+on coach_2 people/p15 -1.005 1.855 1.02 0
+on coach_2 people/p03 -1.005 2.945 1.02 -180
+on coach_2 people/p12 1.005 1.855 1.02 0
+on coach_3 people/p00 -1.005 5.055 1.02 0
+on coach_3 people/p01 -1.005 6.145 1.02 -180
+on coach_3 people/p02 1.005 5.055 1.02 0
+on coach_3 people/p04 0.52 5.055 1.02 0
+on coach_3 people/p17 0.52 6.145 1.02 -180
+on coach_3 people/p15 -1.005 3.455 1.02 0
+on coach_3 people/p03 -1.005 4.545 1.02 -180
+on coach_3 people/p12 1.005 4.545 1.02 -180
+on coach_3 people/p00 -1.005 2.945 1.02 -180
+on coach_3 people/p01 1.005 1.855 1.02 0
+on coach_3 people/p02 0.52 1.855 1.02 0
+on coach_3 people/p04 1.005 2.945 1.02 -180
+on coach_3 people/p17 0.52 2.945 1.02 -180
+on coach_3 people/p15 -1.005 0.255 1.02 0
+on coach_3 people/p03 -1.005 1.345 1.02 -180
+on coach_3 people/p12 1.005 0.255 1.02 0
+on coach_4 people/p00 -1.005 5.055 1.02 0
+on coach_4 people/p01 -1.005 6.145 1.02 -180
+on coach_4 people/p02 1.005 5.055 1.02 0
+on coach_4 people/p04 0.52 5.055 1.02 0
+on coach_4 people/p17 1.005 6.145 1.02 -180
+on coach_4 people/p15 0.52 6.145 1.02 -180
+on coach_4 people/p03 -1.005 3.455 1.02 0
+on coach_4 people/p12 -0.52 3.455 1.02 0
+on coach_4 people/p00 1.005 3.455 1.02 0
+on coach_4 people/p01 0.52 3.455 1.02 0
+on coach_4 people/p02 1.005 4.545 1.02 -180
+on coach_4 people/p04 -1.005 2.945 1.02 -180
+on coach_4 people/p17 1.005 1.855 1.02 0
+on coach_4 people/p15 0.52 1.855 1.02 0
+on coach_4 people/p03 1.005 2.945 1.02 -180
+on coach_4 people/p12 -0.52 0.255 1.02 0
 on coach_1 table_wall_wall_-1_-1 0 0 0 0
 on coach_1 table_wall_wall_-1_1 0 0 0 0
 on coach_1 table_wall_wall_1_-1 0 0 0 0

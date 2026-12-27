@@ -10,9 +10,12 @@ namespace gl {
 
 enum class RideKind : std::uint8_t { Engine, Coach, Car, Boat };
 struct Seat { V3 at; double yaw = 0, eye = 1.19; bool drives = false, stands = false; V3 door; };                 // at: under the feet; yaw: 0 looks ahead, grows to the right; eye above at; door: where one stands before getting in
+/// a door of a coach: side +1 on the right, -1 on the left; y: where along the vehicle
+struct Door { double side = 1, y = 0; };
 struct RideSheet {
     std::string name, model, title, wheel; RideKind kind = RideKind::Car; std::vector<Seat> seats; V3 half{1, 2, .7}, mid{0, 0, .75}; std::vector<Ball> balls; CarSetup car; BoatSetup boat;        // half, mid: box around it
-    std::vector<V3> front, rear; bool closed = true;                                                             // lamps; closed: a roof and windows keep wind and rain out
+    std::vector<V3> front, rear; bool closed = true, turned = false;                                             // lamps; closed: a roof and windows keep wind and rain out; turned: the bow of the model looks to -y (the boats). In the rules y always grows ahead, only the picture turns (gl_stage.h)
+    std::vector<Door> doors; double floor = 1.02, end = 9.45;                                                    // what one can walk about in: doors, height of the floor, where it ends
     V3 centre() const { return kind == RideKind::Boat ? boat.centre : V3(car.model_front - car.front, 0, car.height); }                                      // centre of mass seen from the origin of the model: ahead, left, up
     double mass() const { return kind == RideKind::Boat ? boat.mass : car.mass; }
 };
@@ -39,7 +42,7 @@ inline RideSheet bus() {
     s.half = {1.32, 4.40, 1.55}; s.mid = {0, .01, 1.73}; ring(s, .92, 3.98, -3.96, 7, .86, .40); for (const double x : {-.98, .98}) for (const double y : {3.9, 1.3, -1.3, -3.9}) s.balls.push_back({V3(x, y, 2.90), .30}); s.front = {{-.85, 4.33, .72}, {.85, 4.33, .72}}; s.rear = {{-1.03, -4.42, 1.12}, {1.03, -4.42, 1.12}}; return s;
 }
 inline RideSheet boat(const std::string& name, const std::string& model, const std::string& title, double longer) {
-    RideSheet s; s.name = name; s.model = model; s.title = title; s.kind = RideKind::Boat; s.closed = false; s.boat = dinghy(); s.boat.model = model; if (longer > 1) { BoatSetup& b = s.boat; b.length = 4.82; b.beam = 1.62; b.side = .81; b.mass = 330; b.centre = {-.70, 0, .37}; b.inertia = {80, 460, 500}; b.thrust = 1150; b.top = 9.0; b.people = 3; }
+    RideSheet s; s.name = name; s.model = model; s.title = title; s.kind = RideKind::Boat; s.closed = false; s.turned = true; s.boat = dinghy(); s.boat.model = model; if (longer > 1) { BoatSetup& b = s.boat; b.length = 4.82; b.beam = 1.62; b.side = .81; b.mass = 330; b.centre = {-.70, 0, .37}; b.inertia = {80, 460, 500}; b.thrust = 1150; b.top = 9.0; b.people = 3; }
     const double L = s.boat.length / 2, B = s.boat.beam / 2; s.seats = {{{0, -L + .78, .16}, 0, 1.05, true, false, {}}, {{0, .10, .16}, 0, 1.05, false, false, {}}, {{0, 1.0, .20}, 0, 1.05, false, false, {}}}; s.half = {B, L, .42}; s.mid = {0, 0, .40};
     s.balls = {{V3(0, L - .32, .52), .28}}; for (const double k : {-1., 1.}) for (const auto& q : {std::pair<double, double>{.62, .40}, {.22, .66}, {-.30, .68}, {-.80, .60}}) s.balls.push_back({V3(k * q.second * (B - .05), q.first * L, .46), .28}); return s;
 }
@@ -50,11 +53,11 @@ inline RideSheet engine() {
 }
 /// a coach: 64 seats, doors on the right near the front and on the left near the rear
 inline RideSheet coach(int number) {
-    RideSheet s; s.name = "coach_" + std::to_string(number); s.model = "coach"; s.title = "the train"; s.kind = RideKind::Coach; s.half = {1.37, 9.47, 1.75}; s.mid = {0, 0, 1.83};
+    RideSheet s; s.name = "coach_" + std::to_string(number); s.model = "coach"; s.title = "the train"; s.kind = RideKind::Coach; s.half = {1.37, 9.47, 1.75}; s.mid = {0, 0, 1.83}; s.doors = {{1, 7.43}, {-1, -7.43}};
     for (int i = 0; i < 8; ++i) { const double y0 = 5.60 - 1.60 * i; for (const double x : {-1.005, -.52, .52, 1.005}) for (const double k : {-1., 1.}) s.seats.push_back({{x, y0 + k * .545, 1.02}, k < 0 ? 0 : kPi, 1.17, false, false, {}}); } return s;
 }
-/// the mail carriage of 1974: nobody sits in it
-inline RideSheet mail() { RideSheet s; s.name = s.model = "mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.5, 1.70}; s.mid = {0, 0, 1.80}; return s; }
+/// the mail carriage of 1974: nobody sits in it. Its wide sliding door on the right side stands open
+inline RideSheet mail() { RideSheet s; s.name = s.model = "mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.5, 1.70}; s.mid = {0, 0, 1.80}; s.doors = {{1, .70}}; s.floor = 1.05; s.end = 6.30; return s; }
 }  // namespace sheets
 constexpr double kCoachEnd = 9.45, kCoachFloor = 1.02, kCoachDoor = 7.43;       // where one coach ends and the next begins; floor; the doors: right side at +7.43, left side at -7.43
 

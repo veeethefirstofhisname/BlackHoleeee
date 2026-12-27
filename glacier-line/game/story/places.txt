@@ -17,7 +17,7 @@ timetable_book      thing    in:loco:0.45,5.50,2.25                  1.4   the o
 bridge_signal       spot     rail:-30:2.10,3.20                      4     the red signal at the lower end of the bridge                              new
 mast_telephone      thing    rail:-52:2.20,0.70                      2     the telephone on the mast                                                  new
 tunnel_mouth        spot     rail:4                                  6     the tunnel at the end of the bridge
-rock_gate           thing    rail:300:-2.75,1.20                     14    the painted concrete gate that looks like rock | Look at the wall          new
+rock_gate           thing    siding:299.4:0,1.6                    30    the painted concrete gate that looks like rock | Look at the wall          new
 platform            spot     rail:4500:5.00,0.35                     3     the platform of the station by the lake                                    stop new
 
 # --- the village. The station stands on the north side of the track. Its hall and the room of the church are not built yet:
@@ -59,6 +59,7 @@ tin_box             thing    99.6,4245,2.3                           1.6   a tin
 # --- farm, stream and waterfall
 river_mouth         spot     150,2440,+0.1                           14    where the stream runs into the lake
 green_car           vehicle  102,2440,+0.0,185                    2.5   [has:jeep_key] the green car
+sepp                person   104.6,2441.5,+0.0,90                 2.2   Sepp, beside his green car | Talk to Sepp
 farm_yard           spot     -190,431,+0.1                           16    the yard of Sepp's farm
 barn_nail           thing    -151.1,486,254.1                        2     the paper strip on the nail | Look at the paper strip                      new
 stream_near         spot     -18,262,+0.1                            8     the bank on the near side
@@ -70,9 +71,9 @@ gallery_mouth       spot     60,128,262                              4     behin
 iron_door           spot     72,124,262                              2     the iron door, number seven                                                planned=siding_end
 door_wheel          thing    72,124,263.2                            1.6   the wheel of the iron door | Turn the wheel                                planned=stream_far
 
-# --- in the mountain. The hidden siding is planned together with the gallery: until it is there, the mail carriage stands on the track of the tunnel below the painted gate, from chapter 6 on. Its front looks uphill, to the bridge
-siding_end          spot     rail:345:1.50,-0.80                     20    the end of the hidden siding                                               new
-mail_1974           vehicle  rail:312:0,0,170                        3     [never] the mail carriage of 1974                                          new
+# --- in the mountain. siding: is the line into the hidden siding (data/siding.line), with the metres of the railway: the points are at 254, the painted gate at 300, the end at 344. Right is seen downhill, so the levers and the gallery are on the left. The front of the mail carriage looks uphill, to the bridge
+siding_end          spot     siding:334:-1.7,-0.45                 20    the end of the hidden siding                                               new
+mail_1974           vehicle  siding:312:0,0,170                    3     [never] the mail carriage of 1974                                          new
 mail_carriage       thing    in:mail_1974:0,0,1.80                   25    the mail carriage of 1974 | Look at the carriage                           new
 brake_tap           thing    in:mail_1974:-0.55,6.40,0.75            1.6   the brake tap at the front | Look at the brake tap                         new
 mail_inside         spot     in:mail_1974:0,0,1.05                   3     inside the mail carriage                                                   new
@@ -80,10 +81,10 @@ mail_bag            thing    in:mail_1974:0.80,-2.10,1.50            1.4   the b
 strongbox           thing    in:mail_1974:-0.85,-4.30,1.40           1.4   the strongbox | Open the strongbox                                         new
 lunch_box           thing    in:mail_1974:0.90,3.80,1.60             1.4   an old lunch box | Open the lunch box                                      new
 pencil_wall         thing    in:mail_1974:-1.10,1.20,2.10            1.6   the writing on the wall | Read the wall                                    new
-drain_valve         thing    rail:324:2.40,0.20                      2     the valve of the drain | Open the drain                                    new
-gate_lever_a        thing    rail:294:-2.50,0.30                     2     the left lever of the gate | Pull the lever                                new
-gate_lever_b        thing    rail:306:-2.50,0.30                     2     the right lever of the gate | Pull the lever                               new
-siding_points       spot     rail:262                                8     the points of the siding                                                   new
+drain_valve         thing    siding:326:-2.2,0.6                   2     the valve of the drain | Open the drain                                    new
+gate_lever_a        thing    siding:302.6:-2.3,1.0                 2     the left lever of the gate | Pull the lever                                new
+gate_lever_b        thing    siding:314.6:-2.3,1.0                 2     the right lever of the gate | Pull the lever                               new
+siding_points       spot     rail:254                              8     the points of the siding                                                   new
 
 # --- sunset
 bridge_end          spot     rail:-150                               20    the end of the bridge at the farm side                                     stop

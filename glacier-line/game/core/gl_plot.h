@@ -87,7 +87,7 @@ public:
     /// what somebody can do with the key now, nearest first
     std::vector<Usable> usable(int person) const { const Facts::Person* p = somebody(person); return p ? list(*p, 0) : std::vector<Usable>(); }
     void use(int person, const std::string& place) {
-        const Facts::Person* p = somebody(person); if (!host || !p) return; bool can = false; for (const Usable& u : list(*p, .6)) can = can || u.place == place; if (!can) return;       // .6: the hand is quicker than the news about where somebody stands
+        const Facts::Person* p = somebody(person); if (!host || !p) return; bool can = false; for (const double slack : {0., .6}) for (const Usable& u : list(*p, slack)) can = can || u.place == place; if (!can) return;       // .6: the hand is quicker than the news about where somebody stands. Without it: what is on the screen always counts, also when something else is nearly in reach
         for (const Step* q : story->open(state)) {
             if (held(*q)) continue; const bool out_of_reach = stuck(*q); bool hit = false; for (const std::string& e : q->on) { const auto w = gl::words(e); hit = hit || (w.size() > 1 && w.back() == place && (by_key(w[0]) || out_of_reach)); } if (!hit) continue;
             out.push_back({"used", {place, std::to_string(person)}, "used " + place + " " + std::to_string(person)}); if (q->two > 0 && !out_of_reach) pair(*q, *p, place); else fire(*q, {person}, false, place); return;
@@ -116,7 +116,7 @@ public:
     bool over() const { return over_; }                                                  // the last conversation has been heard
     unsigned version() const { return version_; }                                        // grows when the guests have to know something new
     bool talks(int person) const { return busy(person); }                                // takes part in a conversation
-    bool used(const std::string& place) const { for (const Chapter& c : story->chapters) for (const Step& q : c.steps) if (state.done.count(q.id)) for (const std::string& e : q.on) if (e == "use " + place) return true; return false; }      // taken, opened, turned: how the thing looks from now on
+    bool used(const std::string& place) const { for (const Chapter& c : story->chapters) for (const Step& q : c.steps) if (state.done.count(q.id)) for (const std::string& e : q.on) { const auto w = gl::words(e); if (w.size() > 1 && w.back() == place && by_key(w[0])) return true; } return false; }      // taken, opened, turned, looked at: how the thing looks from now on
     bool may_enter(const std::string& vehicle) const { const Spot* s = book->find(vehicle); return !s || state.chapter.empty() || state.chapter == "letters" || over_ || Story::all(state, s->need); }                                       // in the open valley nothing is locked
     /// where the story goes on: names of places, for a sign on the map
     std::vector<std::string> goals() const { std::vector<std::string> o; if (pending()) return o; for (const Step* q : story->open(state)) if (!q->extra && !held(*q)) for (const std::string& e : q->on) { const auto w = gl::words(e); if (w.size() > 1 && book->find(w.back())) o.push_back(w.back()); } return o; }
@@ -179,6 +179,7 @@ private:
     // ------------------------------------------------------------------ small questions
     Plot empty(bool letters) const { Plot p(*tale, *book); p.mail = mail; if (letters && mail) p.story = mail.get(); p.host = host; p.version_ = version_ + 1; return p; }
     const Facts::Person* somebody(int n) const { for (const auto& p : facts.people) if (p.number == n) return &p; return nullptr; }
+    static bool on_rails(const Spot& s) { return s.line == "rail" || s.line == "siding"; }                     // the siding has the metres of the main line
     static bool by_key(const std::string& k) { return k == "use" || k == "look" || k == "match"; }
     static double seconds(const std::string& line) { return 2 + .06 * static_cast<double>(line.size()); }
     static std::string name(const std::vector<int>& who, bool all) { return all || who.empty() ? "all" : std::to_string(who[0]); }
@@ -290,7 +291,7 @@ private:
         return true;
     }
     /// has the train done what "train stop" asked for? Without a train there is nothing to wait for, and a train that has been standing somewhere else for a while will not come any more
-    bool stands(const Run& r) const { if (!facts.train.ok) return true; if (r.still <= 0) return false; if (r.stop == "here" || r.still > 20) return true; const Spot* s = book->find(r.stop); return !s || s->line != "rail" || (std::max(facts.train.front, facts.train.back) > s->metre - 60 && std::min(facts.train.front, facts.train.back) < s->metre + 60); }
+    bool stands(const Run& r) const { if (!facts.train.ok) return true; if (r.still <= 0) return false; if (r.stop == "here" || r.still > 20) return true; const Spot* s = book->find(r.stop); return !s || !on_rails(*s) || (std::max(facts.train.front, facts.train.back) > s->metre - 60 && std::min(facts.train.front, facts.train.back) < s->metre + 60); }
     bool occupied(const Run& r) const { for (const Chat& k : chats) { if (r.all || k.all) return true; for (const int i : r.who) if (part(k, i)) return true; } return false; }
     static bool lasts(const std::string& k) { return k == "open" || k == "light" || k == "concrete" || k == "other_light"; }
     /// what a saved game has to set up again: the last word about the train, the weather, the water ..., and every gate that was opened
@@ -352,7 +353,7 @@ private:
             if (k == "reach") ok = reached(p, *s); else if (k == "enter") { double& out_ = since["out " + q.id + " " + std::to_string(p.number)]; if (p.in != x) out_ = 1; ok = p.in == x && (out_ > 0 || (loses(q) ? open > 40 && together(x) : open > 1.5)); } else if (k == "see") ok = lasts_for(sees(p, *s, kWide, s->reach), .25); else if (k == "look") ok = lasts_for(far(p, *s) <= s->reach && sees(p, *s, kStraight, 10), .8); else ok = lasts_for(p.doing == Doing::Foot && reached(p, *s) && std::abs(turn(p, *s)) <= kStraight, 1);
             if (ok) { who = mates(p.number); return true; }
         }
-        if (k == "see" && s->line == "rail" && s->in.empty() && facts.train.ok) { const int d = side(q.id, s->metre); all = true; return d < 0 ? std::max(facts.train.front, facts.train.back) > s->metre + 15 : std::min(facts.train.front, facts.train.back) < s->metre - 15; }        // the train is past it already: then a friend has seen it
+        if (k == "see" && on_rails(*s) && s->in.empty() && facts.train.ok) { const int d = side(q.id, s->metre); all = true; return d < 0 ? std::max(facts.train.front, facts.train.back) > s->metre + 15 : std::min(facts.train.front, facts.train.back) < s->metre - 15; }        // the train is past it already: then a friend has seen it
         return false;
     }
     /// on which side of a metre the train was when the step began: -1 before, +1 behind

@@ -1,0 +1,1 @@
+# the things of the story that move, come and go, their lamps and sounds (format: core/gl_things.h). Put together by tool/things.py from what the builders of the models wrote

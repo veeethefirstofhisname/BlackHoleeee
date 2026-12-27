@@ -17,21 +17,43 @@ your fault: the script says what is missing, and you can start it again as often
 | Disk | an SSD with about 200 GB free. Most of that is for Unreal itself |
 | Internet | the script fetches about 150 photographs of stone, wood, cloth and plants, some GB in total |
 
-## Install (only once)
+## The short way: one line
+
+Open the Start menu, type `powershell`, press Enter, and paste this line. It looks at the PC, installs
+Git, the build tools of Microsoft and the Epic Games Launcher, fetches the game, builds it, makes all
+pictures, materials and models, and opens it in Unreal.
+
+```
+irm https://raw.githubusercontent.com/veeethefirstofhisname/BlackHoleeee/claude/practical-heisenberg-apc1qb/glacier-line/game/unreal/setup_pc.ps1 | iex
+```
+
+Two things only you can do: say *Yes* when Windows asks whether an installer may change something, and
+log in to the window of Epic Games when the script asks for it. It then waits for Unreal and goes on by
+itself. You can stop it and paste the same line again at any time, what is ready is left alone.
+What it does stands in `setup_pc.ps1`, what it said in `C:\GlacierLine\setup.log`.
+
+On a **rented PC**: set it so that it does not switch itself off while this works, and switch it off
+yourself when you are finished.
+
+The rest of this page is the same by hand, step by step, and help when something goes wrong.
+
+## Install by hand (only once)
 
 1. **Unreal Engine 5.9.** Get the Epic Games Launcher from unrealengine.com. In it: *Unreal Engine*,
    *Library*, the **+** beside *Engine Versions*, choose 5.9, *Install*.
 2. **Visual Studio 2026** (the free Community edition is enough). It builds the parts of the game that
    are written in C++. In its installer tick **Desktop development with C++** and
    **Game development with C++**, and leave the parts on the right side as they are.
-3. **Git for Windows** from git-scm.com. Then open the Start menu, type `cmd`, press Enter, and type:
+3. **Git for Windows** from git-scm.com. Then open the Start menu, type `cmd`, press Enter, and copy
+   these three lines into the black window. They fetch only the game, not the film and the page:
 
    ```
-   git clone <address of this repository> C:\gl
+   git clone --depth 1 --filter=blob:none --sparse -b claude/practical-heisenberg-apc1qb https://github.com/veeethefirstofhisname/BlackHoleeee C:\gl
+   cd /d C:\gl
+   git sparse-checkout set --no-cone /glacier-line/game/ /glacier-line/unreal/people.zip
    ```
 
-   If you were told the name of a branch, write `git clone -b <branch> <address of this repository> C:\gl`.
-   If a window asks you to sign in, use the account that may see the repository.
+   Later, when this work has moved into the main branch, leave `-b` and the name after it out.
    Keep the name of the folder as short as this one. Windows has trouble with very long paths.
 
 ## Set up: three commands
@@ -153,6 +175,7 @@ The game is then `C:\GlacierLine\Windows\GlacierLine.exe`.
 - `DESIGN.md` is the plan: names, axes, file formats, who does what.
 - `Content/Python` holds the scripts of the second command. `gl_setup.py` is the entry.
 - `Source/GlacierLine` is the game, `Source/GlacierLineEditor` makes meshes out of the model files.
+- `test/dry_pc.ps1` tries `setup_pc.ps1` with played installers (PowerShell 7, also on Linux).
 - `test/dry_setup.py` runs the scripts without Unreal. It needs Python 3.11 or later and the file
   `unreal.py` that describes the Python interface of the editor (its first lines say where that comes
   from): `python test/dry_setup.py --stub unreal.py`

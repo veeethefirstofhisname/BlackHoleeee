@@ -1,0 +1,203 @@
+# Glacier Line: makes a Windows PC ready for the game. It installs what is missing, fetches the game, builds it and opens it in Unreal.
+# Open the Start menu, type powershell, press Enter, and paste this one line:
+#
+#   irm https://raw.githubusercontent.com/veeethefirstofhisname/BlackHoleeee/claude/practical-heisenberg-apc1qb/glacier-line/game/unreal/setup_pc.ps1 | iex
+#
+# It can be stopped and started again at any time: what is ready is left alone. The only thing nobody can do for you is the login in the window of Epic Games.
+# From a file, with other wishes:   powershell -ExecutionPolicy Bypass -File setup_pc.ps1 -Where D:\GlacierLine -Steps build,make
+# Works with the PowerShell that every Windows has (5.1). Everything it says also stands in setup.log, what is ready in setup.json, both in the folder of the game.
+param(
+    [string]$Where = '',                                                 # folder of the game. Empty: the open folder if it is called GlacierLine, otherwise C:\GlacierLine
+    [string[]]$Steps = @('all'),                                         # look, git, compiler, engine, game, build, make, open; none: only make the functions known (for the test)
+    [string]$Branch = 'claude/practical-heisenberg-apc1qb',
+    [string]$Want = '5.9',                                               # version of Unreal
+    [switch]$AnyEngine                                                   # also take an older Unreal that is already there
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'                                 # the blue bar makes downloads many times slower
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+$Repo = 'https://github.com/veeethefirstofhisname/BlackHoleeee'
+$AllSteps = 'look', 'git', 'compiler', 'engine', 'game', 'build', 'make', 'open'
+$script:Done = [ordered]@{}
+
+# ------------------------------------------------------------------ small helpers
+function Say([string]$Text, [string]$Colour = 'Gray') { Write-Host $Text -ForegroundColor $Colour; if ($script:Log) { Add-Content -LiteralPath $script:Log -Value ((Get-Date -Format 'HH:mm:ss ') + $Text) -Encoding UTF8 } }
+function Title([string]$Text) { Say ''; Say "=== $Text" 'Cyan' }
+function Note-State([string]$Step, [string]$Text) { $script:Done[$Step] = $Text; if ($script:State) { ($script:Done | ConvertTo-Json) | Set-Content -LiteralPath $script:State -Encoding UTF8 } }
+function Is-Admin { try { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { return $false } }
+
+# Runs a command line exactly as it stands and gives back its exit code. File: all lines go there. Show: a function that decides which lines the window shows
+function Run([string]$Line, [string]$File = '', [scriptblock]$Show = $null) {
+    $i = New-Object System.Diagnostics.ProcessStartInfo; $i.FileName = "$env:SystemRoot\System32\cmd.exe"; $i.Arguments = '/d /s /c "' + $Line + ' 2>&1"'; $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.CreateNoWindow = $true
+    $p = [System.Diagnostics.Process]::Start($i); $w = $null; if ($File) { $w = New-Object System.IO.StreamWriter($File, $false) ; $w.AutoFlush = $true }
+    try { while ($null -ne ($l = $p.StandardOutput.ReadLine())) { if ($w) { $w.WriteLine($l) }; if ($null -eq $Show -or (& $Show $l)) { Say "    $l" } } } finally { if ($w) { $w.Dispose() } }
+    $p.WaitForExit(); return $p.ExitCode
+}
+
+# Fetches a file and looks who has signed it: only programs of the maker we expect are started
+function Fetch([string]$Url, [string]$To, [string]$Signer = '') {
+    Say "    fetching $Url"
+    for ($n = 1; ; $n++) { try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $To; break } catch { if ($n -ge 4) { throw "could not fetch ${Url}: $($_.Exception.Message)" }; Start-Sleep -Seconds (4 * $n) } }
+    if ($Signer) {
+        $s = Get-AuthenticodeSignature -LiteralPath $To
+        if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch $Signer) { Remove-Item -LiteralPath $To -Force; throw "the file from $Url is not signed by $Signer ($($s.Status)). It was thrown away" }
+    }
+}
+function First-Path([string[]]$List) { foreach ($p in $List) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } } return '' }
+
+# ------------------------------------------------------------------ look: what kind of PC is this
+function Step-Look {
+    Title 'This PC'
+    $good = $true; $o = Get-CimInstance Win32_OperatingSystem; $memory = [math]::Round($o.TotalVisibleMemorySize / 1MB); $cpu = @(Get-CimInstance Win32_Processor); $threads = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+    Say "    $($o.Caption), $memory GB of memory, $($cpu[0].Name.Trim()) with $threads threads"
+    $card = ''; $video = 0; $smi = First-Path @("$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")
+    if ($smi) { $q = @(& $smi '--query-gpu=name,memory.total,driver_version' '--format=csv,noheader,nounits' 2>$null); if ($q.Count -and $q[0] -match '^(.+?),\s*(\d+),\s*(\S+)') { $card = $Matches[1]; $video = [math]::Round([double]$Matches[2] / 1024); Say "    graphics card: $card, $video GB, driver $($Matches[3])" } }
+    if (-not $card) { $v = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec' }); foreach ($x in $v) { $card = $x.Name; Say "    graphics card: $card, driver $($x.DriverVersion)" } }
+    if (-not $card) { $good = $false; Say '    !! No real graphics card was found. The game needs one with ray tracing (NVIDIA RTX, A10G, T4, L4 or newer).' 'Yellow' }
+    elseif ($video -and $video -lt 8) { Say "    !! The graphics card has only $video GB. It will run, but with lower settings." 'Yellow' }
+    if ($memory -lt 30) { Say "    !! Only $memory GB of memory. 32 GB or more are better: making the project can stop in between and has to go on several times." 'Yellow' }
+    $free = [math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB); Say "    $free GB are free on the disk of $script:Where"
+    if (-not (Find-Engine) -and $free -lt 150) { Say '    !! That is little. Unreal, the build tools and the game together need about 150 GB.' 'Yellow' }
+    if (Is-Admin) { try { New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWord -Force | Out-Null } catch { } }
+    Note-State 'look' "$($o.Caption) | $memory GB | $threads threads | $card $video GB | $free GB free"; return $good
+}
+
+# ------------------------------------------------------------------ git: fetches the game
+function Find-Git { $c = Get-Command git.exe -ErrorAction SilentlyContinue; if ($c) { return $c.Source }; return First-Path @("$env:ProgramFiles\Git\cmd\git.exe", "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe") }
+function Step-Git {
+    Title 'Git (fetches the game)'
+    if (-not (Find-Git)) {
+        $r = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest'; $a = @($r.assets | Where-Object { $_.name -match '^Git-[\d.]+-64-bit\.exe$' })[0]; if (-not $a) { throw 'no installer of Git was found' }
+        $f = Join-Path $script:Temp 'git.exe'; Fetch $a.browser_download_url $f 'Johannes Schindelin|Git for Windows|Open Source Developer'
+        $w = '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /SP-'; if (-not (Is-Admin)) { $w += ' /CURRENTUSER' }
+        $p = Start-Process -FilePath $f -ArgumentList $w -Wait -PassThru; if (-not (Find-Git)) { throw "the installer of Git ended with $($p.ExitCode)" }
+    }
+    Say "    there: $(Find-Git)" 'Green'; Note-State 'git' 'ready'; return $true
+}
+
+# ------------------------------------------------------------------ compiler: builds the parts of the game written in C++
+function Find-Compiler {
+    $w = First-Path @("${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"); if (-not $w) { return '' }
+    foreach ($p in @(& $w -products * -version '[17.14,' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)) {
+        $v = @(Get-ChildItem -LiteralPath (Join-Path $p 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^14\.(4[4-9]|[5-9]\d)\.' } | Sort-Object Name)
+        if ($v.Count) { return "$p, MSVC $($v[-1].Name)" }
+    }
+    return ''
+}
+function Find-Sdk { $d = "${env:ProgramFiles(x86)}\Windows Kits\10\Include"; $v = @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^10\.0\.(\d+)\.' -and [int]$Matches[1] -ge 22621 -and (Test-Path -LiteralPath (Join-Path $_.FullName 'um\windows.h')) } | Sort-Object Name); if ($v.Count) { return $v[-1].Name }; return '' }
+function Step-Compiler {
+    Title 'Build tools of Microsoft (Visual Studio 2022, only the parts that are needed)'
+    if (-not (Find-Compiler) -or -not (Find-Sdk)) {
+        Say '    This takes 5 to 20 minutes. If Windows asks whether the installer may change something: Yes.'
+        $f = Join-Path $script:Temp 'vs_BuildTools.exe'; Fetch 'https://aka.ms/vs/17/release/vs_BuildTools.exe' $f 'Microsoft Corporation'
+        $parts = 'Microsoft.VisualStudio.Workload.VCTools', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', 'Microsoft.VisualStudio.Component.Windows11SDK.26100', 'Microsoft.Net.Component.4.8.1.SDK', 'Microsoft.Net.Component.4.8.1.TargetingPack', 'Microsoft.Net.Component.4.6.2.TargetingPack'
+        $p = Start-Process -FilePath $f -ArgumentList ('--quiet --wait --norestart --nocache ' + (($parts | ForEach-Object { "--add $_" }) -join ' ')) -Wait -PassThru
+        if ($p.ExitCode -notin 0, 3010) { Say "    the installer ended with $($p.ExitCode)" 'Yellow' }
+        if (-not (Find-Compiler) -or -not (Find-Sdk)) { throw "the build tools are not there (installer: $($p.ExitCode)). Its report lies in $env:TEMP, files dd_*.log" }
+        if ($p.ExitCode -eq 3010) { Say '    Windows wants to start anew some time. That can wait.' }
+    }
+    Say "    there: $(Find-Compiler), Windows SDK $(Find-Sdk)" 'Green'; Note-State 'compiler' "$(Find-Compiler) | SDK $(Find-Sdk)"; return $true
+}
+
+# ------------------------------------------------------------------ engine: Unreal itself. Epic gives it only to people who log in, so this part needs you for a minute
+function Engine-Version([string]$Folder) { try { $v = Get-Content -LiteralPath (Join-Path $Folder 'Engine\Build\Build.version') -Raw | ConvertFrom-Json; return "$($v.MajorVersion).$($v.MinorVersion)" } catch { return '' } }
+function Find-Engine([switch]$Any) {
+    $list = @(); $finished = @(); $half = @(); $dat = "$env:ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+    foreach ($f in @(Get-ChildItem -Path "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue)) { try { $m = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json; if ($m.bIsIncompleteInstall) { $half += "$($m.InstallLocation)".Replace('/', '\').TrimEnd('\') } } catch { } }
+    if (Test-Path -LiteralPath $dat) { try { foreach ($x in (Get-Content -LiteralPath $dat -Raw | ConvertFrom-Json).InstallationList) { if ($x.AppName -match '^UE_\d') { $list += $x.InstallLocation; $finished += $x.InstallLocation.TrimEnd('\') } } } catch { } }
+    foreach ($k in @(Get-ChildItem 'HKLM:\SOFTWARE\EpicGames\Unreal Engine' -ErrorAction SilentlyContinue)) { $list += (Get-ItemProperty -Path $k.PSPath -ErrorAction SilentlyContinue).InstalledDirectory }
+    foreach ($d in @(Get-PSDrive -PSProvider FileSystem)) { foreach ($m in 'Program Files\Epic Games\UE_*', 'Epic Games\UE_*', 'UE_*', 'UnrealEngine*') { $list += @(Get-ChildItem -Path (Join-Path $d.Root $m) -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) } }
+    $best = ''; $number = [version]'0.0'
+    foreach ($x in ($list | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $x 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe')) -or -not (Test-Path -LiteralPath (Join-Path $x 'Engine\Build\BatchFiles\Build.bat'))) { continue }
+        if ($x -in $half -or ($x -notin $finished -and (Test-Path -LiteralPath (Join-Path $x '.egstore\bps')))) { continue }       # the launcher is still working on it
+        $v = Engine-Version $x; if (-not $v) { continue }; if ($v -eq $Want) { return $x }; if (($Any -or $AnyEngine) -and [version]$v -gt $number) { $best = $x; $number = [version]$v }
+    }
+    return $best
+}
+function Find-Launcher { return First-Path @("${env:ProgramFiles(x86)}\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe", "$env:ProgramFiles\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe", "${env:ProgramFiles(x86)}\Epic Games\Launcher\Portal\Binaries\Win32\EpicGamesLauncher.exe") }
+function Step-Engine {
+    Title "Unreal Engine $Want"
+    if (-not (Find-Engine)) {
+        $other = Find-Engine -Any; if ($other) { Say "    Unreal $(Engine-Version $other) is here ($other), but the game is made for $Want." 'Yellow' }
+        if (-not (Find-Launcher)) {
+            $f = Join-Path $script:Temp 'EpicInstaller.msi'; Fetch 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi' $f 'Epic Games'
+            $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$f`" /qb /norestart" -Wait -PassThru; if (-not (Find-Launcher)) { throw "the installer of the Epic Games Launcher ended with $($p.ExitCode)" }
+        }
+        Start-Process -FilePath (Find-Launcher)
+        Say ''; Say '    NOW YOU, in the window of Epic Games:' 'Yellow'
+        Say '      1. Log in. A free account is enough.' 'Yellow'; Say '      2. On the left choose Unreal Engine, at the top Library.' 'Yellow'
+        Say "      3. Click the + beside ENGINE VERSIONS, choose $Want in the new box, then Install." 'Yellow'; Say '      4. Before the last click: Options. Take away every tick that can be taken away (Android, iOS, Linux, starter content, source, symbols).' 'Yellow'
+        Say '    This window waits and goes on by itself as soon as Unreal is there.' 'Yellow'; Say ''
+        $t = 0; while (-not (Find-Engine)) { Start-Sleep -Seconds 15; $t += 15; if ($t % 300 -eq 0) { Say "    still waiting for Unreal $Want ($($t / 60) minutes), $([math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB)) GB free" } }
+        Start-Sleep -Seconds 5
+    }
+    $e = Find-Engine; Say "    there: $e, version $(Engine-Version $e)" 'Green'; Note-State 'engine' "$e | $(Engine-Version $e)"; return $true
+}
+
+# ------------------------------------------------------------------ game: the files of the game, not the film and the page
+function Step-Game {
+    Title 'The game itself (about 1.5 GB)'
+    $g = Find-Git; if (-not $g) { throw 'Git is missing: run the step git first' }; $to = $script:Game
+    if (-not (Test-Path -LiteralPath (Join-Path $to '.git'))) {
+        if ((Run "`"$g`" clone --depth 1 --filter=blob:none --sparse -b $Branch $Repo `"$to`"" (Join-Path $script:Temp 'clone.log')) -ne 0) { throw 'the game could not be fetched' }
+        if ((Run "`"$g`" -C `"$to`" config core.longpaths true") -ne 0) { throw 'Git does not take its settings' }
+        if ((Run "`"$g`" -C `"$to`" sparse-checkout set --no-cone /glacier-line/game/ /glacier-line/unreal/people.zip" (Join-Path $script:Temp 'files.log')) -ne 0) { throw 'the files of the game could not be fetched' }
+    } else {
+        $own = Join-Path $script:Temp 'status.log'; [void](Run "`"$g`" -C `"$to`" status --porcelain --untracked-files=no" $own { $false })
+        if ((Test-Path -LiteralPath $own) -and (Get-Item -LiteralPath $own).Length -gt 0) { Say '    Files of the game were changed on this PC. They stay as they are, nothing new is fetched.' 'Yellow' }
+        elseif ((Run "`"$g`" -C `"$to`" pull --ff-only --depth 50 origin $Branch" (Join-Path $script:Temp 'pull.log')) -ne 0) { Say '    Nothing new could be fetched. It goes on with the files that are here.' 'Yellow' }
+    }
+    if (-not (Test-Path -LiteralPath $script:Project)) { throw "$script:Project is missing" }
+    $e = Find-Engine; if ($e) { $v = Engine-Version $e; $s = Get-Content -LiteralPath $script:Project -Raw; $n = $s -replace '("EngineAssociation":\s*")[^"]*(")', "`${1}$v`${2}"; if ($n -ne $s) { Set-Content -LiteralPath $script:Project -Value $n -Encoding ASCII -NoNewline } }          # an older engine that was allowed (-AnyEngine) must not ask whether it may open the project
+    Say "    there: $to" 'Green'; Note-State 'game' 'ready'; return $true
+}
+
+# ------------------------------------------------------------------ build: the C++ part
+function Step-Build {
+    Title 'Building the C++ part'
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'build.log'
+    $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK)' }
+    if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude: send a photo of these lines, or connect this PC.' 'Red'; return $false }
+    Say '    built' 'Green'; Note-State 'build' 'ready'; return $true
+}
+
+# ------------------------------------------------------------------ make: pictures, materials, meshes, sounds, map. Unreal stops itself before the memory is full, then it goes on with a new start
+function Step-Make {
+    Title 'Making pictures, materials, models, sounds and the map (the long part)'
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'make.log'; $before = -1
+    for ($n = 1; $n -le 12; $n++) {
+        $script:Last = ''; Say "    start $n"
+        $x = Run "`"$e\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`" `"$script:Project`" -run=pythonscript -script=`"gl_setup.py all`" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput" $f { param($l) if ($l -cmatch 'GLACIER LINE (READY|NOT READY)') { $script:Last = $l }; $l -match 'glacier|LogGlImport|LogPython: Error|Fatal error|Unhandled Exception' }
+        if ($script:Last -cmatch 'GLACIER LINE READY') { Say '    everything is there' 'Green'; Note-State 'make' 'ready'; return $true }
+        $stamps = Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'; $now = 0; if (Test-Path -LiteralPath $stamps) { $now = (Get-Item -LiteralPath $stamps).Length }
+        Note-State 'make' "start $n ended with $x, $now bytes of stamps: $script:Last"
+        if ($now -eq $before) { break }; $before = $now                  # a start that made nothing new: once more does not help
+    }
+    Say '    Not everything is there yet. The last lines above and the file Saved\gl_report.json in the project say what is missing.' 'Yellow'; return $false
+}
+
+function Step-Open {
+    Title 'Opening the game'
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing" }
+    Start-Process -FilePath "$e\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$script:Project`""
+    Say '    Unreal opens now. The first time it prepares the small programs of the graphics card for a while: a number counts down at the bottom right.' 'Green'
+    Say '    Then: the green Play button at the top, or Alt + P. Esc ends the game.' 'Green'; Note-State 'open' 'started'; return $true
+}
+
+# ------------------------------------------------------------------ all in their order
+function Start-All {
+    if (-not $Where) { $here = (Get-Location).ProviderPath; if ((Split-Path $here -Leaf) -eq 'GlacierLine') { $script:Where = $here } else { $script:Where = 'C:\GlacierLine' } } else { $script:Where = $Where }
+    New-Item -ItemType Directory -Force -Path $script:Where | Out-Null; $script:Temp = Join-Path $script:Where 'temp'; New-Item -ItemType Directory -Force -Path $script:Temp | Out-Null
+    $script:Log = Join-Path $script:Where 'setup.log'; $script:State = Join-Path $script:Where 'setup.json'; $script:Game = Join-Path $script:Where 'game'; $script:Project = Join-Path $script:Game 'glacier-line\game\unreal\GlacierLine.uproject'
+    if (Test-Path -LiteralPath $script:State) { try { $o = Get-Content -LiteralPath $script:State -Raw | ConvertFrom-Json; foreach ($q in $o.PSObject.Properties) { $script:Done[$q.Name] = $q.Value } } catch { } }
+    $words = @($Steps | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ }); $strange = @($words | Where-Object { $_ -ne 'all' -and $_ -notin $AllSteps }); if ($strange.Count) { Say "There is no step $($strange -join ', '). The steps are: $($AllSteps -join ' ')" 'Red'; return $false }
+    $todo = @($AllSteps | Where-Object { $_ -in $words -or 'all' -in $words }); Say "Glacier Line, folder $script:Where, steps: $($todo -join ' ')" 'White'
+    if ('all' -in $words) { Say 'On a rented PC: choose Always On (Run in Background) while this works, otherwise it may switch itself off. And switch the PC off yourself when you are finished.' 'White' }
+    foreach ($s in $todo) {
+        $ok = $false; try { $ok = [bool]@(& ('Step-' + $s.Substring(0, 1).ToUpper() + $s.Substring(1)))[-1] } catch { Say "    stopped: $($_.Exception.Message)" 'Red'; Note-State $s "stopped: $($_.Exception.Message)" }
+        if (-not $ok -and $s -ne 'look') { Say ''; Say "It stopped at the step '$s'. Start the same line again to go on from here." 'Yellow'; return $false }
+    }
+    Say ''; Say 'Finished.' 'Green'; return $true
+}
+if ('none' -notin $Steps) { [void](Start-All) }

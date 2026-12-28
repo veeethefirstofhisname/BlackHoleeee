@@ -1,5 +1,5 @@
 """the whole ground cut into tiles: small and fine beside roads and railway, large and coarse far away.
-tiles.py plan | make [x0 y0 x1 y1 | water | way NAME ...] | far"""
+tiles.py plan | make [x0 y0 x1 y1 | water | cuts (everything beside roads and railway) | way NAME ...] | far"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from model import *; import os,multiprocessing as mp
 OUT=W0+'b3d/game/pkg/land/'; X0,Y0,NX,NY,ROOT=-3584.,-2560.,7,8,1024.; N=256; ERR={.5:.025,1.:.07,2.:.22,4.:.6}; DEEP={.5:.7,1.:1.6,2.:4.,4.:9.}; NEAR={2.:900.,1.:270.,.5:48.}
 def lines():
@@ -30,7 +30,8 @@ def tile(q):
         b=next((p for p in PLAN if p[0]<=xa<p[0]+p[2] and p[1]<=ya<p[1]+p[2]),None)
         if b is None or b[2]<=s: continue
         S=b[2]/N; k=int(round(S/st)); m=N//k+1; v=side in 'we'; hx=x if side!='e' else x+s; hy=y if side!='n' else y+s; _,_,h,l,_=G.patch(hx,hy,1 if v else m,m if v else 1,S); h=h.ravel(); l=np.concatenate([l.reshape(-1,l.shape[-1]),G.parts['pull'].reshape(-1,3)],-1); u=np.arange(N+1)/k; h=np.interp(u,np.arange(m),h); l=np.stack([np.interp(u,np.arange(m),l[:,j]) for j in range(l.shape[1])],-1); w=(slice(None),0 if side=='w' else -1) if v else (0 if side=='s' else -1,slice(None)); H[w]=h; M[w]=l[:,:-3]; U[w]=l[:,-3:]
-    at,v,n,L,f=mesh(X,Y,H,M,O,ERR[st],.12*(st/.5)**.8,nrm=n,pull=U); used=np.unique(f); r=np.full(len(v),-1); r[used]=np.arange(len(used)); f=r[f]; v,n,L=v[used],n[used],L[used]
+    keep=None if G.kerb is None or st>.5 else G.kerb(X.ravel(),Y.ravel()).reshape(X.shape)<.8; keep=keep if keep is not None and keep.any() else None      # below the stones of the village the ground stays as exact as it is
+    at,v,n,L,f=mesh(X,Y,H,M,O,ERR[st],.12*(st/.5)**.8,nrm=n,pull=U,keep=keep); used=np.unique(f); r=np.full(len(v),-1); r[used]=np.arange(len(used)); f=r[f]; v,n,L=v[used],n[used],L[used]
     # a skirt all around, so that no light falls through the joints
     g=np.arange((N+1)**2).reshape(N+1,N+1); K=[]
     for e in(g[0],g[:,-1],g[-1,::-1],g[::-1,0]): e=r[e]; a,b=e[:-1],e[1:]; o=(a>=0)&(b>=0); K.append(np.stack([a[o],b[o]],-1))
@@ -40,7 +41,7 @@ if __name__=='__main__':
     PLAN=plan(); os.makedirs(OUT,exist_ok=True)
     if sys.argv[1]=='plan': print({s:sum(1 for p in PLAN if p[2]==s) for s in(1024.,512.,256.,128.)},len(PLAN))
     if sys.argv[1]=='make':
-        wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; w=[] if wa or wy else [float(a) for a in sys.argv[2:6]]; w=w or [-1e9,-1e9,1e9,1e9]; todo=[p for p in PLAN if p[0]<w[2] and p[0]+p[2]>w[0] and p[1]<w[3] and p[1]+p[2]>w[1] and (not wa or watery(*p))]; todo=[p for p in todo if not wy or beside(wy,*p)]; cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
+        wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; cu=sys.argv[2:3]==['cuts']; rp=reach() if cu else None; w=[] if wa or wy or cu else [float(a) for a in sys.argv[2:6]]; w=w or [-1e9,-1e9,1e9,1e9]; todo=[p for p in PLAN if p[0]<w[2] and p[0]+p[2]>w[0] and p[1]<w[3] and p[1]+p[2]>w[1] and (not wa or watery(*p))]; todo=[p for p in todo if not wy or beside(wy,*p)]; todo=[p for p in todo if not cu or ((rp[:,0]>p[0]-34)&(rp[:,0]<p[0]+p[2]+34)&(rp[:,1]>p[1]-34)&(rp[:,1]<p[1]+p[2]+34)).any()]; cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
         with mp.get_context('fork').Pool(4) as p:
             for r in p.imap_unordered(tile,sorted(todo,key=lambda q:q[2]),chunksize=2):
                 R.append(r)

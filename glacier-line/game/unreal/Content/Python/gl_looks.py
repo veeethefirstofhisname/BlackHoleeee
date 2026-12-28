@@ -19,6 +19,7 @@ KIND = dict(
     opaque=(B.BLEND_OPAQUE, S.MSM_DEFAULT_LIT, None, None, {}),
     coat=(B.BLEND_OPAQUE, S.MSM_CLEAR_COAT, None, None, {}),
     masked=(B.BLEND_MASKED, S.MSM_TWO_SIDED_FOLIAGE, True, P.MP_OPACITY_MASK, dict(opacity_mask_clip_value=.5)),
+    soft=(B.BLEND_MASKED, S.MSM_TWO_SIDED_FOLIAGE, True, P.MP_OPACITY_MASK, dict(opacity_mask_clip_value=.3333, dither_opacity_mask=True)),      # cobwebs and dust: half there
     foliage=(B.BLEND_OPAQUE, S.MSM_TWO_SIDED_FOLIAGE, True, None, {}),
     glass=(B.BLEND_TRANSLUCENT, S.MSM_DEFAULT_LIT, True, P.MP_OPACITY, dict(translucency_lighting_mode=L.TLM_SURFACE_PER_PIXEL_LIGHTING)),
     water=(B.BLEND_OPAQUE, S.MSM_SINGLE_LAYER_WATER, False, P.MP_OPACITY, {}),

@@ -44,8 +44,10 @@ namespace
 		{TEXT("MI_cars__Tailight"), 2 | 4, TEXT("Glow"), 0.f, 0.f, 900.f, 6000.f},
 		{TEXT("MI_cars__amber_v"), 16 | 32, TEXT("p6_Strength"), .25f, .25f, 5000.f, 5000.f},
 		{TEXT("MI_loco__bulb"), 1, TEXT("Glow"), 1000.f, 0.f, 1000.f, 1000.f},
-		{TEXT("MI_loco__tail"), 2, TEXT("Glow"), 0.f, 0.f, 900.f, 900.f},
-		{TEXT("MI_loco__cab_lamp"), 8, TEXT("Glow"), 0.f, 0.f, 1000.f, 1000.f},
+		{TEXT("MI_loco__bulb_back"), 0, TEXT("Glow"), 1000.f, 0.f, 0.f, 0.f},          // the headlamps of the end that does not lead
+		{TEXT("MI_loco__bulb_desk"), 1, TEXT("Glow"), 1000.f, 0.f, 150.f, 150.f},
+		{TEXT("MI_loco__cab_lamp"), 8, TEXT("Glow"), 1000.f, 0.f, 600.f, 600.f},
+		{TEXT("MI_loco__tail_lamp_back"), 2, TEXT("Glow"), 0.f, 0.f, 900.f, 900.f},
 		{TEXT("MI_coach__led"), 8, TEXT("Glow"), 1000.f, 0.f, 1000.f, 1000.f},
 	};
 
@@ -89,6 +91,7 @@ namespace
 		float ToldVolume = -1, ToldPitch = -1, ToldCut = -1;      // what the part knows
 		bool bLoop = true, bHead = false, bChosen = false, bNew = true;
 		bool bSpeech = false, bWaits = false;         // somebody speaks: ends when the rules no longer name it, and waits while their clock stands still
+		bool bMusic = false;                          // music that nobody in the valley plays: it has its own slider, begins at the bar the rules name, and water does not muffle it
 		double From = 0;                              // seconds of it that are over already
 		uint64 Seen = 0;
 	};
@@ -539,8 +542,13 @@ struct AGlTheatre::FStage
 		Spare.Add(Part);
 	}
 
-	/// somewhere in the loop, so two brooks or two cars do not sound like one
-	static float Anywhere(const FNote& N) { return N.Length > .5 ? static_cast<float>(FMath::FRandRange(0., N.Length - .2)) : 0.f; }
+	/// where a loop begins: somewhere, so two brooks or two cars do not sound like one, but music at its bar
+	static float Begins(const FVoice& V)
+	{
+		const double Length = V.Note->Length;
+		if (Length <= .5) return 0.f;
+		return static_cast<float>(V.bMusic ? FMath::Fmod(FMath::Max(V.From, 0.), Length) : FMath::FRandRange(0., Length - .2));
+	}
 
 	/// volume, pitch and colour, if somebody could hear the difference
 	void Tell(FVoice& V, double Loud)
@@ -562,7 +570,7 @@ struct AGlTheatre::FStage
 		V.ToldVolume = V.ToldPitch = V.ToldCut = -1;
 		V.Part->SetSound(V.Note->Wave);
 		Tell(V, Loud);
-		V.Part->Play(V.bLoop ? Anywhere(*V.Note) : From < .12 ? 0.f : static_cast<float>(From));      // the first picture of a line comes a moment after its beginning: nothing of the first word may be lost
+		V.Part->Play(V.bLoop ? Begins(V) : From < .12 ? 0.f : static_cast<float>(From));      // the first picture of a line comes a moment after its beginning: nothing of the first word may be lost
 	}
 
 	/// the voice loses its part, which fades away for itself
@@ -578,7 +586,7 @@ struct AGlTheatre::FStage
 		const UGlPlay* Play = UGlPlay::Get(&Me);
 		const bool bStill = Stands > .25 || (Stands > 0 && Play && Play->IsPaused());
 		Open = gl::towards(Open, bStill ? 0 : 1, Seconds / FadeOut);
-		const double Volume = FMath::Clamp(FGlChoices::Get().Volume, 0., 2.), Loud = Volume * Open;
+		const double Volume = FMath::Clamp(FGlChoices::Get().Volume, 0., 2.), Music = FMath::Clamp(FGlChoices::Get().Music, 0., 1.), Loud = Volume * Open;
 		const bool bWater = Now.view.under_water;
 
 		Order.clear();
@@ -594,6 +602,7 @@ struct AGlTheatre::FStage
 			{
 				Release(V);                           // the car has left the asphalt: another sound under the same key
 				V.Name = H.sound; V.Note = Note(H.sound); V.bHead = H.head; V.bLoop = H.loop; V.bSpeech = H.stops;
+				V.bMusic = H.head && H.sound.compare(0, 6, "music_") == 0;
 			}
 			const double Way = H.head ? 0 : gl::length(H.at - Now.view.at);
 			if (!H.head)
@@ -605,12 +614,13 @@ struct AGlTheatre::FStage
 				if (std::abs(Speed) < 70 && H.loop) V.Slide += (Speed - V.Slide) * Soft(Seconds, .12);
 				V.Way = Way;
 			}
-			V.Want = V.Note->Gain * H.volume * (H.head ? 1 : Fall(Way, H.near, H.far)) * (bWater ? .5 : 1);
+			V.Want = V.Note->Gain * H.volume * (H.head ? 1 : Fall(Way, H.near, H.far)) * (V.bMusic ? Music : bWater ? .5 : 1);
 			V.WantPitch = H.pitch * SpeedOfSound / (SpeedOfSound + V.Slide);
 			// the air swallows the high notes first: 10 kHz are left at 180 m, 3 kHz at 1 km
-			V.WantCut = FMath::Min(H.head ? 20000. : 20000 / (1 + Way / 180), bWater ? 600. : 20000.);
+			V.WantCut = V.bMusic ? 20000. : FMath::Min(H.head ? 20000. : 20000 / (1 + Way / 180), bWater ? 600. : 20000.);
 			if (!V.Note->Wave) continue;
-			if (V.bLoop) { if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(V.Part ? V.Want * 1.3 : V.Want, &V); }      // who sings already has a small advantage, otherwise two equal ones would take turns
+			if (V.bLoop && V.bMusic) { V.From = H.from; if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(1e3, &V); }
+			else if (V.bLoop) { if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(V.Part ? V.Want * 1.3 : V.Want, &V); }      // who sings already has a small advantage, otherwise two equal ones would take turns
 			else if (V.Part) Order.emplace_back(1e3, &V);
 			else if (V.bSpeech) { V.From = H.from; if (!bStill && V.Want > Silent && H.from < V.Note->Length - .1) Order.emplace_back(V.Want * 50, &V); }      // also when one comes near in the middle of a sentence
 			else if (bFirst && V.Want > Silent) Order.emplace_back(V.Want * 1.5, &V);
@@ -643,7 +653,7 @@ struct AGlTheatre::FStage
 				V.Level = FMath::Min(V.Level + Seconds / FadeIn, 1.);
 				Tell(V, V.bLoop ? Loud : Volume);
 				// the engine may have taken the voice away because it needed it elsewhere
-				if (V.bLoop && Clock > V.Look) { V.Look = Clock + 1; if (Loud > 0 && !V.Part->IsPlaying()) V.Part->Play(Anywhere(*V.Note)); }
+				if (V.bLoop && Clock > V.Look) { V.Look = Clock + 1; if (Loud > 0 && !V.Part->IsPlaying()) V.Part->Play(Begins(V)); }
 			}
 			++It;
 		}

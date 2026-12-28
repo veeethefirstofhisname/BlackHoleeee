@@ -335,8 +335,13 @@ class Engine:
             if end in ('png', 'jpg'):
                 o = s.assets.get(p) or s.new('Texture2D', p); keep(o, 'size', size_of(f)); fac = t.v.get('factory'); o.v.update(srgb=True, defer_compression=fac.v['defer_compression'] if fac and s.mode.get('old_importer') else False, compression_settings=s.type('TextureCompressionSettings').TC_DEFAULT); made = [p]
                 keep(o, 'built', 0 if o.v['defer_compression'] else 1)
-            elif end == 'wav':
-                with wave.open(f) as w: long = w.getnframes() / w.getframerate()
+            elif end in ('wav', 'flac'):
+                if end == 'wav':
+                    with wave.open(f) as w: long = w.getnframes() / w.getframerate()
+                else:
+                    with open(f, 'rb') as w: b = w.read(26)
+                    if b[:4] != b'fLaC' or b[4] & 127: s.do_log_error(f'cannot import {f}'); continue
+                    long = (int.from_bytes(b[21:26], 'big') & (1 << 36) - 1) / (int.from_bytes(b[18:21], 'big') >> 4)
                 o = s.assets.get(p) or s.new('SoundWave', p); o.v['looping'] = False; keep(o, 'more', dict(seconds=long)); made = [p]
                 if t.v.get('factory') and t.v['factory'].v.get('auto_create_cue', True): raise EngineDown('a cue for every sound', s.project)
             elif end == 'glb': made = s.scene(f, p)
@@ -579,7 +584,7 @@ RAW = dict(WP='TruncateLWC(WorldPosition[world_position_shader_offset WPT_EXCLUD
            WN='VertexNormalWS', TW='VertexTangentWS', BW=turned('TANGENT', 'WORLD', fixed(0, -1, 0)), LN=turned('WORLD', 'INSTANCE', 'VertexNormalWS'), MX=turned('WORLD', 'INSTANCE', fixed(1, 0, 0)), MXs=turned('WORLD', 'INSTANCE', fixed(1, 0, 0)), MY=turned('WORLD', 'INSTANCE', fixed(0, 1, 0)),
            MZ=turned('WORLD', 'INSTANCE', fixed(0, 0, 1)), OP=f'TruncateLWC(TransformPosition[transform_source_type TRANSFORMPOSSOURCE_INSTANCE, transform_type TRANSFORMPOSSOURCE_WORLD]({fixed(0, 0, 0)}))', Side='TwoSidedSign', PixelAngle='PixelAngle.return', Near='Subtract(SceneDepth(-), PixelDepth)',
            CR=turned('CAMERA', 'WORLD', fixed(1, 0, 0)), CU=turned('CAMERA', 'WORLD', fixed(0, 1, 0)), **{f'UV{k}': f'TextureCoordinate[coordinate_index {k}]' for k in range(4)}, **{n: f'CollectionParameter[collection /Game/World/Looks/MPC_Valley, parameter_name {n}]' for n in ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] + VECTORS})
-KINDS = dict(opaque=('OPAQUE', 'DEFAULT_LIT', None), masked=('MASKED', 'TWO_SIDED_FOLIAGE', True), foliage=('OPAQUE', 'TWO_SIDED_FOLIAGE', True), coat=('OPAQUE', 'CLEAR_COAT', None), glass=('TRANSLUCENT', 'DEFAULT_LIT', True), water=('OPAQUE', 'SINGLE_LAYER_WATER', False),
+KINDS = dict(opaque=('OPAQUE', 'DEFAULT_LIT', None), masked=('MASKED', 'TWO_SIDED_FOLIAGE', True), soft=('MASKED', 'TWO_SIDED_FOLIAGE', True), foliage=('OPAQUE', 'TWO_SIDED_FOLIAGE', True), coat=('OPAQUE', 'CLEAR_COAT', None), glass=('TRANSLUCENT', 'DEFAULT_LIT', True), water=('OPAQUE', 'SINGLE_LAYER_WATER', False),
              fall=('MASKED', 'TWO_SIDED_FOLIAGE', True), spray=('TRANSLUCENT', 'DEFAULT_LIT', True), sky=('OPAQUE', 'UNLIT', True), cut=('MASKED', 'DEFAULT_LIT', True), skin=('OPAQUE', 'SUBSURFACE_PROFILE', None), cloud=('ADDITIVE', 'DEFAULT_LIT', False))
 PLACES = dict(Metallic='MP_METALLIC', Specular='MP_SPECULAR', NormalWS='MP_NORMAL', Emissive='MP_EMISSIVE_COLOR', Through='MP_SUBSURFACE_COLOR')
 FLOAT = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
@@ -607,7 +612,8 @@ def check_master(project, M, srgb, helper):
     if kind in ('masked', 'cut') or 'Cut' in have: want['opacity_mask_clip_value'] = .5
     if kind == 'sky': want['is_sky'] = True
     if kind == 'cloud': want.update(material_domain='MD_VOLUME', used_with_volumetric_cloud=True)
-    if kind == 'fall': want['dither_opacity_mask'] = True
+    if kind in ('fall', 'soft'): want['dither_opacity_mask'] = True
+    if kind == 'soft': want['opacity_mask_clip_value'] = .3333
     if kind in ('glass', 'spray'): want['translucency_lighting_mode'] = 'TLM_SURFACE_PER_PIXEL_LIGHTING' if kind == 'glass' else 'TLM_VOLUMETRIC_NON_DIRECTIONAL'
     ok({k: v.get(k) for k in want} == want, f'{name}: settings {({k: v.get(k) for k in want if v.get(k) != want[k]})}'); ok(d['compiled_last'], f'{name}: something was changed after the last compiling'); ok(d['early'] == 0, f"{name}: compiled {d['early']} times when only a part of it was connected")
     number = lambda p, k, x: f'ScalarParameter[default_value {float(x[0]):g}, parameter_name {p}]' if k == 'F' else f"VectorParameter[default_value {' '.join(f'{float(y):g}' for y in x[:3])} 1, parameter_name {p}]"
@@ -626,7 +632,7 @@ def check_master(project, M, srgb, helper):
         R['MP_EMISSIVE_COLOR' if kind == 'sky' else 'MP_BASE_COLOR'] = me('return')
         if 'Roughness' in have: R['MP_ROUGHNESS'] = me('Roughness')
     R.update({PLACES[o]: me(o) for o in have if o in PLACES})
-    if 'Opacity' in have: R['MP_OPACITY_MASK' if kind in ('masked', 'fall', 'cut') else 'MP_OPACITY'] = me('Opacity')
+    if 'Opacity' in have: R['MP_OPACITY_MASK' if kind in ('masked', 'soft', 'fall', 'cut') else 'MP_OPACITY'] = me('Opacity')
     if 'Cut' in have: R['MP_OPACITY_MASK'] = f"RayTracingQualitySwitch({me('Cut')}, Constant[r 1])"
     if kind == 'coat' and helper: R.update({'C++ ' + p: me(o) for o, p in (('Coat', 'ClearCoat'), ('CoatRoughness', 'ClearCoatRoughness')) if o in have})
     if 'CoatNormalWS' in have: more.append(f"ClearCoatNormalCustomOutput({me('CoatNormalWS')})")
@@ -733,7 +739,7 @@ class Shop(http.server.BaseHTTPRequestHandler):
 
 STD = [['Metallic', 1], ['Roughness', 1], ['Specular', 1], ['NormalWS', 3]]
 def parent(name, kind, inputs='', params=(), textures=(), outputs=STD, lift='', two_sided=False, nanite=None, **more):
-    return dict(name=name, kind=kind, two_sided=two_sided, nanite=kind not in ('glass', 'water', 'fall', 'spray') if nanite is None else nanite, inputs=inputs.split(), params=list(params), textures=list(textures), outputs=list(outputs), code=f'// {name}\nreturn float3(0,0,0);', lift=lift, **more)
+    return dict(name=name, kind=kind, two_sided=two_sided, nanite=kind not in ('glass', 'water', 'fall', 'spray', 'soft') if nanite is None else nanite, inputs=inputs.split(), params=list(params), textures=list(textures), outputs=list(outputs), code=f'// {name}\nreturn float3(0,0,0);', lift=lift, **more)
 
 
 def small_lists(port):

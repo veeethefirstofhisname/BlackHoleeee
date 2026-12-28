@@ -111,6 +111,8 @@ public:
     std::vector<std::pair<std::string, std::string>> alone() const { std::vector<std::pair<std::string, std::string>> o; for (const auto& i : pairs) o.emplace_back(i.first, i.second.place); return o; }
     bool telling(const std::string& talk) const { return std::any_of(chats.begin(), chats.end(), [&](const Chat& k) { return k.c.talk && k.c.talk->id == talk; }); }
     bool talks(int person) const { return busy(person); }                                // takes part in a conversation
+    /// a present that somebody has already given away (the letters of the open valley): what stood beside the door is gone then, but not before the talk is over
+    bool presented(const std::string& gift) const { for (const auto& t : told().talks) if (state.done.count(t.first) && !telling(t.first)) for (const auto& p : t.second.parts) for (const auto& b : p.second.before) for (const std::string& c : b) if (c == "gift " + gift) return true; return false; }
     bool used(const std::string& place) const { for (const Chapter& c : story->chapters) for (const Step& q : c.steps) if (state.done.count(q.id)) for (const std::string& e : q.on) { const auto w = gl::words(e); if (w.size() > 1 && w.back() == place && by_key(w[0])) return true; } return false; }      // taken, opened, turned, looked at: how the thing looks from now on
     bool may_enter(const std::string& vehicle) const { const Spot* s = book->find(vehicle); return !s || state.chapter.empty() || state.chapter == "letters" || over_ || Story::all(state, s->need); }                                       // in the open valley nothing is locked
     /// where the story goes on: names of places, for a sign on the map

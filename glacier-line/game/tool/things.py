@@ -9,7 +9,7 @@ R='/home/user/BlackHoleeee/glacier-line/game/'; B='/tmp/claude-0/s/952884577171/
 look=len(sys.argv)>1 and sys.argv[1]=='look'; bad=[]; say=bad.append
 sounds={os.path.basename(f).rsplit('.',1)[0] for f in glob.glob(R+'sounds/*.wav')+glob.glob(R+'sounds/*.ogg')}|set(re.findall(r'"name":\s*"([^"]+)"',open(R+'sounds/sounds.json').read()))
 rides=set(re.findall(r'"((?:loco|coach_|mail_1974|\w+_car|post_bus|\w+_boat|boat_\d)\w*)"',open(R+'core/gl_rides.h').read()))|{'loco','coach_1','coach_2','coach_3','coach_4','mail_1974'}
-story=open(R+'story/story.txt').read()+''.join(open(f).read() for f in glob.glob(R+'story/*.talk')); names=set(re.findall(r'\b(?:use|look|match) (\w+)',story))|{'rope_ring_1','rope_ring_2'}; cues={'open '+w for w in re.findall(r'\bopen (\w+)',story)}|{'light '+w for w in re.findall(r'\blight (\w+)',story)}|{'water rise','water slow','other_light','other_light on','phone','concrete','band stops','beat mast_telephone','open bridge_signal'}
+story=open(R+'story/story.txt').read()+''.join(open(f).read() for f in glob.glob(R+'story/*.talk')); letters=open(R+'story/letters.txt').read(); names=set(re.findall(r'\b(?:use|look|match) (\w+)',story))|{'rope_ring_1','rope_ring_2'}; cues={'open '+w for w in re.findall(r'\bopen (\w+)',story)}|{'light '+w for w in re.findall(r'\blight (\w+)',story)}|{'water rise','water slow','other_light','other_light on','phone','concrete','band stops','beat mast_telephone','open bridge_signal'}
 MOVE={'tunnel_plan':'-222.25,2397.76,28.27'}      # a place on a wall has to lie a hand's breadth in front of it, or nobody can see it
 KEEP={'rock_gate':'30'}                                                       # these places keep their reach: the train driver has to see the painted gate in time to stop
 MORE={'boat_motor_cord':['  pull 0 .27 .08 .9','  when used motor_cord']}        # what is added to a thing here
@@ -21,6 +21,8 @@ def word(w,where):
         if w[5:] not in names: say('%s: nothing in the story uses %s'%(where,w[5:]))
     elif w.startswith('talk '):
         if '== '+w[5:]+'\n' not in story: say('%s: there is no conversation %s'%(where,w[5:]))
+    elif w.startswith('gift '):
+        if not re.search(r'(?m)^gift\s+%s\s*$'%re.escape(w[5:]),letters): say('%s: no letter gives %s'%(where,w[5:]))
     elif w not in cues: say('%s: the story never says "%s"'%(where,w))
 out=[]; n=dict(thing=0,lamp=0,loop=0); seen=set()
 for f in sorted(glob.glob(B+'place/st_*.things')):

@@ -1,5 +1,5 @@
 """the finished ground: the bent scan with railway, roads and paths cut in, painted with eight layers.
-ground.py cover | crags | lines | look x0 y0 x1 y1 step out.jpg"""
+ground.py cover | crags | village | kerbs (after st_quay) | lines | look x0 y0 x1 y1 step out.jpg"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from route import *; from scipy.spatial import cKDTree; from scipy.ndimage import spline_filter,binary_closing,binary_opening
 GEO=W0+'b3d/geo/'; NAMES=('lane','quay','rock','gravel','mead','path','edge','wet')
 class Soft(Grid):
@@ -146,11 +146,20 @@ def reach():
     q=np.load(V+'rail.npz'); x=q['x']; o=np.ones(len(x),bool)
     for a,b in TUNNEL: o&=~((x>a+6)&(x<b-6))
     return np.concatenate([q['P'][o][::3]]+[np.load(V+'way_%s.npz'%n)['P'][::4,:2] for n in WAYS]+[p.points(6.) for p in Net(base2()).plots])
+def beside_film(X,Y):
+    """1 where carved rock may also stand inside the part that was kept from the film: away from its cliffs, bridge and tunnel mouths and from the ledge that leads behind the waterfall"""
+    import glm,os; from scipy.spatial import cKDTree; K=W0+'b3d/game/pkg/'; P=[]
+    for n in sorted(os.listdir(K)):
+        if n.endswith('.glm') and n.startswith(('rock_face','rock_cut','rock_plug','portal_','stones_','edge_')): H,v,*_=glm.read(K+n); v=np.asarray(v,np.float64)+np.array(H.get('at') or [0,0,0]); P.append(v[(v[:,0]>-120)&(v[:,0]<260)&(v[:,1]>-260)&(v[:,1]<340)][:,:2])
+    P=np.unique(np.round(np.concatenate(P)),axis=0); W_=np.concatenate([np.stack([np.linspace(a[0],b[0],24),np.linspace(a[1],b[1],24)],-1) for L in([(8,255),(38,186),(42.5,174),(46.5,162),(47.8,152),(49.3,142),(50.6,134),(52.2,127),(54.2,123.4),(56.2,122.3),(66,126)],) for a,b in zip(L,L[1:])])
+    q=np.stack([X.ravel(),Y.ravel()],-1); return (ss(3.5,8.,cKDTree(P).query(q)[0])*ss(5.,10.,cKDTree(W_).query(q)[0])).reshape(X.shape)
 def crags():
     """where the ground is steep enough for bare broken rock, and how large that rock is"""
-    G=base2(); st=G.st; a=cv2.GaussianBlur(G.a,(0,0),1.2); s=np.hypot(np.gradient(a,axis=0),np.gradient(a,axis=1))/st; H,W=a.shape; X,Y=np.meshgrid(G.x0+(np.arange(W)+.5)*st,G.y0+(np.arange(H)+.5)*st); m=s>.55; c=np.zeros((H,W),np.float32); c[m]=ss(1.12,1.55,s[m]+fbm(X[m],Y[m],scale=22,oct=4,seed=86)*.9)
+    G=base2(); st=G.st; a=cv2.GaussianBlur(G.a,(0,0),1.2); s=np.hypot(np.gradient(a,axis=0),np.gradient(a,axis=1))/st; H,W=a.shape; X,Y=np.meshgrid(G.x0+(np.arange(W)+.5)*st,G.y0+(np.arange(H)+.5)*st); m=s>.55; c=np.zeros((H,W),np.float32); near_=np.zeros((H,W),np.float32)
+    from scipy.spatial import cKDTree; q=np.load(V+'rail.npz'); k=(q['x']>-268)&(q['x']<-190); p=q['P'][k][:,:2]; i=(X>p[:,0].min()-60)&(X<p[:,0].max()+60)&(Y>p[:,1].min()-60)&(Y<p[:,1].max()+60); near_[i]=1-ss(28,52,cKDTree(p).query(np.c_[X[i],Y[i]])[0])          # the first thing that the player sees from the train: here rock begins on gentler slopes
+    c[m]=ss(1.12,1.55,s[m]+.34*near_[m]+fbm(X[m],Y[m],scale=22,oct=4,seed=86)*.9)
     d=np.full((H,W),255,np.uint8); P=reach(); i=((P-[G.x0,G.y0])/st).astype(int); o=(i[:,0]>0)&(i[:,1]>0)&(i[:,0]<W)&(i[:,1]<H); d[i[o,1],i[o,0]]=0; d=cv2.distanceTransform(d,cv2.DIST_L2,5)*st; c*=ss(900,780,d)
-    c*=(1-ss(-9,-2,inpoly(CORE,X,Y)))*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2990); c[v]*=1-ss(-30,-10,vin(X[v],Y[v]))
+    k=ss(-9,-2,inpoly(CORE,X,Y)); i=k>0; k[i]*=1-beside_film(X[i],Y[i]); c*=(1-k)*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2990); c[v]*=1-ss(-30,-10,vin(X[v],Y[v]))
     b=np.clip(cv2.GaussianBlur((c>.4).astype(np.float32),(0,0),9/st)*1.25-.05,.10,1.); k=label(c>.3)[0]; n=np.bincount(k.ravel())*st*st; c*=np.where(n[k]<22,0,1)*(k>0); c=cv2.GaussianBlur(c,(0,0),.7); np.savez(V+'crags.npz',c=c.astype(np.float16),b=b.astype(np.float16),d=np.minimum(d,2000).astype(np.float16),x0=G.x0,y0=G.y0,st=st)
     for a_,b_ in((0,22),(22,70),(70,220),(220,900)): q=(d>=a_)&(d<b_)&(c>.3); print('rock %d to %d m from a road: %d m2 on the map, %d m2 of wall'%(a_,b_,q.sum()*st*st,(np.sqrt(1+s[q]**2)).sum()*st*st))
 MOVED={(-18,2820):(-15.9,2816.2),(-52,2796):(-59.2,2788.8)}                             # two houses at the shore stood half on the street: place in the film, new place
@@ -163,12 +172,24 @@ def village():
 def rough(X,Y,h,st,rk0=None):
     """small forms of the old near ground: ribs and hollows"""
     s=np.hypot(np.gradient(h,axis=1),np.gradient(h,axis=0))/st; rk=ss(.75,1.5,s); wx=fbm(X,Y,h,scale=17,oct=3,seed=81)*6; wy=fbm(X,Y,h,scale=17,oct=3,seed=82)*6; return (ridged(X+wx,Y+wy,h*.5,scale=13,oct=6,seed=83)-.4)*(1.0+4.2*rk)+fbm(X,Y,scale=5,oct=4,seed=84)*(.55+.5*rk)
+def kerbs():
+    """how far it is from every place of the village to the next stone that the quay builder has laid (place/st_quay.npz): kerbs, gutters, pebbles, setts, slabs"""
+    import glm,re; Q=np.load(W0+'b3d/game/place/st_quay.npz'); P=[]
+    for k in Q.files:
+        if not re.search('quay_(kerb|gutter|pebble|sett|slab|rim|runnel|back|block)',k): continue
+        v=np.asarray(glm.read(W0+'b3d/game/pkg/'+k.replace('__','/')+'.glm')[1],float); lo,hi=v.min(0),v.max(0); u=np.stack(np.meshgrid(np.linspace(lo[0],hi[0],max(int((hi[0]-lo[0])/.12),2)),np.linspace(lo[1],hi[1],3)),-1).reshape(-1,2); u=np.c_[u,np.zeros(len(u))]
+        for m in Q[k]: P.append((u@m[:,:3].T+m[:,3])[:,:2])
+    P=np.concatenate(P); st=.25; x0,y0=np.floor(P.min(0)-9); x1,y1=np.ceil(P.max(0)+9); X,Y=np.meshgrid(x0+st*(np.arange(int((x1-x0)/st))+.5),y0+st*(np.arange(int((y1-y0)/st))+.5)); d=cKDTree(P).query(np.c_[X.ravel(),Y.ravel()],distance_upper_bound=9.)[0].reshape(X.shape); np.savez_compressed(V+'kerbs.npz',d=np.minimum(d,9.).astype(np.float32),x0=x0,y0=y0,st=st); print('kerbs: points',len(P),'box',x0,y0,x1,y1)
 class Ground:
     def __init__(s):
         s.base=Base(Fine()); s.net=Net(base2()); q=np.load(GEO+'near.npz'); v=q['v']; st=float(v[0,1,0]-v[0,0,0]); X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=v[...,2]+3.*(1-ss(0,14,e)); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2,Y[0,0]-st/2,st); s.nh=Soft(cv2.GaussianBlur(z,(0,0),.9),X[0,0]-st/2,Y[0,0]-st/2,st); s.nm={k:g(q[k]) for k in('rock','gravel','mead','path','wet')}; s.hole=g(q['hole'])
         q=np.load(GEO+'vil.npz',allow_pickle=True); v=q['v']; st=.5; X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=np.load(V+'vil_z.npy').astype(float); z=z+3.*(1-ss(0,16,e))*(v[...,2]>0); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vh=Soft(z,X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vm={k:g(q[k]) for k in NAMES}; s.nogrow=g(q['nogrow']); c=np.array(VI.LANES['cam'][1],float)+[DX,DY]; d=cKDTree(resample(np.c_[c,c[:,0]*0],.5)[:,:2]).query(np.stack([X.ravel()+DX,Y.ravel()+DY],-1),distance_upper_bound=4.)[0].reshape(X.shape); w=1-ss(1.6,2.6,d); s.vm['mead']=g(np.maximum(q['mead'],q['path']*w)); s.vm['path']=g(q['path']*(1-w)); c=resample(np.c_[np.array(VI.LANES['main'][1],float),np.zeros(len(VI.LANES['main'][1]))],1.)[:81]+[DX,DY,0]; s.climb=Line(c,1.); q=np.array(VI.LANES['water'][1],float); c=resample(np.c_[q,np.zeros(len(q))],1.)+[DX,DY,0]; a=np.load(V+'way_corner.npz')['P'][0]; s.rest=Line(c[int(np.argmin(np.hypot(c[:,0]-a[0],c[:,1]-a[1])))+1:],1.)
         import os; s.creek=None; s.fill=None
         if os.path.exists(V+'fill.npz'): q=np.load(V+'fill.npz'); s.fill={k:f(q[k],float(q['x0']),float(q['y0']),float(q['st'])) for k,f in(('H',Soft),('K',Grid))}      # the two trenches beside the old cliff, closed (fill.py)
+        s.kerb=None
+        if os.path.exists(V+'kerbs.npz'): q=np.load(V+'kerbs.npz'); s.kerb=Grid(q['d'],float(q['x0']),float(q['y0']),float(q['st']))      # how far the next kerb or pavement of the village is (ground.py kerbs)
+        s.bank=None
+        if os.path.exists(V+'bank.npz'): q=np.load(V+'bank.npz'); s.bank={k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])) for k in 'HKG'}      # shores of the stream at the foot of the great bridge (fill.py bank)
         if os.path.exists(V+'creek_bed.npz'): q=np.load(V+'creek_bed.npz'); s.creek={k:Grid(q[k],float(q['x0'])-.25,float(q['y0'])-.25,.5) for k in 'HKTAL' if k in q}
         q=np.load(V+'lakes2.npz'); from scipy.ndimage import distance_transform_edt as _d; s.tarn=Grid((1-ss(24,34,_d(~(q['tarn']>0))*2.)).astype(np.float32),-3600.,-2600.,2.); s.lv=float(q['lv'])
         q=np.load(V+'cover.npz'); f=lambda k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])); s.mead,s.wood,s.slope=f('mead'),f('wood'),f('slope'); q=np.load(V+'crags.npz'); f=lambda k:Grid(q[k].astype(np.float32),float(q['x0']),float(q['y0']),float(q['st'])); s.rc,s.rb=f('c'),f('b'); p=np.load(V+'rail.npz'); s.mouth=np.array([[np.interp(a,p['x'],p['P'][:,k]) for k in(0,1)] for ab in TUNNEL for a in ab if p['x'][0]<a<p['x'][-1]])
@@ -185,6 +206,8 @@ class Ground:
             if m.any(): b,q,a=s.creek['H'](x[m],y[m]),s.creek['T'](x[m],y[m]),s.creek['A'](x[m],y[m]); a=a+np.minimum(a,1.5)*fbm(x[m],y[m],scale=5.,oct=4,seed=96)*.8; h[m]=h[m]*(1-K[m])+(b*(1-q)+np.maximum(b,smin(h[m],b+.2+.80*np.maximum(a,0),.5))*q)*K[m]       # banks of 40 degrees; where the mountain is steeper, rock stands behind them
         kf_=np.zeros(len(x)) if s.fill is None else s.fill['K'](x,y); m=kf_>0
         if m.any(): h[m]=h[m]*(1-kf_[m])+s.fill['H'](x[m],y[m])*kf_[m]
+        gb_=np.zeros(len(x))
+        if s.bank is not None and x.max()>-48 and x.min()<96 and y.max()>12 and y.min()<312: kb_=s.bank['K'](x,y); gb_=s.bank['G'](x,y); h=h*(1-kb_)+s.bank['H'](x,y)*kb_
         kv=ss(0,12,vin(x,y)) if (x.max()>-300)&(x.min()<100)&(y.max()>2540)&(y.min()<2960) else np.zeros(len(x)); m=kv>0
         if m.any(): h[m]=h[m]*(1-kv[m])+s.vh(x[m],y[m])*kv[m]
         wob=fbm(x,y,scale=3.,oct=4,seed=310); n1=fbm(x,y,scale=9.,oct=3,seed=651); N=s.net; free=1-np.maximum(kv,0)
@@ -213,6 +236,8 @@ class Ground:
         if m.any():                                                                      # new hillside: rock where it is steep, grass on the rest
             new=dict(rock=bare[m],mead=np.clip(.8+n1[m]*.8,0,1)*(1-bare[m]),gravel=ss(.35,.8,wob[m]+.25)*bare[m]*(1-bare[m])*2)
             for q in NAMES: M[q][m]=M[q][m]*(1-kf_[m])+new.get(q,0.)*kf_[m]
+        for q in('rock','mead','path'): M[q]=M[q]*(1-gb_)
+        M['gravel']=np.maximum(M['gravel'],gb_)
         for nm in order:
             l=N.ways[nm]; r,j=D[nm]
             if l.kind=='path': M['path']=np.maximum(M['path'],1-ss(.55,1.0,r+wob*.45))
@@ -232,6 +257,8 @@ class Ground:
             ok,u,r,_=s.rest.near(x,y,5.); k=np.where(ok,ss(-.2,1.2,u+wob*.3)*(1-ss(3.2,4.2,np.abs(r))),0)*ss(.0,.6,D['corner'][0]-N.ways['corner'].hw[D['corner'][1]]); old=np.maximum(M['lane'],M['edge'])*k
             for q in('lane','edge','quay','path'): M[q]=M[q]*(1-k)
             M['mead']=np.maximum(M['mead'],old); k=(1-ss(7.5,8.5,np.hypot(x-51.5,y-2851)))*ss(.6,1.4,np.minimum(*[D[q][0]-N.ways[q].hw[D[q][1]] for q in('corner','east')])); M['path']=M['path']*(1-k); M['edge']=M['edge']*(1-k); M['mead']=np.maximum(M['mead'],k)      # a house stood here in the film, now the lake road does
+        if s.kerb is not None and (kv>0).any():                                              # behind a kerb the meadow begins at once: only here and there a narrow bare strip is left
+            k=s.kerb(x,y); k=np.where(k<8.,(1-ss(1.5,2.6,k+wob*.4))*(1-.75*(1-ss(.15,.55,k))*ss(.05,.45,n1+wob*.5)),0)*(1-M['lane'])*(1-ss(.2,.6,M['path'])); old=M['edge']*k; M['edge']=M['edge']-old; M['mead']=np.maximum(M['mead'],old)
         w=np.clip(s.wood(x,y),0,1)*(1-np.maximum(kn,np.maximum(kv,0)))*(1-ss(.05,.6,M['mead'])); M['mead']=np.where(M['mead']>w*.25,M['mead'],-w)                   # below nothing: how dense the wood is (dark floor under trees)
         A=np.maximum(rr-2.9,0); Zr=N.rail.P[jr,2]
         for p_ in N.plots:
@@ -260,6 +287,7 @@ if __name__=='__main__':
     if sys.argv[1]=='cover': cover()
     if sys.argv[1]=='crags': crags()
     if sys.argv[1]=='village': village()
+    if sys.argv[1]=='kerbs': kerbs()
     if sys.argv[1]=='lines':
         N=Net(base2()); G=base2()
         for nm,l in list(N.ways.items())+[('rail',N.rail)]: print('%-7s'%nm,'walls right %d m left %d m'%tuple(l.wall.sum(1)*l.h),'' if nm=='rail' else 'bridges '+str([(round(l.s[a]),round(l.s[b]),l.P[(a+b)//2].round(1).tolist()) for a,b in runs(l.bridge)]))

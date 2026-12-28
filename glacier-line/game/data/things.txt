@@ -368,6 +368,13 @@ thing clock_minute_ruedi
   at 1560.5410 1862.2237 5.6000 -170.1000 0.0000 -60.0000
   clock minute
 
+# --- huts
+thing hut_umbrella
+  model story/hut_umbrella
+  on world
+  at -81.1139 4241.8439 13.5960 20.0000 0.0000 -9.5000
+  gone gift yellow_umbrella
+
 # --- mail
 thing mail_inside
   model story/mail_inside
@@ -631,6 +638,12 @@ thing siding_pool
   wet 195.4553 389.9177 200.8172 393.2540
   wet 195.0114 392.3651 200.3756 395.7079
   wet 194.5642 394.8123 199.9306 398.1607
+
+# --- signs
+loop signs_trough
+  on world
+  at -202.1986 444.3383 260.8978
+  play water_lap 0.3500 16.0000 1.3500
 
 # --- station
 thing clock_hour_west

@@ -21,6 +21,8 @@ def data_files():
                 out[f] = p
     p = os.path.join(GAME, 'sounds', 'sounds.json')
     if os.path.isfile(p): out['sounds.json'] = p
+    for part in ('looks', 'sounds'):                                                       # the licences of others travel with the finished game
+        top = os.path.join(GAME, part); out.update({f: os.path.join(top, f) for f in sorted(os.listdir(top)) if f.startswith('LICENSE')} if os.path.isdir(top) else {})
     return [(p, os.path.join(CONTENT, 'Data', f)) for f, p in out.items()]
 
 
@@ -34,7 +36,7 @@ def data():
         with care(f'file {os.path.basename(a)}'):
             if same(a, b): page()['ready'] += 1; continue
             shutil.copyfile(a, b + '.new'); os.replace(b + '.new', b); page()['made'] += 1
-    old = sorted(set(os.listdir(os.path.join(CONTENT, 'Data'))) - {os.path.basename(b) for _, b in F})
+    old = sorted(set(os.listdir(os.path.join(CONTENT, 'Data'))) - {os.path.basename(b) for _, b in F} - {'friends.json'})      # friends.json: the numbers of the service for friends, which the owner has written there. Never touched
     if old: note(f"Content/Data holds files that nobody needs any more: {', '.join(old[:8])}")
 
 

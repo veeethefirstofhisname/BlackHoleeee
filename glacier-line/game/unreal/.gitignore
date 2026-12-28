@@ -1,6 +1,8 @@
 # made by Content/Python/gl_setup.py from ../models, ../looks, ../sounds, ../data and ../story: about 3000 files, some GB. The map holds only three things and is made by it, too
 /Content/World/
 /Content/Data/
+# the numbers of the service for friends: they belong to the owner alone (README.md)
+friends.json*
 /Content/Maps/
 
 # made by the engine and by the compiler

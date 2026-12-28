@@ -15,7 +15,7 @@ namespace gl { struct Hands; struct Show; struct Valley; }
 /// Reading: the valley is being read and built (also after every change of the map); Menu: the valley lives behind the menu; Joining: waiting for the host; Playing
 enum class EGlState : uint8 { Reading, Menu, Joining, Playing };
 
-/// How to begin. Chapter: "" the open valley, "c1" to "c7". Slot: a saved game (then Chapter does not matter). bFriends: others may join. Address: join somebody there ("192.168.178.20"), "" = play here
+/// How to begin. Chapter: "" the open valley, "c1" to "c7". Slot: a saved game (then Chapter does not matter). bFriends: others may join. Address: join somebody there, by a code ("K7QF-2MXA") or an address ("192.168.178.20"), "" = play here
 struct FGlStart { FString Chapter; FString Slot; bool bFriends = false; FString Address; };
 
 /// a saved game. Title: "The village, 9:20"; When: when it was written, local time
@@ -74,6 +74,11 @@ public:
 	TArray<FString> Friends() const;
 	/// this computer decides: only here games are saved
 	bool IsHost() const;
+	/// Friends meet with a short code over the internet (GlFriends.h). false: with addresses, as long as the owner has not set it up
+	static bool HasCodes();
+	/// what the friends of this host have to type, "K7QF-2MXA". Empty when no game with friends runs here, or when there is no code (yet): then CodeNews() says why in one sentence
+	FString Code() const;
+	FString CodeNews() const;
 
 	// ------------------------------------------------------------------ the player controllers and the game mode (GlPlayer.cpp)
 	void Hands(const gl::Hands& H);

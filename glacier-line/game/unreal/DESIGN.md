@@ -134,6 +134,9 @@ Every surface is a piece of HLSL (translated from the Blender material) inside o
 
 An output `Cut` makes any of them Masked (clip 0.5, 0 = left out); rays see it whole (Ray Tracing Quality Switch). The lake uses it twice: `M_lake_game` (coarse, whole lake) leaves out the square around the eye,
 `M_lake_near` (fine, model `lake/near`, moved by its material, shown by AGlSky) leaves out the inside of the ten nearest boats. `M_sky_dome`, `M_sky_rain` and `M_sky_cloud` belong to no model: AGlSky loads them by name.
+The wake: `core/gl_wake.h` reckons waves and foam behind boats and swimmers on a square of 128 m (512 x 512 cells) around the eye, as real waves of deep water. `AGlSky::Trail` lets it run on other threads (one step for every picture, nothing at all
+while nobody moves on the water) and hands it to `M_lake_near` as the picture `T_wake` (how steep to the east and to the north, height in metres, foam), with `WakeAt` (middle of the square in metres, 1 / half width of the living part; 0 = no wake)
+and `WakeSide` (metres). The square closes like a ring: cell = place modulo side. Every computer reckons its own, nothing travels. Look at it without Unreal: `core/test/test_wake FILE KMH SECONDS TURN`, then `tool/wake_see.py`.
 The clouds: `Cover` 0..1 = how much of the sky they cover, `Drift` = (what the wind has done in x and y, centimetres modulo 48 km; storm 0..1), `Layer` = (their lower side above the lake, their height, both km), `Flash` = light of a lightning inside them. Pictures `sky_cloud` (volume, 6 km) and `sky_weather` (48 km), made by `tool/cloud_tex.py`.
 
 Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unreal axes and centimetres; the text converts them itself):
@@ -203,6 +206,8 @@ public:
   (seconds; for walking and running: metres that were walked). See `GlTheatre` in section 8 for the order in which models are looked for.
 - `View.roll` grows when the head leans to the right, `yaw` grows to the right (0 looks to +y, north), `pitch` up. `View.fov` is the angle across.
 - `Heard`: a key that appears for the first time starts the sound; `loop` ones play until they are missing in the list, the others play once to their end. Volume in the end: `gain` of sounds.json x `volume`.
+- Music: `core/gl_music.h` (`Score`) says which piece is heard when; every computer decides that for itself. In the list it is a `Heard` with a name that begins with `music_` and `head = true`: AGlTheatre plays it with the
+  slider for the music, never muffled, a loop from the second `from` on (road and chase run in the same bars). `music_band` is a sound in the world. In the menu UGlPlay plays `music_title` itself and takes the music of the open valley behind it away.
   `stops`: a voice. It ends (fades quickly) when its key leaves the list, because somebody has skipped the line, and waits while the clock of the rules stands still. `from`: seconds of it that are over already, for whoever joins or comes near in the middle of a line.
 - `Life.sounds` is what the mouth of a speaker does (a row of `voices.txt`); without it the mouth goes by the letters of `Life.says`.
 - `Life.hold`: what the two hands hold (an old letter, the hand lamp). The thing itself is drawn by the rules at its own place (keys from 60900 on, `story/letter_07`, `story/hand_lamp` with its glowing lens), and the hands go to it, never the other way round.
@@ -220,6 +225,7 @@ unreal/Source/GlacierLine/        (runtime)
     GlCore.h .cpp       the rules, axes, texts, reading files, names of assets
     GlPlay.h .cpp       UGlPlay: reads the valley, holds the session, leads the actors, saves; FGlChoices: what the player has set
     GlPlayer.h .cpp     AGlPlayerController, AGlPawn, AGlGameMode
+    GlFriends.h .cpp    FGlFriends: bytes over the internet, friends meet with a short code
     GlWorld.h .cpp      AGlWorld: everything of world.bin, also as a preview in the editor
     GlTheatre.h .cpp    AGlTheatre: Show.things, Show.lights, Show.sounds
     GlSky.h .cpp        AGlSky: sun, moon, stars, atmosphere, clouds, fog, rain, lightning, light of the sky, exposure, MPC_Valley
@@ -308,6 +314,25 @@ Models of people (`GlTheatre`), first one that exists: `/Game/World/People/SK_<w
 (`core/gl_body.h` reckons them; there are no animations of Unreal; `gl.People 0` in the console shows the standing figures instead; one's own body is seen without its head, `gl.Body 0` hides it),
 then `/Game/World/Models/people/SM_people_<who>_<act>`, then `SM_people_<who>`. If there is none, nothing is drawn and the log says so once.
 A model that has a second model `<name>_glass` (or `_glass` beside it in the world list) gets it as a second part in the same place.
+
+### Friends with a code (`GlFriends.h`)
+
+The second way for the bytes of `gl::Session`. The first one (an address, `ClientTravel`, calls between the player controllers) stays as it is.
+
+- **Which one is used.** `FGlFriends::IsSetUp()`: `GL_FRIENDS` is 1 and the five numbers stand in `Content/Data/friends.json`. Then "with friends" means a code, no `?listen`, and a guest may still type the
+  address of somebody whose game has none. `GlacierLine.Build.cs` sets `GL_FRIENDS` to 1 only if the file and the folder `Engine/Source/ThirdParty/EOSSDK` are there: without the file nothing of the service is
+  compiled, so it can never stop a build. Only `GlFriends.cpp` knows the names of the library.
+- **The contract.** One object without a UObject, game thread, `Tick(Seconds)` once per picture. `Host()`, `Join(Code)`, `Close()`, `State()`, `Code()`, `Trouble()`, `Send(To, Bytes, Size, bSafe)`; it answers with
+  `Came`, `Gone`, `Arrived`, always at the very end of its `Tick`, so whoever is called may close it or begin something new. It knows numbers of guests (1 to 7, 0 = the host) and bytes, nothing of the game.
+- **Both computers stay in their own standalone world.** `UGlPlay::FInside::bByCode` says that the object carries the bytes; `HangUp()` ends it wherever a game ends (`Enter`, `Go`, `Back`, `Begin`).
+  A host who cannot reach the service plays on and it is tried again every 15 s; a guest goes back to the menu with a sentence.
+- **The way in.** Device id, sign in, (new user), then the host opens a lobby whose number is `GlacierLine` and the code; the guest looks for it, goes in, asks for its owner and says Hello until Welcome comes. The host only
+  takes lines from members of his lobby. The lobby carries nothing of the game; if the service forgets it, it is made again with the same code and nobody notices.
+- **The packets.** Channel 0, reliable and ordered: the first byte is 0 or 1 (a piece of `FGlPieces`) or a word: 2 Hello and 3 Welcome with the number of the visit, 4 Bye with a reason, 5 Pulse. Channel 1, unreliable: the last
+  byte of the number of the visit, then the parcel (at most 900 bytes). So nothing of an old visit reaches a new one.
+- **Time.** 30 s for each step, 20 s of silence and somebody is gone, a pulse after 3 s without anything else, 1 s for the good-bye before the line is cut. A new game waits for the end of the old one by itself.
+- **Calls of the library** only write a note, found by a number and never by a pointer. A call that comes after the end finds nobody.
+- **Tests:** `./build.sh run friends` (the class alone: eight players, a ninth, breaks of every kind) and `./build.sh run code chapter=c1 sec=20` (two games), with the small service in `test/fake/fake_eos.cpp`.
 
 ## 9. Style
 

@@ -766,6 +766,7 @@ namespace
 		FString* Text = nullptr;                           // Write
 		int32 Most = 16;
 		bool bAddress = false;
+		bool bLarge = false;                               // Say: one short word in large letters
 		// where the last picture has drawn it
 		double Top = 0, High = 0;
 		TArray<FString> Lines;
@@ -964,7 +965,7 @@ namespace
 		FString Address, HostAddress;
 		bool bFriends = false, bHeld = false, bDrag = false, bChanged = false;
 		int32 Focus = 0, Noted = 0;
-		double Filled = 0, Escaped = -1, SavedAt = -10;
+		double Filled = 0, Escaped = -1, SavedAt = -10, CopiedAt = -10;
 		// OnPaint is const for Slate, but this is where the picture lives
 		mutable double Left = 150, Seen = 0, Fresh = 1, Dim = 1250, Mark = 0, HelpWhole = 0, BadWhole = 0;
 		mutable FString HelpWas, BadWas;
@@ -1116,6 +1117,7 @@ namespace
 				Row.Top = Y;
 				if (Row.Kind == EGlRow::Say)
 				{
+					if (Row.bLarge) { Pen.Text(Left - 2, Y, Row.Label, EFont::Light, 60, White); Y += Row.High = 82; continue; }
 					if (Row.Lines.Num() == 0) Row.Lines = Pen.Cut(Row.Label, EFont::Regular, 20, FMath::Min(860.0, Pen.W - Left - 80));
 					Row.High = Row.Lines.Num() * 29;
 					Pen.Text(Left, Y, Row.Lines, EFont::Regular, 20, 29, Quiet);
@@ -1253,7 +1255,7 @@ namespace
 			S->SaveSettings();
 		}
 		void NameRow(FGlChoices& C) { Write(TEXT("Your name"), TEXT("Up to 16 letters. The others in the valley see it."), C.Name, 16, false, TEXT("Player")); }
-		void FriendsRow() { Pick(TEXT("Friends may join"), TEXT("Friends can come in and leave at any time. The page Play with friends shows the address that they need."), bFriends ? TEXT("Yes") : TEXT("No"), [this](int32) { bFriends = !bFriends; }); }
+		void FriendsRow() { Pick(TEXT("Friends may join"), UGlPlay::HasCodes() ? TEXT("Friends can come in and leave at any time. They need a code, which stands in the pause menu.") : TEXT("Friends can come in and leave at any time. The page Play with friends shows the address that they need."), bFriends ? TEXT("Yes") : TEXT("No"), [this](int32) { bFriends = !bFriends; }); }
 
 		void Fill()
 		{
@@ -1306,14 +1308,17 @@ namespace
 			}
 			case EGlPage::Friends:
 			{
+				const bool bCodes = UGlPlay::HasCodes();
 				NameRow(C);
 				Say(TEXT("They come to you"), 14);
 				Go(TEXT("New story together"), TEXT("Your computer leads the game. Up to three friends play Mira, Tomas and Aylin."), [this] { Start(TEXT("c1"), true); });
 				if (Saves.Num() > 0) Go(TEXT("Go on together"), *NewestSave(), [this] { Load(true); });
 				Go(TEXT("Open valley together"), TEXT("Your computer leads the game."), [this] { Start(TEXT(""), true); });
-				Say(HostAddress.IsEmpty() ? FString(TEXT("This computer has no network at the moment.")) : FString::Printf(TEXT("Your address in this house is %s. Friends in the same network type it below on their computer. Friends outside need your address in the internet, and in your router the port 7777 (UDP) must be open and lead to this computer."), *HostAddress), 6);
+				if (bCodes) Say(TEXT("When the game has begun, press Esc: there stands a code. Your friends type it below on their computers, wherever they are."), 6);
+				else Say(HostAddress.IsEmpty() ? FString(TEXT("This computer has no network at the moment.")) : FString::Printf(TEXT("Your address in this house is %s. Friends in the same network type it below on their computer. Friends outside need your address in the internet, and in your router the port 7777 (UDP) must be open and lead to this computer."), *HostAddress), 6);
 				Say(TEXT("You go to them"), 22);
-				Write(TEXT("Address"), TEXT("The address that your friend sees on this page, for example 192.168.1.20."), Address, 64, true, TEXT("192.168.1.20"));
+				if (bCodes) Write(TEXT("Code"), TEXT("The eight signs from the pause menu of your friend. An address works here, too."), Address, 64, true, TEXT("K7QF-2MXA"));
+				else Write(TEXT("Address"), TEXT("The address that your friend sees on this page, for example 192.168.1.20."), Address, 64, true, TEXT("192.168.1.20"));
 				FGlRow& R = Go(TEXT("Join"), TEXT("The valley of your friend has to be running already."), [this] { FGlStart How; How.Address = Address.TrimStartAndEnd(); Remember(TEXT("Address"), How.Address); if (!How.Address.IsEmpty()) Begin(How); });
 				R.bOn = !Address.IsEmpty();
 				BackRow();
@@ -1347,8 +1352,9 @@ namespace
 				Say(TEXT("The people begin with body shapes, skins, teeth and shoes of the MakeHuman community (makehumancommunity.org), given to everybody under the licence CC0 1.0. Their faces, hair and clothes were made for this game. Nobody of them is a real person."), 16);
 				Say(TEXT("How they move was recorded from real people. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."), 16);
 				Say(TEXT("The voices were made with the speech model Kokoro 82M by hexgrad (Apache License 2.0). They belong to nobody."), 16);
+				Say(TEXT("The music was written for this game. It is played on recordings of real instruments: VSCO 2 Community Edition by Versilian Studios, Versilian Community Sample Library by Sam Gossner and the cello of Karoryfer Samples and bigcat, played by Kamila Borowiak (all CC0 1.0), MuseScore General by S. Christian Collins and Fluid R3 GM by Frank Wen (both MIT license)."), 16);
 				Say(TEXT("The small cars begin with the free demo car by Mike Pan from the Blender project."), 16);
-				Say(TEXT("The stars and the Milky Way come from d3-celestial, copyright 2015 Olaf Frohn, all rights reserved. Its licence lies beside the pictures of the game."), 16);
+				Say(TEXT("The stars and the Milky Way come from d3-celestial, copyright 2015 Olaf Frohn, all rights reserved. The licences of the stars and of the instruments lie in the folder Data of the game."), 16);
 				Say(TEXT("Glacier Line uses the Unreal\u00ae Engine. Unreal\u00ae is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal\u00ae Engine, Copyright 1998 to 2026, Epic Games, Inc. All rights reserved."), 16);
 				BackRow(26);
 				break;
@@ -1364,6 +1370,13 @@ namespace
 				Go(TEXT("Quit"), bGuest ? TEXT("The others go on without you.") : TEXT("The game is saved first."), [this] { if (Play.IsValid() && Play->IsHost()) Play->SaveNow(); Quit(); });
 				if (Play.IsValid())
 				{
+					if (const FString Code = Play->Code(); !Code.IsEmpty())
+					{
+						Say(TEXT("The code for your friends"), 26);
+						Add(EGlRow::Say, Code).bLarge = true;
+						Go(TEXT("Copy the code"), TEXT("Your friends type it on the page Play with friends."), [this] { if (Play.IsValid()) { FPlatformApplicationMisc::ClipboardCopy(*Play->Code()); CopiedAt = Now(); Fill(); } }).Value = Now() - CopiedAt < 2.5 ? TEXT("Copied") : TEXT("");
+					}
+					else if (const FString News = Play->CodeNews(); !News.IsEmpty()) Say(News, 26);
 					const TArray<FString> With = Play->Friends();
 					if (With.Num() > 0) { Say(TEXT("In the valley with you"), 26); Say(FString::Join(With, TEXT(", ")), 4); }
 				}

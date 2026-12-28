@@ -178,6 +178,9 @@ function Step-Build {
     Title 'Building the C++ part'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'build.log'
     if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Intermediate\Build'))) { Need-Space 6 'building' }
+    # the numbers for friends (README.md) came, changed or went: the build rules only look at them again when they are newer themselves
+    $a = Join-Path (Split-Path $script:Project) 'Content\Data\friends.json'; $b = Join-Path (Split-Path $script:Project) 'Source\GlacierLine\GlacierLine.Build.cs'; $now = 'none'; if (Test-Path -LiteralPath $a) { $now = 'from ' + (Get-Item -LiteralPath $a).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') }
+    if ("$($script:Done['friends'])" -ne $now) { if (($script:Done['friends'] -or $now -ne 'none') -and (Test-Path -LiteralPath $b)) { (Get-Item -LiteralPath $b).LastWriteTime = Get-Date; Say '    the numbers for friends have changed, the game is built with them' }; Note-State 'friends' $now }
     $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK)' }
     if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude.' 'Red'; return $false }
     Say '    built' 'Green'; Note-State 'build' 'ready'; return $true

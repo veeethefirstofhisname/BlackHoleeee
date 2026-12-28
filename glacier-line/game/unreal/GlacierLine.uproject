@@ -29,6 +29,11 @@
 			"TargetAllowList": [
 				"Editor"
 			]
+		},
+		{
+			"Name": "EOSShared",
+			"Enabled": true,
+			"Optional": true
 		}
 	],
 	"TargetPlatforms": [

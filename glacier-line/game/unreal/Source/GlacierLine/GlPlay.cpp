@@ -10,12 +10,14 @@
 #include <atomic>
 
 #include "Async/Async.h"
+#include "Components/AudioComponent.h"
 #include "CoreGlobals.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformTime.h"
@@ -23,12 +25,15 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CoreMisc.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"
+#include "Sound/SoundWave.h"
 #include "Stats/Stats.h"
 #include "Widgets/SWidget.h"
 
 #include "GlacierLine.h"
+#include "GlFriends.h"
 #include "GlHud.h"
 #include "GlMeadow.h"
 #include "GlPlayer.h"
@@ -158,6 +163,7 @@ namespace
 	}
 
 	const TCHAR* const NoHost = TEXT("The host could not be reached. Is the address right, and is the valley open for friends there?");
+	const TCHAR* const NoFriend = TEXT("The computer of your friend does not answer.");
 }
 
 // ================================================================== the inside
@@ -194,10 +200,15 @@ struct UGlPlay::FInside
 	FGlStart Plan;                                    // what the player has chosen in the menu
 	bool bPlan = false, bAsked = false;               // it has not begun yet; the map that it needs has been ordered
 	TSet<int32> Guests;
+	FGlFriends Friends;                               // the way with a code. Closed as long as the old one is used, with an address and the player controllers of the engine
+	bool bByCode = false;                             // it carries the bytes of this game
 	gl::Hands Hands;
 	int32 Games = 0;
 	int32 Shot = 0;
 	double ShotTime = 0;
+	TWeakObjectPtr<UAudioComponent> Theme;            // the music of the title, while it is heard
+	double ThemeLevel = 0;
+	bool bNoTheme = false;                            // the sound is missing
 
 	// the curtain
 	bool bClosed = true;
@@ -218,6 +229,9 @@ struct UGlPlay::FInside
 	{
 		Aim(Shots[0], 0, Now.view);
 		Now.words.black = 1;
+		Friends.Came = [this](int32 Guest) { Play.Came(Guest); };
+		Friends.Gone = [this](int32 Guest) { Play.Gone(Guest); };
+		Friends.Arrived = [this](int32 From, const TArray<uint8>& Bytes) { Play.Arrived(From, Bytes); };
 		Thread = AsyncThread([Reading = Files] { Reading->Read(); }, 8 * 1024 * 1024);
 		if (GEngine)
 		{
@@ -240,6 +254,7 @@ struct UGlPlay::FInside
 	// ------------------------------------------------------------------ the map
 	void Enter(UWorld& W)
 	{
+		HangUp();
 		Drop();
 		Map = &W;
 		World = nullptr;
@@ -290,6 +305,7 @@ struct UGlPlay::FInside
 
 	void Go(UWorld& W, const TCHAR* Options)
 	{
+		HangUp();
 		Drop();
 		bLeaves = true;
 		Waited = 0;
@@ -303,6 +319,7 @@ struct UGlPlay::FInside
 		if (bLeaves && State == EGlState::Joining && GEngine) GEngine->CancelPending(&W);
 		Plan = FGlStart();
 		bPlan = bAsked = bPaused = bLeaves = false;
+		HangUp();
 		Drop();
 		if (Net != NM_Standalone) Go(W, TEXT("")); else State = bStands ? EGlState::Menu : EGlState::Reading;
 	}
@@ -334,6 +351,17 @@ struct UGlPlay::FInside
 		const FString& Name = FGlChoices::Get().Name;
 		gl::Settings How;
 		How.name = Name.IsEmpty() ? std::string("Player") : GlCore::Text(Name);
+		if (bByCode && bAsked)
+		{
+			// our own valley stays where it is: the game of the friend is shown in it as soon as his computer has let us in
+			State = EGlState::Joining;
+			if (Friends.State() != FGlFriends::EState::Open) return;
+			Plan = FGlStart();
+			bPlan = bAsked = false;
+			How.host = false;
+			Start(EKind::Guest, How);
+			return;
+		}
 		if (Net == NM_Client && (bAsked || !bPlan))
 		{
 			// before the real one the engine puts a plain controller here, so the class tells when the line to the host stands
@@ -347,7 +375,8 @@ struct UGlPlay::FInside
 		{
 			if (!Plan.Address.IsEmpty()) { Call(W); return; }
 			// guests of the last game do not know the new one: they have to come in again
-			if (Net != (Plan.bFriends ? NM_ListenServer : NM_Standalone) || Guests.Num() > 0) { bAsked = true; Go(W, Plan.bFriends ? TEXT("listen") : TEXT("")); return; }
+			const bool bListen = Plan.bFriends && !FGlFriends::IsSetUp();
+			if (Net != (bListen ? NM_ListenServer : NM_Standalone) || Guests.Num() > 0) { bAsked = true; Go(W, bListen ? TEXT("listen") : TEXT("")); return; }
 		}
 		if (bPlan || Net == NM_ListenServer)              // without a plan: the program was started as a host, by the command line or in the editor
 		{
@@ -360,12 +389,14 @@ struct UGlPlay::FInside
 				if (!Wish.Slot.IsEmpty()) How.saved = ReadGame(Wish.Slot);
 				if (Wish.Slot.IsEmpty() || !How.saved.empty())
 				{
-					if (Wish.bFriends && Net != NM_ListenServer) Say(TEXT("Friends cannot join this time: the connection for them could not be opened."));
+					const bool bCode = Wish.bFriends && Net == NM_Standalone && FGlFriends::IsSetUp();
+					if (Wish.bFriends && Net != NM_ListenServer && !bCode) Say(TEXT("Friends cannot join this time: the connection for them could not be opened."));
 					How.chapter = GlCore::Text(Wish.Chapter);
 					Slot = Wish.Slot.IsEmpty() ? FDateTime::Now().ToString(TEXT("%Y-%m-%d_%H-%M-%S")) : Wish.Slot;
 					Start(EKind::Host, How);
 					bSaved = !Wish.Slot.IsEmpty();
 					SavedAt = Session->play.clock;
+					if (bCode) { bByCode = true; Friends.Host(); }
 					return;
 				}
 				Say(TEXT("This saved game cannot be read any more."));
@@ -414,8 +445,26 @@ struct UGlPlay::FInside
 	void Say(const TCHAR* Sentence) { if (Trouble.IsEmpty()) Trouble = Sentence; }       // the first one is the cause, the others only follow from it
 
 	// ------------------------------------------------------------------ other computers
+	/// the way with a code: everybody else is gone from now on
+	void HangUp()
+	{
+		if (!bByCode) return;
+		bByCode = false;
+		Friends.Close();
+		Guests.Reset();
+	}
+
 	void Call(UWorld& W)
 	{
+		if (const FString Code = FGlFriends::ReadCode(Plan.Address); FGlFriends::IsSetUp() && (!Code.IsEmpty() || TidyAddress(Plan.Address).IsEmpty()))
+		{
+			if (Code.IsEmpty()) { Say(TEXT("This is no code. It has eight signs, for example K7QF-2MXA. The letters I, L and O and the numbers 0 and 1 are never in it.")); Back(W); return; }
+			bAsked = bByCode = true;
+			State = EGlState::Joining;
+			UE_LOG(LogGlacierLine, Display, TEXT("play: joins with a code"));
+			Friends.Join(Code);
+			return;
+		}
 		const FString Address = TidyAddress(Plan.Address);
 		APlayerController* Own = Play.GetGameInstance()->GetFirstLocalPlayerController(&W);
 		if (Address.IsEmpty() || !Own) { Say(TEXT("This is no address. It has numbers and dots, for example 192.168.178.20.")); Back(W); return; }
@@ -461,6 +510,7 @@ struct UGlPlay::FInside
 	void Post(UWorld& W)
 	{
 		const std::vector<gl::Session::Parcel> Letters = Session->take();
+		if (bByCode) { for (const gl::Session::Parcel& Letter : Letters) Friends.Send(Letter.to, Letter.bytes.data(), static_cast<int32>(Letter.bytes.size()), Letter.safe); return; }
 		AGlPlayerController* To[gl::kPlayers] = {};
 		for (FConstPlayerControllerIterator It = W.GetPlayerControllerIterator(); It; ++It)
 		{
@@ -535,12 +585,46 @@ struct UGlPlay::FInside
 		if (S.Train != 0) { P.rail.place(S.bUphill ? -S.Train : S.Train, S.bUphill); P.rail.t.speed = 10; P.rail.plan = S.bUphill ? 2 : 0; P.rail.waited = 0; }
 		Close(bStands ? LaterGrowth : FirstGrowth);
 	}
+	/// The music of the title: from the first moment, while the valley is still being read, until a game begins. It is not one of the sounds of the theatre, because the theatre is emptied then, and this has to fade away
+	void Sing(UWorld& W, double Seconds)
+	{
+		const bool bWanted = !bPlan && !bLeaves && (Kind == EKind::None || Kind == EKind::Menu) && (State == EGlState::Menu || State == EGlState::Reading);
+		UAudioComponent* Part = Theme.Get();
+		if (!Part)
+		{
+			const FString Path = GlCore::Sound("music_title");
+			if (!bWanted || bNoTheme) return;
+			USoundWave* Wave = FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)) ? LoadObject<USoundWave>(nullptr, *Path) : nullptr;
+			AActor* Holder = W.GetWorldSettings();
+			if (!Wave || !Holder) { bNoTheme = true; UE_LOG(LogGlacierLine, Display, TEXT("play: no music for the title")); return; }
+			Wave->bLooping = true;
+			Wave->VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
+			Part = NewObject<UAudioComponent>(Holder, NAME_None, RF_Transient);
+			Part->bAutoActivate = false;
+			Part->bAutoDestroy = false;
+			Part->bStopWhenOwnerDestroyed = true;
+			Part->bAllowSpatialization = false;
+			Part->bIsUISound = true;
+			Part->SetSound(Wave);
+			Holder->AddInstanceComponent(Part);           // so nobody throws it away while it plays
+			Part->RegisterComponent();
+			Part->SetVolumeMultiplier(.01f);              // not 0: the engine may drop a sound that begins silently
+			Part->Play();
+			Theme = Part;
+			ThemeLevel = .1;
+		}
+		ThemeLevel = gl::towards(ThemeLevel, bWanted ? 1 : 0, Seconds / (bWanted ? 2.5 : 4));
+		if (ThemeLevel <= 0) { Part->Stop(); Part->DestroyComponent(); Theme = nullptr; return; }
+		const FGlChoices& C = FGlChoices::Get();
+		Part->SetVolumeMultiplier(static_cast<float>(FMath::Max(ThemeLevel * ThemeLevel * FMath::Clamp(C.Volume, 0., 2.) * FMath::Clamp(C.Music, 0., 1.), 1.e-4)));
+	}
 	void Film(double Seconds)
 	{
 		const FGlShot& S = Shots[Shot];
 		if (!bClosed) ShotTime += Seconds;
 		Aim(S, ShotTime, Now.view);
 		Now.words = gl::Words();
+		Now.sounds.erase(std::remove_if(Now.sounds.begin(), Now.sounds.end(), [](const gl::Heard& H) { return H.head && H.sound.compare(0, 6, "music_") == 0; }), Now.sounds.end());      // the title has its own
 		Now.things.erase(std::remove_if(Now.things.begin(), Now.things.end(), [](const gl::Drawn& D) { return D.own; }), Now.things.end());
 		if (ShotTime >= S.Lasts && (Curtain += Seconds / ShotFade) >= 1) Place((Shot + 1) % ShotCount);
 	}
@@ -554,6 +638,9 @@ struct UGlPlay::FInside
 		if (Map.Get() != W) Enter(*W);
 		if (!bKnown) { bKnown = true; Net = W->GetNetMode(); if (Net == NM_Client) State = EGlState::Joining; }
 		ShowScreen();
+		Sing(*W, Seconds);
+		Friends.Tick(Seconds);
+		if (bByCode && Kind != EKind::Host && Friends.State() == FGlFriends::EState::Failed && Failure.IsEmpty()) Failure = Friends.Trouble();
 		if (!bFurnished && W->HasBegunPlay()) Furnish(*W);        // on a guest only when the host has told about its game
 		if (!Valley && !Fetch()) return;
 		if (Writing.IsValid() && Writing.IsReady()) Written();
@@ -580,7 +667,7 @@ struct UGlPlay::FInside
 		{
 			const std::string& Answer = Now.words.title;
 			if (!Answer.empty() && Answer != "Connecting") Failure = GlCore::Text(Answer);
-			else if ((Waited += Seconds) > WelcomeTime) Failure = NoHost;
+			else if ((Waited += Seconds) > WelcomeTime) Failure = bByCode ? NoFriend : NoHost;
 		}
 
 		// the story has taken the player somewhere else: there the grass has to grow first
@@ -642,12 +729,13 @@ void UGlPlay::Begin(const FGlStart& How)
 	if (W && I.bLeaves) I.Back(*W);
 	I.Trouble.Reset();
 	I.Failure.Reset();
+	I.HangUp();
 	I.Drop();
 	I.Plan = How;
 	I.bPlan = true;
 	I.bAsked = I.bPaused = false;
 	// Decide() does it in the next step, but the menu closes at once
-	I.State = !How.Address.IsEmpty() ? EGlState::Joining : I.bStands && !How.bFriends && I.Net == NM_Standalone ? EGlState::Playing : EGlState::Reading;
+	I.State = !How.Address.IsEmpty() ? EGlState::Joining : I.bStands && (!How.bFriends || FGlFriends::IsSetUp()) && I.Net == NM_Standalone ? EGlState::Playing : EGlState::Reading;
 }
 
 void UGlPlay::ToMenu()
@@ -674,6 +762,14 @@ TArray<FString> UGlPlay::Friends() const
 	const gl::Play& P = In->Session->play;
 	for (int32 I = 0; I < gl::kPlayers; ++I) if (I != P.me && P.people[static_cast<std::size_t>(I)].here) Names.Add(GlCore::Text(P.people[static_cast<std::size_t>(I)].name));
 	return Names;
+}
+
+bool UGlPlay::HasCodes() { return FGlFriends::IsSetUp(); }
+FString UGlPlay::Code() const { return In.IsValid() && In->bByCode && In->Kind == FInside::EKind::Host ? In->Friends.Code() : FString(); }
+FString UGlPlay::CodeNews() const
+{
+	if (!In.IsValid() || !In->bByCode || In->Kind != FInside::EKind::Host || !In->Friends.Code().IsEmpty()) return FString();
+	return In->Friends.Trouble().IsEmpty() ? FString(TEXT("The code for your friends is being made.")) : In->Friends.Trouble() + TEXT(" It is tried again.");
 }
 
 void UGlPlay::Came(int32 Guest)

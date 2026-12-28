@@ -50,10 +50,11 @@ BACK=dict(cars='alloy_v bumper bus_roof bus_yellow chrome_v coupe_blue farm_crea
 # never rained on: inside the coach, the cars, the cab, the tunnels and the houses (measured from above: 85 to 100 parts of 100 of their area that looks up lie under something, or they only exist in tunnels). gl_looks.py makes wet what looks up, but not where an instance says Outdoors 0. All of the library table belongs to it as well
 DRY=dict(cars='floor_v lamp_v pole_v seat_v trim_v vinyl_v wheel_cream',coach='alu carpet_woven ceiling_panel seat_moquette seat_red_leather seat_shell seat_side table_edge table_top table_wood wall_panel',loco='blind cab_lamp cab_wall desk driver_seat loco_grey paper',game='concrete lamp_glow lining_stone tunnel_rock',cliff='lining',houses='room'); DRY={(l,s) for l,q in DRY.items() for s in q.split()}|story('dry')
 # lamps. The film counts light in its own unit, the game in real ones (lumen, cd/m2): the number Glow is what one unit is worth. A tube of 10 units shines with 10000 cd/m2, as a real one does; Glow 0 switches it off. Rear lamps and indicators have only a trace of light of their own and stay without it
-LENS={('cars','Tailight'),('loco','tail'),('loco','cab_lamp')}      # lamps that never burned in the film: they shine in their own colour as soon as the game sets Glow (cd/m2 for white), and are dark without it
+SAME={('loco','bulb_back'):'bulb',('loco','bulb_desk'):'bulb',('loco','cab_lamp'):'bulb',('loco','tail_lamp'):'tail',('loco','tail_lamp_back'):'tail'}      # lamps.py gave them names of their own: they look like these
+LENS={('cars','Tailight'),('loco','tail')}      # lamps that never burned in the film: they shine in their own colour as soon as the game sets Glow (cd/m2 for white), and are dark without it
 LAMP={('coach','led'),('cars','lamp_v'),('cars','led_v'),('game','lamp_glow'),('loco','bulb'),('st_siding','weak_bulb')}|story('lamp'); GLOW=1000.
 # a scan whose own name has the word metal in it: the builder took its photograph for the map of the metal
-SWAP={(l,'ph_watering_can_metal_01_0','T1'):'watering_can_metal_01_metal.png' for l in('st_houses','st_quay')}; LATER={'watering_can_metal_01_metal.png':dict(path='//../assets/models/watering_can_metal_01/textures/watering_can_metal_01_metal_1k.exr',space='Non-Color',packed=False)}
+SWAP={(l,'ph_watering_can_metal_01_0','T1'):'watering_can_metal_01_metal.png' for l in('st_houses','st_quay','st_huts')}; LATER={'watering_can_metal_01_metal.png':dict(path='//../assets/models/watering_can_metal_01/textures/watering_can_metal_01_metal_1k.exr',space='Non-Color',packed=False)}
 # wind: what grows in the meadow (data/cover.txt) leans with it, everything else stands still. Only slots that no tree, bush or flower pot uses, because the foot of the model has to be the foot of the plant; and GlMeadow.cpp switches the movement off beyond 70 m, which saves the computer a lot
 SWAY={('plants',s) for s in 'blade celandine_01 dandelion_01 fern_02 periwinkle_plant shrub_01 shrub_03 shrub_04 weed_plant_02'.split()}; SWING=['WP','WR','OP','MX','MY','MZ','Time','Wind','WindHeading']
 LEAN='''// wind: the foot stands still, the stalk turns around it as a whole to where the wind blows, and keeps its length. Gusts run down the valley (their way is fixed: if it followed the wind they would race over the meadow whenever the wind turns), and
@@ -64,13 +65,14 @@ float gust=0.5+0.25*sin(dot(p,float2(0.47,0.17))-t*1303.0)+0.25*sin(dot(p,float2
 float lean=(Wind*(0.10+0.42*gust*gust)+(0.012+0.08*Wind)*(0.6*sin(t*1900.0+own)+0.4*sin(t*2810.0+own*1.7))+0.02*Wind*sin(t*8800.0+own*2.3))*h/(h+0.06)*near;
 return (float3(cos(WindHeading),-sin(WindHeading),0)*(lean-lean*lean*lean/6.0)-up*(lean*lean*0.5))*h*100.0;'''
 def about(A,i): return A[i] if i in A else A[re.sub('_lit$','',i)]+', as they look when the lamps are on'
+SOFT={('st_boathouse','bh_webs'),('st_boathouse','bh_blur')}                      # cobwebs, dust in the light: thin as smoke, so their edges are sprinkled away instead of cut
 def dry(l,s): return l=='table' or (l,re.sub(r'\.\d+$','',s.split('#')[0])) in DRY
 def glows(part):
     """a material of the scans often shines with the colour black: that is no light"""
     v=lambda n,k:n['i'][k][1]=='l' or np.max(np.array(n['i'][k][2],float).reshape(-1)[:3])>0; return any(n['t']=='Emission' or n['t']=='BsdfPrincipled' and v(n,'Emission Strength') and v(n,'Emission Color') for m in part for n in m[2].nodes)
 def looks(S,pic):
     """every graph of Blender becomes one master. Two if only some of its members have a coat of varnish: that way of shading costs more, so nothing gets it for a coat of zero. And two if only some of them are ONE"""
-    import hl_gen,hl_code; use=collections.defaultdict(set); [use[l,s.split('#')[0]].update(k) for (l,s),k in S.items()]; M=[]; N=[]
+    import hl_gen,hl_code; twin=[k for k in S if k in SAME]; S={**{(l,SAME[l,s]):S[l,s] for l,s in twin},**{k:v for k,v in S.items() if k not in SAME}}; use=collections.defaultdict(set); [use[l,s.split('#')[0]].update(k) for (l,s),k in S.items()]; M=[]; N=[]
     for g in hl_gen.build()[0]:
         mem=[m for m in g.m if m[:2] in use]; w=g.par.get(g.S.get('coat')); coat={m[:2] for i,m in enumerate(g.m) if (w[1][i]>0 if w else 'coat' in g.S)}
         back=any((l,re.sub(r'\.\d+$','',s)) in BACK for l,s,_ in mem); how=lambda m:(m[:2] in coat,back and m[:2] not in ONE,m[:2] in LENS); some={how(m) for m in mem}
@@ -88,9 +90,10 @@ def looks(S,pic):
                 if p=='Tint': return [round(int(tint[k:k+2],16)/255,7) for k in(0,2,4)] if tint else [1.,1.,1.]      # the colour of the object is linear, as Unreal wants it
                 v=G.par[p][1][i]; return [round(float(x),7) for x in (v if isinstance(v,(list,tuple)) else [v])]
             at={m[:2]:i for i,m in enumerate(part)}; J=sorted((at[l,s.split('#')[0]],l,s) for l,s in S if (l,s.split('#')[0]) in at); V=[({p:val(p,i,s.partition('#')[2]) for p,_ in par},{t:ids[i] for t,ids in T}) for i,l,s in J]; v0,t0=V[0]
-            M.append(dict(name=name,kind=kind,two_sided=both or kind in('masked','foliage','glass') or 'BF' in G.geo,nanite=kind!='glass',inputs=[r for r in ORDER if r in need],params=[[p,t,v0[p]] for p,t in par],textures=[[t,t0[t],None] for t,_ in T],outputs=[list(o) for o in out],code=text,**(dict(lift=LEAN,lift_inputs=SWING,lift_textures=[]) if sway else dict(lift=''))))
+            if kind=='masked' and all(m[:2] in SOFT for m in part): kind='soft'
+            M.append(dict(name=name,kind=kind,two_sided=both or kind in('masked','soft','foliage','glass') or 'BF' in G.geo,nanite=kind not in('glass','soft'),inputs=[r for r in ORDER if r in need],params=[[p,t,v0[p]] for p,t in par],textures=[[t,t0[t],None] for t,_ in T],outputs=[list(o) for o in out],code=text,**(dict(lift=LEAN,lift_inputs=SWING,lift_textures=[]) if sway else dict(lift=''))))
             N+=[dict(name=instance(l,s),master=name,params={**{p:x for p,x in v.items() if x!=v0[p]},**(dict(Outdoors=[0.]) if kind in('opaque','coat') and dry(l,s) else {})},textures={k:x for k,x in t.items() if x!=t0[k]}) for (i,l,s),(v,t) in zip(J,V)]
-    return M,N
+    at={n['name']:n for n in N}; N+=[dict(at[instance(l,SAME[l,s])],name=instance(l,s)) for l,s in twin]; return M,N
 # ---- water: the four texts of water_hl.py. The lake gets the waves of the rules
 READ='''struct GL{
 // the size of a pixel is told by hand: that also compiles for rays, where Sample does not exist
@@ -144,12 +147,14 @@ def water(pic,used):
         if n not in used: continue
         text,raw,_,tex,out=g.node(samp); lift,lr,lt=(g.lift[0].replace('SamplerState SS=%s','SamplerState SS='+samp),g.lift[1],g.lift[2]) if g.lift else ('',[],[])
         if n=='lake_game': raw=raw+WAVE; lift,lr,lt=RISE,['WP','WR']+WAVE,[]; text=swap(text,('s-=Vw.xy*sqrt(lost)*0.9;',STORM+'s-=Vw.xy*sqrt(lost)*0.9;'),('float wind=lerp(0.38,1.25,g);','float wind=lerp(0.38,1.25,g)*(1.0+saturate((Wave0.x+Wave1.x+Wave2.x)*2.5));'),('Specular=0.255;Opacity=0.0;','Roughness=lerp(Roughness,0.6,foam);Specular=0.255;Opacity=foam*0.9;'),('return float3(0.5,0.6,0.6);','return float3(0.80,0.86,0.87);'))
-        text=re.sub(r'\bT0\b','along',text)                                        # T0 is the name of a picture in all other texts
+        wake=water_hl.with_wake(text) if n=='lake_game' else ''                    # only the fine water around the eye shows what the boats leave behind
         if n=='mist_game': lift=re.sub(r'\bMX\b','MXs',lift); lr=['MXs' if r=='MX' else r for r in lr]
-        vol=[t for t in tex if t[0]=='V']; text='\n'.join(l for l in READ.split('\n') if vol or ' S3(' not in l)+re.sub(r'\b(\w+)\.Sample\(SS,',lambda m:'G.S%d(%s,SS,'%(3 if m[1] in vol else 2,m[1]),text); kind=dict(stream_game='water',lake_game='water',fall_game='fall',mist_game='spray')[n]
-        for name,text,lift,raw,lr,out in(((n,FAR+text,'',raw+['LakeEye'],[],[*out,('Cut',1)]),('lake_near',SHIFT+boats()+text,SHIFT+lift.replace('return float3(0,0,','return float3(LakeEye.xy,'),raw+['WA','LakeEye']+HULL,lr+['LakeEye'],[*out,('Cut',1)])) if n=='lake_game' else ((n,text,lift,raw,lr,out),)):
+        vol=[t for t in tex if t[0]=='V']; ready=lambda q:'\n'.join(l for l in READ.split('\n') if vol or ' S3(' not in l)+re.sub(r'\b(\w+)\.Sample\(SS,',lambda m:'G.S%d(%s,SS,'%(3 if m[1] in vol else 2,m[1]),re.sub(r'\bT0\b','along',q)); text=ready(text); kind=dict(stream_game='water',lake_game='water',fall_game='fall',mist_game='spray')[n]
+        for name,text,lift,raw,lr,out in(((n,FAR+text,'',raw+['LakeEye'],[],[*out,('Cut',1)]),('lake_near',SHIFT+boats()+ready(wake),SHIFT+lift.replace('return float3(0,0,','SamplerState SS='+samp+';'+water_hl.WAKE_AT+'h+=T_wake.SampleLevel(SS,p/WakeSide,0.0).z*wf;\nreturn float3(LakeEye.xy,'),raw+['WA','LakeEye']+HULL,lr+['LakeEye'],[*out,('Cut',1)])) if n=='lake_game' else ((n,text,lift,raw,lr,out),)):
             if name not in used: continue
-            M.append(dict(name='M_'+name,kind=kind,two_sided=kind!='water',nanite=False,inputs=[r for r in ORDER if r in raw or r in lr],params=[],textures=[[t,pic('water_game',water_hl.PIC[t]),None] for t in tex],outputs=[list(o) for o in out],code=text,lift=lift,lift_inputs=[r for r in ORDER if r in lr],lift_textures=lt)); N.append(dict(name=instance('water_game',name),master='M_'+name,params={},textures={}))
+            near=name=='lake_near'; lt=['T_wake'] if near else lt; par=[['WakeAt','V',[0.,0.,0.]],['WakeSide','F',[128.]]] if near else []
+            M.append(dict(name='M_'+name,kind=kind,two_sided=kind!='water',nanite=False,inputs=[r for r in ORDER if r in raw or r in lr],params=par,textures=[[t,pic('water_game',water_hl.PIC[t]),None] for t in tex+(water_hl.WAKE_TEX if near else [])],outputs=[list(o) for o in out],code=text,lift=lift,lift_inputs=[r for r in ORDER if r in lr],lift_textures=lt)); N.append(dict(name=instance('water_game',name),master='M_'+name,params={},textures={}))
+    if 'water_wake' in pic.P: pic.P['water_wake']['exact']=True                    # still water. While a game runs GlSky.cpp puts the living one in its place
     return M,N
 # ---- pictures
 def named(f):
@@ -229,7 +234,7 @@ class Pictures:
             d['file']=d['id']+e; have.add(d['file']); f=OUT+d['file']
             if not os.path.exists(f) or open(f,'rb').read()!=b.getvalue(): open(f,'wb').write(b.getvalue())
         [os.remove(f) for f in glob.glob(OUT+'*') if f.endswith(('.png','.jpg')) and os.path.basename(f) not in have]
-ABOUT=dict(st_siding_signs='stencilled letters, numbers and old signs of the hidden siding, drawn for the game',sky_cloud='billows of the clouds in three sizes, a volume in 128 layers, calculated',sky_weather='where the clouds stand over 48 km of land and how high they grow, calculated',marble_cliff_03_height='heights of the scan marble_cliff_03 of Poly Haven, stretched to the full range',moquette='cloth of the seats, drawn by a program',moquette_h='the same cloth as heights',table_book='cover of the book on the table, drawn by a program',table_card='card on the table, with a picture from the film of this project',table_label='label of the bottle, drawn by a program',table_map='printed map, drawn by a program from the heights of the Copernicus DEM',table_photo='a picture from the film of this project',tailight='rear lamp of the coupe. It belongs to the car model from a Blender demo file that the README of the project names',water_foam='foam, bubbles and choppy water, calculated',water_relief='slopes to the same water, calculated',water_fall='falling water, calculated',water_puff='four puffs of spray, calculated',water_wave='a loop of lake waves (slopes and heights), calculated',sky_stars='places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial',sky_milky='light of the Milky Way, from the outlines of d3-celestial')
+ABOUT=dict(water_wake='still water, the place where the game puts the waves and the foam behind the boats',st_siding_signs='stencilled letters, numbers and old signs of the hidden siding, drawn for the game',sky_cloud='billows of the clouds in three sizes, a volume in 128 layers, calculated',sky_weather='where the clouds stand over 48 km of land and how high they grow, calculated',marble_cliff_03_height='heights of the scan marble_cliff_03 of Poly Haven, stretched to the full range',moquette='cloth of the seats, drawn by a program',moquette_h='the same cloth as heights',table_book='cover of the book on the table, drawn by a program',table_card='card on the table, with a picture from the film of this project',table_label='label of the bottle, drawn by a program',table_map='printed map, drawn by a program from the heights of the Copernicus DEM',table_photo='a picture from the film of this project',tailight='rear lamp of the coupe. It belongs to the car model from a Blender demo file that the README of the project names',water_foam='foam, bubbles and choppy water, calculated',water_relief='slopes to the same water, calculated',water_fall='falling water, calculated',water_puff='four puffs of spray, calculated',water_wave='a loop of lake waves (slopes and heights), calculated',sky_stars='places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial',sky_milky='light of the Milky Way, from the outlines of d3-celestial')
 def credits(P):
     A=collections.defaultdict(list); [A[d['asset']].append(d['map']) for d in P.values() if d['from']=='polyhaven']; o=sorted((d['id'],d['file']) for d in P.values() if d['from']=='own')
     return '''# Where the pictures come from
@@ -259,6 +264,13 @@ The coupe begins with the free demo car by Mike Pan from the Blender project.
 
 The voices of the story were made with the speech model Kokoro 82M v1.0 by hexgrad (https://github.com/hexgrad/kokoro, Apache License 2.0), taken from the npm packages kokoro-fp32a-shards, kokoro-fp32b-shards, kokoro-fp32c-shards and kokoro-js. The speakers are mixtures of the model's own synthetic voices, changed in pitch, size of the throat, age and mood by `tool/voices.py`. Nobody's voice is imitated.
 
+The music was composed, arranged, played by the computer and mixed for this game (`tool/music.py`). The instruments are recordings of real ones:
+
+* VSCO 2 Community Edition by Versilian Studios (Sam Gossner, Simon Dalzell, Elan Hickler), CC0 1.0, https://github.com/sgossner/VSCO-2-CE, taken from the npm packages @minicut/music-samples-1, @minicut/music-samples-2, tiny-orchestra and @nice2dev/assets-audio: horn, trombone, tuba, trumpet, clarinet, flute, harp, violin, cellos, timpani, bass drum, snare drum, cymbal
+* Versilian Community Sample Library by Sam Gossner, CC0 1.0: tubular bells, zither (npm package @kition/resource-instruments-zither)
+* Karoryfer x bigcat cello by Karoryfer Samples and bigcat, played by Kamila Borowiak, CC0 1.0: solo cello
+* MuseScore General by S. Christian Collins and Fluid R3 GM by Frank Wen and others, MIT license (`sounds/LICENSE-soundfonts.txt`): piano, string sections, celesta, dulcimer, accordion
+
 ## Data
 
 Height data: USGS 3DEP.
@@ -276,7 +288,7 @@ def make(fresh=False,every=False):
     rows=lambda r:',\n'.join('  '+json.dumps(x,ensure_ascii=False) for x in r); w=lambda n,t:open(OUT+n,'w',encoding='utf-8').write(t)
     w('materials.json','{ "masters": [\n%s\n],\n"instances": [\n%s\n] }\n'%(rows(M),rows(N))); w('pictures.json','{ "pictures": [\n%s\n] }\n'%rows(P.P[k] for k in sorted(P.P))); w('CREDITS.md',credits(P.P)); print('models',len(H),'slots',len(S),'masters',len(M),'instances',len(N),'pictures',len(P.P))
 # ---- tests
-FACE=re.compile(r'p\d+_\w+|T\d+|T_\w+|V_\w+|Tint|Glow|Star[sXYZ]|SunWay|MoonWay|Moon|Strength|Cover|Flash|Drift|Layer|'+'|'.join(ORDER))         # words in a text that can only come from outside
+FACE=re.compile(r'p\d+_\w+|T\d+|T_\w+|V_\w+|Tint|Glow|Star[sXYZ]|SunWay|MoonWay|Moon|Strength|Cover|Flash|Drift|Layer|WakeAt|WakeSide|'+'|'.join(ORDER))         # words in a text that can only come from outside
 def load(): return json.load(open(OUT+'materials.json')),{p['id']:p for p in json.load(open(OUT+'pictures.json'))['pictures']}
 def check():
     D,P=load(); S=slots(heads()); bad=[]; no=lambda ok,*t:ok or bad.append(' '.join(map(str,t))); M={m['name']:m for m in D['masters']}; N={n['name']:n for n in D['instances']}; used=set(); C=collections.Counter(); G={}
@@ -292,9 +304,9 @@ def check():
     for m in M.values():
         no(C[m['name']] or more or m['name'].startswith('M_sky_'),'master without a slot',m['name']); args=[*m['inputs'],*(p[0] for p in m['params']),*(t[0] for t in m['textures'])]; low=[a.lower() for a in args+[o for o,_ in m['outputs']]]; no(len(set(low))==len(low),'the same name twice, for Unreal capitals do not count:',m['name'],[a for a in low if low.count(a)>1]); [no(i in ORDER,'input',m['name'],i) for i in m['inputs']]
         for _,i,k in m['textures']: no(i in P and kind(i)==k,'picture',m['name'],i); used.add(i)
-        said=lambda c:{w for w in WORD.findall(re.sub(r'//.*','',c)) if FACE.fullmatch(w)}; a,b=said(m['code']),said(m['lift']); no(a<=set(args),'word from nowhere',m['name'],a-set(args)); no(b==set(m.get('lift_inputs',[])+m.get('lift_textures',[])),'words of the lift',m['name'],b); no(set(args)<=a|b and (m['kind'] in('water','fall','spray') or set(args)<=a),'argument that nobody reads',m['name'],set(args)-a-b); no((m['code']+m['lift']).isascii(),'letters',m['name'])
+        said=lambda c:{w for w in WORD.findall(re.sub(r'//.*','',c)) if FACE.fullmatch(w)}; a,b=said(m['code']),said(m['lift']); no(a<=set(args),'word from nowhere',m['name'],a-set(args)); no(b==set(m.get('lift_inputs',[])+m.get('lift_textures',[])+[p for p,_,_ in m['params'] if p in b]),'words of the lift',m['name'],b); no(set(args)<=a|b and (m['kind'] in('water','fall','spray') or set(args)<=a),'argument that nobody reads',m['name'],set(args)-a-b); no((m['code']+m['lift']).isascii(),'letters',m['name'])
         [no(re.search(r'(?<!\w)%s='%o,m['code']),'output never set',m['name'],o) for o,_ in m['outputs']]
-        no(m['nanite']==(m['kind'] not in('glass','water','fall','spray','sky','cloud')),'nanite',m['name'])
+        no(m['nanite']==(m['kind'] not in('glass','soft','water','fall','spray','sky','cloud')),'nanite',m['name'])
     [no(i in used,'picture that nobody needs',i) for i in P]
     for p in P.values(): no(p['from']=='own' and os.path.exists(OUT+p['file']) or p['from']=='polyhaven' and re.fullmatch(r'[0-9a-f]{32}',p['md5']) and p['url'].endswith('_4k.'+p['format']),'picture',p)
     K=collections.Counter(m['kind'] for m in M.values()); L=sorted(M.values(),key=lambda m:-len(m['code'])); T=sorted(M.values(),key=lambda m:-len(m['textures'])); print('masters',len(M),dict(K),'two sided',sum(m['two_sided'] for m in M.values()),'| instances',len(N),'| slots',len(S)); print('longest text',[(m['name'],len(m['code'])) for m in L[:4]]); print('most pictures',[(m['name'],len(m['textures'])) for m in T[:4]],'more than 14:',[m['name'] for m in T if len(m['textures'])>14]); print('most numbers',max((len(m['params']),m['name']) for m in M.values())); print('pictures',collections.Counter(p['from'] for p in P.values()),'formats',collections.Counter(p.get('format','own') for p in P.values())); [print('BAD',b) for b in bad[:60]]; print('mistakes',len(bad)); return not bad
@@ -302,7 +314,7 @@ def check():
 NUM=dict(F='float',C='float3',V='float3'); VEC={1:'float',2:'float2',3:'float3',4:'float4'}
 def frame(m,name='MAT',lift=False):
     """what Unreal makes of a Custom node: a function whose arguments are the inputs, the numbers, the pictures (each with its sampler) and the additional outputs. Gives the function and the names for the call"""
-    a=[(VEC[SIZE.get(r,3)],r) for r in m['lift_inputs' if lift else 'inputs']]+([] if lift else [(NUM[t],p) for p,t,_ in m['params']]); a+=[q for t,_,k in m['textures'] if not lift or t in m['lift_textures'] for q in(('Texture3D' if k=='volume' else 'Texture2D',t),('SamplerState',t+'Sampler'))]
+    a=[(VEC[SIZE.get(r,3)],r) for r in m['lift_inputs' if lift else 'inputs']]+[(NUM[t],p) for p,t,_ in m['params'] if not lift or re.search(r'\b%s\b'%p,m['lift'])]; a+=[q for t,_,k in m['textures'] if not lift or t in m['lift_textures'] for q in(('Texture3D' if k=='volume' else 'Texture2D',t),('SamplerState',t+'Sampler'))]
     a+=[] if lift else [('inout '+VEC[w],o) for o,w in m['outputs']]; return 'float3 %s(%s){\n%s\n}\n'%(name,','.join(map(' '.join,a)),m['lift' if lift else 'code']),[n for _,n in a]
 def values(m,n): return [(([1.] if p=='Glow' else n['params'].get(p,v))+[0.]*4)[:4] for p,_,v in m['params']],[(t,n['textures'].get(t,i)) for t,i,_ in m['textures']]          # the test renderer counts light as the film does
 def here(P):

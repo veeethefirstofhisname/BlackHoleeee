@@ -116,7 +116,13 @@ def solid(S,G,dirs,gx,gy,B):
             for y in range(n[0]):
                 for x in range(n[1]): o[y*128:y*128+128,x*128:x*128+128]=t[dd[y,x]]>0
             o=binary_dilation(binary_fill_holes(binary_closing(np.pad(o,4),np.ones((3,3)))),iterations=1)[4:-4,4:-4][:w[1],:w[0]]&(s>=0); S[s[o],r[o]&127,u[o]&127]=1
-    say('pieces',c)
+    say('pieces',c); from st_huts_base import PLOT as HP,CLEAR as HC; c=0                   # floors, gravel and slabs of the lonely houses (st_huts): nothing grows through them
+    for q,L in HC.items():
+        x0,y0,_,w=HP[q]; w=np.radians(w); cs,sn=np.cos(w),np.sin(w)
+        for a,b,d,e in L:
+            k=np.array([(x0+x*cs-y*sn,y0+x*sn+y*cs) for x in(a,b) for y in(d,e)]); lo,hi=np.floor(k.min(0)*4).astype(int),np.ceil(k.max(0)*4).astype(int); u,r=(g.ravel() for g in np.meshgrid(np.arange(lo[0],hi[0]+1),np.arange(lo[1],hi[1]+1))); X,Y=(u+.5)/4-x0,(r+.5)/4-y0; lx,ly=X*cs+Y*sn,Y*cs-X*sn
+            m=(lx>a)&(lx<b)&(ly>d)&(ly<e)&((r>>7)>=gy)&((r>>7)<gy+dirs.shape[0])&((u>>7)>=gx)&((u>>7)<gx+dirs.shape[1]); u,r=u[m],r[m]; s=dirs[(r>>7)-gy,(u>>7)-gx]; m=s>=0; S[s[m],r[m]&127,u[m]&127]=1; c+=int(m.sum())
+    say('places of the lonely houses: %.0f m2'%(c/16))
     for d in('water','lake'):
         for nm in json.load(open(PK+d+'/index.json')):
             H,v,_,_,f=glm.read(PK+d+'/'+nm+'.glm'); v=v.astype(np.float64)+np.array(H['at']); f=f.astype(np.int64); a,b=np.floor(v.min(0)[:2]/Q).astype(int),np.floor(v.max(0)[:2]/Q).astype(int)

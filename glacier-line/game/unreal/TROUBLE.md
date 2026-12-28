@@ -79,6 +79,8 @@ fetches the news, builds, and makes only what is missing.
 | red text RAY TRACING GEOMETRY OVER BUDGET | `r.RayTracing.ResidentGeometryMemoryPoolSizeInMB` in `DefaultEngine.ini` (2000 now, never above 2047) |
 | ends with a name like `RayTracingGeometry` while the valley loads | `r.RayTracing.PersistentSBT=0` under `[SystemSettings]` |
 | the lake mirrors sky where the shore should be | in the game: `r.RayTracing.Culling.Radius 150000`. If it stays fast, put it under `[SystemSettings]`. For the far mountains also delete `case gl::What::FarLand:` in `RaysOf`, `GlWorld.cpp` |
+| no waves and no foam behind the boats, or a square of strange water around the eye | the picture of the wake does not arrive. In the game `gl.Wake 0` switches it off. The function is `AGlSky::Trail` in `GlSky.cpp`; names in it that were never tried: `FUpdateTextureRegion2D` (`RHI.h`, perhaps `RHITypes.h`), `UTexture2D::UpdateTextureRegions`, `PF_FloatRGBA` |
+| the music does not come in, or the importer refuses `.flac` | `python tool/music.py wav FOLDER` (needs ffmpeg) makes `.wav` out of the pieces; put them into `sounds/music/` and write `.wav` instead of `.flac` into `sounds/sounds.json`, then `py gl_setup.py sounds` |
 | slow in the woods | `gl.World.TreeRays=0` under `[SystemSettings]` (woods get a little brighter inside) |
 | slow at the ground | `M_ground_game_62a8` is the first suspect: `stat gpu`, then fewer layers |
 | leaves and grass flicker | `r.Nanite.ComputeRasterization 0`; if that cures it, into `DefaultEngine.ini` |
@@ -155,3 +157,33 @@ protected:
 ```
 
 `SetSkeletalMeshAsset`, `SetAnimInstanceClass(UGlPersonAnim::StaticClass())`, `RegisterComponent`; in `FPart::Write` then `Take(...)` with the same list that goes into `BoneSpaceTransforms` now.
+
+## 6. Friends with a code (`GlFriends.cpp`)
+
+**The quickest way out:** rename `Content/Data/friends.json` and build again. Nothing of this is compiled then, and friends meet with addresses.
+
+The names of the C library were written down without its headers. Confirmed in public descriptions of Epic: `EOS_Lobby_CreateLobbyOptions` with
+`LobbyId`, `bEnableJoinById`, `bDisableHostMigration`, `bEnableRTCRoom`; `EOS_P2P_SendPacketOptions`; the way with the device id and `EOS_DuplicateNotAllowed`; `EOS_NotFound` for a lobby that is not there;
+`FEOSSDKPlatformConfig`, `AddPlatformConfig`, `CreatePlatform(name)`. **Everything else could not be looked up**; the real names stand in
+`Engine/Source/ThirdParty/EOSSDK/SDK/Include/eos_*_types.h` and `Engine/Plugins/Online/EOSShared/Source/EOSShared/Public/IEOSSDKManager.h`.
+
+| What it says, or the name in it | Write instead |
+|---|---|
+| `GL_FRIENDS` is 0 although the file is there | the build has kept its old plan: touch `GlacierLine.Build.cs` (README) or delete `Intermediate` |
+| the folder `EOSSDK` or the module `EOSSDK`, `EOSShared` is not found | the SDK has moved: look for `EOSSDK.Build.cs`, set `Library` in `GlacierLine.Build.cs` |
+| the plug-in `EOSShared` makes trouble although nobody plays with a code | take its entry out of `GlacierLine.uproject` (it is optional) |
+| `IEOSSDKManager`, `FEOSSDKPlatformConfig`, `AddPlatformConfig`, `CreatePlatform`, `IEOSPlatformHandlePtr`, `*Held` as `EOS_HPlatform` | `#define GL_FRIENDS_PLUGIN 0` at the top of `GlFriends.cpp`: then `EOS_Platform_Create`, `EOS_Platform_Tick`, `EOS_Platform_Release` are used. Of the plug-in only `IEOSSDKManager::Get()->IsInitialized()` stays: it has loaded the DLL. If this name is wrong too, take the two lines out |
+| a field of `FEOSSDKPlatformConfig` | in `FillIn` put it into `if constexpr (requires { … })` as `EncryptionKey` |
+| `Flags`, `EOS_PF_DISABLE_OVERLAY`, `EOS_PLATFORM_OPTIONS_API_LATEST` | leave the flag out; the newest number is in `eos_types.h` |
+| nothing ever answers, after 30 s "cannot be reached", but the internet works | the plug-in does not tick: in `FService::Tick` (first one) write `if (Handle) EOS_Platform_Tick(Handle);` |
+| a macro `EOS_…_API_LATEST` | the number in the comment of `ApiVersion` of that struct |
+| `EOS_LPL_PUBLICADVERTISED`, `EOS_LMS_…`, `EOS_PR_…`, `EOS_RC_AllowRelays`, `EOS_ECT_DEVICEID_ACCESS_TOKEN` | the enums of `eos_lobby_types.h`, `eos_p2p_types.h`, `eos_common.h`; same order and meaning |
+| `EOS_Lobby_TooManyPlayers`, `EOS_Lobby_LobbyAlreadyExists` | `eos_result.h`. If one is missing take the `if` out: the player reads a less exact sentence |
+| `EOS_Lobby_JoinLobbyById` | in `GoInById` write only `Fail(NoCode);`: a full game is then told as "nobody has this code" |
+| `EOS_LobbyDetails_GetMemberByIndex`, `…GetMemberCount`, `EOS_Lobby_CopyLobbyDetailsHandle` | keep a list of those who joined, from `Tell` (`EOS_LMS_JOINED`), and ask it in `IsMember` |
+| `EOS_P2P_ReceivePacket` with other arguments (`EOS_P2P_SocketId*` or a pointer to it) | give it what it wants, the name of the socket is not used |
+| `EOS_P2P_SetRelayControl` | leave it out, relays are allowed by themselves |
+| `ContinuanceToken` is no longer good in the next picture (`EOS_Connect_CreateUser` fails) | call `EOS_Connect_CreateUser` inside `Answer` when the result is `EOS_InvalidUser` |
+| the sentence about `friends.json` | the log says the result. Access denied: the policy of the client (Connect, Lobbies, P2P); not configured: product, sandbox and deployment do not belong together |
+
+Two games on **one** computer are the same player for the service. The second one then makes itself a new device id and gets in, but for an honest test take two computers.

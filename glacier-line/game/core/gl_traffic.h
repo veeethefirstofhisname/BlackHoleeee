@@ -12,7 +12,7 @@ struct Routes {
         road.push_back(v.join({{"road_west", 1e9, 0}, {"lane_water", 0, 326}, {"road_corner", 0, 1e9}, {"road_east", 22, 1e9}}));       // along the lake
         road.push_back(v.join({{"road_gorge", 1e9, 0}, {"road_hill", 0, 1e9}, {"road_east", 267, 1e9}}));                    // farm, canyon, village, lake
         for (const Line& l : road) { const std::size_t n = l.p.size(); std::vector<double> q(n, 62 / 3.6); for (std::size_t i = 0; i < n; ++i) { double k = 0; for (std::size_t j = i < 6 ? 0 : i - 6; j < std::min(n, i + 7); ++j) k = std::max(k, std::abs(static_cast<double>(l.bend[j]))); q[i] = std::min(q[i], std::sqrt(1.9 / std::max(k, 1e-4))); if (i < 8 || i + 8 >= n) q[i] = 3; } limit.push_back(q); }
-        stops.resize(road.size()); for (const char* n : {"post_bus", "ruedi_house", "demir_house"}) if (const Spot* s = v.places.find(n)) if (!road[0].empty()) { const double x = road[0].nearest(s->at); const V3 d = road[0].at(x) - s->at; if (std::hypot(d.x, d.y) < 25) stops[0].push_back(x); }
+        stops.resize(road.size()); for (const char* n : {"post_bus", "bus_village", "bus_canyon", "ruedi_house", "demir_house"}) if (const Spot* s = v.places.find(n)) if (!road[0].empty()) { const double x = road[0].nearest(s->at); const V3 d = road[0].at(x) - s->at; if (std::hypot(d.x, d.y) < 25) stops[0].push_back(x); }
     }
     double speed(int r, double x) const { const auto& q = limit[static_cast<std::size_t>(r)]; return q.empty() ? 0 : q[static_cast<std::size_t>(clamp(x, 0, static_cast<double>(q.size()) - 1))]; }
     /// how far right of the middle a car drives. Between the big houses at the lake there is only room for one, further to the middle

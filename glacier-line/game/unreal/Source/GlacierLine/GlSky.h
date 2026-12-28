@@ -16,6 +16,7 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 class UVolumetricCloudComponent;
 namespace gl { struct Show; }
 
@@ -85,6 +86,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> RainLook;
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LakeLook;
+	/// waves and foam behind the boats around the eye, new in every picture (core/gl_wake.h)
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WakePicture;
+	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollection> Numbers;
 
 	struct FState;
@@ -96,4 +102,5 @@ private:
 	void Look(const gl::Show& Now, float Seconds);    // is there a roof, a tunnel, a vehicle around the eye
 	void Drops(const gl::Show& Now, float Seconds);
 	void Tell(const gl::Show* Now);                   // MPC_Valley
+	void Trail(const gl::Show& Now);                  // waves and foam behind the boats
 };

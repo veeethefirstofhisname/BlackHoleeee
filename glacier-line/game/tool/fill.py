@@ -1,6 +1,8 @@
-"""fill.py [look OUT.jpg | plants]
+"""fill.py [look OUT.jpg | bank | plants | stones]
 Beside the cliff of the great bridge the ground of the film had two deep trenches with flat walls, because no camera ever looked there. This closes them: between their rims the hillside is stretched like a skin and gets ribs and hollows.
 Writes valley/fill.npz (H heights, K how much of them), which ground.py lays into the ground. After it, for the box of each trench: tiles.py make, crag.py make, then track.py holes.
+bank: the shores of the film's water at the foot of the great bridge, where the water stood up to 3.7 m higher than the ground beside it: gravel up to its edge. Writes valley/bank.npz (also G, how much of it is gravel), to run after every new make().
+stones: the boulders on that shore come up with it (always from b3d/keep/stream_before_bank.npz).
 plants: trees and bushes in the closed trenches come up with the ground, after that and after every forest.py; can be run again at any time"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from ground import *; import glm,os; from numba import njit
 PK=W0+'b3d/game/pkg/'; X0,Y0,X1,Y1=24.,-60.,220.,276.; ST=1.
@@ -25,6 +27,29 @@ def skin(B,free,T):
     for a,b,c in [(0,0,20+4*l2)]+[(a,b,-8-l2) for a,b in((1,0),(-1,0),(0,1),(0,-1))]+[(a,b,2) for a,b in((1,1),(1,-1),(-1,1),(-1,-1))]+[(a,b,1) for a,b in((2,0),(-2,0),(0,2),(0,-2))]:
         ii,jj=I+a,J+b; g=idx[ii,jj]; o=g>=0; rows.append(np.nonzero(o)[0]); cols.append(g[o]); vals.append(np.full(o.sum(),float(c))); rhs[~o]-=c*B[ii[~o],jj[~o]]
     R=B.copy(); R[free]=spsolve(sp.csc_matrix((np.concatenate(vals),(np.concatenate(rows),np.concatenate(cols))),shape=(N,N)),rhs); return R
+def rim(v,f,lock):
+    """corners on the outer edge of a water surface: open edges that hang together over more than 25 m, not the boulders in it"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]),1); u,n=np.unique(e,axis=0,return_counts=True); u=u[n==1]; b,i=np.unique(u,return_inverse=True); i=i.reshape(-1,2); k,part=connected_components(coo_matrix((np.ones(len(i)),(i[:,0],i[:,1])),(len(b),len(b))),directed=False); far=np.bincount(part[i[:,0]],np.linalg.norm(v[u[:,0]]-v[u[:,1]],axis=1),k); b=b[far[part]>25]; return b[~lock[b]]
+def bank():
+    """the shores of the film's water at the foot of the great bridge (stream metre 3428 to 3708): the ground comes up to the water's edge as gravel. On the left between 3480 and 3528, where a deep pit was, it goes on up into the hillside"""
+    import torrent as S; from scipy.ndimage import gaussian_filter1d; st=.5; x0,y0,x1,y1=-48.,12.,96.,312.; w,h=int((x1-x0)/st),int((y1-y0)/st)
+    G=Ground(); G.bank=None; X,Y,L,_,_=G.patch(x0+st/2,y0+st/2,w,h,st); q=S.film(); f=S.calm(q); cs=q['s'][f].mean(1); f=f[(cs>S.CUT[0]-.12)&(cs<S.CUT[1]+.12)]; f=np.concatenate([f[:,[0,1,2]],f[:,[0,2,3]]]); v=np.stack([q['x'],q['y'],q['z']],-1); b=rim(v,f,(q['s']<S.CUT[0]+.4)|(q['s']>S.CUT[1]-.4))
+    k=cKDTree(v[b,:2]); near_=k.query_ball_point(v[b,:2],1.1); lv=np.array([np.percentile(v[b[i],2],35) for i in near_]); u,P,t,r=S.axis(); a=np.arange(3420.,3720.); m=q['dep']>.2; s,z=q['s'][m],q['z'][m]; lm=np.array([np.median(z[np.abs(s-c)<1.]) if (np.abs(s-c)<1.).any() else np.nan for c in a]); lm=np.interp(a,a[np.isfinite(lm)],lm[np.isfinite(lm)]); lm=gaussian_filter1d(lm,1.6,mode='nearest'); d,i=cKDTree(P[:,:2]).query(v[b,:2]); lv=np.where(d<8,np.minimum(lv,np.interp(u[i],a,lm)+.32),lv); near_=k.query_ball_point(v[b,:2],2.2); lv=np.array([np.median(lv[i]) for i in near_]); R=np.full((h,w),-1e4)
+    for c in sorted(os.listdir(PK)):
+        if c.startswith('rock_') and c.endswith('.glm'): H_,p_,_,_,t_=glm.read(PK+c); ras(p_.astype(float)+np.array(H_.get('at') or [0,0,0]),np.asarray(t_).reshape(-1,3).astype(np.int64),R,x0,y0,st)
+    W=np.full((h,w),-1e4); ras(v,f,W,x0,y0,st); wet=gaussian_filter((W>-1e3).astype(float),.6)>.5                                                        # level of the edge without its splashes; what lies under the water
+    d,i=k.query(np.c_[X.ravel(),Y.ravel()],k=6,distance_upper_bound=16.); ok=np.isfinite(d); g=np.where(ok,1/np.maximum(d,.15)**2,0); e=((g*np.where(ok,lv[np.minimum(i,len(lv)-1)],0)).sum(1)/np.maximum(g.sum(1),1e-9)).reshape(X.shape); d=np.where(ok[:,0],d[:,0],99.).reshape(X.shape); n=fbm(X,Y,scale=5,oct=4,seed=694)
+    T=np.where(wet,e-.02-.75*d,e+.05-.10*np.maximum(d-.8,0)-.55*np.maximum(d-5.5-n*3,0)+n*.22*ss(.4,2.,d)); T=np.where(d<15,T,-1e4)
+    j=(u>3410)&(u<3730); u,P,r=u[j],P[j],r[j]; dm,i=cKDTree(P[:,:2]).query(np.c_[X.ravel(),Y.ravel()]); o=-((np.c_[X.ravel(),Y.ravel()]-P[i,:2])*r[i]).sum(1).reshape(X.shape); s=u[i].reshape(X.shape); dm=dm.reshape(X.shape)
+    p=ss(3478,3490,s)*(1-ss(3517,3530,s)); N=fbm(X,Y,scale=6,oct=4,seed=693); Q=np.interp(s,a,lm)+np.interp(o,[0,4.2,5.2,6.2,8,11,16,22,30],[-9,-.95,-.20,.42,.78,1.10,1.5,2.1,3.0])+N*.55*ss(5.,8.,o)-(1-p)*7.; B0=np.maximum(L,R); much=(T-B0>2.9)&(T>-1e3); print('left as it is, because the water stands more than 2.9 m higher there: %d m2, middle %s'%(much.sum()*st*st,(X[much].mean().round(1),Y[much].mean().round(1)) if much.any() else '')); T=np.where(much|(R>T-.3),-1e4,T); T=np.maximum(T,np.where((o>0)&(dm<30)&~wet&(s>3470)&(s<3540),Q,-1e4)); ends=ss(3429.5,3434.,s)*(1-ss(3701.,3706.,s))
+    has=T>L-3; T=np.where(T>-1e3,T,L-3); T=np.where(has,T,L-3); T=gaussian_filter(T,1.); F=np.maximum(smax(L,T,.18),L); F=np.where(F-L>.18*.26,F,L); K=ss(0,.12,F-L)*ends; K[:4]=K[-4:]=0; K[:,:4]=K[:,-4:]=0; gr=(1-ss(1.,3.4,np.where(wet,0,d)+n*2.2))*(d<8); gr=np.maximum(gr,(1-ss(6.5,10.5,o+N*4.))*(K>0)*p); gr[:4]=gr[-4:]=0; gr[:,:4]=gr[:,-4:]=0; gr=gaussian_filter(gr*ends,.7)
+    np.savez_compressed(V+'bank.npz',H=F.astype(np.float32),K=K.astype(np.float32),G=gr.astype(np.float32),old=L.astype(np.float32),x0=x0,y0=y0,st=st); up=(F-L)*K; print('shore of the stream: raised %d m2, up to %.1f m, median %.2f m; gravel %d m2'%((up>.03).sum()*st*st,up.max(),np.median(up[up>.03]),(gr>.5).sum()*st*st)); g=Grid((L+up).astype(np.float32),x0,y0,st)(v[b,0],v[b,1]); print('water edge above the ground now: 5 %% %.2f, half %.2f, 95 %% %.2f, most %.2f'%(*np.percentile(v[b,2]-g,[5,50,95]),(v[b,2]-g).max()))
+def stones():
+    """the boulders on the raised shore come up with it"""
+    import shutil; p=W0+'b3d/game/place/stream.npz'; k=W0+'b3d/keep/stream_before_bank.npz'; os.path.exists(k) or shutil.copy2(p,k); q=np.load(V+'bank.npz'); up=Grid(((q['H']-q['old'])*q['K']).astype(np.float32),float(q['x0']),float(q['y0']),float(q['st'])); d=dict(np.load(k)); n=0
+    for a,M in d.items(): z=up(M[:,0,3].astype(float),M[:,1,3].astype(float)); n+=int((z>.05).sum()); M[:,2,3]+=z
+    np.savez(p[:-4]+'.new.npz',**d); os.replace(p[:-4]+'.new.npz',p); print('boulders lifted with the new shore',n); sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.modules.pop('roads',None); import settle; settle.boulders()          # the ground is not level: what hangs in the air now comes down to it or reaches it
 def make():
     G=Ground(); G.fill=None; w,h=int((X1-X0)/ST),int((Y1-Y0)/ST); X,Y,L,_,_=G.patch(X0+ST/2,Y0+ST/2,w,h,ST); R=np.full((h,w),-1e4)
     for f in sorted(os.listdir(PK)):
@@ -40,7 +65,7 @@ def look(out):
         ims.append(np.uint8(im.clip(0,255))[::-1])
     cv2.imwrite(out,np.hstack(ims))
 def plants():
-    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.modules.pop('roads',None); from roads import height; hg=height(); q=np.load(V+'fill.npz'); w=Grid(q['K'],float(q['x0']),float(q['y0']),float(q['st'])); p=W0+'b3d/game/place/forest.npz'; d=dict(np.load(p,allow_pickle=True)); x,y,z=(d[k].astype(float) for k in 'xyz'); k=np.flatnonzero((x>X0+4)&(x<X1-4)&(y>Y0+4)&(y<Y1-4)); k=k[w(x[k],y[k])>.02]
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.modules.pop('roads',None); from roads import height; hg=height(); Q=[np.load(V+n) for n in('fill.npz','bank.npz') if os.path.exists(V+n)]; W_=[Grid(q['K'],float(q['x0']),float(q['y0']),float(q['st'])) for q in Q]; w=lambda x,y: np.max([k(x,y)*((x>float(q['x0'])+2)&(x<float(q['x0'])+q['K'].shape[1]*float(q['st'])-2)&(y>float(q['y0'])+2)&(y<float(q['y0'])+q['K'].shape[0]*float(q['st'])-2)) for k,q in zip(W_,Q)],0); p=W0+'b3d/game/place/forest.npz'; d=dict(np.load(p,allow_pickle=True)); x,y,z=(d[k].astype(float) for k in 'xyz'); k=np.flatnonzero((x>-60)&(x<X1)&(y>Y0)&(y<330)); k=k[w(x[k],y[k])>.02]
     g=hg(x[k],y[k]); e=.7; slope=np.hypot(hg(x[k]+e,y[k])-hg(x[k]-e,y[k]),hg(x[k],y[k]+e)-hg(x[k],y[k]-e))/(2*e); big=np.array([str(d['names'][i]).startswith(('trees','broad')) for i in d['kind'][k]]); off=~np.isfinite(g)|~np.isfinite(slope)|(slope>np.where(big,1.15,1.9)); up=np.abs(g-z[k])>.25; z[k[~off]]=g[~off]-np.where(big[~off],.12,.05)
     d['z']=z.astype(d['z'].dtype); n=len(x); keep=np.ones(n,bool); keep[k[off]]=False; d={a:(b[keep] if b.ndim and len(b)==n else b) for a,b in d.items()}; np.savez(p[:-4]+'.new.npz',**d); os.replace(p[:-4]+'.new.npz',p); print('plants in the closed trenches',len(k),'moved',int((up&~off).sum()),'taken away because it is too steep',int(off.sum()))
-if __name__=='__main__': look(sys.argv[2]) if sys.argv[1:2]==['look'] else plants() if sys.argv[1:2]==['plants'] else make()
+if __name__=='__main__': look(sys.argv[2]) if sys.argv[1:2]==['look'] else plants() if sys.argv[1:2]==['plants'] else stones() if sys.argv[1:2]==['stones'] else bank() if sys.argv[1:2]==['bank'] else make()

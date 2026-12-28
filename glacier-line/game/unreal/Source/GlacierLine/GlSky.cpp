@@ -2,6 +2,9 @@
 
 #include "GlacierLine.h"
 #include "GlPlay.h"
+#include "Async/Async.h"
+#include "Async/Future.h"
+#include "Async/ParallelFor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -14,17 +17,48 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/Scene.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "RHI.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectGlobals.h"
 #include "GlCore.h"
 
+// behind GlCore.h, which has thrown the macros of Windows away that this one would meet
+THIRD_PARTY_INCLUDES_START
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4018 4100 4127 4146 4189 4244 4245 4267 4305 4334 4389 4456 4457 4458 4459 4505 4701 4702 4703 4706 4800 4804 4805 4806 4996)
+#endif
+#include "gl_wake.h"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+THIRD_PARTY_INCLUDES_END
+
 namespace
 {
+	TAutoConsoleVariable<int32> WakeOn(TEXT("gl.Wake"), 1, TEXT("Waves and foam behind boats and swimmers: 1 yes, 0 no"));
+
+	/// The rules reckon the wake (core/gl_wake.h) on other threads: a picture shows what was begun in the picture before, and the rules know that
+	struct FWake
+	{
+		gl::Swells Movers;
+		TUniquePtr<gl::Wake> Water;
+		TFuture<void> Work;
+		double Clock = -1, Waits = 0;
+		bool bShown = false;
+		FWake() = default;
+		FWake(const FWake&) = delete;
+		FWake& operator=(const FWake&) = delete;
+		~FWake() { if (Work.IsValid()) Work.Wait(); }
+	};
+
 	// ------------------------------------------------------------------ sun and moon
 	constexpr double Rad = 3.14159265358979323846 / 180, LakeAboveSea = .564;      // km
 	// The story begins on 28 August 2026 (day 0), Lake Brienz, summer time. Then the sun stands so: 6:40 half a degree below the horizon (chapter 1, dawn, sunrise 6:42), 13:20 53 degrees,
@@ -185,6 +219,7 @@ struct AGlSky::FState
 	gl::V3 Corner;                                    // place of the rain part
 	std::uint32_t Dice = 1;
 	TArray<FTransform> Lines;
+	FWake Wake;
 	// what the engine has heard
 	FHeard Dust, Air, Bottom, Tall, Haze, Mist, MistTop, Glow, CoverSaid, FlashSaid, Stars, MoonSaid, Strength;
 	FVector SunAt = FVector::ZeroVector, MoonAt = FVector::ZeroVector;
@@ -388,7 +423,12 @@ void AGlSky::Prepare()
 	if (GetWorld() && GetWorld()->IsGameWorld())      // in the editor the coarse lake is enough, and nothing of this may be saved with the map
 	{
 		UStaticMesh* Fine = LoadObject<UStaticMesh>(nullptr, *GlCore::Model("lake/near"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (Fine) NearLake->SetStaticMesh(Fine);
+		if (Fine)
+		{
+			NearLake->SetStaticMesh(Fine);
+			LakeLook = Own(NearLake->GetMaterial(0));
+			if (LakeLook) NearLake->SetMaterial(0, LakeLook);
+		}
 		else UE_LOG(LogGlacierLine, Warning, TEXT("sky: no fine water, so the lake is flat and shows inside the boats"));
 	}
 }
@@ -473,6 +513,58 @@ void AGlSky::Show(const gl::Show& Now, float Seconds)
 	Apply(bJump);
 	Drops(Now, Seconds);
 	Tell(&Now);
+	Trail(Now);
+}
+
+/// boats and swimmers leave waves and foam in the fine lake around the eye. Without any of them this costs nothing
+void AGlSky::Trail(const gl::Show& Now)
+{
+	FWake& K = State->Wake;
+	const double Went = K.Clock < 0 ? 0 : FMath::Clamp(Now.time - K.Clock, 0., .25);   // the clock of the game: in a pause the water stands still too
+	K.Clock = Now.time;
+	if (!LakeLook || Went <= 0) return;
+	std::vector<gl::Swell> Who = K.Movers.look(Now, Went);
+	if (WakeOn.GetValueOnGameThread() == 0) Who.clear();
+	K.Waits += Went;
+	static const FName WakeAt(TEXT("WakeAt")), WakeSide(TEXT("WakeSide")), Water(TEXT("T_wake"));
+	if (K.Work.IsValid())
+	{
+		if (!K.Work.IsReady()) return;                // too slow for this picture: the next step gets the time of both
+		K.Work.Reset();
+		if (K.Water->still()) { if (K.bShown) LakeLook->SetVectorParameterValue(WakeAt, FLinearColor(0, 0, 0, 0)); K.bShown = false; }
+		else
+		{
+			const int32 N = K.Water->cells();
+			if (!WakePicture || WakePicture->GetSizeX() != N)
+			{
+				WakePicture = UTexture2D::CreateTransient(N, N, PF_FloatRGBA);
+				if (!WakePicture) return;
+				WakePicture->SRGB = false;
+				WakePicture->NeverStream = true;
+				WakePicture->Filter = TF_Bilinear;
+				WakePicture->AddressX = WakePicture->AddressY = TA_Wrap;
+				WakePicture->UpdateResource();
+				LakeLook->SetTextureParameterValue(Water, WakePicture);
+				LakeLook->SetScalarParameterValue(WakeSide, static_cast<float>(K.Water->side()));
+			}
+			// the graphics thread reads the copy later and throws it away
+			const std::vector<std::uint16_t>& From = K.Water->halves();
+			const uint32 Pitch = static_cast<uint32>(N) * 8;
+			uint8* Copy = static_cast<uint8*>(FMemory::Malloc(From.size() * sizeof(std::uint16_t)));
+			FMemory::Memcpy(Copy, From.data(), From.size() * sizeof(std::uint16_t));
+			WakePicture->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, static_cast<uint32>(N), static_cast<uint32>(N)), Pitch, 8, Copy, [](uint8* Bytes, const FUpdateTextureRegion2D* Regions) { FMemory::Free(Bytes); delete Regions; });
+			LakeLook->SetVectorParameterValue(WakeAt, FLinearColor(static_cast<float>(K.Water->middle_x()), static_cast<float>(K.Water->middle_y()), static_cast<float>(1 / K.Water->half()), 0));
+			K.bShown = true;
+		}
+	}
+	if (Who.empty() && (!K.Water || K.Water->still())) { K.Waits = 0; return; }
+	if (!K.Water)
+	{
+		K.Water = MakeUnique<gl::Wake>(FGlChoices::Get().Quality >= 2 ? 512 : 256);
+		K.Water->spread = [](int Parts, const std::function<void(int)>& Part) { ParallelFor(Parts, [&Part](int32 I) { Part(I); }); };
+	}
+	K.Work = Async(EAsyncExecution::ThreadPool, [Lake = K.Water.Get(), Eye = Now.view.at, Who = MoveTemp(Who), Went = K.Waits] { Lake->step(Eye, Who, Went); });
+	K.Waits = 0;
 }
 
 void AGlSky::Look(const gl::Show& Now, float Seconds)

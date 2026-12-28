@@ -36,6 +36,25 @@ s*=wind;lost*=wind*wind;s=float2(s.x*0.966-s.y*0.259,s.x*0.259+s.y*0.966);
 s-=Vw.xy*sqrt(lost)*0.9;NormalWS=normalize(float3(-s.x,-s.y,1.0))*float3(1,-1,1);Roughness=clamp(pow(2.0*lost,0.25),0.03,0.42);Specular=0.255;Opacity=0.0;
 Scatter=float3(0.010,0.095,0.100);Absorb=float3(0.50,0.190,0.175);
 return float3(0.5,0.6,0.6);'''
+# waves and foam behind boats and swimmers: core/gl_wake.h reckons them around the eye, T_wake brings them (x, y: how steep to the east and to the north, z: metres, w: foam 0..1). The square is WakeSide metres wide and closes like a ring.
+# WakeAt: middle of the square in metres of the rules, and 1 / (half width of the part that lives); 0: there is no wake
+WAKE_AT='float2 wq=abs(p-WakeAt.xy)*WakeAt.z;float wf=WakeAt.z>0.0?saturate((1.0-max(wq.x,wq.y))*8.0):0.0;'
+WAKE=WAKE_AT+'''float4 wk=T_wake.Sample(SS,p/WakeSide)*wf;float wt=saturate(1.4-pix*1.2),wh=saturate(wk.w*2.5);
+// where a boat went by the wind has no ripples for a while, but the water boils, and the foam swirls with it
+float2 wb=V_wave.Sample(SS,float3(p*0.61,Time*0.31)).rg-0.5,wo=p+(V_wave.Sample(SS,float3(p*0.21,Time*0.23)).rg-0.5)*1.3*wh+wb*0.25*wh;
+float4 f1=T_foam.Sample(SS,wo/4.3+0.21),f2=T_foam.Sample(SS,wo/1.45),f3=T_foam.Sample(SS,wo/0.52+0.6),r2=T_relief.Sample(SS,wo/1.45)-0.5,r3=T_relief.Sample(SS,wo/0.52+0.6)-0.5;
+// fresh foam is nearly closed, older foam opens into lace: the pattern is a rank, so 0.3 covers three tenths. thick: how much foam lies there, bub: its bubbles
+float wc=saturate(wk.w*1.08),ws=lerp(0.20,0.5,saturate(pix/0.2)),wr=saturate((f1.r*0.40+f2.r*0.34+f3.r*0.26-0.19)/0.62),thick=smoothstep(1.0-wc-ws,1.0-wc+ws,wr)*saturate(wc*9.0),bub=f2.g*0.35+f3.g*0.65,far=saturate(pix/0.6);
+float wfoam=lerp(saturate(thick*1.5)*(0.45+0.35*thick+0.30*bub),wc*0.62,far);
+s=s*(1.0-0.6*wh)+wk.xy*wt+(wb*1.5*wh+(r2.xy*1.3+r3.xy*1.6)*thick)*saturate(1.2-pix*3.0);lost+=dot(wk.xy,wk.xy)*(1.0-wt*wt)+0.10*thick*saturate(pix*3.0-0.2);
+'''
+def with_wake(t):
+    """the text of the lake, with the wake in it. The game's own text already has foam on the crests of a storm, then both come together"""
+    storm='Roughness=lerp(Roughness,0.6,foam);'; tone='lerp(float3(0.36,0.47,0.48),float3(0.84,0.88,0.89),saturate(thick*0.55+bub*0.60))'
+    more=[(storm,'foam=max(foam,wfoam);'+storm),('return float3(0.80,0.86,0.87);','return lerp(float3(0.80,0.86,0.87),%s,saturate(wfoam*20.0));'%tone)] if storm in t else [('Specular=0.255;Opacity=0.0;','Roughness=lerp(Roughness,0.6,wfoam);Specular=0.255;Opacity=wfoam;'),('return float3(0.5,0.6,0.6);','return %s;'%tone)]
+    for a,b in(('s-=Vw.xy*sqrt(lost)*0.9;',WAKE+'s-=Vw.xy*sqrt(lost)*0.9;'),('Absorb=float3(0.50,0.190,0.175);','Absorb=float3(0.50,0.190,0.175);Scatter+=wk.w*(0.25+0.75*wk.w)*float3(0.42,0.58,0.58);'),*more): assert t.count(a)==1,a; t=t.replace(a,b)
+    return t
+WAKE_TEX=['T_relief','T_wake']            # what it needs besides the pictures of the lake
 FALL='SamplerState SS=%s;\n'+'''float2 q=float2(UV0.x,1.0-UV0.y);float edge=UV1.x,fade=UV1.y,dens=UV2.x,spd=UV2.y,age=UV3.x,open_=UV3.y;float pix=length(WR)*0.01*PixelAngle;
 // the picture lies along the time of the fall in seconds: with Time it runs down exactly as fast as falling water, slow at the lip and fast at the foot
 float4 A=T_fall.Sample(SS,float2(q.x/1.6,(q.y-Time)/1.2)),B=T_fall.Sample(SS,float2(q.x/0.93+0.37,(q.y-Time*0.98)/1.9+0.21));
@@ -54,6 +73,6 @@ class Own:
     """looks like a translated material for the viewer and for the list of materials"""
     def __init__(s,name,text,raw,tex,lift=None,out=None): s.name,s.text,s.raw,s.tex,s.lift,s.out=name,text,raw,tex,lift,out or OUT; s.m=[('water_game',name,'')]; s.par={}; s.S=dict(alpha='1.0')
     def node(s,sampler): return s.text.replace('SamplerState SS=%s','SamplerState SS='+sampler),s.raw,[],s.tex,s.out
-PIC=dict(T_fall='water_fall.png',T_puff='water_puff.png',T_foam='water_foam.png',T_relief='water_relief.png',V_wave='water_wave.npz')
+PIC=dict(T_wake='water_wake.png',T_fall='water_fall.png',T_puff='water_puff.png',T_foam='water_foam.png',T_relief='water_relief.png',V_wave='water_wave.npz')
 ALL={m.name:m for m in(Own('stream_game',STREAM,['WR','WN','TW','BW','PixelAngle','UV0','UV2','UV3','Time'],['T_foam','T_relief'],(LIFT,['UV0','UV2','UV3','Time'],['T_foam'])),Own('lake_game',LAKE,['WP','WR','PixelAngle','Time'],['T_foam','V_wave']),
     Own('fall_game',FALL,['WR','WN','TW','PixelAngle','UV0','UV1','UV2','UV3','Time'],['T_fall'],None,[('Roughness',1),('Specular',1),('Opacity',1),('NormalWS',3),('Through',3)]),Own('mist_game',MIST,['WR','OP','UV0','UV2','UV3','Time','Near'],['T_puff'],(RISE,['WP','OP','MX','CR','CU','UV0','UV2','UV3','Time'],[]),[('Opacity',1)]))}

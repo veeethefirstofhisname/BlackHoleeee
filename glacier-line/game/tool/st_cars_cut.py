@@ -40,10 +40,33 @@ def cut(to):
             if len(t): P.append([m,k,len(t)]); F.append(t); k+=len(t)
         info={a:b for a,b in H.items() if a not in('nv','nt','lo','step','m','cl','cs','parts','size','bytes')}; F=np.concatenate(F); size=glm.write(to+n+'.glm.new',v,nn,c,F,P,H['step'],int(H['m']+1).bit_length(),H['cs'],**info); os.replace(to+n+'.glm.new',to+n+'.glm')
         H2,v2,n2,c2,f2=glm.read(to+n+'.glm'); a=np.sort(v[F].reshape(len(F),-1).round(4),0); b=np.sort(v2[f2].reshape(len(f2),-1).round(4),0); assert len(f2)==len(F) and np.abs(a-b).max()<.0003,n; print('CUT %-16s %7d -> %7d triangles, gone %s'%(n,len(f),len(F),{m:k for m,k in gone.items() if k}))
+def finer(v,n,c,f,parts,mark,rounds=7):
+    """divides every edge that mark(a,b) names (it sees only the places of the two ends, so both sides of a seam are divided alike)"""
+    for _ in range(rounds):
+        F,P,k,did=[],[],0,0; new={}
+        e=np.sort(np.stack([f,np.roll(f,-1,1)],-1).reshape(-1,2),1); m=mark(v[e[:,0]],v[e[:,1]]); u,inv=np.unique(e[m],axis=0,return_inverse=True)
+        if not len(u): break
+        w=n[u[:,0]]+n[u[:,1]]; w/=np.linalg.norm(w,axis=1,keepdims=True)+1e-12; mid=np.full(len(e),-1); mid[m]=len(v)+inv.ravel(); mid=mid.reshape(-1,3); v=np.vstack([v,(v[u[:,0]]+v[u[:,1]])/2]); n=np.vstack([n,w]); c=np.vstack([c,(c[u[:,0]].astype(np.float64)+c[u[:,1]])/2])
+        for q,s0,l in parts:
+            t,d=f[s0:s0+l],mid[s0:s0+l]; g=(d>=0).sum(1); o=[t[g==0]]
+            for r in range(3):
+                x=np.roll(t,-r,1); y=np.roll(d,-r,1); i=(g==1)&(y[:,0]>=0); A,B,C,X=*x[i].T,y[i,0]; o+=[np.stack([A,X,C],1),np.stack([X,B,C],1)]
+                i=(g==2)&(y[:,2]<0); A,B,C,X,Y=*x[i].T,y[i,0],y[i,1]; o+=[np.stack([X,B,Y],1),np.stack([A,X,C],1),np.stack([X,Y,C],1)]
+            i=g==3; A,B,C=t[i].T; X,Y,Z=d[i].T; o+=[np.stack([A,X,Z],1),np.stack([X,B,Y],1),np.stack([Z,Y,C],1),np.stack([X,Y,Z],1)]
+            o=np.concatenate(o); P.append([q,k,len(o)]); F.append(o); k+=len(o)
+        f=np.concatenate(F); parts=P
+    return v,n,c,f,parts
 def arch(p):
     """the new inside of the coupe leaves the room of the rear wheels free: a soft bulge in the side panel, bench and carpet end before the wheel house. Can be run again at any time"""
-    H,v,n,c,f=glm.read(p); v,n=v.astype(np.float64),n.astype(np.float64); x,y,z=v.T; a=np.abs(x); dy,dz=y+1.235,z-.335; r=np.hypot(dy,dz)+1e-9; t=np.clip((r-.415)/.14,0,1); lim=.578+.24*t*t; w=(a>lim)&(y<-.62)&(y>-1.80)&(z<.95)
-    g=np.where((t>0)&(t<1),.48*t/.14,0.); s=np.sign(x); inner=w&(n[:,0]*s<0); q=np.stack([-s,g*dy/r,g*dz/r],1); q/=np.linalg.norm(q,axis=1,keepdims=True); n[inner]=q[inner]; v[w,0]=(s*lim)[w]; print('arch: corners moved',int(w.sum()),'of them seen from inside',int(inner.sum()))
-    info={b:e for b,e in H.items() if b not in('nv','nt','lo','step','m','cl','cs','parts','size','bytes')}; glm.write(p+'.new',v,n,c,f,H['parts'],H['step'],int(H['m']+1).bit_length(),H['cs'],**info); os.replace(p+'.new',p)
+    H,v,n,c,f=glm.read(p); v,n,c,f=v.astype(np.float64),n.astype(np.float64),np.asarray(c,np.float64),f.astype(np.int64); was=len(f); far=lambda q:np.hypot(q[:,1]+1.235,q[:,2]-.335)
+    def mark(a,b): m=(a+b)/2; return (np.linalg.norm(a-b,axis=1)>.014)&(np.abs(m[:,0])>.52)&(far(m)<.60)&(m[:,1]<-.50)&(m[:,2]<.96)&(m[:,2]>.2)
+    v,n,c,f,P0=finer(v,n,c,f,H['parts'],mark); x,y,z=v.T; a=np.abs(x); dy,dz=y+1.235,z-.335; r=np.hypot(dy,dz)+1e-9; t=np.clip((r-.454)/.12,0,1); lim=.577+.26*t*t; w=(a>lim)&(y<-.55)&(y>-1.80)&(z<.96)
+    g=np.where((t>0)&(t<1),.52*t/.12,0.); s=np.sign(x); inner=w&(n[:,0]*s<0); q=np.stack([-s,g*dy/r,g*dz/r],1); q/=np.linalg.norm(q,axis=1,keepdims=True); n[inner]=q[inner]; v[w,0]=(s*lim)[w]
+    F,P,k,gone=[],[],0,0                                                         # the back of the panel, pressed flat against its front, goes
+    for m,q0,l in P0:
+        e=f[q0:q0+l]; q=v[e]; no=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]); b=w[e].all(1)&((no*n[e].mean(1)).sum(1)*0+n[e].mean(1)[:,0]*np.sign(q[:,0,0])>.0); e=e[~b]; gone+=int(b.sum())
+        if len(e): P.append([m,k,len(e)]); F.append(e); k+=len(e)
+    f=np.concatenate(F); print('arch: triangles',was,'->',len(f),'corners moved',int(w.sum()),'of them seen from inside',int(inner.sum()),'back faces taken away',gone)
+    info={b:e for b,e in H.items() if b not in('nv','nt','lo','step','m','cl','cs','parts','size','bytes')}; glm.write(p+'.new',v,n,c,f,P,H['step'],int(H['m']+1).bit_length(),H['cs'],**info); os.replace(p+'.new',p)
 if __name__=='__main__':
     a=sys.argv[1]; keep(); a!='keep' and cut(PK if a=='make' else a.rstrip('/')+'/'); a=='make' and arch(PK+'story/car_coupe.glm')

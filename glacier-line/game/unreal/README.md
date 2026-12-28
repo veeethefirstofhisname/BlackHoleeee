@@ -180,10 +180,58 @@ The game is then `C:\GlacierLine\Windows\GlacierLine.exe`. This one writes a log
 `C:\GlacierLine\Windows\GlacierLine\Saved\Logs`. When it runs well, the same line with `Shipping` in
 place of `Development` makes the last one: faster, and without a log.
 
+## Playing with friends
+
+Without any setting it works in one house: the page *Play with friends* shows an address, and the others type it.
+
+**Over the internet with a short code** (this is the way for rented PCs) the game needs five numbers from a free
+developer account at Epic Games. You do this once. Your friends need no account and no numbers, only the finished game.
+
+1. Go to dev.epicgames.com, log in, and make an *organization* if you have none (the name of your team, anything is fine).
+2. In the Developer Portal choose *Create product* and call it Glacier Line. If it asks you to accept the terms
+   of Epic Online Services, read them and accept.
+3. Open the product, *Product Settings*, page *Clients*. First add a *client policy* and choose the type
+   **Peer2Peer**. Then add a *client* and give it this policy. (If friends later read that the service does not
+   accept the game, look at this policy: *Connect*, *Lobbies* and *P2P* have to be switched on.)
+4. On your PC, open Notepad and write this, with your own numbers between the quotes. They stand on the page
+   *Product Settings*: the ids of product, sandbox and deployment (take the sandbox *Live*, or *Dev* while you are
+   trying it out, and the deployment that belongs to it), and the id and secret of the client you have just made.
+
+   ```
+   {
+     "product id": "",
+     "sandbox id": "",
+     "deployment id": "",
+     "client id": "",
+     "client secret": ""
+   }
+   ```
+
+5. Save it as `friends.json` in the folder `Content\Data` of the project: `C:\gl\glacier-line\game\unreal\Content\Data`, or
+   `C:\GlacierLine\game\glacier-line\game\unreal\Content\Data` if you took the short way. In the window of Notepad choose *All files*, otherwise it becomes `friends.json.txt`.
+6. Build again. The one line of the short way notices by itself that the numbers are new. With the single commands
+   you have to tell the build once that something is new, in PowerShell:
+
+   ```
+   (Get-Item C:\gl\glacier-line\game\unreal\Source\GlacierLine\GlacierLine.Build.cs).LastWriteTime = Get-Date
+   ```
+
+   Then build again with the first command. Pack the game again if you use the finished program.
+
+**Type these numbers only into this file on your own computer, never into a chat, a mail or a picture.** The file is not
+saved in Git, and the script leaves it alone. It is a part of the finished game, that is how it is meant: the policy
+only allows what a player may do. If you delete `Content\Data`, keep a copy of it.
+
+Then: *Play with friends*, *New story together*. When the game has begun, press Esc: there stands the code, eight signs,
+and a line that copies it. Your friends type it on the same page under *You go to them* and choose *Join*. Everybody needs the same
+version of the game. If the code makes trouble while you build the game, rename the file and build again:
+everything is then as before.
+
 ## For those who change something here
 
 - `DESIGN.md` is the plan: names, axes, file formats, who does what.
 - `TROUBLE.md` says what to change when the compiler, the scripts or the picture complain.
+- `test/build.sh` compiles the C++ part without Unreal and plays it (Linux).
 - `Content/Python` holds the scripts of the second command. `gl_setup.py` is the entry.
 - `Source/GlacierLine` is the game, `Source/GlacierLineEditor` makes meshes out of the model files.
 - `test/dry_pc.ps1` tries `setup_pc.ps1` with played installers (PowerShell 7, also on Linux).

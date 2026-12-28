@@ -66,7 +66,7 @@ struct Things {
         for (const Thing& t : things) if (t.model.empty()) errors.push_back("things: " + t.name + " has no model"); return errors.empty();
     }
     /// every "used X" that something waits for: these words have to stay in the list when the story goes on
-    std::set<std::string> waits_for() const { std::set<std::string> o; const auto add = [&](const std::string& w) { if (w.compare(0, 5, "used ") == 0) o.insert(w.substr(5)); }; for (const Thing& t : things) { add(t.when); add(t.gone); add(t.shown); } for (const StoryLamp& t : lamps) { add(t.when); add(t.gone); } for (const StoryLoop& t : loops) { add(t.when); add(t.gone); } return o; }
+    std::set<std::string> waits_for() const { std::set<std::string> o; const auto add = [&](const std::string& w) { if (w.compare(0, 5, "used ") == 0) o.insert(w.substr(5)); else if (w.compare(0, 5, "gift ") == 0) o.insert(w); }; for (const Thing& t : things) { add(t.when); add(t.gone); add(t.shown); } for (const StoryLamp& t : lamps) { add(t.when); add(t.gone); } for (const StoryLoop& t : loops) { add(t.when); add(t.gone); } return o; }
 };
 
 }  // namespace gl

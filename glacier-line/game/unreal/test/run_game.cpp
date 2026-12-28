@@ -3,28 +3,34 @@
 //   sec=10                    so many seconds are played after the beginning                chapter=c1    begins this chapter; c1,c2,c3 one after the other, back to the menu between them
 //   keys="1 W+ 4 W- 5 E"      seconds after the beginning and names of keys: + pressed, - let go, nothing: pressed shortly. LeftX=0.5 a stick, Mouse=dx,dy the mouse
 //   enter                     begins like a player: Enter in the menu, not with a call     friend        a second computer joins (host: only waits for friends)
+//   code                      as friend, but the second computer joins with the code of the host, over the small service in fake_eos.cpp. Afterwards the friend leaves and comes back, tries a wrong code, and a second game begins. With host: nobody comes, but the pause menu and the page of the friends are looked at
+//   friends                   only the class FGlFriends, without the game: eight players, and everything that can go wrong
 //   people                    acts as if the people were in the project already            place=A,B     only these actors stand in the map (GlSky, GlWorld)
 //   world                     compares every copy in the world with data/world.bin          meadow        prints how many plants stand around the eye
 //   import=20                 brings so many models in with GlImport and compares them with the files
 //   svg=FOLDER                pictures of the menu and of the screen in the game           log           every line of the log
 //   fps=60  size=1920x1080    pictures in a second, window                                  fast          does not wait for the clock: the meadow and the sounds stay behind
-//   trace                     prints twice a second where the eye is
+//   trace                     prints twice a second where the eye is                         saved=FILE    goes on with the saved game in this file
+//   wake                      prints how often the picture of the waves behind the boats was new, and what the last one holds
 //   drop                      with friend: the host ends the connection of the friend, and plays on for 3 s
 //   wait=300                  so many seconds of the clock are allowed until the menu, the valley and the friend are there
 // The end of the program says how many mistakes were found; its exit code is 1 when there was one. FAKE_STOP="words of a message" gdb -batch -ex run -ex bt --args run_game ... shows where a mistake comes from
 #include "FakeGame.h"
+#include "eos_cloud.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
+#include "GlFriends.h"
 #include "GlHud.h"
 #include "GlMeadow.h"
 #include "GlPlay.h"
@@ -39,19 +45,27 @@
 #endif
 #include "GlCore.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
+#if WITH_EDITOR
+static constexpr bool bEditor = true;
+#else
+static constexpr bool bEditor = false;
+#endif
 static std::map<std::string, std::string> Args; static bool Has(const char* k) { return Args.count(k) > 0; } static double Num(const char* k, double d) { return Has(k) ? std::atof(Args[k].c_str()) : d; } static std::string Word(const char* k, const char* d = "") { return Has(k) ? Args[k] : d; }
 static double Real() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); } static double Step = 1. / 60, Slowest = 0, Sum = 0; static int Pictures = 0;
 static void Title(const std::string& t) { std::printf("\n---- %s\n", t.c_str()); std::fflush(stdout); }
-static void One() { static double next = 0; const double a = Real(); fake::Picture(Step); const double d = Real() - a; Sum += d; Slowest = std::max(Slowest, d); ++Pictures; if (Has("fast")) return; next = std::max(next + Step, a); const double w = next - Real(); if (w > 0) std::this_thread::sleep_for(std::chrono::duration<double>(w)); }          // as many pictures in a second as in the game: threads and sounds need real time
+static void One() { static double next = 0; const double a = Real(); fake::EosTick(Step); fake::Picture(Step); const double d = Real() - a; Sum += d; Slowest = std::max(Slowest, d); ++Pictures; if (Has("fast")) return; next = std::max(next + Step, a); const double w = next - Real(); if (w > 0) std::this_thread::sleep_for(std::chrono::duration<double>(w)); }          // as many pictures in a second as in the game: threads and sounds need real time
 static void Speed(const char* What) { if (Pictures) std::printf("%s: %d pictures, %.2f ms each, slowest %.1f ms (rules, actors and widgets only, nothing is drawn)\n", What, Pictures, 1000 * Sum / Pictures, 1000 * Slowest); Sum = Slowest = 0; Pictures = 0; }
 static const char* Name(EGlState s) { return s == EGlState::Reading ? "Reading" : s == EGlState::Menu ? "Menu" : s == EGlState::Joining ? "Joining" : "Playing"; }
 static UGlPlay* Play(UGameInstance* g) { return g ? g->GetSubsystem<UGlPlay>() : nullptr; }
@@ -95,29 +109,79 @@ static void Import(int Many) {
 	int old = 0; for (int32 i = 0; i < files.Num(); ++i) old += UGlImport::ModelIsNew(names[i], files[i]); const int before = done; const int32 again = UGlImport::ImportModels(files, names); std::printf("the second time: %d of them count as new, %d good, %d made again\n", old, again, done - before); if (old || again != n || done != before) fake::Wrong("models that are up to date are made again"); UGlImport::MakeAll(true); files.SetNum(1); names.SetNum(1); UGlImport::ImportModels(files, names); if (done != before + 1) fake::Wrong("MakeAll does not make a model again"); fake::OnSaved() = nullptr; fs::remove_all(base);
 }
 #endif
-static UGameInstance* Friend() { UGameInstance* f = fake::Guest(TEXT("Friend")); if (!Until(f, EGlState::Menu, Num("wait", 300))) return f; FGlStart s; s.Address = TEXT("127.0.0.1"); Play(f)->Begin(s); Until(f, EGlState::Playing, Num("wait", 300)); return f; }
+/// a project with settings for friends: a copy with links, because the real folder shall never hold such a file
+static void WithCodes() { const std::string base = Elsewhere(true); std::ofstream(base + "project/Content/Data/friends.json") << "\xEF\xBB\xBF{\n\t\"product id\": \"p\", \"sandbox id\": \"s\", \"deployment id\": \" d \",\n\t\"client id\": \"c\", \"client secret\": \"x\"\n}\n"; if (!FGlFriends::IsSetUp()) fake::Wrong("friends.json is not understood"); }
+/// GlFriends without the game: one host, up to eight guests, everything that can go wrong. The clock is the one of the small service, so nothing here waits
+namespace {
+struct FSide { FGlFriends F; std::vector<int> Came, Gone; std::map<int, std::vector<std::vector<uint8>>> Got; FSide() { F.Came = [this](int32 g) { Came.push_back(g); }; F.Gone = [this](int32 g) { Gone.push_back(g); }; F.Arrived = [this](int32 g, const TArray<uint8>& b) { Got[g].emplace_back(b.GetData(), b.GetData() + b.Num()); }; } };
+using FSides = std::vector<std::unique_ptr<FSide>>; using FS = FGlFriends::EState;
+void Run(FSides& s, double Seconds) { for (double t = 0; t < Seconds; t += 1. / 60) { fake::EosTick(1. / 60); for (auto& p : s) if (p) p->F.Tick(1. / 60); } }
+double RunUntil(FSides& s, const std::function<bool()>& f, double Most) { for (double t = 0; t < Most; t += 1. / 60) { if (f()) return t; Run(s, .5 / 60); } return -1; }
+void Must(bool b, const std::string& What) { std::printf("  %-6s %s\n", b ? "good" : "WRONG", What.c_str()); if (!b) fake::Wrong("friends: " + What); }
+std::vector<uint8> Bytes(int n, int seed) { std::vector<uint8> b((size_t)n); for (int i = 0; i < n; ++i) b[(size_t)i] = (uint8)(i * 7 + seed + i / 251); return b; }
+void Post(FSide& a, int to, const std::vector<uint8>& b, bool safe) { a.F.Send(to, b.data(), (int32)b.size(), safe); }
+}
+static void Alone() {
+	fake::Cloud& l = fake::Eos(); const auto Open = [](FSide& s) { return s.F.State() == FS::Open; }; const auto Failed = [](FSide& s, const char* w) { return s.F.State() == FS::Failed && fake::Narrow(s.F.Trouble()).find(w) != std::string::npos; }; const auto Told = [](FSide& s) { return ": " + fake::Narrow(s.F.Trouble()); }; const auto Code = [](FSide& h) { return h.F.Code(); };
+	Title("codes"); const auto Read = [](const TCHAR* t) { return fake::Narrow(FGlFriends::ReadCode(t)); }; Must(Read(TEXT("k7qf-2mxa")) == "K7QF2MXA" && Read(TEXT(" K7QF 2MXA ")) == "K7QF2MXA" && Read(TEXT("K7QF2MXA")) == "K7QF2MXA", "small letters, lines and spaces"); Must(Read(TEXT("192.168.1.20")).empty() && Read(TEXT("K7QF-2MX")).empty() && Read(TEXT("K7QF-2MXAB")).empty() && Read(TEXT("K0QF-2MXA")).empty() && Read(TEXT("")).empty(), "no code: address, too short, too long, wrong sign, nothing"); Must(fake::Narrow(FGlFriends::ShowCode(TEXT("K7QF2MXA"))) == "K7QF-2MXA", "how it is shown");
+	Title("host and guest"); FSides s; for (int i = 0; i < 9; ++i) s.push_back(std::make_unique<FSide>()); FSide& h = *s[0]; FSide& a = *s[1]; l.Taken = "next"; h.F.Host(); double t = RunUntil(s, [&] { return Open(h); }, 40); Must(t > 0 && l.Taken != "next", "the host has a code after " + std::to_string(t) + " s, the first one belonged to somebody else: " + fake::Narrow(Code(h))); const FString First = Code(h); a.F.Join(First.ToLower()); t = RunUntil(s, [&] { return Open(a); }, 40); Must(t > 0 && h.Came == std::vector<int>{1}, "the guest is in after " + std::to_string(t) + " s");
+	const int Many = 40; for (int i = 0; i < Many; ++i) { Post(h, 1, Bytes(i * 137 + 1, i), true); Post(a, 0, Bytes(i * 91 + 900 * (i % 3), i + 5), true); } Post(h, 1, Bytes(200000, 3), true); for (int i = 0; i < 600; ++i) { Post(h, 1, Bytes(900, i), false); Post(a, 0, Bytes(60, i), false); Run(s, .5 / 60); } Run(s, 6); size_t safe = 0, quick = 0, bad = 0; for (auto& b : a.Got[0]) if (b.size() == 900 && b[1] == (uint8)(b[0] + 7)) ++quick; else if (safe < (size_t)Many ? b == Bytes((int)safe * 137 + 1, (int)safe) : b == Bytes(200000, 3)) ++safe; else ++bad; Must(safe == (size_t)Many + 1 && !bad, "safe parcels up to 200 KB arrive whole and in order: " + std::to_string(safe) + " of " + std::to_string(Many + 1)); Must(quick > 560 && quick < 600, "quick ones may be lost: " + std::to_string(quick) + " of 600 arrived"); safe = bad = 0; for (auto& b : h.Got[1]) if (b.size() == 60) {} else if (b == Bytes((int)safe * 91 + 900 * ((int)safe % 3), (int)safe + 5)) ++safe; else ++bad; Must(safe + bad >= (size_t)Many - 1 && !bad, "the same to the host: " + std::to_string(safe));
+	Title("a quiet line stays, the entry at the service is made longer"); fake::EosExpire(); Run(s, 60); Must(Open(a) && Open(h) && h.Gone.empty(), "after 60 s without a word both are still there");
+	Title("the service forgets the lobby"); fake::EosCloseLobbies(); Run(s, 8); Must(Open(a) && Open(h) && Code(h) == First && h.Gone.empty() && fake::EosLobbies() == 1, "the friends stay, the same code is there again");
+	Title("eight players, and a ninth"); for (size_t i = 2; i < 8; ++i) s[i]->F.Join(Code(h)); Run(s, 8); std::set<int> who(h.Came.begin(), h.Came.end()); Must(who.size() == 7 && *who.begin() == 1 && *who.rbegin() == 7, "seven guests have the numbers 1 to 7"); for (size_t i = 1; i < 8; ++i) Post(h, (int)i, Bytes(33, 100 + (int)i), true); Run(s, 1); bool each = true; for (size_t i = 1; i < 8; ++i) each = each && Open(*s[i]); int right = 0; for (int g = 1; g < 8; ++g) { int n = 0; for (size_t i = 1; i < 8; ++i) if (!s[i]->Got[0].empty() && s[i]->Got[0].back() == Bytes(33, 100 + g)) ++n; right += n == 1; } Must(each && right == 7, "everybody gets his own parcel"); s[8]->F.Join(Code(h)); Run(s, 5); Must(Failed(*s[8], "full"), "the ninth" + Told(*s[8]));
+	Title("a guest leaves and comes back"); h.Came.clear(); a.F.Close(); a.F.Join(Code(h)); t = RunUntil(s, [&] { return Open(a); }, 30); Must(t > 0 && h.Gone == std::vector<int>{1} && h.Came == std::vector<int>{1}, "at once with the same number, after " + std::to_string(t) + " s"); h.Gone.clear(); h.Came.clear(); Post(a, 0, Bytes(2000, 9), true); Run(s, 1); Must(h.Got[1].back() == Bytes(2000, 9), "his parcels arrive");
+	Title("a guest whose internet breaks"); l.Offline = 3; int number = 0; for (int g = 1; g < 8 && !number; ++g) { h.Gone.clear(); number = 0; break; } const int before = l.Computer; (void)before; t = RunUntil(s, [&] { return !h.Gone.empty(); }, 40); number = h.Gone.empty() ? 0 : h.Gone[0]; Must(t > 15 && t < 25 && h.Gone.size() == 1, "the host lets go of guest " + std::to_string(number) + " after " + std::to_string(t) + " s"); Run(s, 5); int lost = 0; for (size_t i = 1; i < 8; ++i) lost += Failed(*s[i], "does not answer"); Must(lost == 1, "he himself goes back to his menu");
+	l.Offline = 0;
+	Title("the host leaves"); h.F.Close(); Run(s, 2); int ended = 0; for (size_t i = 1; i < 8; ++i) ended += Failed(*s[i], "ended the game"); Must(ended == 6 && fake::EosLobbies() == 0, "all six are told: " + fake::Narrow(a.F.Trouble()));
+	Title("a second game after the first"); h.Came.clear(); h.Gone.clear(); h.F.Host(); t = RunUntil(s, [&] { return Open(h); }, 30); Must(t > 0 && Code(h) != First, "a new code after " + std::to_string(t) + " s: " + fake::Narrow(Code(h))); a.F.Join(First); Run(s, 5); Must(Failed(a, "Nobody has this code"), "the old code" + Told(a)); a.F.Join(Code(h)); Run(s, 5); Must(Open(a) && h.Came == std::vector<int>{1}, "the new code"); a.Got.clear(); Post(h, 1, Bytes(5000, 1), true); Run(s, 1); Must(a.Got[0].size() == 1 && a.Got[0][0] == Bytes(5000, 1), "nothing of the first game arrives in the second");
+	Title("the guest becomes the host"); h.F.Close(); a.F.Host(); s[2]->F.Close(); Run(s, 4); s[2]->F.Join(Code(a)); h.F.Join(Code(a)); Run(s, 6); Must(Open(*s[2]) && Open(h) && a.Came.size() == 2, "two others are with him"); for (auto& p : s) p->F.Close(); Run(s, 3); Must(fake::EosLobbies() == 0, "no lobby is left");
+	Title("no internet, no service, wrong numbers"); l.Offline = 1; h.F.Join(TEXT("K7QF-2MXA")); t = RunUntil(s, [&] { return h.F.State() == FS::Failed; }, 60); std::printf("  after %.1f s%s\n", t, Told(h).c_str()); s.push_back(std::make_unique<FSide>()); l.Computer = 50; l.Offline = 50; FSide& n = *s.back(); n.F.Host(); t = RunUntil(s, [&] { return n.F.State() == FS::Failed; }, 60); Must(t > 0 && Failed(n, "internet"), "a host without internet after " + std::to_string(t) + " s" + Told(n)); l.Offline = 0; t = RunUntil(s, [&] { return Open(n); }, 40); Must(t > 0, "the internet is back: he has a code after " + std::to_string(t) + " s"); n.F.Close(); Run(s, 2); l.bDead = true; a.F.Join(TEXT("K7QF-2MXA")); t = RunUntil(s, [&] { return a.F.State() == FS::Failed; }, 60); Must(t > 25 && t < 35 && Failed(a, "service"), "a dead service after " + std::to_string(t) + " s" + Told(a)); l.bDead = false; l.bRefuses = true; a.F.Join(TEXT("K7QF-2MXA")); Run(s, 3); Must(Failed(a, "friends.json"), "wrong numbers" + Told(a)); l.bRefuses = false;
+	Title("a host that is there but does not answer"); h.F.Host(); Run(s, 3); const FString c = Code(h); s[4]->F.Join(c); for (double x = 0; x < 45; x += 1. / 60) { fake::EosTick(1. / 60); s[4]->F.Tick(1. / 60); } Must(Failed(*s[4], "does not answer"), "after 30 s" + Told(*s[4])); Run(s, 40); Must(h.Gone.empty() || Open(h), "the host goes on"); a.F.Join(Code(h)); Run(s, 4); Must(Open(a), "and lets others in");
+	Title("two computers with the same device id (copied disks)"); s.push_back(std::make_unique<FSide>()); l.Computer = 1; FSide& d = *s.back(); d.F.Join(Code(h)); Run(s, 8); Must(Open(d), "the copy gets a new id and is in" + Told(d));
+	Title("given up in the middle of every step"); for (int i = 0; i < 60; ++i) { s[5]->F.Join(Code(h)); Run(s, i * .03); s[5]->F.Close(); Run(s, .02 * (i % 4)); } for (int i = 0; i < 30; ++i) { s[6]->F.Host(); Run(s, i * .03); s[6]->F.Close(); } Run(s, 30); Must(fake::EosLobbies() == 1, "nothing is left but the game of the host"); s[5]->F.Join(Code(h)); Run(s, 5); Must(Open(*s[5]), "and he can still come in");
+	Title("the program of the host ends"); const auto Two = [&] { return Failed(a, "ended") && Failed(*s[5], "ended") && Failed(d, "ended"); }; s[0].reset(); Run(s, 2); Must(Two(), "the friends are told at once"); { FSide late; late.F.Host(); } for (auto& p : s) p.reset(); fake::EosTick(5); Must(fake::EosLobbies() == 0, "no lobby is left"); fake::EosEnd(); std::printf("%d packets, %d lost, biggest %d bytes, %d calls of the service\n", l.Packets, l.Lost, l.Biggest, l.Calls);
+}
+static FString HostCode() { const double a = Real(); FString c; while ((c = Play(fake::Game())->Code()).IsEmpty() && Real() - a < 60) One(); if (c.IsEmpty()) fake::Wrong("the host has no code: " + fake::Narrow(Play(fake::Game())->CodeNews())); return c; }
+static UGameInstance* Friend() { UGameInstance* f = fake::Guest(TEXT("Friend")); if (!Until(f, EGlState::Menu, Num("wait", 300))) return f; FGlStart s; s.Address = Has("code") ? HostCode().ToLower() : FString(TEXT("127.0.0.1")); if (Has("code")) std::printf("the code: %s\n", fake::Narrow(HostCode()).c_str()); Play(f)->Begin(s); Until(f, EGlState::Playing, Num("wait", 300)); return f; }
+/// a saved game from anywhere: laid into the folder of the saved games, under this name
+static FString SavedGame(const std::string& file) { const std::string to = fake::Where().Saved + "Games/"; std::error_code e; std::filesystem::create_directories(to, e); if (!std::filesystem::copy_file(file, to + "run_game.txt", std::filesystem::copy_options::overwrite_existing, e)) fake::Wrong("the saved game " + file + " cannot be read"); return TEXT("run_game"); }
+static void Wake() {
+	const TArray<uint8>& b = UTexture2D::FakeLast; const uint16* h = (const uint16*)b.GetData(); const int32 n = b.Num() / 8; double most[4] = {}; int32 white = 0;
+	const auto Real16 = [](uint16 x) { const int e = (x >> 10) & 31, m = x & 1023; return (x & 0x8000 ? -1. : 1.) * (e ? std::ldexp(1024 + m, e - 25) : std::ldexp(m, -24)); };
+	for (int32 i = 0; i < n; ++i) { for (int k = 0; k < 4; ++k) most[k] = std::max(most[k], std::abs(Real16(h[i * 4 + k]))); white += Real16(h[i * 4 + 3]) > .3 ? 1 : 0; }
+	std::printf("wake: %d new pictures of %d x %d cells; in the last one: steepest %.3f and %.3f, highest %.3f m, foam %.2f, %.1f m2 white\n", UTexture2D::FakeUpdates, (int)std::sqrt((double)n), (int)std::sqrt((double)n), most[0], most[1], most[2], most[3], white * .0625);
+}
 static int End() { const fake::Counters& c = fake::Count(); std::printf("%d errors in the log, %d warnings, %d checks, %d ensures, %d mistakes found by the stand-ins, %d hints\n", c.Errors, c.Warnings, c.Checks, c.Ensures, c.Wrong, c.Hints); return c.Errors + c.Checks + c.Ensures + c.Wrong ? 1 : 0; }
 int main(int n, char** v) {
 	for (int i = 1; i < n; ++i) { const std::string a = v[i]; const size_t e = a.find('='); Args[a.substr(0, e)] = e == std::string::npos ? "" : a.substr(e + 1); } Step = 1 / Num("fps", 60);
 	const char* out = std::getenv("OUT"); fake::Where().Project = Word("project", "../"); fake::Where().Saved = (out ? std::string(out) : std::string("/tmp/glacier-line-test")) + "/saved/"; if (fake::Where().Project[0] != '/') { char t[4096]; if (!realpath(fake::Where().Project.c_str(), t)) return 2; fake::Where().Project = std::string(t) + "/"; }
 	if (!Has("log")) fake::Listener() = [](const std::string& c, const std::string& t, int k) { if (k <= 3 || c == "LogGlacierLine") std::printf("%s: %s%s\n", c.c_str(), k <= 2 ? "ERROR: " : k == 3 ? "WARNING: " : "", t.c_str()); };
+	if (Has("friends")) { WithCodes(); Alone(); return End(); }
+	if (Has("code")) { if (!Has("host")) Args["friend"]; if (bEditor) WithCodes(); }
 	if (Has("people")) fake::Pretend().push_back("/Game/World/People/"); const std::string place = Word("place", "GlSky,GlWorld");
 	fake::Map(TEXT("/Game/Maps/Valley"), [&](UWorld* w) { fake::Place(w, APlayerStart::StaticClass(), FVector(0, 0, 200)); if (place.find("GlSky") != std::string::npos) fake::Place(w, AGlSky::StaticClass(), FVector::ZeroVector); if (place.find("GlWorld") != std::string::npos) fake::Place(w, AGlWorld::StaticClass(), FVector::ZeroVector); });
 #if WITH_EDITOR
 	if (Has("import")) { Title("import"); Import((int)Num("import", 20)); return End(); }
 #else
-	Elsewhere(true);
+	if (Has("code")) WithCodes(); else Elsewhere(true);
 #endif
 	Title("start"); fake::Boot(false); if (Has("size")) { int x = 1920, y = 1080; std::sscanf(Word("size").c_str(), "%dx%d", &x, &y); fake::Window(x, y); } UGameInstance* g = fake::Game(); One(); Screen("reading"); if (!Until(g, EGlState::Menu, Num("wait", 300))) { std::printf("%s", fake::Stands(g->GetWorld()).c_str()); fake::Shutdown(); return 1; }
 	Speed("reading"); Sit(1.5); Title("menu"); Screen("menu"); std::printf("%s", fake::Stands(g->GetWorld()).c_str()); if (Has("world")) World(g->GetWorld());
 	std::string chapters = Word("chapter"); for (size_t k; (k = chapters.find(',')) != std::string::npos; chapters.erase(0, k + 1)) { FGlStart s; s.Chapter = fake::Wide(chapters.substr(0, k)); Title("chapter " + chapters.substr(0, k)); Play(g)->Begin(s); Until(g, EGlState::Playing, Num("wait", 300)); Sit(Num("sec", 10), Presses(Word("keys"))); Compare(g); Screen(chapters.substr(0, k).c_str()); Speed("playing"); Play(g)->ToMenu(); Until(g, EGlState::Menu, Num("wait", 300)); Sit(1); }
-	Title("the game begins"); if (Has("enter")) Press(EKeys::Enter); else { FGlStart s; s.Chapter = fake::Wide(chapters); s.bFriends = Has("friend") || Has("host"); Play(g)->Begin(s); } Until(g, EGlState::Playing, Num("wait", 300)); UGameInstance* f = Has("friend") ? Friend() : nullptr; Speed("beginning"); Sit(Num("sec", 10), Presses(Word("keys"))); Speed("playing");
+	Title("the game begins"); if (Has("enter")) Press(EKeys::Enter); else { FGlStart s; s.Chapter = fake::Wide(chapters); s.bFriends = Has("friend") || Has("host"); if (Has("saved")) s.Slot = SavedGame(Word("saved")); Play(g)->Begin(s); } Until(g, EGlState::Playing, Num("wait", 300)); UGameInstance* f = Has("friend") ? Friend() : nullptr; Speed("beginning"); Sit(Num("sec", 10), Presses(Word("keys"))); Speed("playing");
 	Title("after " + std::to_string((int)Num("sec", 10)) + " s"); Compare(g); std::printf("%s", fake::Stands(g->GetWorld()).c_str()); Title("on the screen"); Screen("game"); if (f) { Title("at the friend's computer"); Compare(f); std::printf("%s", fake::Stands(f->GetWorld()).c_str()); Screen("friend", f); const fake::Net& l = fake::Line(); std::printf("line: %d calls, %d bytes, biggest %d, %d lost\n", l.Sent, l.Bytes, l.Biggest, l.Lost); }
 	if (f && Has("drop")) {
 		Title("the host ends the connection of the friend"); const auto Row = [&](const char* When) { int Players = 0; for (FConstPlayerControllerIterator i = g->GetWorld()->GetPlayerControllerIterator(); i; ++i) ++Players; std::printf("%s: host %s, %d players in his world; friend %s, %s\n", When, Name(Play(g)->State()), Players, Name(Play(f)->State()), fake::Narrow(Play(f)->Trouble()).c_str()); };
 		Row("before"); for (FConstPlayerControllerIterator i = g->GetWorld()->GetPlayerControllerIterator(); i; ++i) if (AGlPlayerController* c = Cast<AGlPlayerController>(i->Get()); c && c->Number > 0) c->Drop(); Row("in the same moment"); Sit(.2); Row("after 0.2 s"); Sit(1.5); Row("after 1.7 s"); Sit(1); Row("after 2.7 s");
 	}
+	if (f && Has("code")) {
+		const fake::Cloud& l = fake::Eos(); std::printf("service: %d packets, %d lost, biggest %d bytes, %d calls\n", l.Packets, l.Lost, l.Biggest, l.Calls); const auto Row = [&](const std::string& When) { std::printf("%s: host %s with %d friends, friend %s with %d%s%s\n", When.c_str(), Name(Play(g)->State()), Play(g)->Friends().Num(), Name(Play(f)->State()), Play(f)->Friends().Num(), Play(f)->Trouble().IsEmpty() ? "" : ", he reads: ", fake::Narrow(Play(f)->Trouble()).c_str()); }; const auto Both = [&](const char* What) { const gl::Show &x = Play(g)->Now(), &y = Play(f)->Now(); std::printf("%s: clock of the day %.4f and %.4f, %d and %d things, stories \"%s\" and \"%s\"\n", What, x.air.clock, y.air.clock, (int)x.things.size(), (int)y.things.size(), x.words.goal.c_str(), y.words.goal.c_str()); if (std::abs(x.air.clock - y.air.clock) > .01 || x.words.goal != y.words.goal) fake::Wrong("the two do not play the same game"); for (const gl::Drawn& d : x.things) if (d.model == "loco") for (const gl::Drawn& e : y.things) if (e.model == "loco") { const double w = gl::length(d.at.at - e.at.at); std::printf("    the engine: %.2f m apart\n", w); if (w > 5) fake::Wrong("the trains are not at the same place"); } };
+		const auto With = [&](int Many, const char* What) { if (Play(g)->Friends().Num() != Many || Play(f)->Friends().Num() != Many) fake::Wrong(std::string(What) + ": the friends do not see each other as they should"); }; Both("together"); Row("together"); With(1, "together"); Title("the friend leaves, tries a wrong code and comes back"); Play(f)->ToMenu(); Until(f, EGlState::Menu, 60); Sit(1); Row("he has left"); With(0, "after leaving"); FGlStart s; s.Address = TEXT("AAAA-BBBB"); Play(f)->Begin(s); Sit(3); Row("a wrong code"); if (Play(f)->Trouble().IsEmpty()) fake::Wrong("a wrong code is not told"); s.Address = TEXT("K7QF-2MX0"); Play(f)->Begin(s); Sit(.5); Row("no code at all"); s.Address = HostCode(); Play(f)->Begin(s); Until(f, EGlState::Playing, 60); Sit(3); Row("he is back"); With(1, "back"); Both("back");
+		Title("a second game"); const FString Old = HostCode(); FGlStart q; q.bFriends = true; Play(g)->Begin(q); Sit(2); Row("the host has begun another one"); Until(g, EGlState::Playing, 60); s.Address = HostCode(); if (s.Address == Old) fake::Wrong("the code is the old one"); Play(f)->Begin(s); Until(f, EGlState::Playing, 60); Sit(3); Row("together again"); With(1, "the second game"); Both("the second game");
+	}
+	if (Has("wake")) Wake();
 	if (Has("meadow")) for (TActorIterator<AGlMeadow> i(g->GetWorld()); i; ++i) std::printf("meadow: %d plants\n", i->Plants());
 	Title("pause and back to the menu"); Press(EKeys::Escape); Sit(.5); Screen("pause"); Play(g)->ToMenu(); Until(g, EGlState::Menu, Num("wait", 300)); Sit(1); if (f) { std::printf("the friend: %s, %s\n", Name(Play(f)->State()), fake::Narrow(Play(f)->Trouble()).c_str()); }
-	Title("end"); fake::Shutdown(); return End();
+	if (Has("code") && Has("host")) { Title("the page of the friends"); const auto See = [&](const char* What) { for (const std::string& w : fake::Words(g)) if (w.find(What) != std::string::npos) return true; return false; }; for (int i = See("Continue") ? 4 : 3; i > 0; --i) Press(EKeys::Down); Press(EKeys::Enter); Sit(.5); if (!See("You go to them") || !See("Code")) fake::Wrong("the page of the friends is not right"); Screen("friends_page"); }
+	Title("end"); fake::Shutdown(); fake::EosEnd(); return End();
 }

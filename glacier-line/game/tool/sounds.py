@@ -554,7 +554,7 @@ def table():
     for k,(f,want,about,*_) in LIST.items():
         if os.path.exists(os.path.join(OUT,k+'.wav')): J.append(dict(name=k,file=k+'.wav',loop=k in LOOPS,gain=round(float(np.clip(dB(want-loud(load(k))),.01,1)),3),about=about))
     old=os.path.join(OUT,'sounds.json')
-    if os.path.exists(old): J+=[s for s in json.load(open(old))['sounds'] if s['name'].startswith('voice_')]                                      # the voices belong to voices.py
+    if os.path.exists(old): J+=[s for s in json.load(open(old))['sounds'] if s['name'].startswith(('voice_','music_'))]                           # the voices belong to voices.py, the music to music.py
     with open(os.path.join(OUT,'sounds.json'),'w') as o: o.write('{ "sounds": [\n'+',\n'.join('  '+json.dumps(j) for j in J)+'\n] }\n')
     return J
 # ================================================================ measuring

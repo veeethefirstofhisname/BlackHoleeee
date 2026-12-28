@@ -113,6 +113,8 @@ ernst_kitchen       spot     -54.8,2781.3,+0.1                       5     the k
 football_meadow     spot     60,2640,+0.1                            20    the meadow by the lake
 demir_house         spot     574.14,2011.90,3.10                    12    the house of the Demir family
 post_bus            vehicle  road:west:140:1.60,0                    4     the post bus, at its stop
+bus_village         spot     lane:water:101:0,0                      6     the bus stop in the village
+bus_canyon          spot     road:east:283:0,0                       6     the bus stop where the canyon opens
 nonna_kitchen       spot     at:klara                                4     the kitchen of the café
 far_chapel          spot     -79,4241,13.5                           10    the small house on the other shore                                         new
 coach_seat_far      person   in:coach_4:0.52,1.855,1.02,0         2.0   the old man in the last coach
@@ -154,7 +156,7 @@ beat_gate           person   siding:293.5:-0.60,-0.20,175             3     Beat
 # where the people of the letters stand in the open valley
 sepp_farm           person   -187.00,434.00,+0.0,-163                   2.4   Sepp, in the yard of his farm
 tomas_platform      person   -222.30,2391.00,26.35,100                   2.4   Tomas, under the clock of the station
-hess                person   -71.80,447.70,+0.0,172                     2.4   Bruno Hess, at the bench
+hess                person   -73.00,449.36,242.58,141.5                 2.4   Bruno Hess, on the bench
 gina                person   -176.10,2673.00,6.14,167                   2.4   Gina Ferri, in front of her bakery
 frei                person   -1118.00,862.00,+0.0,59                    2.6   Emil Frei, in front of his hut
 amsler              person   -65.00,2803.00,+0.0,0                      2.6   Kaspar Amsler, in the boat yard

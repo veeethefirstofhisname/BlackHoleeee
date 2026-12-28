@@ -41,8 +41,11 @@ def asphalt(G):
             q=np.arange(m*k).reshape(m,k); f=np.concatenate([np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:]],-1).reshape(-1,3),np.stack([q[:-1,:-1],q[1:,1:],q[1:,:-1]],-1).reshape(-1,3)]); v=V_.reshape(-1,3); L=np.zeros((m*k,8),np.float32); L[:,0]=u.ravel(); L[:,1]=s.ravel(); L[:,5]=dust.ravel()*.6; L[:,6]=ed.ravel(); L[:,7]=np.repeat(wet[i],k)
             g1,g2=np.gradient(V_,axis=1),np.gradient(V_,axis=0); no=np.cross(g1,g2); no/=np.linalg.norm(no,axis=-1,keepdims=True); no=no.reshape(-1,3)
             if no[:,2].mean()<0: no=-no; f=f[:,::-1]
-            # rims go down into the ground
-            for c in(0,k-1): b=len(v); w_=v[q[:,c]].copy(); w_[:,2]-=.16; w_[:,:2]+=(R[i]*(.05 if c else -.05)); v=np.concatenate([v,w_]); no=np.concatenate([no,no[q[:,c]]]); L=np.concatenate([L,L[q[:,c]]]); j=np.arange(m-1); t=np.concatenate([np.stack([q[j,c],q[j+1,c],b+j+1],-1),np.stack([q[j,c],b+j+1,b+j],-1)]); f=np.concatenate([f,t if c else t[:,::-1]])
+            # rims go down into the ground, and where the ground beside the road lies lower than that a shoulder of earth goes on (not on bridges), so that nobody looks under the asphalt
+            for c in(0,k-1):
+                b=len(v); w_=v[q[:,c]].copy(); w_[:,2]-=.16; w_[:,:2]+=(R[i]*(.05 if c else -.05)); v=np.concatenate([v,w_]); no=np.concatenate([no,no[q[:,c]]]); L=np.concatenate([L,L[q[:,c]]]); j=np.arange(m-1); t=np.concatenate([np.stack([q[j,c],q[j+1,c],b+j+1],-1),np.stack([q[j,c],b+j+1,b+j],-1)]); f=np.concatenate([f,t[:,::-1] if c else t])
+                d=len(v); e_=w_.copy(); rough=fbm(l.s[i],np.full(m,11.*c),scale=1.3,oct=3,seed=731); e_[:,2]-=.66+.10*rough; e_[:,:2]+=R[i]*(1. if c else -1.)*(.24+.07*rough)[:,None]; out=np.c_[R[i][:,:2]*(1. if c else -1.),np.full(m,.38)]; out/=np.linalg.norm(out,axis=1,keepdims=True); l_=L[q[:,c]].copy(); l_[:,6]=1.; l_[:,5]=1.; v=np.concatenate([v,w_,e_]); no=np.concatenate([no,out,out]); L=np.concatenate([L,l_,l_]); far=np.flatnonzero(~(l.bridge[i][:-1]|l.bridge[i][1:])); p_,r_=d+far,d+m+far
+                t=np.concatenate([np.stack([p_,p_+1,r_+1],-1),np.stack([p_,r_+1,r_],-1)]); f=np.concatenate([f,t[:,::-1] if c else t])
             at=np.round(v.mean(0)); name='road_%s_%03d'%(nm,a//cut); by=glm.write(PK+'road/'+name+'.glm',(v-at).astype(np.float32),no.astype(np.float32),L,f.astype(np.uint32),[['road',0,len(f)]],step=.001,cstep=[1/512.,1/64.]+[1/255.]*6,name=name,lib='game',kind='solid',at=at.tolist()); IDX[name]=[*v.min(0)[:2].tolist(),*v.max(0)[:2].tolist(),len(f),by]
     json.dump(IDX,open(PK+'road/index.json','w')); print('asphalt: pieces',len(IDX),'triangles',sum(a[4] for a in IDX.values()),'%.1f MB'%(sum(a[5] for a in IDX.values())/1e6))
 def frame(p,x,out,b):

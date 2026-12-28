@@ -160,7 +160,7 @@ function Step-Engine {
         Start-Process -FilePath (Find-Launcher)
         Say ''; Say '    NOW YOU, in the window of Epic Games:' 'Yellow'
         Say '      1. Log in. A free account is enough.' 'Yellow'; Say '      2. On the left choose Unreal Engine, at the top Library.' 'Yellow'
-        Say "      3. Click the + beside ENGINE VERSIONS, choose $Want in the new box, then Install." 'Yellow'; Say '      4. Before the last click: Options. Take away every tick that can be taken away (Android, iOS, Linux, starter content, source, symbols).' 'Yellow'
+        Say "      3. Click the + beside ENGINE VERSIONS, choose $Want in the new box, then Install." 'Yellow'; Say '      4. Before the last click: Options. Take away only: Android, iOS, tvOS, Linux, starter content, engine source, symbols. Leave everything else as it is.' 'Yellow'
         Say '    This window waits and goes on by itself as soon as Unreal is there.' 'Yellow'; Say ''
         $t = 0; while (-not (Find-Engine)) { Start-Sleep -Seconds 15; $t += 15; if ($t % 300 -eq 0) { Say "    still waiting for Unreal $Want ($($t / 60) minutes), $([math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB)) GB free" } }
         Start-Sleep -Seconds 5

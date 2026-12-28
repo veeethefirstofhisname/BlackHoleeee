@@ -180,6 +180,8 @@ namespace
 			TArray<FTransform>& Into = Mesh->BoneSpaceTransforms;
 			if (Into.Num() != Now.Num()) return;      // the mesh is still being made ready (editor): in a later picture
 			for (int32 I = 0; I < Now.Num(); ++I) Into[I] = Up[I] < 0 ? Now[I] : Now[I].GetRelativeTransform(Now[Up[I]]);
+			// The part does not notice that its list was written, and its tick may only finish the bones when it knows of something new. This function tells it. The root (always the first) gets once more what it has already
+			Mesh->SetBoneTransformByName(Names[0], Now[0], EBoneSpaces::ComponentSpace);
 #else
 			for (int32 I = 0; I < Now.Num(); ++I) if (Bone[I] >= 0) Mesh->SetBoneTransformByName(Names[I], Now[I], EBoneSpaces::ComponentSpace);
 #endif
@@ -191,6 +193,7 @@ namespace
 			if (Twin->BoneSpaceTransforms.Num() != Now.Num()) return;
 			Twin->BoneSpaceTransforms = Into;
 			if (Neck >= 0) Twin->BoneSpaceTransforms[Neck].SetScale3D(FVector(.001));      // all bones of the head hang on this one
+			Twin->SetBoneTransformByName(Names[0], Now[0], EBoneSpaces::ComponentSpace);      // as above: tells its tick that there is something new
 #else
 			for (int32 I = 0; I < Now.Num(); ++I) if (Bone[I] >= 0) Twin->SetBoneTransformByName(Names[I], Now[I], EBoneSpaces::ComponentSpace);
 			for (int32 I = 0; I < Now.Num(); ++I) if (Below(I, Neck)) Twin->SetBoneTransformByName(Names[I], FTransform(Now[Neck].GetRotation(), Now[Neck].GetLocation(), FVector(.001)), EBoneSpaces::ComponentSpace);

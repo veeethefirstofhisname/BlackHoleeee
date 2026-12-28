@@ -138,24 +138,19 @@ namespace
 
 	void SetText(UStaticMesh& Mesh, const TCHAR* Name, const TCHAR* Value) { if (!SetText(UStaticMesh::StaticClass(), &Mesh, Name, Value, &Mesh)) Miss(Name); }
 
-	/// 5.7 hid the members behind functions
-	void SetNanite(UStaticMesh& Mesh, const FMeshNaniteSettings& Settings)
+	/// Newer versions hide the members behind functions. The compiler takes what is there. These two have to stay templates: only then is the way that is not taken left alone
+	template <class T> void PutNanite(T& Mesh, const FMeshNaniteSettings& Settings)
 	{
-#if UE_VERSION_OLDER_THAN(5, 7, 0)
-		Mesh.NaniteSettings = Settings;
-#else
-		Mesh.SetNaniteSettings(Settings);
-#endif
+		if constexpr (requires { Mesh.SetNaniteSettings(Settings); }) Mesh.SetNaniteSettings(Settings);
+		else Mesh.NaniteSettings = Settings;
 	}
-
-	void SetOwnScreenSizes(UStaticMesh& Mesh)
+	template <class T> void PutOwnScreenSizes(T& Mesh)
 	{
-#if UE_VERSION_OLDER_THAN(5, 7, 0)
-		Mesh.bAutoComputeLODScreenSize = false;
-#else
-		Mesh.SetAutoComputeLODScreenSize(false);
-#endif
+		if constexpr (requires { Mesh.SetAutoComputeLODScreenSize(false); }) Mesh.SetAutoComputeLODScreenSize(false);
+		else Mesh.bAutoComputeLODScreenSize = false;
 	}
+	void SetNanite(UStaticMesh& Mesh, const FMeshNaniteSettings& Settings) { PutNanite(Mesh, Settings); }
+	void SetOwnScreenSizes(UStaticMesh& Mesh) { PutOwnScreenSizes(Mesh); }
 
 	// ------------------------------------------------------------------ stamps: from what a mesh was made
 	IAssetRegistry& Registry() { return FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get(); }
@@ -433,7 +428,7 @@ namespace
 		// give back the memory. What is still used somewhere (an open level) stays and becomes an ordinary asset again
 		TArray<TWeakObjectPtr<UStaticMesh>> Used;
 		for (FModelJob& J : Jobs) if (J.Mesh) { J.Mesh->GetPackage()->SetDirtyFlag(false); J.Mesh->ClearFlags(RF_Standalone); Used.Add(J.Mesh); J.Mesh = nullptr; }
-		Meshes.Empty(); CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+		Meshes.Empty(); CollectGarbage(GIsEditor ? RF_Standalone : RF_NoFlags);
 		for (const TWeakObjectPtr<UStaticMesh>& U : Used) if (UStaticMesh* Mesh = U.Get()) Mesh->SetFlags(RF_Standalone);
 		UE_LOG(LogGlImport, Display, TEXT("%d models with %.2f million triangles: read in %.1f s, built in %.1f s, saved in %.1f s"), Files.Num(), Triangles / 1e6, Filled - Start, Built - Filled, FPlatformTime::Seconds() - Built);
 		return Files.Num();

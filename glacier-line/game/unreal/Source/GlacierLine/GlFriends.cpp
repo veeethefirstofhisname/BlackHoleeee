@@ -196,6 +196,7 @@ namespace
 		Config.ClientSecret = GlCore::Text(N.Secret);
 		// Only for files that a game keeps at the service, which we never do. But without 64 signs here some versions refuse everything
 		if constexpr (requires { Config.EncryptionKey = FString(); }) Config.EncryptionKey = TEXT("1111111111111111111111111111111111111111111111111111111111111111");
+		if constexpr (requires { Config.ClientEncryptionKey = FString(); }) Config.ClientEncryptionKey = TEXT("1111111111111111111111111111111111111111111111111111111111111111");      // the same under its newer name
 		// the window of the shop that would lie over the game
 		if constexpr (requires { Config.bDisableOverlay = true; }) Config.bDisableOverlay = true;
 		if constexpr (requires { Config.bDisableSocialOverlay = true; }) Config.bDisableSocialOverlay = true;

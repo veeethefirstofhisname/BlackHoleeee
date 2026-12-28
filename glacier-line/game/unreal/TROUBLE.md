@@ -1,9 +1,9 @@
 # When Unreal, the compiler or the picture complains
 
-The project was written and tested without Unreal: with stand-ins for the engine (`test/`), and by four
-strict readers who compared every name with descriptions of 5.6 to 5.9. This page is the list of places
-where the real 5.9 may still see it differently, and what to write then. First the log, then this list,
-then guessing. Logs: `C:\GlacierLine\build.log`, `make.log`, `setup.log`, `report.txt`; the game itself
+The project was written and tested without Unreal: with stand-ins for the engine (`test/`), and by eleven
+strict readers. Seven of them went through all 2,255 names of the engine that the code uses, one by one.
+This page is the list of places where the real 5.9 may still see it differently, and what to write then.
+First the log, then this list, then guessing. Logs: `C:\GlacierLine\build.log`, `make.log`, `setup.log`, `report.txt`; the game itself
 writes `Saved\Logs\GlacierLine.log` beside the project.
 
 After a repair on another computer: push, and on the PC start the one line of `setup_pc.ps1` again. It
@@ -15,7 +15,7 @@ fetches the news, builds, and makes only what is missing.
 |---|---|---|
 | any other warning Cxxxx that comes out of `core/` | `GlCore.h`, list of `#pragma warning(disable : …)` | add the number |
 | C4702, unreachable code | both `Build.cs` | `CppCompileWarningSettings.UnreachableCodeWarningLevel = WarningLevel.Off;` in the constructor. Never in the `Target.cs` files: the engine refuses that |
-| C4458, C4459 in `GlHud.cpp` | after `#include "GlCore.h"` | `#pragma warning(disable : 4458 4459)` |
+| C4458, C4459 (a local name hides another one) | `GlCore.h` switches both off for every .cpp. If one comes out of a header | the same line `#pragma warning(disable : 4458 4459)` before that header |
 | `CppStandard` too old | both `Build.cs` | delete the line `CppStandard = …` |
 | `BuildSettingsVersion.Latest`, `EngineIncludeOrderVersion.Latest` | both `Target.cs` | leave `Latest` if it is any way possible, it fits every version. Otherwise by the engine: 5.6 `V5`, `Unreal5_6`; 5.7 `V6`, `Unreal5_7`; 5.8 `V7`, `Unreal5_8`; 5.9 `V8`, `Unreal5_9` |
 | wants 14.50 or takes 14.51 | `setup_pc.ps1`, line of `Build.bat` | add `-Compiler=VisualStudio2022` |
@@ -24,32 +24,49 @@ fetches the news, builds, and makes only what is missing.
 | `AsyncThread(…, StackSize)`, `TFuture::Reset` | `GlPlay.cpp` | `Async(EAsyncExecution::Thread, …)`, assign an empty `TFuture` |
 | a name of `ENetworkFailure` or `ETravelFailure` | `GlPlay.cpp` | delete that `case`, `default` stays |
 | `SetGameCameraCutThisFrame` | `GlPlayer.cpp` | `PlayerCameraManager->bGameCameraCutThisFrame = true;` |
-| `Destroy()` of a guest's controller does not end the connection | `GlPlayer.cpp`, `Drop` | `Line->Close(ENetCloseResult::Unknown);` with `Net/Core/Connection/NetCloseResult.h` and module `NetCore` |
+| `Destroy()` of a guest's controller does not end the connection | `GlPlayer.cpp`, `Drop` | `if (UNetConnection* Line = GetNetConnection()) Line->Close(ENetCloseResult::Unknown);` with `Engine/NetConnection.h`, `Net/Core/Connection/NetCloseResult.h` and module `NetCore` |
 | `RegisterInputPreProcessor(Ear)` is ambiguous | `GlHud.cpp` | `RegisterInputPreProcessor(Ear, 0)` |
 | `FSlateFontInfo(File, 20)` | `GlHud.cpp` | `FSlateFontInfo(MakeShared<FStandaloneCompositeFont>(NAME_None, File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad), 20)`, include `Fonts/CompositeFont.h` |
 | `B.Emplace(FLinearColor::White, radius)` | `GlHud.cpp` | `B.Add(FSlateRoundedBoxBrush(FSlateColor(FLinearColor::White), radius))` |
 | `GetCursorDelta().IsNearlyZero()`, `.SizeSquared()` | `GlHud.cpp` | `FVector2D(Event.GetCursorDelta()).IsNearlyZero()` and so on |
 | `GetLocalHostAddr` | `GlHud.cpp` | `TArray<TSharedPtr<FInternetAddr>> All; if (Net->GetLocalAdapterAddresses(All)) …` |
-| `SetAerialPespectiveViewDistanceScale` | `GlSky.cpp` | `SetAerialPerspectiveViewDistanceScale` |
 | `bAllowMegaLights` | `GlSky.cpp` | by name, as `ShadowCacheInvalidationBehavior` in `GlWorld.cpp` |
 | any `GL_SET(name, …)` | `GlSky.cpp` | leave out that one line |
 | `ViewLocationsRenderedLastFrame` | `GlWorld.cpp` | `World->CachedViewInfoRenderedLastFrame[0].ViewToWorld.GetOrigin()` after a look at `.Num()`, or leave it out: only the lamps in the editor window stop following |
 | `LoadPackageAsync(FString, delegate, priority)` | `GlWorld.cpp` | `FLoadPackageAsyncOptionalParams` with `CompletionDelegate` and `PackagePriority`, `FPackagePath::FromPackageNameChecked` (`Misc/PackagePath.h`) |
 | `InstanceMinDrawDistance` | `GlMeadow.cpp` | by name, as `ShadowCacheInvalidationBehavior` |
 | `AddInstances`, `SetCustomDataValue` before the part is registered | `GlMeadow.cpp` | register first |
-| `SetNaniteSettings` | `GlImport.cpp` | `Mesh.GetNaniteSettings() = Settings;` |
-| `SetAutoComputeLODScreenSize` | `GlImport.cpp` | `Mesh.bAutoComputeLODScreenSize = false;` |
+| `SetNaniteSettings`, `SetAutoComputeLODScreenSize`, `SetAerialPespectiveViewDistanceScale`, `EncryptionKey` | `GlImport.cpp`, `GlSky.cpp`, `GlFriends.cpp` | nothing: the compiler takes the name that is there (`if constexpr (requires …)`). It only works inside a template |
 | `BatchBuild(Meshes, true, nullptr, &Errors)` | `GlImport.cpp` | `for (UStaticMesh* M : Meshes) M->Build(true, &Errors);` |
 | `HasValidNaniteData` | `GlImport.cpp` | leave the warning out |
 | `FinishAllCompilation` | `GlImport.cpp` | `#include "AssetCompilingManager.h"`; if it is gone: `FStaticMeshCompilingManager::Get().FinishAllCompilation();` (`StaticMeshCompiler.h`) |
 | `GetExpressionInputForProperty`, `MP_CustomData0/1` | `GlImport.cpp`, `ConnectMaterialInput` | look at `UMaterialEditingLibrary::ConnectMaterialProperty` of this version |
 | `bStopWhenOwnerDestroyed` | `GlTheatre.cpp` | leave the line out |
 | `BoneSpaceTransforms` (private, or gone) | `GlPerson.cpp`, top | `#define GL_BONES_AT_ONCE 0`: the bones are then written by name, tested as well, a little slower |
-| `RefreshBoneTransforms(nullptr)` | `GlPerson.cpp`, `Write` | leave the line out: it is only for the very first picture, afterwards the tick of the part does it (`SetTickGroup(TG_PostUpdateWork)`) |
+| `RefreshBoneTransforms(nullptr)` | `GlPerson.cpp`, `Write` | leave the line out: it is only for the very first picture, afterwards the tick of the part does it (`SetTickGroup(TG_PostUpdateWork)`), because `SetBoneTransformByName` for the root has told it that there is something new |
 | `GetRefSkeleton`, `FReferenceSkeleton` | `GlPerson.cpp`, `Read` | `#include "Engine/SkeletalMesh.h"`, `Cast<USkeletalMesh>(Mesh->GetSkinnedAsset())->GetRefSkeleton()` |
 | `SetSkinnedAssetAndUpdate` | `GlTheatre.cpp`, `Dress` | `SetSkinnedAsset(…)` before `RegisterComponent()` |
 | `PoseableMeshComponent` is gone altogether | `GlTheatre.cpp`, `GlPerson.cpp` | the third way in section 5 |
-| plug-in `EditorScriptingUtilities` not found | `GlacierLine.uproject` | delete the entry |
+| C2660 `ImportText_InContainer` does not take 4 arguments | `GlMeadow.cpp`, `GlWorld.cpp`, `GlImport.cpp` | a fifth one: `…, PPF_None, GWarn)`, include `CoreGlobals.h` |
+| C2027 undefined type `FInside`, `FBed`, `FState`, `FStage`, `FBuild` out of a `.gen.cpp` | the class that is named | declare in the header `UGlPlay(); UGlPlay(FVTableHelper& Helper); virtual ~UGlPlay();` and write the three into the .cpp, behind the definition of that type |
+| `UE_SOURCE_LOCATION` in `UE::Tasks::Launch` | `GlMeadow.cpp`, `GlWorld.cpp` | a plain text: `TEXT("GlMeadow")` |
+| C7595, `TCheckedFormatString` | the line that is named | the sign does not fit the value. `*Name` for FString, `*Name.ToString()` for FName, `static_cast<int32>(…)` with `%d` |
+| `bOnlyRelevantToOwner` | `GlPlayer.cpp` | delete the line, it only saves a little traffic |
+| `GetTickableGameObjectWorld` overrides nothing | `GlPlay.h`, `GlPlay.cpp` | take the `const` away |
+| `PreLogin` overrides nothing | `GlPlayer.h`, `GlPlayer.cpp` | copy the declaration out of `GameFramework/GameModeBase.h` of the installed engine |
+| `SetShowMouseCursor` | `GlPlayer.cpp` | `bShowMouseCursor = bWants;` |
+| `GetMaterial` of the clouds | `GlSky.cpp` | `Clouds->Material` |
+| C2248, a member of a light, the fog, the sky or a part is private | `GlSky.cpp`, `GlMeadow.cpp` | the function with `Set` in front: `SetIntensity`, `SetLightColor`, `SetAtmosphereSunLight`, `SetFogHeightFalloff`, `SetAffectDynamicIndirectLighting`, `SetVisibleInRayTracing`, `SetBoundsScale` |
+| `IsCompiling` | `GlWorld.cpp` | leave the line out: only the editor stands still a little longer the first time |
+| `Duration`, `bLooping`, `VirtualizationMode` of a sound | `GlTheatre.cpp`, `GlPlay.cpp` | read with `GetDuration()` (not for loops: there it is endless), write by name as in `GlWorld.cpp` |
+| `ComputeDesiredSize`: other return type | `GlHud.cpp`, twice | `FVector2f` instead of `FVector2D` |
+| a function of `FGlEar` overrides nothing | `GlHud.cpp` | copy its parameters out of `Framework/Application/IInputProcessor.h` |
+| `GetOutputs` | `GlImport.cpp` | `Node->Outputs` |
+| 0x800711C7 while a file `…Rules.dll` is loaded | Windows | Smart App Control blocks what the build tool has just made. Ask the owner of the PC: Windows Security, App and browser control. It may not be possible to switch it on again |
+| a header, a manifest or the platform Win64 of the engine is missing | Epic Games Launcher | launchers older than 0.132.0 install only a part. Bring the launcher up to date, then the three dots beside the engine, Options, and Verify |
+| the finished game ends at once, no log | | first try an empty template project the same way. If that ends too, it is the engine: [a thread about 5.8](https://forums.unrealengine.com/t/non-editor-builds-in-ue5-8-crash-in-msvc-before-main-method-even-in-non-modified-1st-person-template-project/2733524) |
+| plug-in `EditorScriptingUtilities` or `OnlineSubsystemUtils` not found | `GlacierLine.uproject` | delete the entry. (The second one carries the network of friends; the engine has it on by itself) |
+| `RulesError` with the name `FabToolset` | `GlacierLine.uproject`, `setup_pc.ps1` | the shop plug-in Fab of the launcher is newer than the engine. It is already switched off in `GlacierLine.uproject`; if the error still comes, add `-DisablePlugin=Fab` behind `-NoUBA` in the line of `Build.bat`, or uninstall Fab in the launcher |
 
 ## 2. The scripts (`gl_setup.py`)
 
@@ -120,7 +137,7 @@ the mirror image. `gl.Body 0` switches it off at once. If one looks into the own
 | What one sees | Do |
 |---|---|
 | people stand with arms half spread and do not move | the log says why: no `moves.bin`, or fewer than 20 known bones (the importer has renamed them). If it says nothing: `GL_BONES_AT_ONCE 0` |
-| they follow one picture late (a hand beside the wheel while the car turns), or stand still in the rest pose | the tick of the part comes before `UGlPlay::Tick` or not at all: call `RefreshBoneTransforms` in `Write` in every picture. That costs the smear behind arms and legs that swing |
+| they follow one picture late (a hand beside the wheel while the car turns), or stand still in the rest pose | the tick of the part comes before `UGlPlay::Tick`, or it does not know that the bones are new (`SetBoneTransformByName` for the root in `Write` has to tell it): first `GL_BONES_AT_ONCE 0`. If that does not help, call `RefreshBoneTransforms` in `Write` in every picture, for `Mesh` and for `Twin`. That costs smears behind arms and legs that swing |
 | they lie on the ground, are tiny, or look away from where they go | the log says how much `SK_<who>` was turned or scaled. It is put right by itself if `people.json` lists the person; better are other options in `gl_people.py`, `old_importer` |
 | the FBX is not imported at all | two importers are tried. The new one alone: in `figure` only `new_importer`. Is `Interchange.FeatureFlags.Import.FBX` gone, `FbxFactory` as well, then the first attempt fails, the second does it |
 | grey, or like a chessboard | the slot names in the log must be `skin`, `eyes`, `cloth_1` …; a new importer may have added something. `py gl_setup.py people again` |

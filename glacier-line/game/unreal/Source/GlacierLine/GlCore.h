@@ -88,8 +88,9 @@ THIRD_PARTY_INCLUDES_START
 THIRD_PARTY_INCLUDES_END
 #if defined(_MSC_VER)
 // to the end of the file that includes this one: the optimiser puts rules into the functions of this layer and then finds parts that are never reached. Unreal 5.8 and later make an error of that.
-// It has to stand behind the line above, which brings back the old state
-#pragma warning(disable : 4702)
+// It has to stand behind the line above, which brings back the old state.
+// The other two: a local name that is also the name of a member (4458) or of something global of the engine (4459). Unreal makes an error of that. Our own build looks for it as well, but does not know all members of the engine
+#pragma warning(disable : 4458 4459 4702)
 #endif
 
 namespace GlCore

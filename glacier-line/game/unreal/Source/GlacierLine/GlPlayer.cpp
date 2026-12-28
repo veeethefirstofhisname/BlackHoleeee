@@ -3,7 +3,6 @@
 #include "Camera/CameraTypes.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
-#include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 

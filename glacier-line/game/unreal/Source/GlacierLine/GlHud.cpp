@@ -32,6 +32,34 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SViewport.h"
+// what the other headers most probably bring along. Asked for by name, and only if it is there: so neither a missing nor a moved header can stop the build
+#if __has_include("Fonts/SlateFontInfo.h")
+#include "Fonts/SlateFontInfo.h"
+#endif
+#if __has_include("Input/CursorReply.h")
+#include "Input/CursorReply.h"
+#endif
+#if __has_include("Input/Events.h")
+#include "Input/Events.h"
+#endif
+#if __has_include("Input/Reply.h")
+#include "Input/Reply.h"
+#endif
+#if __has_include("Layout/Visibility.h")
+#include "Layout/Visibility.h"
+#endif
+#if __has_include("Rendering/SlateLayoutTransform.h")
+#include "Rendering/SlateLayoutTransform.h"
+#endif
+#if __has_include("Styling/SlateBrush.h")
+#include "Styling/SlateBrush.h"
+#endif
+#if __has_include("Types/PaintArgs.h")
+#include "Types/PaintArgs.h"
+#endif
+#if __has_include("Types/SlateEnums.h")
+#include "Types/SlateEnums.h"
+#endif
 
 #include "GlacierLine.h"
 #include "GlPlay.h"
@@ -82,9 +110,11 @@ namespace
 	/// Size in units of the picture. Slate counts letters in points, 72 on 96 units
 	FSlateFontInfo Font(EFont Kind, double Size)
 	{
-		static const FSlateFontInfo Light = FCoreStyle::GetDefaultFontStyle("Light", 20), Regular = FCoreStyle::GetDefaultFontStyle("Regular", 20);
+		// they are never thrown away: at the end of the program that would happen after Slate has already gone
+		static const FSlateFontInfo& Light = *new FSlateFontInfo(FCoreStyle::GetDefaultFontStyle("Light", 20));
+		static const FSlateFontInfo& Regular = *new FSlateFontInfo(FCoreStyle::GetDefaultFontStyle("Regular", 20));
 		static const FString File = SerifFile();
-		static const FSlateFontInfo Serif = File.IsEmpty() ? Regular : FSlateFontInfo(File, 20);
+		static const FSlateFontInfo& Serif = *new FSlateFontInfo(File.IsEmpty() ? Regular : FSlateFontInfo(File, 20));
 		FSlateFontInfo Made = Kind == EFont::Light ? Light : Kind == EFont::Regular ? Regular : Serif;
 		Made.Size = static_cast<float>(Size * .75);
 		return Made;
@@ -156,8 +186,9 @@ namespace
 		}
 		void Frame(double X, double Y, double Wide, double High, const FLinearColor& Colour)
 		{
-			const float A = static_cast<float>(X), B = static_cast<float>(Y), C = static_cast<float>(X + Wide), D = static_cast<float>(Y + High);
-			Line({FVector2f(A, B), FVector2f(C, B), FVector2f(C, D), FVector2f(A, D), FVector2f(A, B)}, Colour);
+			// four boxes and not one line with corners: Slate draws thorns at sharp corners
+			const double T = FMath::Max(1.5, 1 / Whole);
+			Box(X, Y, Wide, T, Colour); Box(X, Y + High - T, Wide, T, Colour); Box(X, Y + T, T, High - 2 * T, Colour); Box(X + Wide - T, Y + T, T, High - 2 * T, Colour);
 		}
 		/// Side: 0 the text begins at X, .5 X is its middle, 1 it ends there. Y is the top of the line
 		void Text(double X, double Y, const FString& Words, EFont Kind, double Size, const FLinearColor& Colour, double Side = 0, bool bShadow = true)

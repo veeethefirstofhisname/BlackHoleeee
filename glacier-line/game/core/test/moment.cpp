@@ -1,6 +1,6 @@
 // Writes down one moment of the game: every thing the rules want to have drawn, every person bone by bone (moved as the engine moves them, see FGlPerson::Show), the lamps, the hour and the eye.
 // tool/moment_cy.py puts that moment into a picture with the game's own models, so one sees what Unreal is given: do people sit on their seats, are the hands at the wheel, does a door stand open.
-//   moment OUT.json [chapter=c1] [near=PLACE[:metres]] [at=x,y,z:yaw] [ride=VEHICLE:seat] [face=who or PLACE or x,y,z] [turn=degrees,degrees] [use] [lines=2] [lamp] [hour=8.5] [sec=5]
+//   moment OUT.json [chapter=c1] [near=PLACE[:metres]] [at=x,y,z:yaw] [ride=VEHICLE:seat] [drive=VEHICLE:road,from,to,km/h] [face=who or PLACE or x,y,z] [turn=degrees,degrees] [use] [lines=2] [lamp] [hour=8.5] [sec=5]
 // Words are carried out in the order in which they stand.
 #include "actor.h"
 #include "gl_body.h"
@@ -45,6 +45,12 @@ int main(int argc, char** argv) {
         if (k == "near") { if (!a.to(x0, x1.empty() ? -1 : std::atof(x1.c_str()))) std::printf("!! not reached: %s\n", x0.c_str()); }
         else if (k == "at") { const auto q = numbers(x0); if (q.size() < 3) continue; Stand t; t.at = V3(q[0], q[1], q[2]); t.yaw = std::atof(x1.c_str()) * kPi / 180; V3 g; if (s.play.ground(t.at + V3(0, 0, 1.), 3, g)) t.at = g; s.play.go(t); a.h.yaw = s.play.base + t.yaw; a.h.pitch = 0; a.wait(1.6); }
         else if (k == "ride") { const int r = ride_number(x0), n = std::atoi(x1.c_str()); if (r < 0) { std::printf("!! no vehicle %s\n", x0.c_str()); continue; } Stand t; t.ride = r; t.seat = n; t.at = Play::sheet(r).seats[static_cast<std::size_t>(n)].at; s.play.go(t); s.play.black = 1; a.wait(2.5); }
+        else if (k == "drive") {          // at the wheel, on the right side of road 0 (along the lake) or 1 (farm, canyon, village, lake), from one metre of it to another
+            const int r = ride_number(x0); const auto q = numbers(x1); if (r < 0 || q.size() < 4 || q[0] < 0 || q[0] > 1) { std::printf("!! drive=VEHICLE:road,from,to,km/h\n"); continue; }
+            const int road = static_cast<int>(q[0]), way = q[2] > q[1] ? 1 : -1; const Line& L = s.play.routes.road[static_cast<std::size_t>(road)]; const auto lane = [&](double m) { const Pose o = L.pose(m); return o.at - o.left * Routes::side(road, m, way); };
+            const V3 p0 = lane(q[1]), p1 = lane(q[1] + 4 * way); s.play.put(r, p0, yaw_of(p1 - p0)); Stand t; t.ride = r; t.seat = 0; t.at = Play::sheet(r).seats[0].at; s.play.go(t); s.play.black = 1; a.wait(2.5);
+            alive = true; face.clear(); a.h.yaw = s.play.base; a.h.pitch = -.05; if (!a.drive(lane, q[1], q[2], q[3], 180)) std::printf("!! did not get to metre %.0f\n", q[2]);
+        }
         else if (k == "face") { face = x; turn(); a.tick(); turn(); }
         else if (k == "turn") { const auto q = numbers(x); a.h.yaw = s.play.base + q[0] * kPi / 180; a.h.pitch = q.size() > 1 ? q[1] * kPi / 180 : 0; face.clear(); }
         else if (k == "use") { for (int j = 0; j < 20; ++j) { turn(); a.tick(); } a.h.use = true; a.tick(); }

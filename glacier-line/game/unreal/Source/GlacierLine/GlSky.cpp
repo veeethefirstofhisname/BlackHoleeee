@@ -25,6 +25,9 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "RHI.h"
+#if __has_include("RHITypes.h")
+#include "RHITypes.h"
+#endif
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectGlobals.h"
 #include "GlCore.h"
@@ -43,6 +46,13 @@ THIRD_PARTY_INCLUDES_END
 
 namespace
 {
+	/// how thick the air in front of things looks. The engine wrote the name of this function with one letter missing (5.3 to 5.6 for certain): this takes whichever is there. It has to stay a template
+	template <class T> void Distance(T& Air, float Scale)
+	{
+		if constexpr (requires { Air.SetAerialPespectiveViewDistanceScale(Scale); }) Air.SetAerialPespectiveViewDistanceScale(Scale);
+		else Air.SetAerialPerspectiveViewDistanceScale(Scale);
+	}
+
 	TAutoConsoleVariable<int32> WakeOn(TEXT("gl.Wake"), 1, TEXT("Waves and foam behind boats and swimmers: 1 yes, 0 no"));
 
 	/// The rules reckon the wake (core/gl_wake.h) on other threads: a picture shows what was begun in the picture before, and the rules know that
@@ -552,7 +562,7 @@ void AGlSky::Trail(const gl::Show& Now)
 			const uint32 Pitch = static_cast<uint32>(N) * 8;
 			uint8* Copy = static_cast<uint8*>(FMemory::Malloc(From.size() * sizeof(std::uint16_t)));
 			FMemory::Memcpy(Copy, From.data(), From.size() * sizeof(std::uint16_t));
-			WakePicture->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, static_cast<uint32>(N), static_cast<uint32>(N)), Pitch, 8, Copy, [](uint8* Bytes, const FUpdateTextureRegion2D* Regions) { FMemory::Free(Bytes); delete Regions; });
+			WakePicture->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, static_cast<uint32>(N), static_cast<uint32>(N)), Pitch, 8, Copy, [](auto* Bytes, const FUpdateTextureRegion2D* Regions) { FMemory::Free(const_cast<uint8*>(Bytes)); delete Regions; });
 			LakeLook->SetVectorParameterValue(WakeAt, FLinearColor(static_cast<float>(K.Water->middle_x()), static_cast<float>(K.Water->middle_y()), static_cast<float>(1 / K.Water->half()), 0));
 			K.bShown = true;
 		}
@@ -639,7 +649,7 @@ void AGlSky::Apply(bool bJump)
 
 	// --- air
 	S.Dust(L.Dust, .0006, [this](float X) { Atmosphere->SetMieScatteringScale(X); Atmosphere->SetMieAbsorptionScale(X * .1f); });
-	S.Air(1 - Rock, .03, [this](float X) { Atmosphere->SetAerialPespectiveViewDistanceScale(FMath::Max(X, .001f)); });
+	S.Air(1 - Rock, .03, [this](float X) { Distance(*Atmosphere, FMath::Max(X, .001f)); });
 	S.Bottom(L.Bottom, .008, [this](float X) { Clouds->SetLayerBottomAltitude(X); });
 	S.Tall(L.Tall, .02, [this](float X) { Clouds->SetLayerHeight(X); });
 	const double Water = S.Under / 9, Thin = 1 - .98 * Rock;      // under water one sees 9 metres

@@ -31,8 +31,18 @@
 			]
 		},
 		{
+			"Name": "OnlineSubsystemUtils",
+			"Enabled": true,
+			"Optional": true
+		},
+		{
 			"Name": "EOSShared",
 			"Enabled": true,
+			"Optional": true
+		},
+		{
+			"Name": "Fab",
+			"Enabled": false,
 			"Optional": true
 		}
 	],

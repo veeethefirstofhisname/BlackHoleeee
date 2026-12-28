@@ -48,7 +48,7 @@ def words(text): return set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*|/\*.*?
 # ------------------------------------------------------------------ one material
 class Nodes:
     """the nodes of one material. Inputs, parameters and pictures are made when a text asks for them, and only once"""
-    RAW = ('WP', 'WR', 'WA', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Near', 'CR', 'CU', 'Air', 'DiskA', 'VC') + tuple(SCALARS) + tuple(VECTORS)
+    RAW = ('WP', 'WR', 'WA', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Beat', 'Near', 'CR', 'CU', 'Air', 'DiskA', 'VC') + tuple(SCALARS) + tuple(VECTORS)
     def __init__(s, material, collection): s.m, s.mpc, s.got, s.n = material, collection, {}, 0
 
     def add(s, kind, **values):
@@ -99,6 +99,7 @@ class Nodes:
         if n == 'VC': return s.add(u.MaterialExpressionVertexColor)                              # the colour of the points: hair of people
         if n == 'PixelAngle': return s.text(n, 'return 2.0*View.ViewSizeAndInvSize.z/View.ViewToClip[0][0];', [], [], 1)
         if n in ('UV0', 'UV1', 'UV2', 'UV3'): return s.add(u.MaterialExpressionTextureCoordinate, coordinate_index=int(n[2]))
+        if n == 'Beat': return s.add(u.MaterialExpressionTime)                                      # the clock of the engine: for the wind, it also knows the time of the picture before
         if n == 'Near':
             d = s.add(u.MaterialExpressionSubtract); s.wire(s.add(u.MaterialExpressionSceneDepth), '', d, 'A'); return s.wire(s.add(u.MaterialExpressionPixelDepth), '', d, 'B')
         if n == 'Air': return s.add(u.MaterialExpressionSkyAtmosphereViewLuminance)               # cd/m2 of the air in this direction, and of the sun behind it

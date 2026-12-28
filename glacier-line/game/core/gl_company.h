@@ -180,7 +180,7 @@ struct Company {
     }
 
     // ------------------------------------------------------------------ appearing
-    void put(const Play& p, Extra& e, int ride, const V3& at, double yaw) const { e.here = true; e.sits = e.on_path = e.slot = e.low = false; e.drives = false; e.berth = e.berth_in = -1; e.v = e.lost = e.wait = e.side = 0; e.round = -1; e.s = Stand(); e.s.ride = ride; e.s.at = at; e.s.yaw = yaw; if (ride < 0) { V3 g; if (p.ground(at + V3(0, 0, .15), 1, g)) e.s.at = g; } }
+    void put(const Play& p, Extra& e, int ride, const V3& at, double yaw, bool sit = false) const { e.here = true; e.sits = e.on_path = e.slot = e.low = false; e.drives = false; e.berth = e.berth_in = -1; e.v = e.lost = e.wait = e.side = 0; e.round = -1; e.s = Stand(); e.s.ride = ride; e.s.at = at; e.s.yaw = yaw; if (ride < 0) { V3 g; if (sit ? p.ground(at, .3, g) : p.ground(at + V3(0, 0, .15), 1, g)) e.s.at = g; } }          // sit: the floor under the chair, not the chair
     void appear(const Play& p, Extra& e, int k) {
         const Stand& h = p.people[0].s; V3 t; e.here = true; if (find_slot(p, e, t)) { put(p, e, h.ride, t, h.yaw); e.slot = true; e.to = e.s.at; e.round = round; return; }
         if (path.size() > 1) { const Stand q = on(p, path.back().m - 1.4 - 1.05 * k); put(p, e, q.ride, q.at, q.yaw); return; } V3 g; put(p, e, h.ride, h.ride < 0 && p.free_place(h.at, k + 1, g) ? g : h.at, h.yaw);
@@ -246,8 +246,8 @@ struct Company {
     void stand_at(const Play& p, Extra& e, const std::string& place, double dt) {
         const Spot* q = p.v->places.find(place); if (!q || q->planned) { e.here = false; return; } const bool sit = std::strncmp(e.job->act, "sit", 3) == 0; e.home = q->yaw;
         if (!q->in.empty()) { const int r = ride_number(q->in); Pose c; if (r < 0 || !p.pose(r, c)) { e.here = false; return; } if (!e.here || e.s.ride != r || length(e.s.at - q->at) > .05) { put(p, e, r, q->at, q->yaw); e.sits = sit; e.high = seat_height(Play::sheet(r), 1); e.s.act = sit ? Act::Sit : Act::Stand; } return; }
-        const V3 w = q->at; const double far = e.here ? length(feet_of(p, e) - w) : 1e9; if (far > .12 && (e.sits || e.s.ride >= 0 || far > 45 || !clear(p, e.s.at, w))) { if (!e.here || !seen(p, feet_of(p, e)) || e.wait > 8) { if (!seen(p, w) || e.wait > 8) { put(p, e, -1, w, q->yaw); e.sits = sit; e.high = .46; e.s.act = sit ? Act::Sit : Act::Stand; return; } } e.wait += dt; return; }
-        if (e.sits) return; if (far > .12) { walk(p, e, w, 1.35, dt); return; } halt(p, e, dt); if (sit) { e.sits = true; e.high = .46; e.s.act = Act::Sit; }
+        const V3 w = q->at; const double far = e.here ? length(feet_of(p, e) - w) : 1e9; if (far > .12 && (e.sits || e.s.ride >= 0 || far > 45 || !clear(p, e.s.at, w))) { if (!e.here || !seen(p, feet_of(p, e)) || e.wait > 8) { if (!seen(p, w) || e.wait > 8) { put(p, e, -1, w, q->yaw, sit); e.sits = sit; e.high = .46; e.s.act = sit ? Act::Sit : Act::Stand; return; } } e.wait += dt; return; }
+        if (e.sits) return; if (far > .12) { walk(p, e, w, 1.35, dt); return; } halt(p, e, dt); if (sit) { put(p, e, -1, w, q->yaw, true); e.sits = true; e.high = .46; e.s.act = Act::Sit; }
     }
 
     // ------------------------------------------------------------------ going along

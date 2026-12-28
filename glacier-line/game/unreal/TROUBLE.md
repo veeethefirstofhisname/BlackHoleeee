@@ -81,10 +81,12 @@ fetches the news, builds, and makes only what is missing.
 | the lake mirrors sky where the shore should be | in the game: `r.RayTracing.Culling.Radius 150000`. If it stays fast, put it under `[SystemSettings]`. For the far mountains also delete `case gl::What::FarLand:` in `RaysOf`, `GlWorld.cpp` |
 | no waves and no foam behind the boats, or a square of strange water around the eye | the picture of the wake does not arrive. In the game `gl.Wake 0` switches it off. The function is `AGlSky::Trail` in `GlSky.cpp`; names in it that were never tried: `FUpdateTextureRegion2D` (`RHI.h`, perhaps `RHITypes.h`), `UTexture2D::UpdateTextureRegions`, `PF_FloatRGBA` |
 | the music does not come in, or the importer refuses `.flac` | `python tool/music.py wav FOLDER` (needs ffmpeg) makes `.wav` out of the pieces; put them into `sounds/music/` and write `.wav` instead of `.flac` into `sounds/sounds.json`, then `py gl_setup.py sounds` |
-| slow in the woods | `gl.World.TreeRays=0` under `[SystemSettings]` (woods get a little brighter inside) |
+| slow in the woods | `gl.World.TreeRays=0` under `[SystemSettings]` (woods get a little brighter inside), then `gl.World.TreeWind=0` (trees stand still) |
+| from Unreal 5.7 on: slow in woods and meadows, much time in the shadows (`stat gpu`, `Shadow Depths`) | `r.Shadow.Virtual.UseReceiverMaskDirectional=0` under `[SystemSettings]`. It is on since 5.7 and draws the shadow of everything that sways again in every picture (they move with the wind, which is nicer). With 0 the shadows of the plants stand still, as in 5.6 ([forum](https://forums.unrealengine.com/t/2729511)) |
+| Unreal 5.6: trees near the eye throw no shadow | a fault of that version with moving Nanite plants ([forum](https://forums.unrealengine.com/t/unreal-engine-5-6-nanite-trees-painted-with-foliage-tool-dont-cast-shadows-when-wpo-is-enabled/2596402)): `gl.World.TreeWind=0`, or a newer engine |
 | slow at the ground | `M_ground_game_62a8` is the first suspect: `stat gpu`, then fewer layers |
 | leaves and grass flicker | `r.Nanite.ComputeRasterization 0`; if that cures it, into `DefaultEngine.ini` |
-| the shadows of the grass stand still and that is ugly | `GlMeadow.cpp`, `Take`: leave out `ShadowCacheInvalidationBehavior` |
+| the shadows of the grass or of the trees stand still and that is ugly | `GlMeadow.cpp`, `Take`, and `GlWorld.cpp`: leave out `ShadowCacheInvalidationBehavior` |
 | memory of the graphics card is too small | `r.Nanite.Streaming.StreamingPoolSize=512`, then a lower level of the pictures, last `FallbackScale = .5f` in `GlImport.cpp` and the models again |
 | holes in the ground from far, or a line in the log about Nanite clusters | raise `r.Nanite.MaxCandidateClusters`, `MaxVisibleClusters`, `MaxNodes`, only if the log asks |
 | lamps give no light, or too many are slow | `r.MegaLights.Supported=1` under `[/Script/Engine.RendererSettings]` |

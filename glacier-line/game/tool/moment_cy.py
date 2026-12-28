@@ -1,0 +1,91 @@
+"""puts one moment of the game (written down by core/test/moment.cpp) into a picture of shot.py: vehicles and moving things where the rules want them, every person with the bones of that moment and with
+the very files that Unreal gets (people/<who>.fbx and its pictures), the lamps that burn, the sun of that hour. Not run by itself: shot.py runs it when its job says so:
+  "extra": ".../tool/moment_cy.py", "moment": "FILE.json"       further words of the job: "me":1 draws oneself as well, "things":metres (400), "only":[names of people], "noon":1 keeps the light of the job
+A job for a moment:  python3 moment_cy.py FILE.json JOB.json OUT.exr [word=value ...]        (value as json; eye=[x,y,z] yaw= pitch= for a camera beside the player)"""
+import sys,os,json,math
+if __name__=='__main__' and 'bpy' not in sys.modules and len(sys.argv)>3 and sys.argv[1].endswith('.json'):
+    m=json.load(open(sys.argv[1])); J=dict(out=sys.argv[3],eye=m['eye'],yaw=m['yaw'],pitch=m['pitch'],fov=m['fov'],W=1280,H=720,spp=48,moment=os.path.abspath(sys.argv[1]),extra=os.path.abspath(__file__))
+    d=240+m['day']; de=math.radians(23.44)*math.sin(2*math.pi*(d-81)/365.25); la=math.radians(46.7); h=math.radians(15*(m['clock']-13.483)); el=math.asin(math.sin(la)*math.sin(de)+math.cos(la)*math.cos(de)*math.cos(h)); az=math.atan2(-math.cos(de)*math.sin(h),math.sin(de)*math.cos(la)-math.cos(de)*math.sin(la)*math.cos(h)); J['sun']=[round(math.degrees(az)%360,2),round(math.degrees(el),2)]; J['dark']=int(math.degrees(el)<3)
+    for w in sys.argv[4:]:
+        k,x=w.split('=',1)
+        try: J[k]=json.loads(x)
+        except ValueError: J[k]=x
+    json.dump(J,open(sys.argv[2],'w'),indent=0); print('job',sys.argv[2],'sun',J['sun'],'eye',[round(q,2) for q in J['eye']],'yaw %.1f pitch %.1f fov %.0f'%(J['yaw'],J['pitch'],J['fov'])); sys.exit()
+import numpy as np,bpy
+from mathutils import Matrix
+import fg_fbx
+PEO=T+'people/'; FIG={}
+def figure(who):
+    """the skeletal mesh as Unreal reads it: points, corners, weights, slots"""
+    if who in FIG: return FIG[who]
+    R=fg_fbx.load(PEO+who+'.fbx'); O=R['Objects']; ids={n.p[0]:n for n in O.kids}; nm=lambda n:n.p[1].split('\0')[0]; up={}; [up.setdefault(c.p[1],[]).append(c.p[2]) for c in R['Connections'].kids]; tr=lambda n:np.array([r.p[4:7] for r in n['Properties70'].kids if r.p[0]=='Lcl Translation'][0],float)
+    def place(i): q=[u for u in up.get(i,[]) if u in ids and ids[u].name=='Model']; return tr(ids[i])+(place(q[0]) if q else 0)
+    B={nm(n):place(i)/fg_fbx.AXES for i,n in ids.items() if n.name=='Model' and n.p[2]=='LimbNode'}; g=[n for n in O.kids if n.name=='Geometry'][0]; V=g['Vertices'].p[0].reshape(-1,3)/fg_fbx.AXES; F=g['PolygonVertexIndex'].p[0].reshape(-1,3).copy(); F[:,2]=~F[:,2]
+    N=g['LayerElementNormal']['Normals'].p[0].reshape(-1,3)/np.sign(fg_fbx.AXES); u=g['LayerElementUV']; UV=u['UV'].p[0].reshape(-1,2)[u['UVIndex'].p[0]]; m=g['LayerElementMaterial']['Materials'].p[0]; slots=[nm(ids[c.p[1]]) for c in R['Connections'].kids if c.p[1] in ids and ids[c.p[1]].name=='Material']
+    names=sorted(B); I=[]; W=[]; K=[]
+    for n in O.kids:
+        if n.name=='Deformer' and n.p[2]=='Cluster' and n.find('Indexes'): i=np.asarray(n['Indexes'].p[0]); K.append(i); I.append(np.full(len(i),names.index(nm(n)))); W.append(np.asarray(n['Weights'].p[0],float))
+    FIG[who]=dict(V=V,F=F,N=N,UV=UV,m=np.asarray(m),slots=slots,names=names,rest=np.array([B[n] for n in names]),K=np.concatenate(K),I=np.concatenate(I),W=np.concatenate(W)); return FIG[who]
+def bent(G,bones,names):
+    """points and corner normals that follow the bones: the same sum that the graphics card makes in the game"""
+    A=np.array([bones[names.index(n)] for n in G['names']],float); at,R=A[:,:3],A[:,3:].reshape(-1,3,3); t=at-np.einsum('bij,bj->bi',R,G['rest']); K,I,W=G['K'],G['I'],G['W']; n=len(G['V']); v=np.zeros((n,3)); M=np.zeros((n,3,3)); s=np.zeros(n)
+    np.add.at(v,K,W[:,None]*(np.einsum('kij,kj->ki',R[I],G['V'][K])+t[I])); np.add.at(M,K,W[:,None,None]*R[I]); np.add.at(s,K,W); v/=np.maximum(s,1e-9)[:,None]; c=G['F'].ravel(); q=np.einsum('kij,kj->ki',M[c],G['N']); return v,q/np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-9)
+PM={}
+def person_material(who,slot):
+    """the pictures of the figure on a plain honest surface: colour (alpha: holes), normal (green down), occlusion roughness metal"""
+    if (who,slot) in PM: return PM[who,slot]
+    pic=lambda k:next((PEO+f'{who}_{slot}_{k}.{e}' for e in('png','jpg','jpeg') if os.path.exists(PEO+f'{who}_{slot}_{k}.{e}')),None); m=bpy.data.materials.new(f'{who}_{slot}'); m.use_nodes=True; t=m.node_tree; N=t.nodes; L=t.links.new; N.clear(); out=N.new('ShaderNodeOutputMaterial'); P=N.new('ShaderNodeBsdfPrincipled'); kind='cloth' if slot.startswith('cloth') else slot
+    def image(k,data):
+        f=pic(k)
+        if not f: return None
+        q=N.new('ShaderNodeTexImage'); q.image=bpy.data.images.load(f,check_existing=True); q.image.colorspace_settings.name='Non-Color' if data else 'sRGB'; q.interpolation='Cubic' if kind in('skin','eyes') else 'Linear'
+        if not data and q.image.depth in(32,64): q.image.alpha_mode='CHANNEL_PACKED'
+        return q
+    def put(k,v):
+        if k in P.inputs: P.inputs[k].default_value=v
+    c=image('colour',False); r=image('orm',True); n=image('normal',True); hole=c is not None and kind in('hair','brows','lashes','glasses')
+    if c: L(c.outputs['Color'],P.inputs['Base Color'])
+    if r:
+        s=N.new('ShaderNodeSeparateColor'); L(r.outputs['Color'],s.inputs[0]); rough=N.new('ShaderNodeMath'); rough.operation='MULTIPLY'; rough.inputs[1].default_value=.7 if kind=='mouth' else 1.; L(s.outputs[1],rough.inputs[0]); L(rough.outputs[0],P.inputs['Roughness'])
+        if kind=='things': L(s.outputs[2],P.inputs['Metallic'])
+    if n: s=N.new('ShaderNodeSeparateColor'); j=N.new('ShaderNodeCombineColor'); i=N.new('ShaderNodeInvert'); L(n.outputs['Color'],s.inputs[0]); L(s.outputs[0],j.inputs[0]); L(s.outputs[1],i.inputs['Color']); q=N.new('ShaderNodeSeparateColor'); L(i.outputs[0],q.inputs[0]); L(q.outputs[0],j.inputs[1]); L(s.outputs[2],j.inputs[2]); b=N.new('ShaderNodeNormalMap'); b.inputs['Strength'].default_value=.5 if kind=='eyes' else 1.; L(j.outputs[0],b.inputs['Color']); L(b.outputs[0],P.inputs['Normal'])
+    put('Specular IOR Level',dict(skin=.38,eyes=.5,hair=.4,brows=.3,lashes=.25,cloth=.4,mouth=.5).get(kind,.5))
+    if kind in('skin','mouth'): put('Subsurface Weight',.6 if kind=='skin' else .3); put('Subsurface Radius',(1.,.35,.2)); put('Subsurface Scale',.0045)
+    if kind=='eyes': put('Coat Weight',1.); put('Coat Roughness',.03); put('Coat IOR',1.376); put('Subsurface Weight',.25); put('Subsurface Radius',(1.,.55,.42)); put('Subsurface Scale',.002)
+    if kind=='cloth': put('Sheen Weight',.25); put('Sheen Roughness',.5)
+    sh=P.outputs[0]
+    if kind in('hair','brows','lashes') and c: q=N.new('ShaderNodeBsdfTranslucent'); L(c.outputs['Color'],q.inputs[0]); x=N.new('ShaderNodeMixShader'); x.inputs[0].default_value=.25; L(sh,x.inputs[1]); L(q.outputs[0],x.inputs[2]); sh=x.outputs[0]
+    if hole: q=N.new('ShaderNodeBsdfTransparent'); x=N.new('ShaderNodeMixShader'); L(c.outputs['Alpha'],x.inputs[0]); L(q.outputs[0],x.inputs[1]); L(sh,x.inputs[2]); sh=x.outputs[0]
+    L(sh,out.inputs[0]); PM[who,slot]=m; return m
+def person(p,names,k):
+    """one figure with the bones of this moment"""
+    who=p['who']; G=figure(who); v,n=bent(G,p['bones'],names); M=np.array(p['m'],float).reshape(3,4); v=v@M[:,:3].T; n=n@M[:,:3].T; o0=M[:,3]; me=bpy.data.meshes.new(f'{who}_{k}'); nt=len(G['F']); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); me.loops.add(3*nt); me.loops.foreach_set('vertex_index',G['F'].astype(np.int32).ravel()); me.polygons.add(nt); me.polygons.foreach_set('loop_start',np.arange(0,3*nt,3,dtype=np.int32))
+    [me.materials.append(person_material(who,s)) for s in G['slots']]; me.polygons.foreach_set('material_index',G['m'].astype(np.int32)); me.polygons.foreach_set('use_smooth',np.ones(nt,bool)); u=me.uv_layers.new(name='UVMap'); u.uv.foreach_set('vector',G['UV'].astype(np.float32).ravel()); me.update(calc_edges=True); me.normals_split_custom_set(n.astype(np.float32)); o=bpy.data.objects.new(me.name,me); o.location=o0; o.pass_index=3; coll('people').objects.link(o); return o,v+o0
+def moment(J):
+    S=json.load(open(J['moment'])); eye=np.array(J['eye'],float); near=J.get('things',400.); A={}; lost=set()
+    for d in S['things']:
+        M=np.array(d['m'],float).reshape(3,4)
+        if np.linalg.norm(M[:,3]-eye)>near+30 or (d['own'] and not J.get('me') and d['model'].startswith('people/')): continue
+        for n in(d['model'],d['model']+'_glass'):
+            if os.path.exists(PK+n+'.glm'): A.setdefault(n,[]).append(M)
+            elif n==d['model']: lost.add(n)
+    for n,m in sorted(A.items()): add(n,np.array(m))
+    if lost: print('no model for',sorted(lost))
+    k=0
+    for p in S['people']:
+        M=np.array(p['m'],float).reshape(3,4); far=np.linalg.norm(M[:,3]-eye)
+        if far>J.get('people',120.) or (p['own'] and not J.get('me')) or (J.get('only') and p['who'] not in J['only']): continue
+        if os.path.exists(ROOT+'lib/pp/%s.blend'%p['who']) and not os.path.exists(PEO+p['who']+'.fbx'):                      # the passengers of the film: they sit as they sat there, and look along -y
+            import train as TR
+            TR.inst(TR.person(p['who'],far<J.get('faces',9.)),p['who'],coll('people')).matrix_world=Matrix([*M.tolist(),[0,0,0,1]])@Matrix.Rotation(math.pi,4,'Z'); k+=1; continue
+        if not os.path.exists(PEO+p['who']+'.fbx'): print('no figure yet:',p['who'],round(far,1),'m'); continue
+        o,v=person(p,S['names'],k); k+=1; print('person %-10s %-6s %-12s %.1f m, lowest point %.3f above its place, highest %.2f'%(p['who'],p['act'],p['doing'],far,v[:,2].min()-M[2,3],v[:,2].max()-M[2,3]),flush=True)
+    for r in S['lights']:
+        if math.dist(r[:3],eye)<J.get('lamps',60.)+40: lamp_(list(r)+[0])
+    if not J.get('noon'):                                                                 # the sun of the hour: weaker and warmer when it stands low
+        el=J['sun'][1]; q=bpy.data.objects.get('sun'); f=float(np.clip((el+1)/14,0,1))**.6
+        if q: q.data.energy*=f*(1-.92*S['storm'])*(1-.55*max(S['cloud']-.45,0)/.55); q.data.color=tuple(np.array(q.data.color)*(1.,.62+.38*f,.32+.68*f))
+        g=float(np.clip((el+7)/22,.004,1))**1.3*(1-.6*S['storm'])
+        for b in [b for b in bpy.context.scene.world.node_tree.nodes if b.type=='BACKGROUND']: b.inputs[1].default_value*=g
+    print('moment: %d kinds of things, %d people, %d lamps, %.2f o\'clock'%(len(A),k,len(S['lights']),S['clock']),flush=True)
+moment(J)

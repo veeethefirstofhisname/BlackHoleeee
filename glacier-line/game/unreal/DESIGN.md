@@ -137,6 +137,8 @@ An output `Cut` makes any of them Masked (clip 0.5, 0 = left out); rays see it w
 The wake: `core/gl_wake.h` reckons waves and foam behind boats and swimmers on a square of 128 m (512 x 512 cells) around the eye, as real waves of deep water. `AGlSky::Trail` lets it run on other threads (one step for every picture, nothing at all
 while nobody moves on the water) and hands it to `M_lake_near` as the picture `T_wake` (how steep to the east and to the north, height in metres, foam), with `WakeAt` (middle of the square in metres, 1 / half width of the living part; 0 = no wake)
 and `WakeSide` (metres). The square closes like a ring: cell = place modulo side. Every computer reckons its own, nothing travels. Look at it without Unreal: `core/test/test_wake FILE KMH SECONDS TURN`, then `tool/wake_see.py`.
+The wind: `lift` of a material moves the points (World Position Offset, never more than 100 cm). `tool/looks.py` has the texts (`WIND`) and says which slots get which (`SWAY`): stalks and flowers of the meadow, trunks, stems, needles and leaves of trees and bushes,
+washing on its line, the little flags of the station. All take the same gusts out of `Wind`, `WindHeading` and the place, so a gust runs through grass and trees alike. Parts of one plant share one text, so nothing tears. Look at it without Unreal: `tool/wind_see.py OUT.jpg trees_sp0 wind=1`.
 The clouds: `Cover` 0..1 = how much of the sky they cover, `Drift` = (what the wind has done in x and y, centimetres modulo 48 km; storm 0..1), `Layer` = (their lower side above the lake, their height, both km), `Flash` = light of a lightning inside them. Pictures `sky_cloud` (volume, 6 km) and `sky_weather` (48 km), made by `tool/cloud_tex.py`.
 
 Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unreal axes and centimetres; the text converts them itself):
@@ -156,6 +158,7 @@ Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unre
 | PixelAngle | Custom node: `2.0*View.ViewSizeAndInvSize.z/View.ViewToClip[0][0]` |
 | UV0..UV3 | Texture Coordinate 0..3 |
 | Time | scalar `Time` of the Material Parameter Collection `/Game/World/Looks/MPC_Valley` (clock of the host in seconds, wrapped at 4096) |
+| Beat | Time (the clock of the engine; only for the wind: it knows the time of the picture before, so what moves stays sharp) |
 | Near, CR, CU, MXs | see `tool/water_hl.py` |
 | Air, DiskA | Sky Atmosphere View Luminance, Sky Atmosphere Light Disk Luminance of light 0 |
 

@@ -31,6 +31,7 @@ namespace
 {
 	// ------------------------------------------------------------------ what may have to be changed on the PC
 	/// Trees in the world of the rays (light that bounces, reflections, shadows of lamps). Without them a wood is as bright inside as a meadow, with them every ray costs more
+	TAutoConsoleVariable<int32> TreeWind(TEXT("gl.World.TreeWind"), 1, TEXT("Trees and bushes move in the wind: 1 yes, 0 no. Read when the valley is built"));
 	TAutoConsoleVariable<int32> TreeRays(TEXT("gl.World.TreeRays"), 1, TEXT("Trees and young birches are met by rays: 1 yes, 0 no. Read when the valley is built"));
 
 	const gl::V3 Start(-172, 2746, 5);                        // here the open valley begins (metres): what is near comes first
@@ -399,7 +400,12 @@ void AGlWorld::MakePart(int32 Index)
 	// the wind in the bushes must not draw the shadows of a whole hillside again in every picture. By name, because the member is protected
 	static const FProperty* ShadowCache = FindFProperty<FProperty>(UPrimitiveComponent::StaticClass(), TEXT("ShadowCacheInvalidationBehavior"));
 	if (ShadowCache) ShadowCache->ImportText_InContainer(TEXT("Rigid"), Part, Part, PPF_None);
-	if (P.What == gl::What::Bush) Part->SetWorldPositionOffsetDisableDistance(6000);
+	// trees and bushes move in the wind up to 120 m around the eye (tool/looks.py, BOUGH), the small plants up to 66 m. Further away nobody sees it, and it would cost time
+	if (P.What == gl::What::Tree || P.What == gl::What::Bush)
+	{
+		if (TreeWind.GetValueOnGameThread() == 0) Part->SetEvaluateWorldPositionOffset(false);
+		else Part->SetWorldPositionOffsetDisableDistance(13500);
+	}
 	Part->SetStaticMesh(Mesh);
 #if WITH_EDITOR
 	// a click into the valley should not choose the whole valley. By name, because the property is not made for others

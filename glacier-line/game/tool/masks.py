@@ -23,7 +23,7 @@ def raster(v,f,c,x0,y0,st,Z,M,edge):
             for i in range(i0,i1+1):
                 x,y=x0+i*st,y0+j*st; p=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/D; q=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/D; r=1-p-q
                 if p<e or q<e or r<e: continue
-                z=p*v[a,2]+q*v[b,2]+r*v[d,2]
+                z=p*v[a,2]+q*v[b,2]+r*v[d,2]; z=min(max(z,min(v[a,2],v[b,2],v[d,2])),max(v[a,2],v[b,2],v[d,2]))                                    # a point beside a triangle that stands nearly upright would shoot up to the sky
                 if z>Z[j,i]:
                     Z[j,i]=z
                     for k in range(n): M[j,i,k]=p*c[a,k]+q*c[b,k]+r*c[d,k]

@@ -65,7 +65,7 @@ barn_nail           thing    -152.50,485.80,254.70                  2     the pa
 stream_near         spot     -18,262,+0.1                            8     the bank on the near side
 stream_far          spot     8,255,+0.1                              8     the bank on the far side
 # the way behind the water is planned together with the gallery: the rings, the ledge, the mouth of the gallery and the iron door keep their old places until then
-rope_ring_3         thing    52.45,130.90,261.40                    2     the third iron ring | Fix the rope
+rope_ring_3         thing    52.23,131.16,261.49                    2     the third iron ring | Fix the rope
 rope_ledge          spot     52.10,127.01,261.18                    3     the ledge at the end of the rope
 gallery_mouth       spot     path:gallery:2.0                       3.2   behind the water
 iron_door           spot     path:gallery:10.6                      2     the iron door, number seven

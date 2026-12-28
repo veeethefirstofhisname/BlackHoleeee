@@ -242,7 +242,17 @@ step c5_door
   need   c5_behind
   on     use door_wheel
   two    20
-  do     open iron_door; chapter c6
+  do     wait 2.8 wheel_turned
+step c5_open
+  goal   Turn the wheel of the iron door. It takes two.
+  need   c5_door
+  on     wait wheel_turned
+  do     open iron_door; wait 4 door_opened
+step c5_in
+  goal   Go through the iron door.
+  need   c5_open
+  on     wait door_opened
+  do     chapter c6
 extra c5_barn
   goal   A paper strip hangs on a nail in Sepp's barn.
   need   c5_up

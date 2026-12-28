@@ -14,7 +14,7 @@ names you are sure of, prefer the simple old way over the new clever one, and ne
 glacier-line/game/
   core/       the rules, gl_*.h, and core/test/ (test_*.cpp, run.sh)
   data/       rail.line, road_*.line, path_*.line, lane_*.line, hull_*.bin, posts.bin, cover.txt, masks.bin, waters.bin, stands.txt, world.bin (section 4)
-  story/      story.txt, c1..c7.talk, places.txt, letters.txt
+  story/      story.txt, c1..c7.talk, moods.txt (the face of every line), places.txt, letters.txt
   models/     one .glm file for every model (section 3), folders as in its name: models/land/<tile>.glm, models/loco.glm
   looks/      materials.json, pictures.json (section 5), own pictures as png
   sounds/     *.wav and sounds.json (section 6)

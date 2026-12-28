@@ -10,7 +10,7 @@ look=len(sys.argv)>1 and sys.argv[1]=='look'; bad=[]; say=bad.append
 sounds={os.path.basename(f).rsplit('.',1)[0] for f in glob.glob(R+'sounds/*.wav')+glob.glob(R+'sounds/*.ogg')}|set(re.findall(r'"name":\s*"([^"]+)"',open(R+'sounds/sounds.json').read()))
 rides=set(re.findall(r'"((?:loco|coach_|mail_1974|\w+_car|post_bus|\w+_boat|boat_\d)\w*)"',open(R+'core/gl_rides.h').read()))|{'loco','coach_1','coach_2','coach_3','coach_4','mail_1974'}
 story=open(R+'story/story.txt').read()+''.join(open(f).read() for f in glob.glob(R+'story/*.talk')); names=set(re.findall(r'\b(?:use|look|match) (\w+)',story))|{'rope_ring_1','rope_ring_2'}; cues={'open '+w for w in re.findall(r'\bopen (\w+)',story)}|{'light '+w for w in re.findall(r'\blight (\w+)',story)}|{'water rise','water slow','other_light','other_light on','phone','concrete','band stops','beat mast_telephone','open bridge_signal'}
-MOVE={'tunnel_plan':'-222.25,2397.76,28.27','rope_ring_3':'52.45,130.90,261.40'}      # a place on a wall has to lie a hand's breadth in front of it, or nobody can see it
+MOVE={'tunnel_plan':'-222.25,2397.76,28.27'}      # a place on a wall has to lie a hand's breadth in front of it, or nobody can see it
 KEEP={'rock_gate':'30'}                                                       # these places keep their reach: the train driver has to see the painted gate in time to stop
 MORE={'boat_motor_cord':['  pull 0 .27 .08 .9','  when used motor_cord']}        # what is added to a thing here
 OTHER={'used boathouse_phone':'talk c4_phone'}                               # a handset hangs on its fork again when the talk is over

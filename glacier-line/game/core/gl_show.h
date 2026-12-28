@@ -6,6 +6,22 @@
 
 namespace gl {
 
+/// what a hand holds or touches: the point in the middle of the closed fingers, the direction of the bar (nothing: the hand stays as the arm brings it), how tight: 1 fist, .6 around a rail, 0 loose, -.2 flat on a table
+struct Grip { bool on = false; V3 at, along; double tight = .6; };
+/// what makes a person alive, for the program that moves the bones (gl_body.h). All places are in the frame of Drawn::at: the valley, or the model of the thing that carries the person
+struct Life {
+    std::string doing;                                // a movement that one is busy with ("read", "wave"); nothing: as it comes
+    bool looks = false; V3 look;                      // the point one looks at; false: looks around as people do
+    std::string says; double said_for = 0, say_takes = 0;                   // what one says now, seconds since it began, length of the voice (0: nobody knows)
+    bool listens = false; int mood = 0;               // 0 calm, 1 glad, 2 sad, 3 worried, 4 angry, 5 surprised, 6 tired
+    std::array<Grip, 2> hold;                         // left hand, right hand
+    bool wheel = false; V3 hub, axis; double rim = .19, turned = 0;         // both hands at a steering wheel: its middle, the way from the wheel to the driver, its radius, how far it is turned (radians, grows to the right)
+    double seat = 0;                                  // height of the seat above at; 0: a chair
+    V3 push;                                          // how the vehicle speeds up, m/s2, x right, y ahead, seen from the person
+    bool uneven = false;                              // stands on the ground of the valley: ask how high it is under each foot
+    bool free = true;                                 // may turn round by itself towards what one looks at (players: false)
+};
+
 /// a model that stands or moves somewhere. The same thing keeps the same key from picture to picture.
 /// If a model <name>_glass exists as well, it belongs to it and moves with it (the engine looks that up).
 struct Drawn {
@@ -14,6 +30,7 @@ struct Drawn {
     std::uint64_t on = 0;                             // not 0: fixed to the thing with this key; then at is a place in the model of that thing and hardly ever changes (a door in a carriage)
     std::string act; double act_time = 0;             // people that move: name of the movement ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock (walking: metres that were walked)
     bool own = false;                                 // belongs to the player at this computer (own body, own vehicle)
+    Life life;                                        // people only
 };
 
 /// a lamp that moves or changes. The lamps that never change stand in the list of the world (gl_world.h)

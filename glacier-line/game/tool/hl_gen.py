@@ -115,6 +115,7 @@ class Gen:
     def n_VectorMath(s,i,k):
         o=s.N[i]['opt']['operation']; a=s.inp(i,'Vector','V'); b=s.inp(i,'Vector_001','V') if 'Vector_001' in s.N[i]['i'] else None
         if o=='DISTANCE': return s.let(i,'','F','distance(%s,%s)'%(a,b)),'F'
+        if o=='DOT_PRODUCT': return s.let(i,'','F','dot(%s,%s)'%(a,b)),'F'
         if o=='SCALE': return s.let(i,'','V','(%s)*%s'%(a,s.inp(i,'Scale','F'))),'V'
         return s.let(i,'','V',{'ADD':'%s+%s','SUBTRACT':'%s-%s','MULTIPLY':'%s*%s'}[o]%(a,b) if o!='NORMALIZE' else 'normalize(%s)'%a),'V'
     def n_CombineXYZ(s,i,k): return s.let(i,'','V','float3(%s,%s,%s)'%tuple(s.inp(i,a,'F') for a in'XYZ')),'V'

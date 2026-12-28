@@ -337,6 +337,18 @@ The second way for the bytes of `gl::Session`. The first one (an address, `Clien
 - **Calls of the library** only write a note, found by a number and never by a pointer. A call that comes after the end finds nobody.
 - **Tests:** `./build.sh run friends` (the class alone: eight players, a ninth, breaks of every kind) and `./build.sh run code chapter=c1 sec=20` (two games), with the small service in `test/fake/fake_eos.cpp`.
 
+### The village lives (`core/gl_village.h`)
+
+A line of `stations()` with the place `walk:ROUND` or `walk:ROUND:side` (two who go together) sends somebody on a closed round of 720 s or a whole part of it. One word, because the second word of a line is always a place or a vehicle.
+
+- **Where somebody is follows from `Play::clock` alone**, so every computer shows the same without a word over the line. Only near the player each computer adds something of its own (`Extra::rove`): a curve round him, a wait, a look, a nod.
+  Both fade away again, so he comes back to the place that the clock says.
+- **The way of the day is planned beforehand.** Points, stops and times in the tables were searched so that nobody comes nearer than about .6 m to anybody and nobody nearer than 1.2 m to a place of the story. Who changes one stop must run
+  `run.sh village`, which walks every round and compares all who are out in the same chapter.
+- **Cars do not see these people**: they wait at the kerb themselves (`car_comes`).
+- **Rain, storm and night:** a round without a roof is not gone; people come and go only where nobody looks.
+- `kThingsInHands` is off: there are no models for a camera, a telephone or a book in the hand. With them it may be switched on.
+
 ## 9. Style
 
 Short, dense, readable C++ and Python as in the files that exist: long lines are fine, plain words for names, a comment says why and not what, no empty phrases.

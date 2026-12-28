@@ -3,11 +3,12 @@
 // They do not push and are not pushed: they walk where the player has walked, so they never get stuck, and stand where there is room.
 #pragma once
 #include "gl_play.h"
+#include "gl_village.h"
 
 namespace gl {
 
 /// where somebody of the story is: in which chapters, from when on and until when (conditions as in story.txt, "" always). The first line that fits counts.
-/// where: "with" goes along with the first player | "at PLACE" | "in VEHICLE" sits in it | "beside VEHICLE" stands where he got out of it | "engine" drives the train, stands in its cab or walks ahead of it.
+/// where: "with" goes along with the first player | "at PLACE" | "in VEHICLE" sits in it | "beside VEHICLE" stands where he got out of it | "walk:ROUND" goes his round through the village (gl_village.h; -1 or 1 behind it: two side by side) | "engine" drives the train, stands in its cab or walks ahead of it.
 /// act: stand or sit, and what he does with his hands meanwhile (a movement of gl_body.h)
 struct Station { const char *who, *model, *chapters, *from, *until, *where, *act; };
 inline const std::vector<Station>& stations() {
@@ -34,7 +35,17 @@ inline const std::vector<Station>& stations() {
         {"crowd_1", "guest_1", "c2", "", "c2_photo", "at waiting_1", "stand"}, {"crowd_2", "guest_2", "c2", "", "c2_photo", "at waiting_2", "stand"}, {"crowd_3", "woman_1", "c2", "", "c2_photo", "at waiting_3", "stand"},
         {"cafe_1", "guest_3", "c2 c3 c4 letters", "", "", "at cafe_guest_1", "sit"}, {"cafe_2", "guest_4", "c2 c3 c4 letters", "", "", "at cafe_guest_2", "sit"},
         {"crowd_1", "guest_1", "c7", "c7_couple", "", "at crowd_1", "stand"}, {"crowd_2", "guest_2", "c7", "c7_couple", "", "at crowd_2", "stand"}, {"crowd_3", "woman_1", "c7", "c7_couple", "", "at crowd_3", "stand"}, {"crowd_4", "man_1", "c7", "c7_couple", "", "at crowd_4", "stand"}, {"crowd_5", "old_man", "c7", "c7_couple", "", "at crowd_5", "stand"},
-        {"crowd_6", "guest_3", "c7", "c7_couple", "", "at crowd_6", "stand"}, {"crowd_7", "guest_4", "c7", "c7_couple", "", "at crowd_7", "stand"}, {"crowd_8", "conductor", "c7", "c7_couple", "", "at crowd_8", "stand"}, {"crowd_9", "luca", "c7", "c7_couple", "", "at crowd_9", "stand"}, {"crowd_10", "bus_driver", "c7", "c7_couple", "", "at crowd_10", "stand"}};
+        {"crowd_6", "guest_3", "c7", "c7_couple", "", "at crowd_6", "stand"}, {"crowd_7", "guest_4", "c7", "c7_couple", "", "at crowd_7", "stand"}, {"crowd_8", "conductor", "c7", "c7_couple", "", "at crowd_8", "stand"}, {"crowd_9", "luca", "c7", "c7_couple", "", "at crowd_9", "stand"}, {"crowd_10", "bus_driver", "c7", "c7_couple", "", "at crowd_10", "stand"},
+        // the village lives: those who get a letter later are seen here before, and people on holiday
+        {"gina", "gina", "c2 c3 c5", "", "", "walk:baker", "stand"}, {"vreni", "vreni", "c2 c3", "", "", "walk:garden", "stand"}, {"vogt", "vogt", "c3 c5", "", "", "walk:bench_vogt", "stand"},
+        {"lauber", "lauber", "c3 c5", "", "", "walk:bench_lauber", "stand"}, {"aldo", "aldo", "c2 c5", "", "", "walk:ball", "stand"}, {"ueli", "ueli", "c2 c3", "", "", "walk:band", "stand"},
+        {"rosmarie", "rosmarie", "c3 c5", "", "", "walk:church", "stand"}, {"demir", "demir", "c2 c5", "", "", "walk:bus", "stand"}, {"amsler", "amsler", "c2 c3", "", "", "walk:yard", "stand"},
+        {"egli", "egli", "c2", "", "", "walk:nets", "stand"}, {"marta", "marta", "c3", "", "", "walk:visit", "stand"}, {"bieri", "bieri", "c5", "", "", "walk:old_boat", "stand"},
+        {"rosa", "rosa", "c3", "", "", "walk:honey", "stand"}, {"frei", "frei", "c5", "", "", "walk:guard", "stand"}, {"hess", "hess", "c5", "", "", "walk:heart", "stand"},
+        {"villager_1", "villager_1", "c3 c5 letters", "", "", "walk:holiday:-1", "stand"}, {"villager_2", "villager_2", "c3 c5 letters", "", "", "walk:holiday:1", "stand"}, {"villager_3", "villager_3", "c2 letters", "", "", "walk:hiker", "stand"},
+        {"villager_4", "villager_4", "c2 c3 c4 letters", "", "", "walk:mother", "stand"}, {"villager_5", "villager_5", "c3 letters", "", "", "walk:girl", "stand"}, {"villager_6", "villager_6", "c2 letters", "", "", "walk:jogger", "stand"},
+        {"villager_7", "villager_7", "c2 c4 letters", "", "", "walk:workman", "stand"}, {"villager_8", "villager_8", "c3 c5 letters", "", "", "walk:sun_hat", "stand"}, {"crowd_1", "guest_1", "c5 letters", "", "", "walk:friends:-1", "stand"},
+        {"crowd_2", "guest_2", "c5 letters", "", "", "walk:friends:1", "stand"}};
     return f;
 }
 /// steps that need two: a friend goes to the other place and helps, when no other player is there
@@ -58,7 +69,7 @@ inline std::vector<Berth> berths(int r, const V3& near_to) {
 struct Extra {
     std::string who; const Station* job = nullptr; bool here = false, sits = false, drives = false; Stand s; double high = .46;                               // s: as for a player; sits and high instead of s.seat, which stays -1
     double legs = 0, v = 0, phase = 0, wait = 0, lost = 0, dodge = 0, aside = 0; const char* doing = "";                                                                              // legs: metres walked; wait, lost: seconds; dodge: seconds for which he stays beside the way of a car, on the side `aside` of it
-    bool on_path = false; double m = 0, side = 0, room = 0, look = 0; int round = -1, berth = -1, berth_in = -1; bool slot = false, turns = false, low = false, lamp = false; int stage = 0; double home = 0; std::string job_of; V3 to;             // on the path of the first player: metre and how far beside it; slot: a place near the player
+    bool on_path = false; double m = 0, side = 0, room = 0, look = 0; int round = -1, berth = -1, berth_in = -1; bool slot = false, turns = false, low = false, lamp = false; int stage = 0; double home = 0; std::string job_of; V3 to; village::Rover rove;             // on the path of the first player: metre and how far beside it; slot: a place near the player
 };
 
 struct Company {
@@ -79,8 +90,8 @@ struct Company {
         return false;
     }
     /// is this place in the picture of this computer?
-    bool seen(const Play& p, const V3& w) const {
-        if (dark) return false; const V3 d = w + V3(0, 0, 1) - eye.at; const double n = length(d); if (n < 1.2) return true; if (n > 150) return false; const V3 f(std::sin(eye.yaw) * std::cos(eye.pitch), std::cos(eye.yaw) * std::cos(eye.pitch), std::sin(eye.pitch));
+    bool seen(const Play& p, const V3& w, double most = 150) const {
+        if (dark) return false; const V3 d = w + V3(0, 0, 1) - eye.at; const double n = length(d); if (n < 1.2) return true; if (n > most) return false; const V3 f(std::sin(eye.yaw) * std::cos(eye.pitch), std::cos(eye.yaw) * std::cos(eye.pitch), std::sin(eye.pitch));
         if (dot(d, f) < n * .45 || behind(p, eye.at, w + V3(0, 0, 1.3))) return false; return p.v->world.free(eye.at, w + V3(0, 0, 1.55)) || p.v->world.free(eye.at, w + V3(0, 0, .8));
     }
     /// the head of somebody, in the valley. who: a name of the story, "you" is the first player
@@ -114,9 +125,9 @@ struct Company {
         int n = 0; for (Extra& e : people) { e.job = job(p, e.who); if (e.job && std::strcmp(e.job->where, "with") == 0) ++n; } if (n != followers) { followers = n; ++round; }
         chapter = p.plot.chapter(); post = nullptr; for (const Second& q : seconds()) { if (!open(p, q.step)) continue; const Spot *a = p.v->places.find(q.here), *b = p.v->places.find(q.there); if (!a || !b || a->planned || b->planned) continue; const V3 w = p.world(h.s), x = valley(p, ride_number(a->in), a->at), y = valley(p, ride_number(b->in), b->at); if (length(w - x) < 7 && length(w - x) <= length(w - y) + .01) { post = &q; break; } }
         int k = 0; for (Extra& e : people) {
-            e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
-            const std::vector<std::string> w = gl::words(e.job->where); if (e.dodge > 0) { e.dodge -= dt; if (e.here && !e.sits && e.s.ride < 0) { k += w[0] == "with"; halt(p, e, dt); continue; } }
-            if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else stand_at(p, e, w[1], dt);
+            e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; if (std::strncmp(e.job->where, "walk:", 5) != 0) e.rove = village::Rover(); } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
+            const std::vector<std::string> w = village::job(e.job->where); if (e.dodge > 0) { e.dodge -= dt; if (e.here && !e.sits && e.s.ride < 0) { k += w[0] == "with"; halt(p, e, dt); continue; } }
+            if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else if (w[0] == "walk") village::step(*this, p, e, w, dt); else stand_at(p, e, w[1], dt);
             const char* act = std::strchr(e.job->act, ' '); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1;
         }
         for (Extra& e : people) if (e.here && e.job && !e.sits && e.v < .1 && !e.drives) face(p, e, dt);
@@ -302,12 +313,13 @@ struct Company {
             const bool in = v.others.count(who) > 0; V3 s; const bool there = !v.who.empty() && head(p, v.who, s); if (!in && !(there && length(s - my_head) < 9)) continue; if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
             hears = true; if (there && length(s - my_head) < 40) { w = s; return true; } if (v.waits && who != "you" && head(p, "you", w)) return true;
         }
+        for (const Extra& o : people) if (o.who == who && o.here && o.rove.active && o.rove.looks) { w = o.rove.look; return true; }
         const Person& h = p.people[0]; if (!h.here || who == "you") return false; const V3 e = h.s.ride >= 0 || p.me != 0 ? p.world(h.s, Play::above(h.s)) : p.eye(), d = my_head - e, l = p.look(h.s); const double n = length(d); if (n < 5 && n > .2 && dot(d, l) > n * .94) { w = e; return true; } return false;
     }
     /// somebody who has no part in the story looks back now and then when a player looks at him from near by
     bool glance(const Play& p, const V3& my_head, std::uint64_t key, V3& w) const { if (std::fmod(now * .13 + static_cast<double>(key % 97) * .377, 1) > .55) return false; for (const Person& h : p.people) { if (!h.here) continue; const V3 e = p.world(h.s, Play::above(h.s)), d = my_head - e; const double n = length(d); if (n > .3 && n < 4.5 && dot(d, p.look(h.s)) > n * .965) { w = e; return true; } } return false; }
     void face(const Play& p, Extra& e, double dt) const {
-        V3 w; bool speaks, hears; const V3 my = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); if (*e.doing) return; if (!focus(p, e.who, my, w, speaks, hears)) { e.turns = false; if (std::strncmp(e.job->where, "at ", 3) == 0 || e.stage == 3) turn(e, e.home, 1.3 * dt); return; } const V3 d = into(p, e.s.ride, w) - e.s.at; if (std::hypot(d.x, d.y) < .3) return; const double y = yaw_of(d), a = std::abs(turn_between(e.s.yaw, y)); if (a > .7) e.turns = true; if (e.turns) { turn(e, y, 2.6 * dt); if (a < .15) e.turns = false; }
+        V3 w; bool speaks, hears; const V3 my = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); if (*e.doing) return; if (!focus(p, e.who, my, w, speaks, hears)) { e.turns = false; if (std::strncmp(e.job->where, "at ", 3) == 0 || e.stage == 3 || (e.rove.active && e.rove.now.halt >= 0)) turn(e, e.home, 1.3 * dt); return; } const V3 d = into(p, e.s.ride, w) - e.s.at; if (std::hypot(d.x, d.y) < .3) return; const double y = yaw_of(d), a = std::abs(turn_between(e.s.yaw, y)); if (a > .7) e.turns = true; if (e.turns) { turn(e, y, 2.6 * dt); if (a < .15) e.turns = false; }
     }
     /// the face somebody makes: that of his last line, as long as the conversation goes on and a little longer
     int mood_of(const std::string& who) const { const auto i = faces.find(who); return i == faces.end() || now - i->second.second > 4 ? 0 : i->second.first; }

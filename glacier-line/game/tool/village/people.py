@@ -1,0 +1,30 @@
+# who, how fast, when, and what: ('at', x, y, yaw, act, least seconds, weight of the spare time[, meeting]) ('sit', bench, place, act, least, weight[, meeting]) ('via', x, y)
+D='c3 c5 letters'
+MEET=dict(bread1=(120,45),bread2=(395,45),chess=(235,330),well=(200,115),girl=(520,75),honey=(300,50))        # name: when it begins (seconds of the round), how long they are together
+ROUTES=[
+ dict(name='baker',own='gina bakery',who=['gina'],when='c2 c3 c5',v=1.15,hours=(5,20),do=[('at',-176.1,2673.0,167,'hands_hips',25,3),('at',-176.1,2673.0,150,'talk',45,0,'bread1'),('at',-176.1,2673.0,167,'arms_crossed',20,2),('at',-179.6,2671.6,200,'look_around',12,1),('at',-176.1,2673.0,167,'',20,3),('at',-176.1,2673.0,195,'talk',50,0,'honey'),('at',-176.1,2673.0,167,'arms_crossed',20,2),('at',-176.1,2673.0,150,'talk',45,0,'bread2'),('at',-176.1,2673.0,167,'',15,2),('at',-168.2,2673.2,100,'look_around',12,1)]),
+ dict(name='garden',who=['vreni'],when='c2 c3',v=.80,hours=(6,21),do=[('at',-103.6,2654.2,120,'hands_hips',30,2),('at',-174.9,2671.3,325,'talk',45,0,'bread1'),('at',-118.4,2708.3,320,'',40,2),('at',-109.5,2653.0,200,'look_around',20,2)]),
+ dict(name='bench_vogt',who=['vogt'],when='c3 c5',v=.78,hours=(8,21),do=[('at',-72.4,2757.3,120,'look_around',30,2),('sit','C',.38,'sit_talk',300,0,'chess'),('sit','C',.38,'',8,.2)]),
+ dict(name='bench_lauber',who=['lauber'],when='c3 c5',v=.74,hours=(8,21),do=[('at',-52.2,2779.6,120,'hands_hips',30,2),('via',-107.9,2765.2),('via',-109.3,2767.1),('via',-111.9,2766.3),('sit','C',-.38,'',25,1),('sit','C',-.38,'sit_talk',300,0,'chess'),('sit','C',-.38,'',30,1)]),
+ dict(name='ball',who=['aldo'],when='c2 c5',v=.95,hours=(7,21),do=[('at',-151.8,2745.6,350,'hands_hips',30,2),('at',-164.9,2718.6,90,'talk',115,0,'well'),('at',-151.0,2690.5,60,'look_around',20,1),('at',-140.4,2675.0,230,'',20,1)]),
+ dict(name='band',own='ueli',who=['ueli'],when='c2 c3',v=.85,hours=(7,21),do=[('at',-207.6,2748.4,20,'hands_hips',40,2),('at',-163.8,2718.6,270,'talk',115,0,'well'),('at',-159.7,2767.6,60,'look_around',40,2)]),
+ dict(name='church',who=['rosmarie'],when='c3 c5',v=.80,hours=(7,20.5),do=[('at',-103.7,2715.0,120,'',30,1),('at',-117.6,2711.6,300,'',50,2),('sit','E',-.36,'',120,3)]),
+ dict(name='bus',who=['demir'],when='c2 c5',v=1.15,hours=(6.5,21),do=[('at',-156.6,2743.2,180,'look_around',50,3),('at',-171.6,2742.9,190,'',30,1),('at',-174.3,2722.2,60,'',30,1),('at',-166.6,2690.4,130,'hands_hips',20,1)]),
+ dict(name='yard',who=['amsler'],when='c2 c3',v=1.3,hours=(6.5,20),do=[('at',-62.2,2806.4,170,'hands_hips',50,3),('at',-201.0,2747.2,330,'hands_hips',30,1),('at',-134.2,2751.9,330,'look_around',20,1)]),
+ dict(name='nets',who=['egli'],when='c2',v=.80,hours=(5,20),do=[('at',-216.0,2748.7,330,'kneel_work',70,3),('sit','A',-.36,'',90,3),('at',-190.4,2745.4,10,'look_around',20,1)]),
+ dict(name='visit',who=['marta'],when='c3',v=.80,hours=(9,20),do=[('at',-128.4,2690.8,330,'',50,1),('sit','D',.36,'',120,3),('at',-171.2,2726.0,0,'look_around',20,1)]),
+ dict(name='old_boat',who=['bieri'],when='c5',v=.74,hours=(9,20.5),do=[('sit','E',.36,'',150,3),('at',-119.4,2757.4,330,'hands_hips',30,1)]),
+ dict(name='honey',who=['rosa'],when='c3',v=1.3,hours=(9,20),do=[('at',-177.4,2671.2,35,'talk',50,0,'honey'),('at',-168.4,2743.9,350,'look_around',30,2),('at',-126.8,2688.3,20,'look_around',20,1),('at',-124.0,2743.6,350,'phone',30,1)]),
+ dict(name='guard',who=['frei'],when='c5',v=.85,hours=(8,20),do=[('at',-173.4,2742.5,187,'',50,2),('at',-125.4,2690.4,320,'hands_hips',40,1),('at',-164.6,2700.4,200,'look_around',20,1)]),
+ dict(name='heart',who=['hess'],when='c5',v=.78,hours=(8,20),do=[('sit','D',-.36,'',150,3),('at',-170.8,2726.4,20,'',30,1)]),
+ dict(name='holiday',who=['villager_1','villager_2'],when=D,v=1.05,hours=(8.5,22.3),pair=1,do=[('at',-222.6,2756.2,25,'photo',30,1),('sit','F',0,'sit_talk',110,3),('at',-164.8,2691.2,120,'look_around',20,1),('at',-172.6,2668.6,340,'talk',30,1),('at',-213.2,2690.4,300,'look_around',10,.5)]),
+ dict(name='hiker',who=['villager_3'],when='c2 letters',v=1.35,hours=(6.5,19.5),do=[('at',-172.0,2742.9,195,'',40,2),('at',-114.5,2571.5,20,'look_around',30,1),('at',-130.2,2673.4,330,'hands_hips',25,1),('at',-30.5,2673.5,330,'look_around',30,1)]),
+ dict(name='mother',who=['villager_4'],when='c2 c3 letters',v=1.2,hours=(7.5,20.5),do=[('at',-174.7,2671.5,325,'talk',45,0,'bread2'),('at',-170.3,2728.4,225,'talk',75,0,'girl'),('at',-206.4,2710.4,60,'phone',25,1),('at',-161.6,2687.0,330,'',20,1)]),
+ dict(name='girl',who=['villager_5'],when='c3 letters',v=1.2,hours=(9,20.5),do=[('sit','G',.36,'sit_read',150,3),('sit','G',.36,'sit_talk',75,0,'girl'),('sit','G',.36,'sit_read',30,1),('at',-161.0,2690.2,240,'phone',25,.5)]),
+ dict(name='jogger',who=['villager_6'],when='c2 letters',v=2.6,hours=(6.5,21),laps=3,do=[('at',-104.2,2771.6,310,'hands_hips',12,1),('via',-76.0,2737.0),('via',-93,2693),('via',-118,2677),('via',-159,2664),('via',-180,2650),('via',-211,2664),('via',-222,2695),('via',-214.5,2716),('via',-212.5,2748.6),('via',-160,2744.6)]),
+ dict(name='workman',who=['villager_7'],when='c2 letters',v=1.45,hours=(6.5,18.5),do=[('at',-72.6,2726.2,130,'hands_hips',30,2),('at',-117.0,2682.4,150,'look_around',25,1),('at',-199.0,2674.6,90,'hands_hips',35,2),('at',-150.9,2743.9,100,'phone',25,1)]),
+ dict(name='sun_hat',who=['villager_8'],when='c3 c5 letters',v=.98,hours=(9,22),do=[('sit','B',.36,'sit_read',180,4),('at',-133.6,2751.4,350,'photo',30,1),('at',-125.6,2692.4,310,'look_around',30,1)]),
+ dict(name='friends',who=['crowd_1','crowd_2'],when='c5 letters',v=1.1,hours=(8.5,22.8),pair=1,do=[('sit','T',0,'sit_talk',150,3),('at',-105.4,2769.6,320,'talk',50,1),('at',-114.8,2736.0,150,'look_around',15,.5),('at',-147.6,2693.6,330,'talk',30,1)]),
+ dict(name='workman_rain',who=['villager_7'],when='c4 letters',v=1.9,hours=(6.5,21),rain=1,laps=2,do=[('at',-198.6,2683.9,None,'arms_crossed',60,1),('at',-151.1,2707.4,None,'arms_crossed',40,1)]),
+ dict(name='mother_rain',who=['villager_4'],when='c4 letters',v=1.85,hours=(7.5,21),rain=1,laps=2,do=[('at',-209.4,2721.6,None,'arms_crossed',50,1),('at',-85.6,2744.4,None,'look_around',40,1)]),
+]

@@ -29,7 +29,25 @@ struct Bot {
     bool aisle(double y, double most, bool through = false) { const int r = me().ride; const double e = t + most; while (t < e) { if (me().ride != r) { h.ahead = 0; return true; } const V3 a = me().at; if (!through && std::abs(a.y - y) < .12) break; Pose q; p().pose(r, q); const V3 goal(0, std::abs(a.x) > .1 ? a.y + clamp(y - a.y, -.15, .15) : a.y + clamp(y - a.y, -1.5, 1.5), a.z); const V3 w = from_ride(q, goal); turn_to({w.x, w.y, p().eye().z}); h.ahead = clamp(length(goal - a) * 2.5, .25, 1); tick(); } h.ahead = 0; return !through && std::abs(me().at.y - y) < .3; }
     /// through the whole train to the front or the back until this vehicle is reached
     bool to_coach(int want) { for (int k = 0; k < 8 && me().ride != want; ++k) { const int i = p().rail.index(me().ride), j = p().rail.index(want); if (i < 0 || j < 0) return false; const bool forward = j < i, up = (p().rail.back[static_cast<std::size_t>(i)] != 0) != forward; if (!aisle(up ? 8.6 : -8.6, 40) || !use("Into the next coach")) { where("stuck in the aisle"); return false; } } return me().ride == want; }
-    /// follows a line with the car or boat the player sits in
+    /// what stands near: vehicles, moving things, people
+    void around(double reach) { if (quiet) return; Pose q; const V3 c = p().pose(me().ride, q) ? q.at : feet(); for (const MovingBox& b : p().boxes) if (b.id != me().ride && std::hypot(b.at.at.x - c.x, b.at.at.y - c.y) < reach + b.half.y) say("   near: %s at %.1f %.1f, %.1f m away, %.1f km/h", b.id >= 0 ? ride_sheets()[static_cast<std::size_t>(b.id)].name.c_str() : "a thing", b.at.at.x, b.at.at.y, std::hypot(b.at.at.x - c.x, b.at.at.y - c.y), length(b.speed) * 3.6); for (int i = 0; i < kPlayers; ++i) if (i != p().me && p().people[static_cast<std::size_t>(i)].here) say("   person %d", i); }
+    /// follows a line with the car or boat the player sits in: slower before a bend (it looks 60 m ahead), a few metres back when something holds it. backs: how often that happened. freed: how often it needed the key that puts it back onto the road
+    int backs = 0, freed = 0;
     bool drive(const std::function<V3(double)>& way, double from, double to, double kmh, double most, double ahead = 9) {
-        const int r = me().ride; double x = from; const double e = t + most, sgn = to > from ? 1 : -1; Pose q; while (t < e) { p().pose(r, q); double best = 1e9; for (double k = x - 3 * sgn, i = 0; i < 40; ++i, k += sgn * .5) { const V3 a = way(k); const double d = std::hypot(a.x - q.at.x, a.y - q.at.y); if (d < best) { best = d; x = k; } } if ((to - x) * sgn < 3) { h.ahead = h.steer = h.gas = h.brake = 0; return true; } const double v = p().speed(r); const V3 a = way(x + sgn * (ahead + v * .55)); const V3 d = a - q.at; const double ang = std::atan2(-dot(d, q.left), dot(d, q.forward)); h.steer = clamp(ang * 1.9, -1, 1); const double want = std::min(kmh / 3.6, std::sqrt(5 * std::max(std::abs(to - x) - 3, 0.))) * (1 - .55 * clamp(std::abs(ang) * 1.6, 0, 1)); h.gas = clamp((want - v) * .5, 0, 1); h.brake = clamp((v - want) * .35, 0, 1); tick(); } h.steer = h.gas = h.brake = 0; return false; }
+        const int r = me().ride; const double e = t + most, sgn = to > from ? 1 : -1; double x = from, held = 0; Pose q;
+        const auto bend = [&](double k) { const V3 a = way(k - 4), b = way(k), c = way(k + 4); const double g = std::abs(turn_between(std::atan2(b.y - a.y, b.x - a.x), std::atan2(c.y - b.y, c.x - b.x))); return std::sqrt(2.6 * 4 / std::max(g, .002)); };
+        while (t < e) {
+            p().pose(r, q); double best = 1e9;
+            for (double k = x - 3 * sgn, i = 0; i < 40; ++i, k += sgn * .5) { const V3 a = way(k); const double d = std::hypot(a.x - q.at.x, a.y - q.at.y); if (d < best) { best = d; x = k; } }
+            if ((to - x) * sgn < 3) { h.ahead = h.steer = h.gas = h.brake = 0; return true; }
+            const double v = p().speed(r), far = ahead * .7 + v * .5; const V3 d = way(x + sgn * far) - q.at; const double ang = std::atan2(-dot(d, q.left), dot(d, q.forward)); { const CarSetup& cs = p().mach(r).d.car ? p().mach(r).d.car->c : CarSetup{}; const double av = std::abs(v), most_ = cs.steer * lerp(1.0, .16, soft(6, 42, av)), l = std::hypot(d.x, d.y), curve = 2 * std::sin(ang) / std::max(l, 2.); h.steer = clamp(std::atan(cs.wheelbase * curve * (1 + av * av * .0022)) / most_, -1, 1); }      // the circle through the point ahead
+            double want = std::min(kmh / 3.6, std::sqrt(5 * std::max(std::abs(to - x) - 3, 0.))) * (1 - .55 * clamp(std::abs(ang) * 1.6, 0, 1));
+            for (double g = 0; g < 60; g += 3) want = std::min(want, std::sqrt(std::pow(bend(x + sgn * g), 2) + 2 * 2.2 * g));
+            h.gas = clamp((want - v) * .5, 0, 1); h.brake = clamp((v - want) * .35, 0, 1); tick();
+            held = std::abs(v) < .4 && want > 1 ? held + dt : 0;
+            if (held > 2.5 && p().use_.what == Do::Free) { ++freed; where("stuck"); h.gas = h.steer = 0; h.use = true; tick(); wait(1.2); held = 0; }
+            if (held > 2.5) { ++backs; where("held, goes back"); around(7); const double s0 = h.steer; h.gas = 0; for (double g = 0; g < 2.6; g += dt) { h.brake = .8; h.steer = -s0; tick(); } h.brake = h.steer = 0; wait(.4); held = 0; }
+        }
+        h.steer = h.gas = h.brake = 0; return false;
+    }
 };

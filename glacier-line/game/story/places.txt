@@ -27,7 +27,7 @@ church_door         spot     -131,2693.4,5.05                        3     in fr
 photo_wall          thing    -133.6,2696.6,6.6                       2.0   old photographs | Look at the photographs                                  new
 bell_frame          thing    -134.6,2698.8,6.6                       1.6   the frame below the church bells | Look at the frame                       new
 photo_spot          spot     -193,2394,26.35,272                     1.2   the place where the photograph was taken | Hold up the photograph
-cafe_door           spot     at:klara                                6     in front of the café
+cafe_door           spot     at:klara                                8     in front of the café
 klara               person   -181,2739.2,1.5,180                     2.2   Klara Brunner | Talk to Klara
 nelly               person   -178.6,2741,1.4                         2.2   Nelly Brunner | Talk to Nelly
 house_deed          thing    -181.6,2732.65,3.85                     1.6   the contract on the wall of the café | Read the contract                   new

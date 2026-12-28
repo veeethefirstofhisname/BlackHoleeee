@@ -64,7 +64,7 @@ public:
         if (!host || facts.people.empty() || early) return;
         who_left(); for (auto i = chats.begin(); i != chats.end();) { Chat& k = *i++; tick(k, dt); }
         for (std::size_t i = timers.size(); i-- > 0;) if ((timers[i].second -= dt) <= 0) { gone.insert(timers[i].first); timers.erase(timers.begin() + static_cast<std::ptrdiff_t>(i)); ++version_; }
-        settle(dt); hands_together(dt); watch(dt);
+        settle(dt); hands_together(dt); watch(dt); mend(dt);
         const int b = state.flag("traces"); if (b > bands && state.chapter != "letters") tell("Paper band " + std::to_string(b) + " of 7."); bands = b;
     }
     /// what somebody can do with the key now, nearest first
@@ -158,7 +158,9 @@ public:
             else if (k == "timer") p.timers.emplace_back(at(1), num(0)); else if (k == "gone") p.gone.insert(at(0)); else if (k == "pair") p.pairs[at(0)] = {whole(1), at(2), num(3), whole(4) != 0}; else if (k == "missed") p.missed[at(0)] = whole(1); else if (k == "since") p.since[rest(1)] = num(0); else if (k == "news") p.news.push_back({rest(3), num(0), whole(1), whole(2)}); else if (k == "stand" && !w.empty()) p.remember({w[0], {w.begin() + 1, w.end()}, r});
             else if (k == "out" && host && w.size() > 1) { Cue c; c.what = w[1]; const std::size_t m = static_cast<std::size_t>(clamp(whole(0), 0, 9)); for (std::size_t i = 2; i < 2 + m; ++i) c.args.push_back(at(i)); c.raw = rest(2 + m); late.push_back(c); }
         }
-        p.state = StoryState::from(st); if ((!p.state.chapter.empty() && !p.story->chapter(p.state.chapter)) || (!p.stage.empty() && !p.story->chapter(p.stage))) return false;
+        p.state = StoryState::from(st); for (Run& r : p.runs) { r.wait = clamp(r.wait, 0, 240); r.still = clamp(r.still, 0, 30); r.pause = clamp(r.pause, 0, 5); } for (Chat& c : p.chats) { c.left = clamp(c.left, 0, 60); c.asked = clamp(c.asked, 0, 100); } for (auto& q : p.timers) q.second = clamp(q.second, 0, 300); for (auto& q : p.pairs) q.second.left = clamp(q.second.left, 0, 60); for (News& q : p.news) q.left = clamp(q.left, 0, 10); p.title_left = clamp(p.title_left, 0, 10); p.count = static_cast<int>(clamp(p.count, 0, 1e8));
+        if (p.state.chapter.empty() != p.stage.empty() && head == "plot 1") return false; if ((!p.state.chapter.empty() && !p.story->chapter(p.state.chapter)) || (!p.stage.empty() && !p.story->chapter(p.stage))) return false;
+        if (host && p.stage != p.state.chapter && !p.pending()) if (const Chapter* c = p.story->chapter(p.state.chapter)) { p.stage = c->id; p.place_ = real(c->at); }          // two halves of different files: the steps count
         for (Run& r : p.runs) { bool there = false; for (const Chat& c : p.chats) there = there || c.id == r.chat; if (!there) r.chat = 0; }
         if (host) { if (const Chapter* c = p.story->chapter(p.stage)) p.out.push_back(page(*c, p.place_)); for (const auto& s : p.standing) p.out.push_back(s.second); p.out.insert(p.out.end(), late.begin(), late.end()); } p.early = host; *this = std::move(p); return true;
     }
@@ -344,6 +346,13 @@ private:
             if (state.chapter != at || pending()) return; if (state.done.count(q->id) || !Story::all(state, q->need) || held(*q)) continue; since["open " + q->id] += dt;
             for (const std::string& e : q->on) { std::vector<int> who; bool all = false; if (!happens(*q, e, dt, who, all)) continue; fire(*q, who, all, gl::words(e).back()); break; }
         }
+    }
+    /// nobody may wait for something that cannot come any more, for example because a line of the saved file was lost: then the story goes on by itself
+    void mend(double dt) {
+        const std::string id = state.chapter; double& t = since["mend"]; if (id.empty() || id == "letters" || over_ || !runs.empty() || !chats.empty() || !timers.empty() || !pairs.empty()) { t = 0; return; }
+        const Step* q = nullptr; bool aside = false; for (const Step* o : story->open(state)) { if (o->extra) aside = true; else if (!q) q = o; } const std::string k = q && !q->on.empty() ? gl::words(q->on[0])[0] : "";
+        if (q && k != "start" && k != "wait" && !(q->on.empty() && !aside)) { t = 0; return; } if ((t += dt) < 5) return; t = 0; if (q) { fire(*q, {}, true, ""); return; }
+        std::vector<Cue> c; for (std::size_t i = 0; i < story->chapters.size(); ++i) if (story->chapters[i].id == id) { if (i + 1 < story->chapters.size()) story->begin(state, story->chapters[i + 1].id, c); else c.push_back({"credits", {}, "credits"}); } if (!c.empty()) add({}, true, "", c);
     }
     bool happens(const Step& q, const std::string& e, double dt, std::vector<int>& who, bool& all) {
         const auto w = gl::words(e); if (w.size() < 2) return false; const std::string &k = w[0], &x = w.back(); const Spot* s = book->find(x); const double open = since["open " + q.id];

@@ -364,7 +364,7 @@ private:
     int clip = -1, clip_b = -1, over = -1; double mix_b = 0, time = 0, over_time = 0, phase = 0, stay = 0, over_g = 0; bool loco = false, reverse = false; Soft pace, gait, stretch, way_angle; std::array<char, 32> doing{}; int doing_clip = -1; bool doing_over = false; double fell = 0;
     std::array<Quat, kCore> shown; std::array<Soft3, kCore> rest_q; std::array<V3, kCore> shown_v; V3 shown_p, shown_pv; Soft3 rest_p; bool fresh = true; double soft_w = 11;
     // feet
-    struct Foot { V3 line, was; Easy easy; bool down = false, blocked = false, steps = false; int kind = 0; V3 lock; double yaw = 0, turn = 0, turn0 = 0, t = 0, takes = .3, lift = 0; Soft3 o; V3 o0; Soft z, toes; V3 A, K; Quat R, toe; }; std::array<Foot, 2> foot; double calm = 0; Soft drop, dip, seat_z, sits; Soft3 up;
+    struct Foot { V3 line, was; Easy easy; bool down = false, blocked = false, steps = false; int kind = 0; V3 lock; double yaw = 0, turn = 0, turn0 = 0, t = 0, takes = .3, lift = 0; Soft3 o; V3 o0; Soft z, toes; V3 A, K; Quat R, toe; }; std::array<Foot, 2> foot; double calm = 0; Soft drop, dip, seat_z, sits, narrow; Soft3 up;
     // life
     double breath = 0, breath_pace = .25, tired = 0; Soft lean_x, lean_y, reach, slump; Soft3 sway;
     // gaze
@@ -421,6 +421,7 @@ private:
         // hands that speak or do something while the legs do something else
         int want = -1; const bool hands = !falls && a.act != Act::Swim && a.act != Act::Drive && !(work >= 0 && !top); if (top && !falls && a.act != Act::Swim) want = work; else if (hands && speaks && gesture > .45 && speed < 2.3 && !(a.act == Act::Sit && m.sit_talk.n)) { want = over; bool in = false; for (int k = 0; k < m.talk.n; ++k) in = in || m.talk.i[ix(k)] == over; if (!in) want = m.talk.pick(static_cast<std::uint32_t>(dice.in(0, 999))); }
         if (want != over) { over = want; over_time = want >= 0 && !top ? dice.in(0, 4) : top && clip_was == want ? time_was : 0; if (top) over_g = 1; change(top ? 8 : 6); } over_time += dt; double g = top ? 1 : speaks ? clamp(gesture * (talks ? 1. : .75), .3, 1) : 0; over_g += (g - over_g) * (1 - std::exp(-4 * dt)); if (want < 0) over_g = top ? 1 : .5;
+        { bool in = false; for (int k = 0; k < m.sit_talk.n; ++k) in = in || m.sit_talk.i[ix(k)] == clip; narrow.go(a.act == Act::Sit && in ? 1 : 0, 6, dt); if (!begun) narrow.x = a.act == Act::Sit && in; }
     }
     void going(const Moves& m, const Ask& a, double s) {
         const int walk = r.age > 68 && m.walk_old >= 0 ? m.walk_old : r.woman && m.walk_woman >= 0 ? m.walk_woman : m.walk_man; const V3 d = to_body(to_v(vel.x), V3()); double angle = std::atan2(d.x, d.y); const bool rev = std::abs(angle) > (reverse ? 1.65 : 1.95); if (rev) angle = wrap(angle + kPi);
@@ -544,6 +545,12 @@ private:
             const int cl = b_clavicle + d, ua = b_upperarm + d, la = b_lowerarm + d, ha = b_hand + d; at(cl) = joint(cl); turn(cl) = turn(b_spine_05) * ry(-k * (.022 * chest_in * (1 + tired) + (a.mood == Mood::Worried ? .05 : 0))) * f.q[ix(c_clavicle + c)]; at(ua) = joint(ua);
             const double lag = moving ? 0 : .010; turn(ua) = turn(cl) * ry(lag * wander(seed, 40 + static_cast<std::uint32_t>(s), clock * .27)) * rx(lag * wander(seed, 42 + static_cast<std::uint32_t>(s), clock * .22) - .4 * bent_()) * f.q[ix(c_upperarm + c)]; { const V3 down = inv(turn(b_spine_05)).turn(turn(ua).turn(unit(r.bone(la, ua)))); const double off = std::asin(clamp(k * down.x, -1, 1)), hang = soft(-.72, -.92, down.z) * (doing_clip >= 0 ? .3 : 1); const Quat C = turn(b_spine_05); turn(ua) = C * ry(k * hang * (.62 * std::max(0., off - .15) - r.arms_out)) * inv(C) * turn(ua); }          // recorded arms hang a little too far away
             at(la) = joint(la); turn(la) = turn(ua) * f.q[ix(c_lowerarm + c)]; at(ha) = joint(ha); turn(ha) = turn(la) * f.q[ix(c_hand + c)];
+            // whoever talks on a seat keeps the elbows at the body and the hands in front of it: beside him are armrests and other people
+            if (narrow.x > 1e-3) {
+                const V3 S = at(ua), E0 = at(la), W0 = at(ha), u0 = unit(E0 - S); const double size = r.height / 1.7, x0 = k * W0.x, x1 = x0 > .19 * size ? (.19 + .12 * std::tanh((x0 / size - .19) / .24)) * size : x0, off = std::asin(clamp(k * u0.x, -1, 1)), off1 = off > .24 ? .24 + .22 * std::tanh((off - .24) / .5) : off;
+                const V3 u1 = V3(k * std::sin(off1), 0, 0) + unit(V3(0, u0.y, u0.z)) * std::cos(off1); V3 W = lerp(W0, V3(k * x1, W0.y + .55 * (x0 - x1), W0.z + .10 * (x0 - x1)), narrow.x); const V3 E = two_bones(S, W, r.upper[i], r.lower[i], lerp(u0, u1, narrow.x), .97);
+                const Quat ua0 = turn(ua), la0 = turn(la); turn(ua) = between(ua0.turn(r.bone(la, ua)), E - S) * ua0; turn(la) = between(la0.turn(r.bone(ha, la)), W - E) * la0; at(la) = joint(la); at(ha) = joint(ha); turn(ha) = turn(la) * f.q[ix(c_hand + c)];
+            }
             // who points at something, points at what he looks at
             { const bool point = a.looks && !doing_over && std::strncmp(doing.data(), "point_", 6) == 0 && (doing[6] == 'r') == (s == 1); const V3 have = unit(at(ha) - at(ua)), want = unit(to_body(a.look, a.at) - at(ua)); aim[i].go(point ? soft(-.75, -.25, have.z) * (1 - soft(1.1, 1.6, std::acos(clamp(dot(have, want), -1, 1)))) : 0, 9, dt); if (aim[i].x > .01) { if (point) aim_at[i] = between(have, want); const Quat D = part_of(aim_at[i], aim[i].x); turn(ua) = D * turn(ua); turn(la) = D * turn(la); turn(ha) = D * turn(ha); at(la) = joint(la); at(ha) = joint(ha); } }
             if (on) { const V3 G = to_body(h.at, a.at), B = to_body(h.along, V3()); if (w.x > 1e-3 && length(G - hold_at[i]) > .02 + 3 * dt) { hold_soft[i].x += hold_at[i] - G; hold_soft[i].v = V3(); } hold_at[i] = G; hold_along[i] = B; } hold_soft[i].go(V3(), 9, dt); if (w.x < 1e-3) { hold_soft[i] = Soft3(); hold_side[i] = 0; hand_easy[i].any = pole_any[i] = arm_easy[i][0].any = arm_easy[i][1].any = false; continue; }

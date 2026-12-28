@@ -37,6 +37,7 @@ public:
     /// the game as text. Only the host saves
     std::string save() const {
         if (!play.host) return ""; std::ostringstream o; char b[200]; std::snprintf(b, sizeof b, "glacier 1\nhour %.4f %d\nmood %s\n", play.weather.hour, play.weather.day, play.weather.now.c_str()); o << b; const Stand& s = play.safe; std::snprintf(b, sizeof b, "stand %.3f %.3f %.3f %.3f\n", s.at.x, s.at.y, s.at.z, s.yaw); if (s.ride < 0) o << b;
+        const Stand& h = play.people[0].s; if (h.ride >= 0 && h.seat >= 0) o << "sits " << Play::sheet(h.ride).name << ' ' << h.seat << "\n";
         for (int r = 0; r < static_cast<int>(Play::rides()); ++r) if (play.mach(r).there) { Pose p; play.pose(r, p); std::snprintf(b, sizeof b, "ride %s %.3f %.3f %.3f %.4f\n", Play::sheet(r).name.c_str(), p.at.x, p.at.y, p.at.z, Play::heading(p)); o << b; }
         std::snprintf(b, sizeof b, "train %d %.3f", (play.rail.uphill ? 1 : 0) + (play.rail.side ? 2 : 0), play.rail.t.x); o << b; for (std::size_t i = 0; i < play.rail.ride.size(); ++i) o << ' ' << Play::sheet(play.rail.ride[i]).name << (play.rail.back[i] ? ":back" : ""); o << "\nplot\n" << play.plot.text(); return o.str();
     }
@@ -45,7 +46,7 @@ public:
 
 private:
     enum class Kind : std::uint8_t { Hello = 1, Welcome, Refused, State, Mine, Ask_, Answer, News, Go, Push, Sound };
-    struct Guest { bool there = false, in = false; std::uint32_t stamp = 0; double stamp_at = 0, heard = -1; std::uint32_t mine = 0, moor = 0; unsigned news = ~0u, plot = ~0u; bool sky = false; };
+    struct Guest { bool there = false, in = false; std::uint32_t stamp = 0; double stamp_at = 0, heard = -1; std::uint32_t mine = 0, moor = 0; unsigned news = ~0u, plot = ~0u; bool sky = false, comes = false; };
     std::array<Guest, kPlayers> guest; std::vector<Parcel> out; std::string name, refused; double here = 0, next = 0, again = 0, news_wait = 0; bool in = false; std::uint32_t sent = 0, serial = 0;
     struct Beat { double at, off; }; std::deque<Beat> beats; double trip = .08, trip_at = -1e9, last_state = -1e9; bool first = true, known = false;                                                   // guests: clock of the host minus the clock here
 
@@ -91,7 +92,11 @@ private:
         if ((news_wait -= dt) > 0) return; news_wait = .1; const unsigned a = play.news, b = play.plot.version(); Pack p; for (int i = 1; i < kPlayers; ++i) {
             Guest& g = guest[index(i)]; if (!g.in || (g.news == a && g.plot == b)) continue; g.news = a; g.plot = b; if (p.b.empty()) {
                 p = head(Kind::News); for (const Person& q : play.people) { p.u8(q.here); if (q.here) { p.text(q.name); p.text(q.role); } } p.u8(static_cast<std::uint32_t>(std::min<std::size_t>(play.on.size(), 255))); std::size_t k = 0; for (const std::string& s : play.on) if (k++ < 255) p.text(s);
-                p.u8(static_cast<std::uint32_t>(play.fixed.size())); for (const auto& f : play.fixed) { p.u8(static_cast<std::uint32_t>(f.first)); p.place(f.second.at); p.turn(Quat::axes(f.second.forward, f.second.left, f.second.up)); } p.text(play.plot.text()); } post(i, true, p); }
+                p.u8(static_cast<std::uint32_t>(play.fixed.size())); for (const auto& f : play.fixed) { p.u8(static_cast<std::uint32_t>(f.first)); p.place(f.second.at); p.turn(Quat::axes(f.second.forward, f.second.left, f.second.up)); } p.text(play.plot.text()); } post(i, true, p); if (g.comes) { g.comes = false; beside_host(i); } }
+    }
+    /// whoever comes while the host rides sits down with him, or stands beside him in the carriage: otherwise he would be alone in the village, kilometres away. Not before the first news: until then the guest does not know where the carriage is
+    void beside_host(int i) {
+        Person& p = play.people[index(i)]; const Stand h = play.people[0].s; if (h.ride >= 0 && p.s.ride < 0 && p.ride < 0) { Stand t = h; t.act = Act::Stand; t.speed = 0; t.seat = -1; const auto& all = Play::sheet(h.ride).seats; double best = 1e9; for (std::size_t q = 0; q < all.size(); ++q) { const double d = length(all[q].at - h.at); if (!all[q].drives && !play.taken(h.ride, static_cast<int>(q)) && d < best) { best = d; t.seat = static_cast<int>(q); } } if (t.seat >= 0) { t.at = all[index(t.seat)].at; t.yaw = all[index(t.seat)].yaw; p.ride = t.ride; p.seat = t.seat; } if (t.seat >= 0 || (h.seat < 0 && all.empty())) play.move(i, t); }
     }
     void welcome(int i) { Pack p = head(Kind::Welcome); p.u8(static_cast<std::uint32_t>(i)); p.f64(play.clock); write(p, play.people[index(i)].s); post(i, true, p); }
 
@@ -109,7 +114,7 @@ private:
         Guest& g = guest[index(i)]; Person& p = play.people[index(i)];
         if (k == Kind::Hello) {
             const std::uint32_t v = u.u16(); const std::string s = u.text(200); if (!u.ok) return; if (v != kVersion) { Pack q = head(Kind::Refused); q.text("This game has another version than the one of the host."); post(i, true, q); return; }
-            if (!g.in) { g.in = true; const std::string role = p.role; p = Person(); p.role = role; p.here = true; p.name = tidy_name(s); p.s = play.spawn_near(i); ++play.news; } welcome(i); return;
+            if (!g.in) { g.in = g.comes = true; const std::string role = p.role; p = Person(); p.role = role; p.here = true; p.name = tidy_name(s); p.s = play.spawn_near(i); ++play.news; } welcome(i); return;
         }
         if (!g.in) return;
         if (k == Kind::Mine) {
@@ -155,12 +160,15 @@ private:
 
     // ------------------------------------------------------------------ a saved game
     bool load(const std::string& t) {
-        const std::size_t e = t.find("\nplot\n"); if (t.compare(0, 9, "glacier 1") != 0 || e == std::string::npos) return false; std::istringstream f(t.substr(0, e)); std::string l; double hour = -1; int day = 0; std::string mood_; Stand s; bool stands = false; struct At { int r; V3 at; double yaw; }; std::vector<At> rides; bool train = false, up = false, aside = false; double x = 0; std::vector<int> cars; std::vector<char> back;
-        while (std::getline(f, l)) { std::istringstream w(l); std::string k; w >> k; if (k == "hour") w >> hour >> day; else if (k == "mood") w >> mood_; else if (k == "stand") { w >> s.at.x >> s.at.y >> s.at.z >> s.yaw; stands = !w.fail(); } else if (k == "ride") { std::string n; At a; w >> n >> a.at.x >> a.at.y >> a.at.z >> a.yaw; a.r = ride_number(n); if (!w.fail() && a.r >= 0) rides.push_back(a); }
+        const std::size_t e = t.find("\nplot\n"); if (t.compare(0, 9, "glacier 1") != 0 || e == std::string::npos) return false; std::istringstream f(t.substr(0, e)); std::string l; double hour = -1; int day = 0; std::string mood_; Stand s; bool stands = false; struct At { int r; V3 at; double yaw; }; std::vector<At> rides; int sits = -1, seat = -1; bool train = false, up = false, aside = false; double x = 0; std::vector<int> cars; std::vector<char> back;
+        while (std::getline(f, l)) { std::istringstream w(l); std::string k; w >> k; if (k == "hour") w >> hour >> day; else if (k == "mood") w >> mood_; else if (k == "stand") { w >> s.at.x >> s.at.y >> s.at.z >> s.yaw; stands = !w.fail(); } else if (k == "sits") { std::string n; w >> n >> seat; sits = w.fail() ? -1 : ride_number(n); } else if (k == "ride") { std::string n; At a; w >> n >> a.at.x >> a.at.y >> a.at.z >> a.yaw; a.r = ride_number(n); if (!w.fail() && a.r >= 0) rides.push_back(a); }
             else if (k == "train") { int d = 0; w >> d >> x; if (w.fail()) continue; up = (d & 1) != 0; aside = (d & 2) != 0; std::string n; train = true; while (w >> n) { const std::size_t q = n.find(":back"); const int r = ride_number(n.substr(0, q)); if (r < 0 || (Play::sheet(r).kind != RideKind::Coach && Play::sheet(r).kind != RideKind::Engine)) { train = false; break; } cars.push_back(r); back.push_back(q != std::string::npos); } if (cars.empty() || cars[0] != 0) train = false; } }
-        if (!std::isfinite(hour + x + s.at.x + s.at.y + s.at.z + s.yaw)) return false; if (!play.start_from(t.substr(e + 6))) return false; if (hour >= 0 && hour < 24) { play.weather.hour = hour; play.weather.day = day; } if (play.weather.by_itself && !mood_.empty()) play.weather.set(mood_, true);
-        if (train) { play.rail.compose(cars); play.rail.back = back; play.rail.place(clamp(x, up ? -5000 : -1500, 5000), up, aside); for (const int r : cars) play.fixed.erase(r); } for (const At& a : rides) if (std::isfinite(a.at.x + a.at.y + a.at.z + a.yaw)) { const RideKind k = Play::sheet(a.r).kind; if (k == RideKind::Car || k == RideKind::Boat) play.put(a.r, a.at, a.yaw); }
-        if (stands && play.weather.by_itself) play.place_me(s); return true;
+        if (t.find("\nover 1\n", e) != std::string::npos) { hour = 8.6; ++day; mood_ = "fair"; train = false; }                                 // saved while the last words were on the screen: the next morning
+        if (!std::isfinite(hour + x + s.at.x + s.at.y + s.at.z + s.yaw)) return false; if (!play.start_from(t.substr(e + 6))) return false; if (hour >= 0 && hour < 24) { play.weather.hour = hour; play.weather.day = static_cast<int>(clamp(day, 0, 100000)); } if (play.weather.by_itself && !mood_.empty()) play.weather.set(mood_, true);
+        if (train) { play.rail.compose(cars); play.rail.back = back; play.rail.place(clamp(x, up ? -5000 : -1500, 5000), up, aside); for (const int r : cars) play.fixed.erase(r); } for (const At& a : rides) if (std::isfinite(a.at.x + a.at.y + a.at.z + a.yaw) && std::abs(a.at.x) < 2e4 && std::abs(a.at.y) < 2e4 && std::abs(a.at.z) < 6e3 && std::abs(a.yaw) < 100 && play.v->world.down(a.at + V3(0, 0, 3), 200).ok) { const RideKind k = Play::sheet(a.r).kind; if (k == RideKind::Car || k == RideKind::Boat) play.put(a.r, a.at, a.yaw); }
+        V3 g; if (stands && play.weather.by_itself && sane(s) && std::abs(s.yaw) < 100 && play.ground(s.at + V3(0, 0, .3), 1.4, g) && play.roomy(g)) { s.at = g; play.place_me(s); }
+        if (sits >= 0 && (Play::sheet(sits).kind == RideKind::Car || Play::sheet(sits).kind == RideKind::Boat || play.rail.index(sits) >= 0) && seat >= 0 && seat < static_cast<int>(Play::sheet(sits).seats.size()) && play.people[0].s.ride != sits && (play.mach(sits).there || play.rail.index(sits) >= 0) && play.traffic.index(sits) < 0) { Stand k; k.ride = sits; k.seat = seat; play.go(k); play.arrive(); play.black = 1; }       // who was on the lake is there again, and not on the shore without the boat
+        return true;
     }
 };
 

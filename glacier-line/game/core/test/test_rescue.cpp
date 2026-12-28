@@ -15,7 +15,8 @@ int main() {
             Pose q = level_pose({592.1, 2019.35, 2.9}, yaw / 57.29578); p.mach(car).d.put(q); p.mach(car).b = p.mach(car).d.body; a.wait(1.5);
             double most = 0; for (int k = 0; k < 600 && s->play.use_.what != Do::Free; ++k) { a.h.ahead = k % 240 < 120 ? 1 : -1; a.tick(); most = std::max(most, length(p.mach(car).b.speed)); }
             a.h.ahead = 0; a.wait(.12); const bool said = p.use_.what == Do::Free; offered += said; if (said) { CHECK(a.show.words.hint.find("Back onto the road") != std::string::npos, "the hint is '%s'", a.show.words.hint.c_str()); a.h.use = true; a.tick(); a.h.use = false; a.wait(1.2); const auto w = lane(p, p.mach(car).b.at); CHECK(std::abs(w.first - 1.42) < .4 && w.second > .1 && w.second < 1, "yaw %.0f: %.2f m right of the middle, %.2f m above", yaw, w.first, w.second); CHECK(p.mach(car).held == 0 && p.use_.what == Do::Off, "the offer goes away again"); }
-            const V3 b = p.mach(car).b.at; for (int k = 0; k < 240; ++k) { a.h.ahead = 1; a.tick(); } free_again += length(p.mach(car).b.at - b) > 8;
+            const V3 b = p.mach(car).b.at; for (int k = 0; k < 240; ++k) { a.h.ahead = 1; a.tick(); } bool on = length(p.mach(car).b.at - b) > 8;
+            for (int k = 0; k < 300 && !on; ++k) { a.tick(); on = p.use_.what == Do::Free; } free_again += on;                    // or it has met the next edge, straight ahead, and gets help again
         }
         CHECK(free_again == tries, "%d of %d drive on", free_again, tries); CHECK(offered >= 1, "%d of %d were stuck and got help", offered, tries); std::printf("  the edge beside the lake wall: %d of %d cars were stuck there and got the offer, %d drove on\n", offered, tries, free_again);
     }

@@ -19,7 +19,7 @@ struct Nearby {
 };
 
 /// a big box that moves: another car, a coach. mass 0: nothing can push it
-struct MovingBox { int id = -1; Pose at; V3 half; V3 speed, spin; double mass = 0; };      // half: right, ahead, up
+struct MovingBox { int id = -1; Pose at; V3 half; mutable V3 speed; V3 spin; double mass = 0; };      // half: right, ahead, up
 
 /// the hardest blow of a step
 struct Blow { double speed = 0; V3 at, n; Ground kind = Ground::Rock; int id = -1; };
@@ -46,7 +46,8 @@ struct Crash {
                 const V3 d = c - m.at.at; const double x = -dot(d, m.at.left), y = dot(d, m.at.forward), z = dot(d, m.at.up); if (std::abs(x) > m.half.x + q.r || std::abs(y) > m.half.y + q.r || std::abs(z) > m.half.z + q.r) continue;
                 V3 o(clamp(x, -m.half.x, m.half.x), clamp(y, -m.half.y, m.half.y), clamp(z, -m.half.z, m.half.z)), l(x - o.x, y - o.y, z - o.z); double e = length(l), deep;
                 if (e > 1e-6) { if (e > q.r) continue; l = l / e; deep = q.r - e; } else { const double ax = m.half.x - std::abs(x), ay = m.half.y - std::abs(y); if (ax < ay) { l = V3(x < 0 ? -1 : 1, 0, 0); deep = ax + q.r; } else { l = V3(0, y < 0 ? -1 : 1, 0); deep = ay + q.r; } }
-                const V3 n = -m.at.left * l.x + m.at.forward * l.y + m.at.up * l.z, p = c - n * q.r; meet(p, n, std::min(deep, .5), m.speed + cross(m.spin, p - m.at.at), m.mass, Ground::Metal, m.id);
+                const V3 n = -m.at.left * l.x + m.at.forward * l.y + m.at.up * l.z, p = c - n * q.r; const std::size_t before = pushes.size(); meet(p, n, std::min(deep, .5), m.speed + cross(m.spin, p - m.at.at), m.mass, Ground::Metal, m.id); if (pushes.size() > before) m.speed += pushes.back().impulse / m.mass;                    // the other one gives way at once, or it would be a wall until its own next step
+               
             }
         }
     }

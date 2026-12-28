@@ -25,7 +25,7 @@ struct Settings { std::string name = "Player"; bool host = true; std::string cha
 /// a car or a boat that players can drive
 struct Machine {
     bool there = false, moored = false, lamps = false, horn = false, dead = false; int driver = -1; Drive d; Body b; Trail<Body> trail;      // b: where it is seen now. dead: the motor does not run
-    V3 berth; double yaw = 0, ease = 1; Body from; double rpm = 0, gas = 0, steer = 0, roll = 0, sunk = 0, held = 0; V3 held_at;                                      // moored: it only follows the waves at its berth; ease: 0 to 1 on the way from where it was. held: seconds that the driver gives gas and nothing moves
+    V3 berth; double yaw = 0, ease = 1; Body from; double rpm = 0, gas = 0, steer = 0, roll = 0, sunk = 0, held = 0, jam = 0, hit_until = 0; int hit_by = -1; V3 held_at;                                      // moored: it only follows the waves at its berth; ease: 0 to 1 on the way from where it was. held: seconds that the driver gives gas and nothing moves. jam: seconds that the train has it between itself and a wall. hit_by, hit_until: this other one reckons the crash of the two
 };
 struct Person { bool here = false; std::string name = "Player", role; Stand s; Trail<Stand> trail; double legs = 0; int ride = -1, seat = -1; TrainHands train; bool horn = false; };      // ride, seat: what the host has given to this person
 /// a boat that only lies at the landing stage, or a sailing boat on its round over the lake
@@ -36,7 +36,7 @@ struct Bang { std::uint64_t key = 0; std::string sound; V3 at; double loud = 1, 
 enum class Wish : std::uint8_t { Sit, Rise, Use, Next, Answer, Push, Halt };
 struct Ask { Wish what = Wish::Sit; int ride = -1, seat = -1, number = 0; std::string place; V3 at, impulse; Body b; };
 /// what one of the keys does now
-enum class Do : std::uint8_t { None, Use, Sit, Rise, Off, On, Coach, Halt, Free };
+enum class Do : std::uint8_t { None, Use, Sit, Rise, Off, On, Coach, Halt, Free, Climb };
 struct Offer { Do what = Do::None; std::string hint, place; int ride = -1, seat = -1; V3 at; };
 
 struct Play {
@@ -49,9 +49,9 @@ struct Play {
     std::function<void(const Bang&)> shout;                                                                                                                       // host: a sound for everybody
 
     // the own player
-    Hands now, was; Walker walk; double base = 0, black = 0, shake = 0, fall = 0, tick = 0, rail_at = 1e30, notch = 0; double turned_at = -1e9; int turned = 0; bool goes = false, waits = false; Stand to, safe; V3 swing; double swing_yaw = 0, swing_pitch = 0; int camera = 0; Offer use_, back_;
+    Hands now, was; Walker walk; double base = 0, black = 0, shake = 0, fall = 0, tick = 0, rail_at = 1e30, notch = 0; V3 pinned_at; double turned_at = -1e9, bus_way = 0; int turned = 0; bool goes = false, waits = false; Stand to, safe; V3 swing; double swing_yaw = 0, swing_pitch = 0; int camera = 0; Offer use_, back_;
     // the things of the story, the dark of the mountain, the end
-    std::set<std::string> kept; std::vector<double> moved; double deep = 0, deep_goal = 0, deep_wait = 0, under = 0, hold = 0, hour_seen = -1, shown = -1; unsigned told = ~0u;      // moved: how far every thing of Valley::things is open, 0 to 1. deep: 0 under the sky, 1 deep in the mountain. hold: seconds that the picture stays black
+    std::set<std::string> kept; std::vector<double> moved; double deep = 0, deep_goal = 0, deep_wait = 0, under = 0, pinned = 0, hold = 0, hour_seen = -1, shown = -1; unsigned told = ~0u;      // moved: how far every thing of Valley::things is open, 0 to 1. deep: 0 under the sky, 1 deep in the mountain. hold: seconds that the picture stays black
 
     static const RideSheet& sheet(int r) { return ride_sheets()[static_cast<std::size_t>(r)]; }
     static std::size_t rides() { return ride_sheets().size(); }
@@ -193,6 +193,7 @@ struct Play {
             int seat = -1; if (c.name == "post_bus") { if (q.x > 0 && std::abs(q.y - 3.15) < 1.5) for (std::size_t k = 1; k < c.seats.size() && seat < 0; ++k) if (!taken(r, static_cast<int>(k))) seat = static_cast<int>(k); } else for (std::size_t k = 0; k < c.seats.size() && seat < 0; ++k) if (!taken(r, static_cast<int>(k))) seat = static_cast<int>(k);
             if (seat >= 0) { best = d; give(Do::Sit, (seat == 0 ? c.kind == RideKind::Boat ? "Take " : "Drive " : "Get into ") + c.title, r, seat); }
         }
+        if (o.what == Do::None && o.hint.empty() && pinned > 14 && length(safe.at - walk.at) > 1.5) give(Do::Climb, "Climb out", -1, -1, safe.at);                    // a pool or a hole between rocks without a way out
         return o;
     }
     Offer by_back() const {
@@ -210,6 +211,7 @@ struct Play {
             case Do::On: bang("step_metal_1", walk.at, .6); step_in(o.ride, o.at, -sheet(o.ride).doors[static_cast<std::size_t>(o.seat)].side * kPi / 2); break;
             case Do::Coach: bang("step_metal_2", eye(), .4); step_in(o.ride, o.at, o.at.y < 0 ? 0 : kPi); break;
             case Do::Halt: if (host) { const int i = traffic.index(o.ride); if (i >= 0) traffic.car[static_cast<std::size_t>(i)].halt = 1; } else if (send) { Ask a; a.what = Wish::Halt; a.ride = o.ride; send(a); } break;
+            case Do::Climb: pinned = 0; go(safe); break;
             case Do::Free: black = 1; if (sheet(o.ride).kind == RideKind::Boat) off_the_bank(o.ride); else roadside(o.ride); bang("land_1", mach(o.ride).b.at, .4); break;
             default: break;
         }
@@ -244,6 +246,7 @@ struct Play {
             if (s.ride >= 0) { cross_over(); if (walk.at.z < c.floor - .5 || walk.at.z > c.floor + 1.2 || std::abs(walk.at.x) > 1.3) { walk.at = V3(0, clamp(walk.at.y, .55 - c.end, c.end - .55), c.floor); walk.speed = V3(); } } }
         else { walk.move(v->world, w, dt, [this](const V3& c) { return water(c); }); push_away(dt); if (walk.ground && !stood) { if (walk.fell > 8) hurt(); else if (walk.fell > 2.5) shake = std::max(shake, walk.fell / 8); } if (!stood && walk.swims && falling > 6) bang("splash", walk.at, clamp(falling / 14, .3, 1)); fall = walk.ground || walk.swims ? 0 : fall + dt; if (walk.at.z < -80 || fall > 9 || (fall > .7 && std::floor(fall * 4) != std::floor((fall - dt) * 4) && !v->world.down(walk.at + V3(0, 0, 1), 2000).ok)) hurt();      // nothing below any more: whoever got under the world comes back to where he stood
             const double top = walk.at.z + walk.tall() - .14; under = walk.depth > 0 && water(walk.at).surface > top ? under + dt : 0; if (under > (deep > .5 ? 3 : 20)) { under = 0; hurt(); } }
+        if (s.ride >= 0 || std::hypot(walk.at.x - pinned_at.x, walk.at.y - pinned_at.y) > 3.5) { pinned = 0; pinned_at = walk.at; } else if (std::abs(w.ahead) + std::abs(w.side) > .3) pinned += dt;                    // pinned: seconds that somebody walks and gets nowhere
         s.at = walk.at; s.speed = std::hypot(walk.speed.x, walk.speed.y); s.act = walk.swims ? Act::Swim : !walk.ground ? Act::Fall : walk.crouched ? Act::Crouch : s.speed > 2.4 ? Act::Run : s.speed > .15 ? Act::Walk : Act::Stand; steps(dt); remember(dt);
     }
     /// from one coach into the next
@@ -284,8 +287,13 @@ struct Play {
             if (m.moored && !hands_on) { const Body b = body_at(s, floating(s, lake, m.berth.x, m.berth.y, m.yaw, .145, clock)); m.ease = std::min(1., m.ease + dt / 1.5); m.b = m.ease < 1 ? mix(m.from, b, soft(0, 1, m.ease), 0) : b; m.b.speed = m.b.spin = V3(); m.rpm = m.gas = 0; continue; }
             if (!mine(r)) { Body b; if (m.trail.at(clock, b)) m.b = b; if (s.kind == RideKind::Car) m.roll += dot(m.b.speed, m.b.turn.turn({1, 0, 0})) * dt / s.car.radius; continue; }
             if (hands_on) { const bool pad = std::abs(now.gas) + std::abs(now.brake) > .02; const double want = pad ? now.gas - now.brake : now.ahead; m.d.drive(want, std::abs(now.steer) > .02 ? now.steer : now.side, now.hand_brake, dt); if (std::hypot(m.b.at.x - m.held_at.x, m.b.at.y - m.held_at.y) > 1.2) { m.held = 0; m.held_at = m.b.at; } else if (std::abs(want) > .3 && !now.hand_brake && !m.dead && length(m.b.speed) < .5) m.held += dt; if (m.dead) { m.d.oars.gas = 0; m.d.hands.gas = 0; } m.horn = now.horn; } else m.d.park();
-            std::vector<MovingBox> near; for (const MovingBox& b : boxes) if (b.id != r && length(b.at.at - m.b.at) < length(b.half) + s.half.y + 4 + length(b.speed - m.b.speed) * dt) near.push_back(b); double kg = 0; for (const Person& p : people) if (p.here && p.s.ride == r) kg += 75;
-            m.d.step(*v, lake, clock, dt, weather.wet, near, kg, hands_on); for (const auto& q : m.d.crash.pushes) shove(q.id, q.at, q.impulse); if (m.d.bump > .8) { const V3 at = m.d.crash.blow.at; bang("land_2", at, clamp(m.d.bump / 7, .1, 1), .8, 4, 200); if (own().s.ride == r) shake = std::max(shake, clamp(m.d.bump / 8, 0, 1)); } m.d.bump = 0;
+            std::vector<MovingBox> near; for (const MovingBox& b : boxes) if (b.id != r && !(b.id >= 0 && b.id == m.hit_by && clock < m.hit_until) && length(b.at.at - m.b.at) < length(b.half) + s.half.y + 4 + length(b.speed - m.b.speed) * dt) near.push_back(b); double kg = 0; for (const Person& p : people) if (p.here && p.s.ride == r) kg += 75;
+            m.d.step(*v, lake, clock, dt, weather.wet, near, kg, hands_on); for (const auto& q : m.d.crash.pushes) { Machine& o = mach(q.id); if (!o.moored && !mine(q.id)) continue; shove(q.id, q.at, q.impulse); if (mine(q.id)) { o.hit_by = r; o.hit_until = clock + .1; } }                    // a car of another computer feels the crash there by itself: a push on top of that would count it twice
+            if (m.d.bump > .8) { const V3 at = m.d.crash.blow.at; bang("land_2", at, clamp(m.d.bump / 7, .1, 1), .8, 4, 200); if (own().s.ride == r) shake = std::max(shake, clamp(m.d.bump / 8, 0, 1)); } m.d.bump = 0;
+            if (m.d.car) {                                                                                                  // between the train and a parapet there is no room for a car, and under the world nobody drives
+                bool in = false; for (const MovingBox& b : near) if (rail.index(b.id) >= 0 && length(b.speed) > .3) { const Pose c = m.d.pose(); const V3 q = to_ride(b.at, from_ride(c, s.mid)); const double k = std::abs(dot(c.forward, b.at.left)); const double o = std::sqrt(std::max(0., 1 - k * k)); in = in || (std::abs(q.z) < b.half.z + .3 && b.half.x + s.half.y * k + s.half.x * o - std::abs(q.x) > .5 && b.half.y + s.half.y * o + s.half.x * k - std::abs(q.y) > .5); }
+                m.jam = in || m.d.under ? m.jam + dt : 0; if (m.d.body.at.z < -60 || (m.d.body.speed.z < -8 && !v->world.down(m.d.body.at + V3(0, 0, 1), 2000).ok)) m.jam = 1; if (m.jam > .8) { m.jam = 0; if (own().s.ride == r) { shake = 1; black = 1; } roadside(r); bang("land_1", m.b.at, .6); }
+            }
             if (m.d.car) { m.rpm = m.d.car->rpm; m.gas = m.d.hands.gas - m.d.hands.brake; m.steer = m.d.car->steer_now; m.roll += m.d.speed() * dt / s.car.radius; if (m.d.over > 3 || m.d.drowned > 2.5) { if (own().s.ride == r) { shake = 1; black = 1; } roadside(r); bang("land_1", m.b.at, .6); } }
             else { m.rpm = m.d.boat->rpm; m.gas = m.dead ? 0 : std::abs(m.d.oars.gas); m.steer = m.d.oars.steer; m.sunk = m.d.boat->swamped || m.d.over > 3 ? m.sunk + dt : 0; if (m.sunk > 4) { if (own().s.ride == r) hurt(); else if (host) home(r); if (hands_on) { m.sunk = 0; m.d.put(floating(s, lake, m.b.at.x, m.b.at.y, 0, .145, clock)); } if (!m.there) continue; }
                 if (!hands_on && length(m.d.body.speed) < .35 && m.sunk <= 0) { const Pose p = m.d.pose(); m.moored = true; m.berth = p.at; m.yaw = heading(p); m.from = m.d.body; m.ease = 0; ++news; } }
@@ -303,8 +311,35 @@ struct Play {
     double along(double m) const { return rail.uphill ? -m : m; }
     void run_world(double dt) {
         for (const Person& p : people) if (p.here && rail.driver >= 0 && &p == &people[static_cast<std::size_t>(rail.driver)]) { rail.wish = p.train; rail.horn = p.horn; } if (rail.driver < 0) rail.horn = false; rail.step(dt, weather.wet);
-        const auto mail = fixed.find(ride_number("mail_1974")); if (mail != fixed.end() && rail.uphill && rail.ride.size() == 1) { const double buffer = rail.line().nearest(mail->second.at) + mail_carriage().length / 2; if (rail.t.x - rail.t.length() < buffer + .03 && rail.t.x > buffer) { const double x = buffer + rail.t.length(), s = rail.t.speed; const int r = mail->first; const TrainHands h = rail.t.hands; fixed.erase(mail); rail.compose({0, r}); rail.t.x = x; rail.t.speed = s * .8; rail.t.hands = h; ++news; } }
-        const auto way = in_the_way(); for (Cruise& c : traffic.car) { Pose p; pose(c.ride, p); const double ahead = c.give_way(routes, sheet(c.ride), way, dt); c.step(routes, sheet(c.ride), dt, ahead, nearest_player(p.at) > 220); } silver_car(dt);
+        const auto mail = fixed.find(ride_number("mail_1974")); if (mail != fixed.end() && rail.uphill && rail.ride.size() == 1) { const double buffer = rail.line().nearest(mail->second.at) + mail_carriage().length / 2; if (rail.t.x - rail.t.length() < buffer + .03 && (rail.t.x > buffer || rail.side)) { const double x = buffer + rail.t.length(), s = rail.t.speed; const int r = mail->first; const TrainHands h = rail.t.hands; fixed.erase(mail); rail.compose({0, r}); rail.t.x = x; rail.t.speed = s * .8; rail.t.hands = h; ++news; } }
+        const auto way = in_the_way(); for (Cruise& c : traffic.car) { Pose p; pose(c.ride, p); const double ahead = c.give_way(routes, sheet(c.ride), way, dt); const Line& l = routes.road[static_cast<std::size_t>(c.route)]; const double here = nearest_player(p.at); c.rest = std::abs(c.speed) < .01 && (c.x < 12 || c.x > l.end() - 12) ? c.rest + dt : 0;
+            if (c.stands_at_stops) { if (c.wait > 1.5) c.patience = 14; else if (c.wait > 0 && c.patience > 0 && at_the_door(p, c.ride)) { c.wait += dt; c.patience -= dt; } }
+            c.step(routes, sheet(c.ride), dt, ahead, here > 220 || (c.stands_at_stops && c.rest > 20 && nobody_outside(p.at, 60))); }                    // with passengers inside the bus turns too: they see it as a cut (step)
+        silver_car(dt); bring_back(dt); bring_engine(dt);
+    }
+    /// somebody on foot who is about to get in
+    bool at_the_door(const Pose& p, int r) const { const V3 door = from_ride(p, sheet(r).seats[1].door); for (const Person& q : people) if (q.here && q.s.ride < 0 && std::hypot(q.s.at.x - door.x, q.s.at.y - door.y) < 7 && std::abs(q.s.at.z - door.z) < 2) return true; return false; }
+    bool nobody_outside(const V3& at, double far) const { for (const Person& q : people) if (q.here && q.s.ride < 0 && length(q.s.at - at) < far) return false; return true; }
+    /// a boat or a car that the story needs now and that everybody has left where nobody gets to it on foot: after a while it is back at the landing stage, or on the road near the players
+    double given_up = 0;
+    void bring_back(double dt) {
+        int r = -1; const std::string& c = plot.chapter(); const Chapter* const h = plot.told().chapter(plot.now().chapter); if (!h || c == "letters" || plot.over()) return; for (const Step& q : h->steps) if (r < 0 && !q.extra && !plot.now().done.count(q.id)) for (const std::string& e : q.on) { const auto w = gl::words(e); const Spot* s = v->places.find(w.back()); if (!s) continue; const int k = ride_number(w[0] == "enter" ? s->name : s->in); if (k >= 0 && (sheet(k).kind == RideKind::Car || sheet(k).kind == RideKind::Boat)) r = k; }
+        if (r < 0 || traffic.index(r) >= 0) { given_up = 0; return; } const Machine& m = mach(r); const bool boat = sheet(r).kind == RideKind::Boat; bool needed = m.driver < 0; double near = 1e9; V3 who;
+        for (const Person& p : people) if (p.here) { const V3 w = world(p.s); const double d = length(w - m.b.at); needed = needed && p.s.ride != r && (p.s.act != Act::Swim || d > 400); if (d < near) { near = d; who = w; } }
+        needed = needed && (!m.there || near > (boat ? 60 : 500)); if (needed && m.there && boat && near < 500) for (int i = 0; i < 24 && needed; ++i) { V3 g; const double a = i * kPi / 6, d = i < 12 ? 3 : 8; if (ground(m.b.at + V3(d * std::sin(a), d * std::cos(a), 0), 1.7, g) && g.z > lake.level - .5) needed = false; }
+        given_up = needed ? given_up + dt : 0; if (given_up < 20) return; given_up = 0; V3 at; double yaw = 0, best = 1e9; const bool dead = m.dead;
+        for (const char* n : {"motor_boat", "boathouse_slip", "river_mouth", "blue_car", "ruedi_house", "lake_road_bridge", "green_car", "farm_yard"}) {
+            const Spot* s = v->places.find(n); if (!s) continue; const std::string k = n; const bool wet = k == "motor_boat" || k == "boathouse_slip" || k == "river_mouth"; if (wet != boat) continue; V3 to_ = s->at; double y = s->yaw; if (k == "river_mouth") to_ = V3(150, 2456, 0); else if (!boat && s->kind != SpotKind::Vehicle) { const Pose p = v->road(s->at, yaw_forward(s->yaw)); to_ = p.at - p.left * 1.42 + p.up * .25; y = yaw_of(p.forward); }
+            const double d = length(to_ - who); if (d < best && d > 12 && room(r, to_)) { best = d; at = to_; yaw = y; }
+        }
+        if (best < 1e8 && (!m.there || best < near - 100 || (boat && best < near + 1500))) { put(r, at, yaw); mach(r).dead = dead; ++news; }
+    }
+    /// the engine that somebody has driven away without the lost carriage and left somewhere: after a while it stands at the points again
+    double engine_gone = 0;
+    void bring_engine(double dt) {
+        const std::string& c = plot.now().chapter; const bool lost = c == "c7" && rail.ride.size() == 1 && fixed.count(ride_number("mail_1974")) && rail.driver < 0 && std::abs(rail.t.speed) < .1 && (!rail.uphill || !rail.side || std::abs(rail.metre() - 247) > 150); bool alone = lost; Pose e;
+        if (lost && pose(0, e)) for (const Person& p : people) if (p.here && (p.s.ride == 0 || length(world(p.s) - e.at) < 60)) alone = false;
+        engine_gone = alone ? engine_gone + dt : 0; if (engine_gone < 20) return; engine_gone = 0; rail.place(-metre("siding_points", 254) + 7, true, true); ++news;
     }
     void silver_car(double) {
         const int r = ride_number("silver_car"), i = traffic.index(r); if (i < 0) return; Cruise& c = traffic.car[static_cast<std::size_t>(i)]; const Spot* s = v->places.find("silver_car"); const double hide = s ? routes.road[0].nearest(s->at) : routes.road[0].end() - 60;
@@ -409,6 +444,7 @@ struct Play {
     void step(double dt) {
         clock += dt; weather.step(dt, clock, host); lake.wind = weather.wind; float_boats(); move_things(dt); find_boxes(); if (host) run_world(dt); else { rail.follow(dt, clock); traffic.follow(dt, clock); }
         if (rail.turns != turned) { turned = rail.turns; turned_at = clock; if (own().s.ride == 0) { black = 1; own().train = TrainHands(); } }                 // the engine has gone round to the other end of the train
+        { const int c = own().s.ride >= 0 ? traffic.index(own().s.ride) : -1; const double w = c < 0 ? 0 : traffic.car[static_cast<std::size_t>(c)].way; if (w * bus_way < 0) { black = 1; hold = std::max(hold, .8); } bus_way = w; }                 // the bus has turned round at the end of the road
         finale(); if (hold > 0) { now.ahead = now.side = now.gas = now.brake = now.steer = 0; now.run = now.jump = false; if (own().s.ride >= 0 && sheet(own().s.ride).kind == RideKind::Car) now.hand_brake = true; }                     // nobody drives with closed eyes
         machines(dt); live(dt); look_around(dt); for (int i = 0; i < kPlayers; ++i) { Person& p = people[static_cast<std::size_t>(i)]; if (i == me || !p.here) continue; Stand s; if (p.trail.at(clock, s)) { const double was_ = p.s.speed; p.s = s; p.legs += (was_ + s.speed) / 2 * dt; } } story();
         if (hour_seen >= 0 && std::abs(std::remainder(weather.hour - hour_seen, 24)) > .05 && deep < .9) { black = 1; hold = std::max(hold, 1.2); } hour_seen = weather.hour; was = now;                                                                     // the clock was put forward: a cut, so that nobody sees the sun jump

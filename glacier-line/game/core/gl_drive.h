@@ -11,7 +11,7 @@ inline double tyre_grip(Ground g, double wet) { static const double k[] = {.75, 
 inline double roughness(Ground g) { static const double k[] = {.9, .7, .45, 0, .15, .1, 0, .5, .9, 1.}; const std::size_t i = static_cast<std::size_t>(g); return i < 10 ? k[i] : 0; }
 
 struct Drive {
-    const RideSheet* s = nullptr; Body body; std::unique_ptr<Car> car; std::unique_ptr<Boat> boat; CarHands hands; BoatHands oars; bool asleep = false; double still = 0, over = 0, drowned = 0, depth = 0; Crash crash; Ground ground = Ground::Asphalt;
+    const RideSheet* s = nullptr; Body body; std::unique_ptr<Car> car; std::unique_ptr<Boat> boat; CarHands hands; BoatHands oars; bool asleep = false, under = false; double still = 0, over = 0, drowned = 0, depth = 0; Crash crash; Ground ground = Ground::Asphalt;
     double bump = 0, skid = 0, water = 0;                                             // for the ears and the camera: the hardest blow since it was asked, how much the tyres slide
     struct Shove { V3 at, impulse; }; std::vector<Shove> shoves;                      // what others did to it since the last step
 
@@ -27,6 +27,7 @@ struct Drive {
 
     /// people: kilograms inside (boats)
     void step(const Valley& v, const Lake& lake, double clock, double dt, double wet, const std::vector<MovingBox>& others, double people, bool used) {
+        if (asleep) for (const MovingBox& m : others) if (length(m.speed) > .05 && length(m.at.at - body.at) < length(m.half) + length(s->half) + .3) wake();                    // what rolls against it wakes it up
         if (asleep && shoves.empty() && !used) return; if (!shoves.empty() || used) wake();
         for (const Shove& q : shoves) { const V3 r = q.at - body.at, t = body.turn.back(cross(r, q.impulse)); body.speed += q.impulse / crash.mass; body.spin += body.turn.turn({t.x / crash.inertia.x, t.y / crash.inertia.y, t.z / crash.inertia.z}); } shoves.clear();
         const double big = length(s->half) + 1.5; Nearby w; w.gather(v.world, body.at, big + length(body.speed) * dt + .5); crash.blow = Blow(); crash.pushes.clear(); if (boat) boat->load = people;
@@ -38,8 +39,10 @@ struct Drive {
         }
         if (car) { int m = 0; for (const Wheel& q : car->wheel) if (q.ground) { slide = std::max(slide, q.spin_speed); ++m; } const Touch t = w.ray(body.at, {0, 0, -1}, 1.6); if (t.ok) ground = v.surface(body.at - V3(0, 0, t.t), t.kind); skid = lerp(skid, m ? soft(1.2, 6, slide) : 0, clamp(dt * 10, 0, 1)); } else water = boat->water;
         bump = std::max(bump, crash.blow.speed); const V3 up = body.turn.turn({0, 0, 1}); over = up.z < .4 && length(body.speed) < 2 ? over + dt : 0; drowned = car && depth > .75 ? drowned + dt : 0;
+        if (car) { const Touch roof = w.ray(body.at, {0, 0, 1}, 2.5); under = roof.ok && roof.back && !w.ray(body.at, {0, 0, -1}, big).ok; } else under = false;                    // pressed through the ground (gl_play.h brings it back)
         if (!std::isfinite(body.at.x + body.at.y + body.at.z + body.speed.x + body.spin.x)) { over = 1e9; body.speed = body.spin = V3(); }
-        still = !used && length(body.speed) < .06 && length(body.spin) < .06 ? still + dt : 0; if (car && still > 1.2) { asleep = true; body.speed = body.spin = V3(); }
+        still = !used && length(body.speed) < .06 && length(body.spin) < .06 ? still + dt : 0; if (car && still > 1.2 && !under && over <= 0 && drowned <= 0) {                    // on its roof or in the lake it stays awake until somebody puts it back (gl_play.h)
+            asleep = true; body.speed = body.spin = V3(); }
     }
     /// what the hands of a driver mean: forward and back with the same keys. ahead: -1 to 1, right: +1
     void drive(double ahead, double right, bool hand_brake, double dt) {

@@ -42,7 +42,8 @@ struct Railway {
     void step(double dt, double wet) {
         t.wet = wet; const int n = std::max(1, static_cast<int>(std::ceil(dt / .02 - 1e-9))); const double h = dt / n;
         for (int i = 0; i < n; ++i) {
-            if (driver >= 0) { t.hands = wish; idle = 0; const double top = t.speed >= 0 ? limit(t.x) : 25 / 3.6; if (std::abs(t.speed) > top + 5.6) tripped = true; if (halt) { t.hands.lever = 0; t.hands.air = 1; } if (tripped) { t.hands.emergency = true; t.hands.lever = std::min(t.hands.lever, 0.); if (std::abs(t.speed) < std::max(top - 1, .5)) tripped = false; } if (at_end() && std::abs(t.speed) < .02) { waited += h; if (waited > 6) { turn(); waited = 0; } } else waited = 0; }
+            if (driver >= 0) { t.hands = wish; idle = 0; const double top = t.speed >= 0 ? limit(t.x) : 25 / 3.6; if (std::abs(t.speed) > top + 5.6) tripped = true; const double left = t.speed >= 0 ? line().end() - 9 - t.x : t.x - t.length() - line().begin() - 1.5; if (t.speed * t.speed > 2 * .6 * std::max(left, 0.) && std::abs(t.speed) > .3) tripped = true; if (left <= 0 && t.hands.reverser > 0 && t.speed >= 0) { t.hands.lever = std::min(t.hands.lever, 0.); t.hands.air = 1; }                    // nobody runs into the end of the line
+                if (halt) { t.hands.lever = 0; t.hands.air = 1; } if (tripped) { t.hands.emergency = true; t.hands.lever = std::min(t.hands.lever, 0.); if (std::abs(t.speed) < std::max(top - 1, .5)) tripped = false; } if (at_end() && t.v.size() > 1 && std::abs(t.speed) < .02) { waited += h; if (waited > 6) { turn(); waited = 0; } } else waited = 0; }
             else {
                 tripped = false; const std::vector<Stop>& s = stops();
                 if (t.speed < -.03 || idle < 0) { t.hands = TrainHands(); t.hands.air = 1; idle = std::abs(t.speed) < .01 ? 0 : -1; }                    // rolls the wrong way: stop first

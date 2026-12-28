@@ -15,8 +15,8 @@ struct Routes {
         stops.resize(road.size()); for (const char* n : {"post_bus", "bus_village", "bus_canyon", "ruedi_house", "demir_house"}) if (const Spot* s = v.places.find(n)) if (!road[0].empty()) { const double x = road[0].nearest(s->at); const V3 d = road[0].at(x) - s->at; if (std::hypot(d.x, d.y) < 25) stops[0].push_back(x); }
     }
     double speed(int r, double x) const { const auto& q = limit[static_cast<std::size_t>(r)]; return q.empty() ? 0 : q[static_cast<std::size_t>(clamp(x, 0, static_cast<double>(q.size()) - 1))]; }
-    /// how far right of the middle a car drives. Between the big houses at the lake there is only room for one, further to the middle
-    static double side(int route, double x, double way) { if (route != 0 || way < 0) return 1.42; const double a = lerp(1.42, -.25, soft(3530, 3558, x) * soft(3666, 3640, x)); return a - .45 * soft(3700, 3714, x) * soft(3742, 3728, x); }
+    /// how far right of the middle a car drives. Between the big houses at the lake there is only room for one, further to the middle; the other way it goes round the blue car, which is parked there
+    static double side(int route, double x, double way) { if (route != 0) return 1.42; if (way < 0) return lerp(1.42, .68, soft(3590, 3612, x) * soft(3664, 3642, x)); const double a = lerp(1.42, -.25, soft(3530, 3558, x) * soft(3666, 3640, x)); return a - .45 * soft(3700, 3714, x) * soft(3742, 3728, x); }
     struct Narrow { int route; double from, to; };
     static const std::vector<Narrow>& narrows() { static const std::vector<Narrow> n{{0, 3544, 3654}, {0, 3828, 3870}}; return n; }                              // between the big houses; the sharp bend from the village to the lake road
 };
@@ -27,7 +27,7 @@ struct Obstacle { V3 at, ahead{0, 1, 0}; double lng = .3, wide = .3, speed = 0; 
 /// one car that drives by itself
 struct Cruise {
     int ride = -1, route = 0; double x = 0, way = 1, speed = 0, top = 50 / 3.6, push = 1, turned = 0, wait = 0, angry = 0, halt = 0; bool stands_at_stops = false, horn = false; double last_stop = -1e9;
-    bool polite = true; double aside = 0, goal = 0, lean = 0, back = 0, yield = 0, seen = 0;                       // polite: makes room for others. aside: metres to the left of its lane, goal: where it wants to be, lean: change per metre; back: metres it still goes backwards, yield: seconds it stays there; seen: seconds that something has stood ahead
+    bool polite = true; double aside = 0, goal = 0, lean = 0, back = 0, yield = 0, seen = 0, rest = 0, patience = 0;                       // polite: makes room for others. aside: metres to the left of its lane, goal: where it wants to be, lean: change per metre; back: metres it still goes backwards, yield: seconds it stays there; seen: seconds that something has stood ahead; rest: seconds at the end of the road; patience: seconds that the bus still waits for people at its door
     // way: +1 or -1 along the line; push: how much faster than the bends allow comfortably; wait: seconds left at a stop; halt: somebody inside asked to stop
 
     /// the middle between the wheels on its lane
@@ -48,7 +48,7 @@ struct Cruise {
             if (t.ride == ride && ride >= 0) continue; const V3 e = t.at - here; if (std::abs(e.x) + std::abs(e.y) > 190 || std::abs(e.z) > 14) continue; const double s = l.nearest(t.at, x + way * 30, n ? 130 : 45); const Pose p = l.pose(s); const V3 f = t.at - p.at; if (std::abs(f.z) > 4) continue;
             const double lat = -dot(f, p.left) * way, turn = dot(t.ahead, p.forward) * way, k = std::abs(turn), q = std::sqrt(std::max(0., 1 - k * k)), d = (s - x) * way, across = t.wide * k + t.lng * q, along = t.lng * k + t.wide * q, gap = d - along - c.half.y;
             const double turns = kLean * .85 * std::max(gap - 2.5, 0.), there = aside + clamp(to - aside, -turns, turns), lane = Routes::side(route, s, way) - there; const bool against = turn < -.5 && t.speed > 1;
-            if (std::abs(lat - lane) < c.half.x + across + .3) {
+            if (std::abs(lat - lane) < c.half.x + across + (t.lng < 1 && gap < 0 ? .04 : .3)) {                    // somebody who stands beside the front does not keep it from leaving
                 const double g = gap - (against && to != 0 ? t.speed * 7 : 0); if (d > .5 && g < o.free) { o.free = g; o.end = d + along + c.half.y; o.vehicle = t.lng > 1; o.stands = std::abs(t.speed) < .4; o.against = turn < -.5; }
             }
             if (t.lng > 1 && std::abs(d) < along + c.half.y + 1.5 && std::abs(lat - Routes::side(route, s, way) + aside) < c.half.x + across + 1.2) o.beside = true;
@@ -81,7 +81,7 @@ struct Cruise {
     void step(const Routes& r, const RideSheet& c, double dt, double ahead, bool alone) {
         const auto bus = [](const RideSheet& q) { return q.mass() > 5000; }; const Line& l = r.road[static_cast<std::size_t>(route)]; const double brake = bus(c) ? 1.5 : 2.4; double aim = top; for (double d = 0; d < 60; d += 3) aim = std::min(aim, std::sqrt(std::pow(push * r.speed(route, x + way * d), 2) + 2 * brake * .7 * d));
         const double slope = l.along(clamp(x, 0, l.end())).z * way; aim *= 1 - .5 * clamp(slope / .14, 0, 1) * (c.mass() > 5000 ? .7 : .3); aim = std::min(aim, std::sqrt(2 * brake * .7 * std::max(ahead - 3.2, 0.)));
-        if (stands_at_stops) for (const double s : r.stops[static_cast<std::size_t>(route)]) { const double d = (s - x) * way; if (std::abs(s - last_stop) > .5 && d > -.4 && d < 80) { aim = std::min(aim, std::sqrt(2 * brake * .6 * std::max(d - .1, 0.))); if (d < .6 && speed < .3) { wait = 40; last_stop = s; } } }
+        if (stands_at_stops) for (const double s : r.stops[static_cast<std::size_t>(route)]) { const double d = (s - x) * way; if (std::abs(s - last_stop) > .5 && d > -.4 && d < 80) { aim = std::min(aim, std::sqrt(2 * brake * .6 * std::max(d - .1, 0.))); if (speed < .3 && d < (ahead < 4 ? 7 : .6)) { wait = 40; last_stop = s; } } }
         if (halt > 0) { aim = 0; if (speed < .05) { wait = std::max(wait, 14.); halt = 0; } } if (wait > 0) { wait -= dt; aim = 0; } if (std::abs(aside) > .15 || goal != 0) aim = std::min(aim, 5.5); angry = ahead < 7 && std::abs(speed) < .3 && wait <= 0 && back <= 0 ? angry + dt : 0; horn = angry > 14 && std::fmod(angry, 31) < .9;
         if (back > 0 && yield <= 0) { aim = -std::min(bus(c) ? 2.2 : 3.2, std::sqrt(1.4 * back) + .15); speed = towards(speed, aim, dt * (bus(c) ? .7 : 1.3)); if (speed < 0) back += speed * dt; if (back <= .05) { back = 0; yield = goal != 0 ? .5 : 9; } } else if (yield > 0 || speed < 0) { speed = towards(speed, 0, dt * 2.5); }
         else if (aim > speed) speed = std::min(aim, speed + dt * (c.mass() > 5000 ? .9 : 1.9) * push); else speed = std::max(aim, speed - dt * brake * 1.6); if (std::abs(speed) < .02 && aim <= .05 && back <= 0) speed = 0;

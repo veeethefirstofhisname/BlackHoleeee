@@ -57,8 +57,8 @@ inline std::vector<Berth> berths(int r, const V3& near_to) {
 /// one of these people
 struct Extra {
     std::string who; const Station* job = nullptr; bool here = false, sits = false, drives = false; Stand s; double high = .46;                               // s: as for a player; sits and high instead of s.seat, which stays -1
-    double legs = 0, v = 0, phase = 0, wait = 0, lost = 0; const char* doing = "";                                                                              // legs: metres walked; wait, lost: seconds
-    bool on_path = false; double m = 0, side = 0, room = 0, look = 0; int round = -1, berth = -1, berth_in = -1; bool slot = false, turns = false, low = false, lamp = false; int stage = 0; double home = 0, dodge = 0; std::string job_of; V3 to;             // on the path of the first player: metre and how far beside it; slot: a place near the player
+    double legs = 0, v = 0, phase = 0, wait = 0, lost = 0, dodge = 0, aside = 0; const char* doing = "";                                                                              // legs: metres walked; wait, lost: seconds; dodge: seconds for which he stays beside the way of a car, on the side `aside` of it
+    bool on_path = false; double m = 0, side = 0, room = 0, look = 0; int round = -1, berth = -1, berth_in = -1; bool slot = false, turns = false, low = false, lamp = false; int stage = 0; double home = 0; std::string job_of; V3 to;             // on the path of the first player: metre and how far beside it; slot: a place near the player
 };
 
 struct Company {
@@ -115,7 +115,8 @@ struct Company {
         chapter = p.plot.chapter(); post = nullptr; for (const Second& q : seconds()) { if (!open(p, q.step)) continue; const Spot *a = p.v->places.find(q.here), *b = p.v->places.find(q.there); if (!a || !b || a->planned || b->planned) continue; const V3 w = p.world(h.s), x = valley(p, ride_number(a->in), a->at), y = valley(p, ride_number(b->in), b->at); if (length(w - x) < 7 && length(w - x) <= length(w - y) + .01) { post = &q; break; } }
         int k = 0; for (Extra& e : people) {
             e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
-            const std::vector<std::string> w = gl::words(e.job->where); if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else stand_at(p, e, w[1], dt);
+            const std::vector<std::string> w = gl::words(e.job->where); if (e.dodge > 0) { e.dodge -= dt; if (e.here && !e.sits && e.s.ride < 0) { k += w[0] == "with"; halt(p, e, dt); continue; } }
+            if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else stand_at(p, e, w[1], dt);
             const char* act = std::strchr(e.job->act, ' '); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1;
         }
         for (Extra& e : people) if (e.here && e.job && !e.sits && e.v < .1 && !e.drives) face(p, e, dt);
@@ -153,6 +154,21 @@ struct Company {
         double z = line; bool swims = false; if (e.s.ride >= 0) z = Play::sheet(e.s.ride).floor; else { V3 g; const bool ok = p.ground({e.s.at.x, e.s.at.y, line + .15}, .9, g); if (ok && !(air && g.z < line - .35 && std::abs(g.z - e.s.at.z) > .75)) z = g.z; else if (air) z = line - .15; const WaterLook w = p.water({e.s.at.x, e.s.at.y, z}); if (w.surface - z > 1.25 && w.surface - z < 60) { swims = true; z = w.surface - 1.42; } }
         const double d = z - e.s.at.z, most = (2.4 + e.v) * dt; e.s.at.z += std::abs(d) > 1.5 ? d : clamp(d, -most * 1.3, most); if ((e.look -= dt) < 0) { e.look = .25; e.low = e.s.ride < 0 && p.v->world.ray(e.s.at + V3(0, 0, .5), {0, 0, 1}, 1.3).ok; }
         e.s.speed = e.v; e.s.act = swims ? Act::Swim : e.low ? Act::Crouch : e.v > 2.4 ? Act::Run : e.v > .12 ? Act::Walk : Act::Stand;
+    }
+    /// nobody lets himself be run over: two quick steps out of the way of a car, or out from under one that rolls slowly
+    void make_way(const Play& p, double dt) {
+        for (Extra& e : people) {
+            if (!e.here || e.sits || e.s.ride >= 0) continue;
+            for (const MovingBox& b : p.boxes) {
+                const double v_ = length(b.speed); if (b.id < 0 || v_ < .5 || length(b.at.at - e.s.at) > b.half.y + 4 + 1.2 * v_) continue; const V3 q = to_ride(b.at, e.s.at + V3(0, 0, .9)); if (std::abs(q.z) > b.half.z + .7) continue; const double dir = dot(b.speed, b.at.forward) < 0 ? -1 : 1, ahead = dir * q.y - b.half.y, room_ = b.half.x + .5 - std::abs(q.x);
+                if (room_ < -.8 || ahead > .5 + 1.2 * v_ || dir * q.y < -b.half.y - .3) continue; if (e.dodge <= 0) e.aside = 0; e.dodge = .4; if (room_ <= 0) continue; const bool in = ahead < .3; const double most = in ? std::max(4.5, v_ * .8) : 4.5;
+                const double way = e.aside != 0 ? e.aside : q.x < 0 ? -1 : 1, fast = std::max(4.5, v_ * 1.2);
+                for (int k = 0; k < 5; ++k) {                    // to the nearer side, to the other one; in a narrow place slantwise ahead of it, or just away from it
+                    const double aside = k == 4 ? 0 : k % 2 ? -way : way; V3 to = b.at.left * -aside + b.at.forward * (k < 2 ? 0 : k == 4 ? dir : dir * 1.4); to.z = 0; to = unit(to); const double go = std::min(k > 1 ? fast * dt : aside * q.x < 0 && std::abs(q.x) > .1 ? 2 * b.half.x : room_, (k > 1 ? fast : most) * dt); V3 g; if (!p.v->world.free(e.s.at + V3(0, 0, .8), e.s.at + V3(0, 0, .8) + to * (go + .3)) || !p.ground(e.s.at + to * go, .7, g)) continue; if (k < 4) e.aside = aside;                    // he keeps to the side that was free: else he would step to and fro on the spot
+                    e.s.at = g; e.v = std::max(e.v, 1.2); e.s.speed = e.v; e.s.act = Act::Run; break;
+                }
+            }
+        }
     }
     void halt(const Play& p, Extra& e, double dt) const { e.v = towards(e.v, 0, dt * 5); feet(p, e, e.s.at.z, false, dt); }
     /// straight to a place in the same vehicle or in the valley. true: there

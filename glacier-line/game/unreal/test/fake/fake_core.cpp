@@ -3,11 +3,14 @@
 #include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Containers/Ticker.h"
+#include "HAL/PlatformMemory.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformFileManager.h"
+#include "HAL/Event.h"
 #include "HAL/PlatformProcess.h"
+#include "Misc/EngineVersion.h"
 #include "Math/RandomStream.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -29,6 +32,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -58,7 +62,8 @@ Counters& Count() { static Counters c; return c; }
 std::function<void(const std::string&, const std::string&, int)>& Listener() { static std::function<void(const std::string&, const std::string&, int)> f; return f; }
 void Say(const char* Kind, const std::string& Text) { std::lock_guard<std::mutex> l(PrintLock()); std::fprintf(stdout, "%s%s\n", Kind, Text.c_str()); std::fflush(stdout); }
 /// something that is a mistake in Unreal as well, or that Unreal would write as an error
-void Wrong(const std::string& Text) { static std::mutex m; static std::map<std::string, int> Seen; int n; { std::lock_guard<std::mutex> l(m); n = ++Seen[Text]; ++Count().Wrong; } if (n <= 3) Say("[wrong] ", Text + (n == 3 ? " (seen three times, not shown any more)" : "")); }
+void Wrong(const std::string& Text) { if (std::getenv("FAKE_STOP") && Text.find(std::getenv("FAKE_STOP")) != std::string::npos) { Say("[wrong] ", Text); std::abort(); }          // for the debugger: FAKE_STOP="words of the message"
+	 static std::mutex m; static std::map<std::string, int> Seen; int n; { std::lock_guard<std::mutex> l(m); n = ++Seen[Text]; ++Count().Wrong; } if (n <= 3) Say("[wrong] ", Text + (n == 3 ? " (seen three times, not shown any more)" : "")); }
 void Hint(const std::string& Text) { static std::mutex m; static std::map<std::string, int> Seen; { std::lock_guard<std::mutex> l(m); if (Seen[Text]++) return; ++Count().Hints; } Say("[hint] ", Text); }
 void Out(const TCHAR* Text) { Say("", Narrow(Text)); }
 
@@ -168,7 +173,7 @@ const TCHAR* ToString(ELogVerbosity::Type V) { switch (V) { case ELogVerbosity::
 FLogCategoryBase::FLogCategoryBase(const FName& n, ELogVerbosity::Type d, ELogVerbosity::Type c) : Verbosity(d < c ? d : c), CompileTime(c), CategoryName(n) {}
 void fake::LogArgs(const FLogCategoryBase& C, ELogVerbosity::Type V, const char* File, int32 Line, const TCHAR* Format, const FArg* Args, int32 Num) {
 	const std::string t = Format8(Narrow(Format), Args, Num), c = Narrow(C.GetCategoryName().ToString()); if (V == ELogVerbosity::Error) ++Count().Errors; if (V == ELogVerbosity::Warning) ++Count().Warnings; if (Listener()) Listener()(c, t, (int)V);
-	Say("", c + ": " + (V == ELogVerbosity::Log ? "" : Narrow(ToString(V)) + ": ") + t); if (V == ELogVerbosity::Fatal) { Say("[fatal] ", fs::path(File).filename().string() + ":" + std::to_string(Line)); std::_Exit(3); }
+	else Say("", c + ": " + (V == ELogVerbosity::Log ? "" : Narrow(ToString(V)) + ": ") + t); if (V == ELogVerbosity::Fatal) { Say("[fatal] ", fs::path(File).filename().string() + ":" + std::to_string(Line)); std::_Exit(3); }
 }
 #if !NO_LOGGING
 DEFINE_LOG_CATEGORY(LogTemp); DEFINE_LOG_CATEGORY(LogCore); DEFINE_LOG_CATEGORY(LogInit); DEFINE_LOG_CATEGORY(LogConsoleResponse);
@@ -279,6 +284,10 @@ bool FFileHelper::SaveStringArrayToFile(const TArray<FString>& l, const TCHAR* f
 FArchive& operator<<(FArchive& Ar, FString& V) { if (Ar.IsLoading()) { int32 n = 0; Ar << n; if (Ar.IsError()) return Ar; const int64 room = Ar.TotalSize() - Ar.Tell(); if (n > room || n < -room) { Ar.SetError(); V.Empty(); return Ar; } if (n < 0) { std::u16string w((std::size_t)-n, u' '); Ar.Serialize(w.data(), (int64)w.size() * 2); V = FString((int32)w.size() - 1, w.data()); } else if (n > 0) { std::string s((std::size_t)n, ' '); Ar.Serialize(s.data(), n); s.pop_back(); V = FString(s.c_str()); } else V.Empty(); } else { const bool u = !FCString::IsPureAnsi(*V); int32 n = V.IsEmpty() ? 0 : u ? -(V.Len() + 1) : V.Len() + 1; Ar << n; if (n < 0) Ar.Serialize(const_cast<TCHAR*>(*V), (int64)-n * 2); else if (n > 0) { std::string s = fake::Narrow(V); Ar.Serialize(s.data(), n); } } return Ar; }
 
 // ---- machine, process, command line ----
+const FEngineVersion& FEngineVersion::Current() { static const FEngineVersion v; return v; } FString FEngineVersion::ToString() const { return FString::Printf(TEXT("%d.%d.%d-0+stand-ins"), (int32)GetMajor(), (int32)GetMinor(), (int32)GetPatch()); }
+namespace { struct FFakeEvent final : FEvent { std::mutex M; std::condition_variable C; bool bManual, bOpen = false; explicit FFakeEvent(bool b) : bManual(b) {} bool IsManualReset() override { return bManual; } void Trigger() override { { std::lock_guard<std::mutex> l(M); bOpen = true; } bManual ? C.notify_all() : C.notify_one(); } void Reset() override { std::lock_guard<std::mutex> l(M); bOpen = false; }
+	bool Wait(uint32 ms, const bool) override { std::unique_lock<std::mutex> l(M); const auto open = [this] { return bOpen; }; if (ms == MAX_uint32) C.wait(l, open); else if (!C.wait_for(l, std::chrono::milliseconds(ms), open)) return false; if (!bManual) bOpen = false; return true; } }; }
+FEvent* FPlatformProcess::GetSynchEventFromPool(bool b) { return new FFakeEvent(b); } void FPlatformProcess::ReturnSynchEventToPool(FEvent* e) { delete e; }
 void FPlatformProcess::Sleep(float s) { std::this_thread::sleep_for(std::chrono::duration<float>(s)); }
 namespace { const TCHAR* Keep(int i, const std::string& s) { static FString a[12]; a[i] = fake::Wide(s); return *a[i]; } std::string Env(const char* n) { const char* v = std::getenv(n); return v ? v : ""; } }
 const TCHAR* FPlatformProcess::BaseDir() { return Keep(0, fake::Where().Project + "Binaries/Linux/"); } const TCHAR* FPlatformProcess::UserDir() { return Keep(1, fake::Where().Saved + "/Documents/"); } const TCHAR* FPlatformProcess::UserTempDir() { return Keep(2, fake::Where().Saved + "/Temp/"); } const TCHAR* FPlatformProcess::UserSettingsDir() { return Keep(3, fake::Where().Saved + "/Settings/"); } const TCHAR* FPlatformProcess::ComputerName() { return TEXT("Computer"); } const TCHAR* FPlatformProcess::UserName(bool) { return TEXT("Player"); } const TCHAR* FPlatformProcess::ExecutablePath() { return Keep(4, fs::read_symlink("/proc/self/exe").string()); } const TCHAR* FPlatformProcess::ExecutableName(bool) { return Keep(5, fs::read_symlink("/proc/self/exe").filename().string()); } FString FPlatformProcess::GetCurrentWorkingDirectory() { return fake::Wide(fs::current_path().string()); } uint32 FPlatformProcess::GetCurrentProcessId() { return (uint32)getpid(); }
@@ -358,3 +367,7 @@ FModuleManager& FModuleManager::Get() { static FModuleManager m; return m; } voi
 IModuleInterface* FModuleManager::LoadModule(const FName n) { auto i = Mods().find(Low(fake::Narrow(n.ToString()))); if (i == Mods().end()) { fake::Say("", "LogModuleManager: Warning: module '" + fake::Narrow(n.ToString()) + "' is not known to the stand-ins"); return nullptr; } if (!i->second.I) { i->second.I = i->second.Make(); i->second.I->StartupModule(); } return i->second.I; } IModuleInterface& FModuleManager::LoadModuleChecked(const FName n) { IModuleInterface* m = LoadModule(n); mustf(m, TEXT("module '%s' could not be loaded"), *n.ToString()); return *m; }
 void fake::ShutdownModules() { for (auto& m : Mods()) if (m.second.I) { m.second.I->ShutdownModule(); delete m.second.I; m.second.I = nullptr; } }
 FName fake::FunctionOf(const TCHAR* t) { FString s(t); int32 i = s.Find(TEXT("::"), ESearchCase::CaseSensitive, ESearchDir::FromEnd); mustf(i > 0 || s.StartsWith(TEXT("&")), TEXT("'%s' does not look like a member function"), t); return FName(*s.Mid(i > 0 ? i + 2 : 1)); }
+// ------------------------------------------------------------------ memory of this computer
+static uint64 Line(const char* File, const char* Word) { std::ifstream f(File); std::string l; while (std::getline(f, l)) if (l.compare(0, std::strlen(Word), Word) == 0) return std::strtoull(l.c_str() + std::strlen(Word), nullptr, 10) * 1024; return 0; }
+const FPlatformMemoryConstants& FPlatformMemory::GetConstants() { static const FPlatformMemoryConstants c = [] { FPlatformMemoryConstants m; m.TotalPhysical = Line("/proc/meminfo", "MemTotal:"); m.TotalVirtual = m.TotalPhysical + Line("/proc/meminfo", "SwapTotal:"); m.TotalPhysicalGB = (uint32)((m.TotalPhysical + (1ull << 30) - 1) >> 30); return m; }(); return c; }
+FPlatformMemoryStats FPlatformMemory::GetStats() { FPlatformMemoryStats m; static_cast<FPlatformMemoryConstants&>(m) = GetConstants(); m.AvailablePhysical = m.AvailableVirtual = Line("/proc/meminfo", "MemAvailable:"); m.UsedPhysical = m.UsedVirtual = Line("/proc/self/status", "VmRSS:"); m.PeakUsedPhysical = m.PeakUsedVirtual = Line("/proc/self/status", "VmHWM:"); return m; }

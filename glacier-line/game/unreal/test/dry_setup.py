@@ -119,6 +119,7 @@ class Thing(metaclass=Meta):
     def __setattr__(s, n, v):
         if any(n in i.direct for i in s.line): s.set_editor_property(n, v)
         else: raise AttributeError(f"'{type(s).__name__}' object has no attribute '{n}'")
+    def get_path_name(s): return f"{s.path}.{s.path.rpartition('/')[2]}" if 'path' in s.__dict__ else f'/Engine/Transient.{type(s).__name__}_0'
     def __str__(s): return f'<{type(s).__name__}.{s.name}>' if 'name' in s.__dict__ else ' '.join(f'{float(x):g}' for x in s.v.values()) if all(isinstance(x, (int, float)) for x in s.v.values()) else object.__repr__(s)
 
 
@@ -133,10 +134,10 @@ def keep(o, n, v): object.__setattr__(o, n, v)
 # inputs and outputs of the nodes. '' as an input: the first one, which is reached without a name
 N3, N1 = ([], ['']), ([], [''])
 NODES = {'WorldPosition': ([], ['XYZ', 'XY', 'Z']), 'LocalPosition': ([], ['XYZ', 'XY', 'Z']), 'VertexNormalWS': N3, 'VertexTangentWS': N3, 'Transform': ([''], ['']), 'TransformPosition': ([''], ['']), 'TruncateLWC': ([''], ['']), 'Constant3Vector': ([], ['', 'R', 'G', 'B']),
-         'Constant': N1, 'TwoSidedSign': N1, 'PixelDepth': N1, 'SceneDepth': (['UVs'], ['']), 'TextureCoordinate': N1, 'ScalarParameter': N1, 'VectorParameter': ([], ['', 'R', 'G', 'B', 'A', 'RGBA']), 'TextureObjectParameter': N1, 'CollectionParameter': N1, 'Subtract': (['A', 'B'], ['']),
-         'Multiply': (['A', 'B'], ['']), 'RayTracingQualitySwitch': (['Normal', 'RayTraced'], ['']), 'SkyAtmosphereViewLuminance': N1, 'SkyAtmosphereLightDiskLuminance': N1, 'ClearCoatNormalCustomOutput': ([''], []), 'SingleLayerWaterMaterialOutput': (['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water'], [])}
+         'Constant': N1, 'TwoSidedSign': N1, 'VertexColor': ([], ['', 'R', 'G', 'B', 'A']), 'PixelDepth': N1, 'SceneDepth': (['UVs'], ['']), 'TextureCoordinate': N1, 'ScalarParameter': N1, 'VectorParameter': ([], ['', 'R', 'G', 'B', 'A', 'RGBA']), 'TextureObjectParameter': N1, 'CollectionParameter': N1, 'Subtract': (['A', 'B'], ['']),
+         'Multiply': (['A', 'B'], ['']), 'RayTracingQualitySwitch': (['Normal', 'RayTraced'], ['']), 'SkyAtmosphereViewLuminance': N1, 'SkyAtmosphereLightDiskLuminance': N1, 'ClearCoatNormalCustomOutput': ([''], []), 'VolumetricAdvancedMaterialOutput': (['PhaseG', 'PhaseG2', 'PhaseBlend', 'MultiScatteringContribution', 'MultiScatteringOcclusion', 'MultiScatteringEccentricity', 'ConservativeDensity'], []), 'SingleLayerWaterMaterialOutput': (['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water'], [])}
 USUAL = {('Texture', 'srgb'): True, ('Material', 'tangent_space_normal'): True, ('Material', 'opacity_mask_clip_value'): .3333, ('MaterialExpressionMultiply', 'const_b'): 1., ('SoundFactory', 'auto_create_cue'): True}
-MAKERS = dict(Material='MaterialFactoryNew', MaterialInstanceConstant='MaterialInstanceConstantFactoryNew', MaterialParameterCollection='MaterialParameterCollectionFactoryNew', VolumeTexture='VolumeTextureFactory')
+MAKERS = dict(Material='MaterialFactoryNew', MaterialInstanceConstant='MaterialInstanceConstantFactoryNew', MaterialParameterCollection='MaterialParameterCollectionFactoryNew', VolumeTexture='VolumeTextureFactory', SubsurfaceProfile='SubsurfaceProfileFactory')
 BROKEN = 'NOBODY_KNOWS_THIS'                              # a text with this word does not compile here
 
 
@@ -221,7 +222,7 @@ class Engine:
         if t in s.stub:
             L = [i.name for i in s.stub.line(t)]
             if 'EnumBase' in L: return getattr(s.type(t), s.stub.info(t).values[0])
-            if 'StructBase' in L: return s.type(t)()
+            if 'StructBase' in L or t.startswith(('InterchangeGeneric', 'FbxSkeletalMesh')): return s.type(t)()
         return None
 
     # ---- what happens when something changes
@@ -255,7 +256,7 @@ class Engine:
         if n == 'Material': keep(o, 'nodes', []); keep(o, 'roots', {}); keep(o, 'told_', 0); keep(o, 'early', 0); keep(o, 'last', None)
         if n in ('Texture2D', 'VolumeTexture'): keep(o, 'size', (0, 0)); keep(o, 'built', 0); keep(o, 'cuts', 0); keep(o, 'cut_from', '')
         if n == 'MaterialInstanceConstant': keep(o, 'parent', None); keep(o, 'values', {})
-        if n in ('StaticMesh', 'SoundWave'): keep(o, 'more', {})
+        if n in ('StaticMesh', 'SoundWave', 'SkeletalMesh', 'Skeleton'): keep(o, 'more', {})
         return o
     def freeze(s, v):
         if isinstance(v, Thing): return v.name if 'name' in v.__dict__ else v.path if hasattr(v, 'path') else {k: s.freeze(x) for k, x in v.v.items()}
@@ -339,6 +340,7 @@ class Engine:
                 o = s.assets.get(p) or s.new('SoundWave', p); o.v['looping'] = False; keep(o, 'more', dict(seconds=long)); made = [p]
                 if t.v.get('factory') and t.v['factory'].v.get('auto_create_cue', True): raise EngineDown('a cue for every sound', s.project)
             elif end == 'glb': made = s.scene(f, p)
+            elif end == 'fbx': made = s.figure(f, p, t)
             t.v['imported_object_paths'] = [f"{m}.{m.rpartition('/')[2]}" for m in made]
     def scene(s, f, p):
         """the importer for whole scenes: the x of a GLB becomes the x of the engine, its z the y, its up stays up; everything in centimetres"""
@@ -367,6 +369,30 @@ class Engine:
             looks = ['/Game/World/Looks/MI_' + '__'.join([c(h['lib'])] + [c(x) for x in q[0].split('#')]) for q in h['parts']]; keep(o, 'more', dict(looks=[l if there(l) else None for l in looks], gone=[l for l in looks if not there(l)], stamp=stamp, nt=h['nt'])); s.EditorAssetSubsystem_save_loaded_asset(None, o); n += 1; s.meshes += 1
         return n
     def GlImport_connect_material_input(s, node, output, material, pin): assert pin in ('ClearCoat', 'ClearCoatRoughness'); material.roots['C++ ' + pin] = (node, node.outs.index(output)); return True
+
+    # ---- people with bones
+    fbx_new = True                                        # the engine starts with the new importer
+    def SystemLibrary_execute_console_command(s, world_context_object, command, specific_player=None): ok(command[:-1] == 'Interchange.FeatureFlags.Import.FBX ' and command[-1] in '01', command); s.fbx_new = command[-1] == '1'
+    def InterchangePipelineStackOverride_add_pipeline(s, o, pipeline_base): keep(o, 'pipe', pipeline_base)
+    def figure(s, f, p, t):
+        """an FBX of these tests is a text with slots and bones (centimetres, as the engine shows them). mode fbx_old, fbx_new: how the importer goes wrong (fails, small)"""
+        with open(f, encoding='utf-8') as r: d = json.load(r)
+        o = t.v.get('options'); way = 'old' if type(o).__name__ == 'FbxImportUI' else 'new'; wrong = s.mode.get('fbx_' + way, ''); ok((way == 'new') == s.fbx_new, f'{f}: the console variable asks for the other importer'); name = lambda v: getattr(v, 'name', v)
+        if way == 'old':
+            ok(type(t.v.get('factory')).__name__ == 'FbxFactory', 'factory'); v = {k: name(x) for k, x in o.v.items()}; want = dict(import_mesh=True, import_as_skeletal=True, mesh_type_to_import='FBXIT_SKELETAL_MESH', original_import_type='FBXIT_SKELETAL_MESH', automated_import_should_detect_type=False, import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False); ok({k: v.get(k) for k in want} == want, f'options {v}')
+            v = {k: name(x) for k, x in o.v['skeletal_mesh_import_data'].v.items()}; want = dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True, import_uniform_scale=1., normal_import_method='FBXNIM_IMPORT_NORMALS', use_t0_as_ref_pose=False); ok({k: v.get(k) for k in want} == want, f'options {v}')
+        else: q = o.pipe.v; ok(q['mesh_pipeline'].v['import_skeletal_meshes'] is True and q['mesh_pipeline'].v['create_physics_asset'] is False and q['material_pipeline'].v['import_materials'] is False and q['animation_pipeline'].v['import_animations'] is False, 'options of the new importer')
+        if wrong == 'fails': s.do_log_error(f'cannot import {f}'); return []
+        k = .01 if wrong == 'small' else 1.; bones = {b: [k * x for x in v] for b, v in d['bones'].items()}; m, sk = s.new('SkeletalMesh', p), s.new('Skeleton', p + '_Skeleton'); keep(m, 'more', dict(way=way, bones=bones)); keep(sk, 'more', dict(bones=bones)); m.v.update(skeleton=sk, materials=[], lod_info=[s.type('SkeletalMeshLODInfo')()])
+        for x in d['slots']: q = s.type('SkeletalMaterial')(); q.v['material_slot_name'] = x; m.v['materials'].append(q)
+        return [p, sk.path]
+    def SkeletalMesh_get_imported_bounds(s, o): b = s.type('BoxSphereBounds')(); z = max(v[2] for v in o.more['bones'].values()) * 1.12; b.v.update(origin=s.type('Vector')(0., 0., z / 2), box_extent=s.type('Vector')(z / 3, z / 9, z / 2)); return b
+    def AnimPoseExtensions_get_reference_pose(s, skeleton): a = s.type('AnimPose')(); keep(a, 'bones', skeleton.more['bones']); return a
+    def AnimPoseExtensions_get_bone_names(s, pose): return list(pose.bones)
+    def AnimPoseExtensions_get_ref_bone_pose(s, pose, bone_name, space=None): ok(space.name == 'WORLD', 'space of the bones'); t = s.type('Transform')(); t.v['translation'] = s.type('Vector')(*map(float, pose.bones[bone_name])); return t
+    def SkeletalMeshEditorSubsystem_regenerate_lod(s, skeletal_mesh, new_lod_count=0, regenerate_even_if_imported=False, generate_base_lod=False):
+        if s.mode.get('no_lods'): return False
+        skeletal_mesh.v['lod_info'] = [s.type('SkeletalMeshLODInfo')() for _ in range(new_lod_count)]; return True
 
     # ---- materials
     def inputs(s, n): return [i.v['input_name'] for i in n.v['inputs']] if 'inputs' in n.v else [''] if type(n).__name__.endswith('Custom') else NODES[type(n).__name__[18:]][0]
@@ -554,7 +580,7 @@ RAW = dict(WP='TruncateLWC(WorldPosition[world_position_shader_offset WPT_EXCLUD
            MZ=turned('WORLD', 'INSTANCE', fixed(0, 0, 1)), OP=f'TruncateLWC(TransformPosition[transform_source_type TRANSFORMPOSSOURCE_INSTANCE, transform_type TRANSFORMPOSSOURCE_WORLD]({fixed(0, 0, 0)}))', Side='TwoSidedSign', PixelAngle='PixelAngle.return', Near='Subtract(SceneDepth(-), PixelDepth)',
            CR=turned('CAMERA', 'WORLD', fixed(1, 0, 0)), CU=turned('CAMERA', 'WORLD', fixed(0, 1, 0)), **{f'UV{k}': f'TextureCoordinate[coordinate_index {k}]' for k in range(4)}, **{n: f'CollectionParameter[collection /Game/World/Looks/MPC_Valley, parameter_name {n}]' for n in ['Time', 'Wet', 'Wind', 'WindHeading', 'Snow', 'Dark'] + VECTORS})
 KINDS = dict(opaque=('OPAQUE', 'DEFAULT_LIT', None), masked=('MASKED', 'TWO_SIDED_FOLIAGE', True), foliage=('OPAQUE', 'TWO_SIDED_FOLIAGE', True), coat=('OPAQUE', 'CLEAR_COAT', None), glass=('TRANSLUCENT', 'DEFAULT_LIT', True), water=('OPAQUE', 'SINGLE_LAYER_WATER', False),
-             fall=('MASKED', 'TWO_SIDED_FOLIAGE', True), spray=('TRANSLUCENT', 'DEFAULT_LIT', True), sky=('OPAQUE', 'UNLIT', True), cut=('MASKED', 'DEFAULT_LIT', True), skin=('OPAQUE', 'SUBSURFACE_PROFILE', None))
+             fall=('MASKED', 'TWO_SIDED_FOLIAGE', True), spray=('TRANSLUCENT', 'DEFAULT_LIT', True), sky=('OPAQUE', 'UNLIT', True), cut=('MASKED', 'DEFAULT_LIT', True), skin=('OPAQUE', 'SUBSURFACE_PROFILE', None), cloud=('ADDITIVE', 'DEFAULT_LIT', False))
 PLACES = dict(Metallic='MP_METALLIC', Specular='MP_SPECULAR', NormalWS='MP_NORMAL', Emissive='MP_EMISSIVE_COLOR', Through='MP_SUBSURFACE_COLOR')
 FLOAT = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
 
@@ -580,6 +606,7 @@ def check_master(project, M, srgb, helper):
     want = dict(blend_mode='BLEND_' + blend, shading_model='MSM_' + shade, two_sided=M['two_sided'] if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=M['nanite'])
     if kind in ('masked', 'cut') or 'Cut' in have: want['opacity_mask_clip_value'] = .5
     if kind == 'sky': want['is_sky'] = True
+    if kind == 'cloud': want.update(material_domain='MD_VOLUME', used_with_volumetric_cloud=True)
     if kind == 'fall': want['dither_opacity_mask'] = True
     if kind in ('glass', 'spray'): want['translucency_lighting_mode'] = 'TLM_SURFACE_PER_PIXEL_LIGHTING' if kind == 'glass' else 'TLM_VOLUMETRIC_NON_DIRECTIONAL'
     ok({k: v.get(k) for k in want} == want, f'{name}: settings {({k: v.get(k) for k in want if v.get(k) != want[k]})}'); ok(d['compiled_last'], f'{name}: something was changed after the last compiling'); ok(d['early'] == 0, f"{name}: compiled {d['early']} times when only a part of it was connected")
@@ -603,6 +630,7 @@ def check_master(project, M, srgb, helper):
     if 'Cut' in have: R['MP_OPACITY_MASK'] = f"RayTracingQualitySwitch({me('Cut')}, Constant[r 1])"
     if kind == 'coat' and helper: R.update({'C++ ' + p: me(o) for o, p in (('Coat', 'ClearCoat'), ('CoatRoughness', 'ClearCoatRoughness')) if o in have})
     if 'CoatNormalWS' in have: more.append(f"ClearCoatNormalCustomOutput({me('CoatNormalWS')})")
+    if kind == 'cloud': more += [shown(g, [k, '']) for k, n in enumerate(g['nodes']) if n['kind'] == 'VolumetricAdvancedMaterialOutput']; ok(len(more) == 1 and 'const_phase_g 0.6' in more[0], f'{name}: how the cloud scatters light {more}')
     if kind == 'water': more.append(f"SingleLayerWaterMaterialOutput(Multiply[const_b 0.01]({me('Scatter')}, -), Multiply[const_b 0.01]({me('Absorb')}, -), -, -)")
     if M.get('lift'):
         R['MP_WORLD_POSITION_OFFSET'] = f'{name} lift.return'; w = set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*', '', M['lift']))); I = M['lift_inputs'] if 'lift_inputs' in M else [i for i in RAW if i in w]
@@ -948,8 +976,58 @@ def people(stub, which=()):
     finally: shutil.rmtree(top)
 
 
+# ------------------------------------------------------------------ people with bones
+PERSON_PIN = dict(Metallic='MP_METALLIC', Roughness='MP_ROUGHNESS', Specular='MP_SPECULAR', NormalTS='MP_NORMAL', Occlusion='MP_AMBIENT_OCCLUSION', Through='MP_SUBSURFACE_COLOR', Cloth='C++ ClearCoat', Backlit='C++ ClearCoat')
+PERSON = dict(skin=('OPAQUE', 'SUBSURFACE_PROFILE', False, 'MP_OPACITY'), eye=('OPAQUE', 'SUBSURFACE_PROFILE', False, 'MP_OPACITY'), clear=('ALPHA_COMPOSITE', 'DEFAULT_LIT', False, 'MP_OPACITY'), hair=('MASKED', 'HAIR', True, 'MP_OPACITY_MASK'), cloth=('OPAQUE', 'CLOTH', True, None), thing=('OPAQUE', 'DEFAULT_LIT', True, None))
+BONES = dict(pelvis=(0, .01, .93), head=(0, .03, 1.52), hand_l=(-.55, .02, .98), hand_r=(.55, .02, .98), ball_l=(-.1, .16, .02)); SLOTS = 'skin eyes lashes mouth hair brows cloth_1 cloth_2 glasses things'.split()
+
+
+def figure_files(game, who, slots, listed=True):
+    """what tool/figure.py writes for a person, very small"""
+    F, S = lambda n: os.path.join(game, 'people', n), {}
+    for i, k in enumerate(slots):
+        S[k] = dict(triangles=2, points=4, pictures={})
+        for j, part in enumerate(('colour', 'normal', 'orm')): e = 'jpg' if part == 'colour' and k in ('skin', 'cloth_1', 'cloth_2', 'things') else 'png'; f = f'{who}_{k}_{part}.{e}'; write(F(f), jpg(4, 4) if e == 'jpg' else png(4, 4, (i, j, 7, 255))); S[k]['pictures'][part] = dict(file=f, size=[4, 4], bytes=1)
+    write(F(who + '.fbx'), json.dumps(dict(slots=list(slots), bones={b: [-100 * x, 100 * y, 100 * z] for b, (x, y, z) in BONES.items()})))
+    if listed: write(F(who + '.json'), json.dumps(dict(who=who, slots=S, eyes=dict(middle=[.5, .5], iris=.151, pupil=.05))))
+    f = os.path.join(game, 'data', 'people.json'); al = json.load(open(f, encoding='utf-8')) if os.path.isfile(f) and not os.path.islink(f) else {}
+    if os.path.islink(f): os.remove(f)                    # a link into the real folder: never write through it
+    al[who] = dict(height=1.7, bones=BONES); write(f, json.dumps(al))
+
+
+def check_person_parent(project, M):
+    """one parent material of the people on the disk against its line in gl_people.py"""
+    name = M['name']; d = read(project, '/Game/World/Looks/' + name); ok(d is not None, f'{name} is missing')
+    if d is None: return
+    g, v = d['graph'], d['set']; blend, shade, sides, opacity = PERSON[M['kind'][7:]]; want = dict(blend_mode='BLEND_' + blend, shading_model='MSM_' + shade, two_sided=sides, tangent_space_normal=True, used_with_skeletal_mesh=True, used_with_instanced_static_meshes=False, used_with_nanite=False)
+    if 'profile' in M: want['subsurface_profile'] = M['profile']; ok((read(project, M['profile']) or {}).get('set', {}).get('settings', {}).get('enable_burley') is True, f"{name}: {M['profile']}")
+    ok({k: v.get(k) for k in want} == want, f'{name}: settings {({k: v.get(k) for k in want if v.get(k) != want[k]})}'); R = {'MP_BASE_COLOR': f'{name}.return', **{PERSON_PIN.get(o, opacity): f'{name}.{o}' for o, _ in M['outputs']}}; got = {k: shown(g, l) for k, l in g['roots'].items()}; ok(got == R, f'{name}: places {got} instead of {R}')
+    C = [n for n in g['nodes'] if n['kind'] == 'Custom']; ok(len(C) == 1 and C[0]['set']['code'] == M['code'] and all(l for _, l in C[0]['inputs']), f'{name}: text'); O = [n['set'] for n in g['nodes'] if n['kind'] == 'ScalarParameter' and n['set']['parameter_name'] == 'Outside']; ok(len(O) == ('Outside' in M['code']) and all(o.get('use_custom_primitive_data') is True and o.get('primitive_data_index') == 7 for o in O), f'{name}: Outside {O}')
+    ok(d['compiled_last'] and d['early'] == 0, f'{name}: compiled at the wrong time'); used, todo = set(), [l[0] for l in g['roots'].values()]
+    while todo: k = todo.pop(); todo += [l[0] for _, l in g['nodes'][k]['inputs'] if l and l[0] not in used]; used.add(k)
+    ok(len(used) == len(g['nodes']), f'{name}: nodes that lead nowhere')
+
+
+def living(stub):
+    with real_place() as s:
+        A = '/Game/World/People/SK_'; figure_files(s.game, 'testa', SLOTS); figure_files(s.game, 'testo', ['skin', 'cloth_1'], False); os.remove(os.path.join(s.game, 'people', 'testo_cloth_1_orm.png')); n = lambda e, w: steps(e, w)['people']; go = lambda words='people', **m: start(stub, s.project, words, **m)
+        e = go(); ok(not n(e, 'errors') and not n(e, 'notes') and e.down is None, f"errors {n(e, 'errors')}, notes {n(e, 'notes')}, {e.down}"); G = sys.modules['gl_people']; print(f"   first start: made {n(e, 'made')}, ready {n(e, 'ready')}")
+        for who, S in (('testa', SLOTS), ('testo', ['skin', 'cloth_1'])):
+            d = read(s.project, A + who); ok(d is not None and read(s.project, A + who + '_Skeleton') is not None, f'{who} is missing'); got = {m['material_slot_name']: m['material_interface'] for m in d['set']['materials']}; ok(got == {k: f'/Game/World/Looks/MI_persons__{who}_{k}' for k in S}, f'{who}: {got}')
+            ok(d['more']['way'] == 'old' and [round(l['screen_size']['default'], 2) for l in d['set']['lod_info']] == [1., .22, .09, .04] and d['set']['positive_bounds_extension']['x'] == 45, f"{who}: {d['more']['way']} {d['set']['lod_info']}")
+            for k in S:
+                i = read(s.project, f'/Game/World/Looks/MI_persons__{who}_{k}'); kind = G.USUAL.get(k, ('cloth',))[0]; ok(i['parent'] == '/Game/World/Looks/M_person_' + kind, f"{who} {k}: {i['parent']}"); want = {t: f'/Game/World/Pictures/T_person_{who}_{k}_{x}' for t, x in (('T0', 'colour'), ('T1', 'normal'), ('T2', 'orm')) if not (kind == 'hair' and t == 'T1') and (who, k, x) != ('testo', 'cloth_1', 'orm')}; ok({t: x for t, x in i['values'].items() if t[0] == 'T' and t[1:].isdigit()} == want, f"{who} {k}: {i['values']}")
+                for t, x in want.items(): q = read(s.project, x); ok(q is not None and q['set']['srgb'] is (t == 'T0'), f'{x}: {q and q["set"]}')
+        e_ = read(s.project, '/Game/World/Looks/MI_persons__testa_eyes')['values']; ok(e_.get('IrisR') == .151 and e_.get('Deep') == .3, f'eyes {e_}'); [check_person_parent(s.project, M) for M in G.PERSON]
+        e = go(); ok(n(e, 'made') == 0 and not n(e, 'errors'), f"second start: made {n(e, 'made')}"); write(os.path.join(s.game, 'people', 'testo_skin_normal.png'), png(4, 4, (9, 9, 9, 255))); e = go(); ok(n(e, 'made') == 1 and not n(e, 'errors'), f"one picture changed: made {n(e, 'made')}, errors {n(e, 'errors')}")
+        for m, way in ((dict(fbx_old='fails'), 'new'), (dict(fbx_old='small'), 'new'), (dict(fbx_old='small', fbx_new='fails'), 'old'), (dict(fbx_old='small', fbx_new='small'), 'new'), (dict(fbx_old='fails', fbx_new='small'), 'new'), (dict(no_lods=True), 'old')):
+            e = go('people again', **m); d = read(s.project, A + 'testa'); ok(not n(e, 'errors') and n(e, 'notes') and d is not None and d['more']['way'] == way and all(x['material_interface'] for x in d['set']['materials']), f"{m}: errors {n(e, 'errors')}, notes {n(e, 'notes')}, {d and d['more']['way']}")
+        e = go('people again', fbx_old='fails', fbx_new='fails'); ok(len(n(e, 'errors')) == 2 if isinstance(n(e, 'errors'), list) else n(e, 'errors') == 2, f"both fail: {n(e, 'errors')}"); ok(read(s.project, sys.modules['gl_base'].model_asset('people/anna')) is not None, 'the old way is not touched'); e = go(); ok(n(e, 'made') == 2 and not n(e, 'errors'), f"afterwards: made {n(e, 'made')}, errors {n(e, 'errors')}")
+        e = go('people again', kills=('SK_testa',)); ok(e.down is not None, 'it should have gone down'); e = go(kills=('SK_testa',)); ok(e.down is not None, 'and once more'); e = go(kills=('SK_testa',)); ok(e.down is None and read(s.project, A + 'testo') is not None, f'the third start leaves out what ends the program: {e.down}'); print(f"   what ends the program twice: errors {n(e, 'errors')}, notes {n(e, 'notes')}"[:700])
+
+
 # ------------------------------------------------------------------ the texts as shaders
-WIDE = dict(WorldPosition=3, LocalPosition=3, VertexNormalWS=3, VertexTangentWS=3, Transform=3, TransformPosition=3, Constant3Vector=3, VectorParameter=3, Constant=1, TwoSidedSign=1, PixelDepth=1, SceneDepth=1, ScalarParameter=1, TextureCoordinate=2)
+WIDE = dict(SkyAtmosphereViewLuminance=3, SkyAtmosphereLightDiskLuminance=3, WorldPosition=3, LocalPosition=3, VertexNormalWS=3, VertexTangentWS=3, Transform=3, TransformPosition=3, Constant3Vector=3, VectorParameter=3, Constant=1, TwoSidedSign=1, VertexColor=3, PixelDepth=1, SceneDepth=1, ScalarParameter=1, TextureCoordinate=2)
 FRAME = '''struct MatU{SamplerState Wrap_WorldGroupSettings;};uniform MatU Material;struct ViewU{float4 ViewSizeAndInvSize;float4x4 ViewToClip;};uniform ViewU View;SamplerState Any;
 #define DDX ddx
 #define DDY ddy
@@ -967,7 +1045,7 @@ def shader(d, volumes):
     def wide(l):
         n = g['nodes'][l[0]]
         if n['kind'] == 'Custom': return int(([n['set']['output_type']] + [o['output_type'] for o in n['set'].get('additional_outputs', [])])[n['outs'].index(l[1])][-1])
-        if n['kind'] == 'CollectionParameter': return 4 if n['set']['parameter_name'].startswith('Wave') else 1
+        if n['kind'] == 'CollectionParameter': return 4 if n['set']['parameter_name'] in VECTORS else 1
         return WIDE[n['kind']] if n['kind'] in WIDE else max(wide(x) for _, x in n['inputs'] if x)
 
     def body(roots):
@@ -999,7 +1077,7 @@ def texts(stub):
     import slangpy as spy
     D = spy.Device(type=spy.DeviceType.vulkan, enable_debug_layers=False); n = 0; t = time.time()
     with real_place() as s:
-        e = start(stub, s.project, 'pictures looks people'); ok(not any(steps(e, 'errors').values()), f"errors {steps(e, 'errors')}"); folder = os.path.join(s.project, 'Content', 'World', 'Looks'); volumes = {'/Game/World/Pictures/T_' + p['id'] for p in s.P if p.get('volume')}
+        figure_files(s.game, 'testa', SLOTS); e = start(stub, s.project, 'pictures looks people'); ok(not any(steps(e, 'errors').values()), f"errors {steps(e, 'errors')}"); folder = os.path.join(s.project, 'Content', 'World', 'Looks'); volumes = {'/Game/World/Pictures/T_' + p['id'] for p in s.P if p.get('volume')}
         for f in sorted(os.listdir(folder)):
             if not f.startswith('M_'): continue
             d = read(s.project, '/Game/World/Looks/' + f[:-7]); n += 1
@@ -1013,7 +1091,7 @@ if __name__ == '__main__':
     A = sys.argv[1:]; path = os.environ.get('GL_STUB') or os.path.join(os.path.dirname(HERE), 'Intermediate', 'PythonStub', 'unreal.py'); LOUD = '-v' in A
     if '--stub' in A: k = A.index('--stub'); path = A[k + 1]; del A[k:k + 2]
     if not os.path.isfile(path): sys.exit(f'The description of the Python interface is missing: {path}\n{__doc__}')
-    stub = Stub(path); todo = [w for w in ('names', 'small', 'real', 'people', 'texts') if w in A] or ['names', 'small', 'real', 'people']; who = [a for a in A if a not in ('names', 'small', 'real', 'people', 'texts', 'cover', '-v')]
+    stub = Stub(path); todo = [w for w in ('names', 'small', 'real', 'people', 'living', 'texts') if w in A] or ['names', 'small', 'real', 'people', 'living']; who = [a for a in A if a not in ('names', 'small', 'real', 'people', 'living', 'texts', 'cover', '-v')]
     for w in todo:
         print(w); g, b = ok.good, ok.bad
         if w == 'small' and 'cover' in A:

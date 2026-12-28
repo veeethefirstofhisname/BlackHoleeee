@@ -45,7 +45,7 @@ private:
         if (ground) { const double up = -(normal.x * want.x + normal.y * want.y) / std::max(normal.z, .3); if (up > 0) top_speed *= 1 - .55 * clamp(up / 1.1, 0, 1); if (kind == Ground::Snow) top_speed *= .7; }
         const V3 flow = depth > .15 ? wl.flow * clamp((depth - .15) / .9, 0, 1) : V3(); const V3 goal = want * top_speed + V3(flow.x, flow.y, 0); const double grip = swims ? 2.2 : ground ? (l > .05 ? 11 : 14) : 2.; V3 dv(goal.x - speed.x, goal.y - speed.y, 0); const double q = length(dv), a = grip * dt; if (ground || swims || l > .05) { if (q > a) dv = dv * (a / q); speed += dv; }
         const bool slips = ground && normal.z < steep; if (slips) { const V3 fall = V3(normal.x, normal.y, 0) * (kGravity * .75 * normal.z * dt); speed.x += fall.x; speed.y += fall.y; const double up = speed.x * normal.x + speed.y * normal.y, nn = normal.x * normal.x + normal.y * normal.y; if (up < 0) { speed.x -= normal.x * up / nn; speed.y -= normal.y * up / nn; } }
-        if (first && w.jump && ground && !slips && !crouched && !swims) { speed.z = 3.35; ground = false; top = at.z; }
+        if (first && w.jump && ground && !slips && !crouched && !swims) { speed.z = 3.35 + clamp(-(normal.x * speed.x + normal.y * speed.y) / std::max(normal.z, .5), -.8, 1); ground = false; top = at.z; }      // who runs uphill takes the climb along into the jump
         const V3 before = at; blocked = false;
         if (swims) { const double z = wl.surface - 1.42; speed.z += ((z - at.z) * 9 - speed.z * 4.5) * dt; at += speed * dt; ground = false; top = at.z; }
         else if (ground) { speed.z = 0; at.x += speed.x * dt; at.y += speed.y * dt; }
@@ -53,7 +53,7 @@ private:
         push(h, before);
         // feet
         const double reach = ground ? down : std::max(.06, -speed.z * dt + .06); const Floor o = find_floor(h, at, .2, ground ? step : .3, reach);
-        if (o.ok && (ground || speed.z <= 0) && !(swims && o.z < at.z - .02)) {
+        if (o.ok && (ground || speed.z <= 0 || dot(speed, o.n) < 0) && !(swims && o.z < at.z - .02)) {      // uphill the slope itself carries the feet up: what counts is whether they come nearer to it
             if (!ground) { fell = std::max(0., top - o.z); speed.z = 0; } ground = !swims || o.z >= at.z - .02; at.z = ground && o.z > at.z ? std::min(o.z, at.z + 5.5 * dt + .004) : std::max(o.z, at.z - 7 * dt - .004); normal = o.n; kind = o.kind; top = at.z;
         } else if (ground) { ground = false; top = at.z; }
         walked += std::hypot(at.x - before.x, at.y - before.y);

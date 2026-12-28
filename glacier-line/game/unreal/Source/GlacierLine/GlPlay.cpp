@@ -315,7 +315,7 @@ struct UGlPlay::FInside
 		Valley = Files->Valley;
 		for (const std::string& What : Files->Errors) if (Valley) { UE_LOG(LogGlacierLine, Warning, TEXT("valley: %s"), *GlCore::Text(What)); } else { UE_LOG(LogGlacierLine, Error, TEXT("valley: %s"), *GlCore::Text(What)); }
 		if (Valley) { UE_LOG(LogGlacierLine, Display, TEXT("valley: read in %.1f s"), Files->Seconds); return true; }
-		Trouble = TEXT("The valley cannot be read. Files of the game are missing or broken, the log says which.");
+		Trouble = TEXT("The valley cannot be read. Files of the game are missing or broken. Please unpack the game again.");
 		return false;
 	}
 

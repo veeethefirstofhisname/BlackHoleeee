@@ -1,6 +1,6 @@
 """the models of the libraries -> one file for every thing that stands in the game: python pack.py library [library ...]"""
 import sys; sys.dont_write_bytecode=True; T='/tmp/claude-0/s/952884577171/scratchpad/b3d/game/'; sys.path.insert(0,T+'tool')
-import json,re,os,time,numpy as np,hl_gen,glm
+import json,re,os,time,numpy as np,hl_gen,glm,turn
 from hl_code import PIVOT
 import meshoptimizer as mo
 # where every layer of the models goes: four pairs of texture coordinates are all that Nanite keeps
@@ -30,6 +30,8 @@ def corners(lib,key,m,M,G,need,col):
         for k,ch in enumerate(CH[w]): C[:,ch]=x[:,min(k,x.shape[1]-1)]; used.add(ch)
     M=np.array(M,float).reshape(3,4); n=z['n'][lo].astype(np.float64)/32767; N=np.linalg.inv(M[:,:3]).T; n=n@N.T; n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12); p=(v@M[:,:3].T+M[:,3])[vi]
     if np.linalg.det(M[:,:3])<0: fl=np.arange(len(p)).reshape(-1,3)[:,::-1].reshape(-1); p,n,C=p[fl],n[fl],C[fl]
+    k=turn.wrong(v,z['lv'][t])                                                                 # what looks inwards is turned round: Blender shows both sides, Unreal only one
+    if k.any(): f=np.arange(len(p)).reshape(-1,3); f[k]=f[k][:,[0,2,1]]; f=f.reshape(-1); p,n,C=p[f],n[f],C[f]; n[np.repeat(k,3)]*=-1
     sl=[None if x is None else x+(('#%02x%02x%02x'%tuple(int(round(min(max(q,0),1)*255)) for q in col[:3])) if x in G and 'OCOL' in G[x].geo and col else '') for x in mats] or [None]; return p,n,C,np.array([sl[min(i,len(sl)-1)] or '' for i in z['tm']]) if len(sl)>1 else np.full(len(t),sl[0] or ''),used
 def weld(p,n,C,mat,name,lib,used,info,split=0.,step=.0005):
     """same corners become one; written part by part"""

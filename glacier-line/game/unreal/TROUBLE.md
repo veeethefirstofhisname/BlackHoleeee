@@ -39,8 +39,16 @@ fetches the news, builds, and makes only what is missing.
 | `AddInstances`, `SetCustomDataValue` before the part is registered | `GlMeadow.cpp` | register first |
 | `SetNaniteSettings` | `GlImport.cpp` | `Mesh.GetNaniteSettings() = Settings;` |
 | `SetAutoComputeLODScreenSize` | `GlImport.cpp` | `Mesh.bAutoComputeLODScreenSize = false;` |
+| `BatchBuild(Meshes, true, nullptr, &Errors)` | `GlImport.cpp` | `for (UStaticMesh* M : Meshes) M->Build(true, &Errors);` |
+| `HasValidNaniteData` | `GlImport.cpp` | leave the warning out |
+| `FinishAllCompilation` | `GlImport.cpp` | `#include "AssetCompilingManager.h"`; if it is gone: `FStaticMeshCompilingManager::Get().FinishAllCompilation();` (`StaticMeshCompiler.h`) |
 | `GetExpressionInputForProperty`, `MP_CustomData0/1` | `GlImport.cpp`, `ConnectMaterialInput` | look at `UMaterialEditingLibrary::ConnectMaterialProperty` of this version |
 | `bStopWhenOwnerDestroyed` | `GlTheatre.cpp` | leave the line out |
+| `BoneSpaceTransforms` (private, or gone) | `GlPerson.cpp`, top | `#define GL_BONES_AT_ONCE 0`: the bones are then written by name, tested as well, a little slower |
+| `RefreshBoneTransforms(nullptr)` | `GlPerson.cpp`, `Write` | `Mesh->MarkRefreshTransformDirty();`, or leave it out: people are then one picture late |
+| `GetRefSkeleton`, `FReferenceSkeleton` | `GlPerson.cpp`, `Read` | `#include "Engine/SkeletalMesh.h"`, `Cast<USkeletalMesh>(Mesh->GetSkinnedAsset())->GetRefSkeleton()` |
+| `SetSkinnedAssetAndUpdate` | `GlTheatre.cpp`, `Dress` | `SetSkinnedAsset(…)` before `RegisterComponent()` |
+| `PoseableMeshComponent` is gone altogether | `GlTheatre.cpp`, `GlPerson.cpp` | the third way in section 5 |
 | plug-in `EditorScriptingUtilities` not found | `GlacierLine.uproject` | delete the entry |
 
 ## 2. The scripts (`gl_setup.py`)
@@ -50,6 +58,7 @@ fetches the news, builds, and makes only what is missing.
 | the map cannot be made without a window | open the editor, then type below the log: `py gl_setup.py level check` |
 | `CERTIFICATE_VERIFY_FAILED` for pictures | `gl_pictures.py`, `certificates()`: add `c.verify_flags &= ~ssl.VERIFY_X509_STRICT` (Python 3.13 is stricter; the chain and the name are still checked) |
 | the program ends at a material | it is left out after two starts; the text of the compiler stands in `gl_report.json`. If every one ends it: `said = None` instead of the call of `recompile_material` |
+| `M_sky_cloud` cannot be made (a name of the cloud node, or the domain) | leave it out: without it the clouds of the engine take over by themselves. The kind `cloud` in `gl_looks.py` |
 | "expected unqualified-id" in a material text | one of the short names (`G`, `GL`, `T0`, `SS`, `P`) is a macro now: rename it in `tool/looks.py` |
 | `DDX`, `DDY` unknown | `ddx`, `ddy`; in the texts for rays 0 |
 | `Material.Wrap_WorldGroupSettings` unknown | `T0Sampler` |
@@ -79,6 +88,12 @@ fetches the news, builds, and makes only what is missing.
 | lamps give no light, or too many are slow | `r.MegaLights.Supported=1` under `[/Script/Engine.RendererSettings]` |
 | white at the end of every tunnel, black at its beginning, for seconds | `GlSky.cpp`: `AutoExposureSpeedUp`, `AutoExposureSpeedDown` |
 | clouds do not follow the weather | the number of the cover in the engine's cloud material has another name: `GlSky.cpp`, `Prepare` |
+| no clouds at all, though `M_sky_cloud` is there | is the box "Used with Volumetric Cloud" set, is the domain Volume, the blend mode Additive? Then the pins: colour in Albedo, `Through` in Extinction |
+| clouds glow when the sun is behind you, not when you look towards it | the sign of the phase is the other way round in this version: `const_phase_g=-.6`, `const_phase_g2=.25` in `gl_looks.py` (two texts of Epic say opposite things) |
+| clouds are too thick, too thin, too grey | the last factor of the density in `CLOUD`, `tool/looks.py` (`0.070` fair, `0.036` covered sky), then `looks.py make`, on the PC `py gl_setup.py looks` |
+| clouds are slow | `gl_looks.py`: `ray_march_volume_shadow=False`; then `r.VolumetricCloud.ViewRaySampleMaxCount 512` |
+| a wrong address of a friend stays silent for minutes | `InitialConnectTimeout` in `DefaultEngine.ini` (`[/Script/OnlineSubsystemUtils.IpNetDriver]`), 30 instead of 60 to 300 |
+| no picture, a line about `mfplat.dll` | Windows Server without media: `setup_pc.ps1 -Steps look` adds the feature `Server-Media-Foundation`, then start the PC again |
 | the valley does not show in the window of the editor, but Play works | Ctrl + R in the window (a remote desktop switches the living picture off) |
 | the finished game has no meshes | `DefaultGame.ini`: the same lines also under `[/Script/DeveloperToolSettings.ProjectPackagingSettings]` |
 | friends connect, but nothing arrives | `net.Iris.UseIrisReplication=0` under `[SystemSettings]` |
@@ -88,3 +103,51 @@ fetches the news, builds, and makes only what is missing.
 `stat unit`, `stat gpu` and `ProfileGPU` tell where the time goes. In this order: `sg.GlobalIlluminationQuality 2`,
 `sg.ReflectionQuality 2`, `r.ScreenPercentage 67`, `gl.World.TreeRays 0`, `r.RayTracing.Culling.Radius 15000`,
 `sg.ShadowQuality 2`, `sg.FoliageQuality 2`. The menu of the game has the same as one switch (Settings, Quality).
+
+## 5. People with bones
+
+`gl_people.py` makes `/Game/World/People/SK_<who>` out of `people/<who>.fbx`; `GlPerson.cpp` steps the evaluator (`core/gl_body.h`) and writes its places into the bones, in the numbers of `moves.bin` and `people.json`.
+Whoever has no FBX is drawn as before, frozen in one pose. **`gl.People 0`** in the console (before the person is first seen) shows everybody in the old way: the quickest test whether something comes from here.
+
+| What one sees | Do |
+|---|---|
+| people stand with arms half spread and do not move | the log says why: no `moves.bin`, or fewer than 20 known bones (the importer has renamed them). If it says nothing: `GL_BONES_AT_ONCE 0` |
+| they lie on the ground, are tiny, or look away from where they go | the log says how much `SK_<who>` was turned or scaled. It is put right by itself if `people.json` lists the person; better are other options in `gl_people.py`, `old_importer` |
+| the FBX is not imported at all | two importers are tried. The new one alone: in `figure` only `new_importer`. Is `Interchange.FeatureFlags.Import.FBX` gone, `FbxFactory` as well, then the first attempt fails, the second does it |
+| grey, or like a chessboard | the slot names in the log must be `skin`, `eyes`, `cloth_1` …; a new importer may have added something. `py gl_setup.py people again` |
+| people vanish at the edge of the picture | larger numbers for `positive_bounds_extension` in `gl_people.py`, or `SetBoundsScale(3)` in `GlPerson.cpp` |
+| black or flickering in mirrors, in the light of the lamps | `r.SkinCache.Mode 1`, `r.RayTracing.Geometry.SupportSkeletalMeshes 1`; else `support_ray_tracing` off in `gl_people.py`: only their bounced light is lost |
+| hair too thin far away / like wood close by | `person_hair` in `gl_looks.py`: `opacity_mask_clip_value` lower / higher; the root of the hair at the lower edge of its picture: `NormalTS=float3(0,1,0)` in `gl_people.py` |
+| wax instead of skin, or chalk | `Soft` (light that wanders inside, 0 to 1), `Shine`, `Rough` of `M_person_skin`; for one person in `people/<who>.json`: `"slots": {"skin": {"params": {"Soft": 0.6}}}` |
+| eyes: the iris swims when one walks past | `Deep` of `M_person_eye` (centimetres, 0 switches it off) |
+| pores or threads too large | `Pores`, `Threads`: how many of them side by side in the whole width of the picture. Best is `"metres"` in the slot of `<who>.json` |
+| wet people in the coach, dry ones in the rain | `Outside` in the materials is number 7 of the thing that is drawn (`Sky` in `GlPerson.cpp`): both must have the same number |
+| too slow | `Close`, `Middle`, `Distant` at the top of `GlPerson.cpp` (metres up to which every picture, 30 and 15 times a second are reckoned) |
+
+The third way, if there is no `UPoseableMeshComponent` any more (written down, never compiled): an ordinary `USkeletalMeshComponent` with an animation of its own, which only hands on what `FPart::Write` has reckoned.
+
+```cpp
+USTRUCT() struct FGlPersonProxy : public FAnimInstanceProxy
+{
+	GENERATED_BODY()
+	FGlPersonProxy() = default;
+	explicit FGlPersonProxy(UAnimInstance* I) : FAnimInstanceProxy(I) {}
+	TArray<FTransform> Pose;                          // places relative to the parent, in the order of the mesh
+	virtual bool Evaluate(FPoseContext& Out) override
+	{
+		const FBoneContainer& B = Out.Pose.GetBoneContainer();
+		for (const FCompactPoseBoneIndex I : Out.Pose.ForEachBoneIndex()) { const int32 M = B.MakeMeshPoseIndex(I).GetInt(); if (Pose.IsValidIndex(M)) Out.Pose[I] = Pose[M]; }
+		return true;
+	}
+};
+UCLASS(Transient) class UGlPersonAnim : public UAnimInstance
+{
+	GENERATED_BODY()
+public:
+	void Take(const TArray<FTransform>& Pose) { GetProxyOnGameThread<FGlPersonProxy>().Pose = Pose; }
+protected:
+	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FGlPersonProxy(this); }
+};
+```
+
+`SetSkeletalMeshAsset`, `SetAnimInstanceClass(UGlPersonAnim::StaticClass())`, `RegisterComponent`; in `FPart::Write` then `Take(...)` with the same list that goes into `BoneSpaceTransforms` now.

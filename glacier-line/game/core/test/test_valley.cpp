@@ -7,7 +7,7 @@
 #include <thread>
 using namespace gl;
 int main() {
-    Hull h; const auto t0 = std::chrono::steady_clock::now(); for (const char* n : {"hull_0.bin", "hull_1.bin", "hull_2.bin", "hull_3.bin"}) { const auto d = read_file(data_dir() + n); if (d.empty()) { std::printf("valley: no %s here, nothing tested\n", n); return 0; } CHECK(h.read(d), "%s", n); } h.arrange(); CHECK(h.read_posts(read_file(data_dir() + "posts.bin")), "posts");
+    Hull h; const auto t0 = std::chrono::steady_clock::now(); for (const char* n : {"hull_0.bin", "hull_1.bin", "hull_2.bin", "hull_3.bin", "hull_4.bin"}) { const auto d = read_file(data_dir() + n); if (d.empty()) { std::printf("valley: no %s here, nothing tested\n", n); return 0; } CHECK(h.read(d), "%s", n); } h.arrange(); CHECK(h.read_posts(read_file(data_dir() + "posts.bin")), "posts");
     { std::vector<std::thread> w; for (std::size_t k = 0; k < 4; ++k) w.emplace_back([&h, k] { for (std::size_t i = k; i < h.blocks.size(); i += 4) h.blocks[i].grow(); }); for (auto& t : w) t.join(); }
     std::printf("  %zu blocks at %zu places, %zu triangles, %zu trunks, ready after %.1f s\n", h.blocks.size(), h.places.size(), h.triangles(), h.posts.size(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     struct Run { std::string name; double dir; std::string out; int bad = 0; };

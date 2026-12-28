@@ -23,7 +23,7 @@ SMALL=.25                                                                       
 WARM,LANTERN,STREET=((1.,.76,.50),900,14,(.95,1.39),.05,0),((1.,.64,.33),450,9,(0,0),.035,1),((1.,.66,.36),1600,18,(.95,1.39),.05,1)
 SINGLE=('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_')              # the great bridge and its rock, made in one piece
 MOVES=('boat_','sail_','coupe_','jeep_','bus_')                                    # stands in town.npz, but the rules place it
-TRAVEL=('story/','people/','lake/near','loco','coach','coupe_','jeep_','bus_','boat_','sail_','table_')           # models without a place in the list
+TRAVEL=('story/','lake/near','loco','coach','coupe_','jeep_','bus_','boat_','sail_','table_')           # models without a place in the list
 def stop(t): sys.exit('world_data: '+t)
 def head(n):
     p=PK+n+'.glm'

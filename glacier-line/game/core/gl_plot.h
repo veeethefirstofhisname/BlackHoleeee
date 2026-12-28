@@ -116,6 +116,18 @@ public:
     const std::string& ending() const { return ending_; }                                // a, b, c or nothing
     bool over() const { return over_; }                                                  // the last conversation has been heard
     unsigned version() const { return version_; }                                        // grows when the guests have to know something new
+    /// a conversation that is going on, as the people in it are seen: who says what to whom. waits: everything is said, the players choose an answer
+    struct Voice { int chat = 0; std::string who, said, line, to, place; bool all = false, waits = false; std::vector<int> people; std::set<std::string> others; };                 // others: everybody who has a line in it
+    std::vector<Voice> voices() const {
+        std::vector<Voice> o; for (const Chat& k : chats) {
+            Voice v; v.chat = k.id; v.place = k.place; v.all = k.all; v.people = k.who; const auto& l = k.c.talk->parts.at(k.c.part).lines; const std::size_t i = std::min(k.c.line, l.size()); if (i < l.size()) { v.who = l[i].who; v.said = named(l[i].text); v.line = l[i].id; } else v.waits = true;
+            for (std::size_t j = i; j-- > 0 && v.to.empty();) if (l[j].who != v.who) v.to = l[j].who; for (std::size_t j = i + 1; j < l.size() && v.to.empty(); ++j) if (l[j].who != v.who) v.to = l[j].who; if (v.to.empty() && v.who != "you") v.to = "you"; for (const auto& q : k.c.talk->parts) for (const Line_& w : q.second.lines) v.others.insert(w.who); o.push_back(v);
+        }
+        return o;
+    }
+    /// steps that need two, where one person waits for the second: step and place
+    std::vector<std::pair<std::string, std::string>> alone() const { std::vector<std::pair<std::string, std::string>> o; for (const auto& i : pairs) o.emplace_back(i.first, i.second.place); return o; }
+    bool telling(const std::string& talk) const { return std::any_of(chats.begin(), chats.end(), [&](const Chat& k) { return k.c.talk && k.c.talk->id == talk; }); }
     bool talks(int person) const { return busy(person); }                                // takes part in a conversation
     bool used(const std::string& place) const { for (const Chapter& c : story->chapters) for (const Step& q : c.steps) if (state.done.count(q.id)) for (const std::string& e : q.on) { const auto w = gl::words(e); if (w.size() > 1 && w.back() == place && by_key(w[0])) return true; } return false; }      // taken, opened, turned, looked at: how the thing looks from now on
     bool may_enter(const std::string& vehicle) const { const Spot* s = book->find(vehicle); return !s || state.chapter.empty() || state.chapter == "letters" || over_ || Story::all(state, s->need); }                                       // in the open valley nothing is locked

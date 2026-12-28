@@ -85,9 +85,9 @@ namespace
 		static const FSlateFontInfo Light = FCoreStyle::GetDefaultFontStyle("Light", 20), Regular = FCoreStyle::GetDefaultFontStyle("Regular", 20);
 		static const FString File = SerifFile();
 		static const FSlateFontInfo Serif = File.IsEmpty() ? Regular : FSlateFontInfo(File, 20);
-		FSlateFontInfo Font = Kind == EFont::Light ? Light : Kind == EFont::Regular ? Regular : Serif;
-		Font.Size = static_cast<float>(Size * .75);
-		return Font;
+		FSlateFontInfo Made = Kind == EFont::Light ? Light : Kind == EFont::Regular ? Regular : Serif;
+		Made.Size = static_cast<float>(Size * .75);
+		return Made;
 	}
 
 	/// draws in units of the picture. In one group soft shapes lie below, then boxes, lines and letters; Up() begins a group above everything that was drawn before

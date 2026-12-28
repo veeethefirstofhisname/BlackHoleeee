@@ -101,10 +101,11 @@ def solid(S,G,dirs,gx,gy,B):
     for w in np.arange(-1.8,1.81,.2):
         p=np.c_[P[o,0]+t[o,1]*w,P[o,1]-t[o,0]*w,P[o,2]]; p=p[beside(p)]; u,r=np.floor(p[:,0]*4).astype(int),np.floor(p[:,1]*4).astype(int); s=dirs[(r>>7)-gy,(u>>7)-gx]; m=np.abs(G[s,r&127,u&127]-p[:,2]+.9)<1.6; S[s[m],r[m]&127,u[m]&127]=1
     say('roads and bridges'); c=0
-    for v,f,k,M in hull(OUT+'hull_3.bin'):
+    for v,f,k,M,story in [q+[False] for q in hull(OUT+'hull_3.bin')]+[q+[True] for q in hull(OUT+'hull_4.bin') if q[3] is not None]:       # the second file: houses with floors, jetty, platform and everything else of the story
         ex=v.max(0)-v.min(0); house=k[0]==5 and np.sort(ex)[1]>3.; M=M[beside(M[:,:,3])]; c+=len(M)
         for m in M:
             p=v@m[:,:3].T+m[:,3]; P=p[f]
+            if story: one(p,f,-.3,1.6); continue
             if not house: one(p,f,-.6 if k[0]==2 else .04,1.6); continue
             # a house: its outline between floor and door frame, filled
             a=np.floor(p.min(0)[:2]*4).astype(int)-4; w=np.ceil(p.max(0)[:2]*4).astype(int)+4-a; g=np.full((w[1],w[0]),1e9,np.float32); u,r=np.meshgrid(a[0]+np.arange(w[0]),a[1]+np.arange(w[1])); s=dirs[np.clip((r>>7)-gy,0,dirs.shape[0]-1),np.clip((u>>7)-gx,0,dirs.shape[1]-1)]; g=np.where(s>=0,G[s,r&127,u&127],1e9); n=(int(w[1])>>7)+1,(int(w[0])>>7)+1

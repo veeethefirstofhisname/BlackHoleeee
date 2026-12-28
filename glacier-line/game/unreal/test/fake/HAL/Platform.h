@@ -6,9 +6,11 @@
 #include <type_traits>
 #include <utility>
 
+#ifndef PLATFORM_WINDOWS          // build.sh reads the code for Windows too: KIND=windows
 #define PLATFORM_WINDOWS 0
-#define PLATFORM_LINUX 1
-#define PLATFORM_UNIX 1
+#endif
+#define PLATFORM_LINUX (!PLATFORM_WINDOWS)
+#define PLATFORM_UNIX (!PLATFORM_WINDOWS)
 #define PLATFORM_MAC 0
 #define PLATFORM_APPLE 0
 #define PLATFORM_IOS 0

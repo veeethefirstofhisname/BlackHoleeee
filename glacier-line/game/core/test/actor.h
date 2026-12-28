@@ -15,6 +15,8 @@ struct Actor : Bot {
         const V3 w = at(*q); if (std::hypot(w.x - feet().x, w.y - feet().y) > 26) { for (double d = std::max(3., near); d < 14; d += .7) { for (int i = 0; i < 16; ++i) { const double a = i * kPi / 8; V3 g; if (!p().ground(w + V3(std::sin(a) * d, std::cos(a) * d, 0), d < 8 ? 1.7 : 3, g) || !p().roomy(g) || std::abs(g.z - w.z) > 3 || !p().v->world.free(g + V3(0, 0, 1.6), w + V3(0, 0, .4))) continue; Stand k; k.at = g; k.yaw = a + kPi; p().go(k); wait(1.4); d = 99; break; } } }
         const bool ok = walk_to(w, near, 30); if (!ok) where((n + " not reached").c_str()); return ok;
     }
+    /// walks from point to point (through doors, round corners)
+    bool way(const std::vector<V3>& w, double near = .35) { for (const V3& q : w) if (!walk_to(q, near, 25)) { where("!! the way is blocked"); return false; } return true; }
     /// goes to a car or a boat and gets in
     bool board(const std::string& n, const char* want) { if (me().seat >= 0) { h.back = true; tick(); wait(.4); } Pose c; const int r = ride_number(n); if (!p().pose(r, c)) { say("!! no vehicle %s", n.c_str()); return false; } if (length(c.at - feet()) > 26) to(n, 5); const double e = t + 25; double side = 0; while (t < e) { p().pose(r, c); tick(); if (p().use_.what == Do::Sit && p().use_.ride == r && p().use_.hint.find(want) != std::string::npos) { h = keep(); say("   E %s", p().use_.hint.c_str()); h.use = true; tick(); wait(.5); return me().ride == r; } const V3 q = to_ride(c, feet()); turn_to({c.at.x, c.at.y, p().eye().z}); h.ahead = 1; side += dt; h.side = side > 4 ? (static_cast<int>(side / 3) % 2 ? .8 : -.8) : 0; (void)q; } h = keep(); where((n + ": cannot get in").c_str()); return false; }
     /// goes to a door of a carriage or of the engine and climbs in

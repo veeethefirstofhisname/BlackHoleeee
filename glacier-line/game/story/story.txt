@@ -64,8 +64,8 @@ extra c1_timetable
 
 chapter c2 "The village" clock 8:10 weather morning at platform
 step c2_arrive
-  goal   Get off the train.
-  on     start
+  goal   Get off the train. Somebody is waiting in front of the station hall.
+  on     reach arrival
   do     say c2_martin
 step c2_map
   goal   Tomas wants to show you something in the station hall.
@@ -181,10 +181,15 @@ step c4_crank
   goal   Turn the crank of the generator.
   need   c4_fuel c4_choke
   on     use generator_crank
+  do     wait 3 motor_runs
+step c4_light
+  goal   Turn the crank of the generator.
+  need   c4_crank
+  on     wait motor_runs
   do     light boathouse; say c4_light
 step c4_sheet
   goal   Look behind the fuse box.
-  need   c4_crank
+  need   c4_light
   on     use fuse_box
   do     give map_sheet; say c4_sheet; phone ring; save boathouse_room
 step c4_phone
@@ -199,7 +204,7 @@ step c4_leave
   do     chapter c5
 extra c4_receipt
   goal   There is a tin box on the shelf.
-  need   c4_crank
+  need   c4_light
   on     use tin_box
   do     say c4_receipt
 

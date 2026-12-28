@@ -116,6 +116,7 @@ def place():
         if b-a<1: continue
         K=Kit(); xs=np.linspace(a,b,int(round(b-a))+1); P,r=R.p(xs),R.r(xs); fr=lambda n,z:[(p+q*n+[0,0,z],q,Z) for p,q in zip(P,r)]
         for sg in(-1,1): K.sweep(RP,fr(sg*.532,-.1455),m=1,a=RT)
+        if a<SIDING[2]<b: open_rails(K,xs)
         gb=R.bridge(xs)
         for i,j in runs(gb):
             if j-i>2: q=slice(i,j); [K.sweep(RP*.92,[(p+t*sg*.345+[0,0,-.150],t,Z) for p,t in zip(P[q],r[q])],m=2,a=np.zeros(20)) for sg in(-1,1)]
@@ -158,13 +159,48 @@ def place():
         for x in np.arange(a0+9,b0-5,24.): o,X,Y,Zz,_=R.frame(x,x+1); add('mod/lamp_tunnel',M4(X,Y,Zz,o),TU)
         K=Kit(); x=np.arange(a0+.3,b0-.3,.5); P,r=R.p(x),R.r(x); sag=-.022*np.sin(np.pi*((x-a0-1.)%2.)/2.)
         for z in(1.46,1.60,1.74): K.tube(P-r*2.545+np.c_[x*0,x*0,z-.006+sag],.021 if z!=1.60 else .027,8,m=2)
+        if a0==0: open_cables(K,x)
         nm='cables_%d'%round(a0); nt,by=kit(nm,K,GAME,'game','track/',at=P[len(P)//2],step=.0005); IDX[nm]=[*P.min(0)[:2].tolist(),*P.max(0)[:2].tolist(),nt,by]
         for x,s,e in((a,-1.,ea),(b,1.,eb)):
             if e and x!=0: o,X,Y,Zz,_=R.frame(x,x+s); X=np.r_[X[:2],0]/np.hypot(*X[:2]); add('mod/portal_%d'%g.integers(2),M4(X,np.cross(Z,X),Z,R.p(x+s*.55)),TU)
         info.append(((round(a0),round(b0)),'masonry %d of %d'%(kd.sum(),n),'niches',int(nic.sum())))
     json.dump(IDX,open(PK+'track/index.json','w')); [print(*i) for i in info]; print('masts between tunnels',[(round(a),round(b),[round(x) for x in r]) for a,b,r in S])
+    siding(R,W,TU)
     for nm,D in(('track',W),('tunnel',TU)): np.savez(PL+nm+'.npz',**{k.replace('/','__'):np.array(v,np.float32) for k,v in D.items()}); print(nm,{k.replace('mod/',''):len(v) for k,v in D.items()})
     print(round(time.time()-t0),'s')
+SIDING=(252.37,300.36,253.,273.)                                                    # the cave of the hidden siding (st_siding.py): its rock stands from the first to the second metre; its own rails lie between the third and the fourth
+def open_rails(K,xs):
+    """where the points of the siding are, the strip has no rails"""
+    for j in(-2,-1): x=xs[np.arange(len(K.Q[j]))//len(RP)]; k=(x<SIDING[2]-1e-6)|(x>SIDING[3]-1e-6); K.Q[j]=K.Q[j][k]; K.QM[j]=K.QM[j][k]
+def open_cables(K,x):
+    """in the cave the three cables run along the wall of the siding"""
+    m=(len(x)-1)*8; y=np.r_[x[np.arange(m)//8],np.full(8,-1.),np.full(8,1e9)]; k=(y<252.79)|(y>300.29)
+    for j in(-3,-2,-1): K.Q[j]=K.Q[j][k]; K.QM[j]=K.QM[j][k]
+def siding(R,W,TU):
+    """makes room for the cave: takes out the pieces of the tube, moves the ring of the masonry to its beginning, hangs hooks and lamps on the new wall, takes sleepers and stones away under the points. Nothing outside of metre 252 to 304 changes"""
+    from lines import aside; u=np.arange(200.,350.,.05); P=R.p(u)
+    def at(D,n):
+        """metre of every piece, -1 for those that lie elsewhere"""
+        q=np.array([m[:,3] for m in D[n]]); d=np.linalg.norm(q[:,None,:2]-P[None,:,:2],axis=2); i=d.argmin(1); return np.where((d.min(1)<.6),u[i],-1.)
+    for n in [n for n in TU if n.startswith('mod/tube_')]:
+        m=at(TU,n); lo=SIDING[0]-(.5 if 'rib' not in n else .5); keep=[i for i,x in enumerate(m) if not lo<x<SIDING[1]-.5]
+        if 'rib' not in n: first=[TU[n][i] for i,x in enumerate(m) if abs(x-SIDING[0])<.2]
+        else: first=[]
+        if first: rib=first[0].copy(); rib[:,0]/=np.linalg.norm(rib[:,0])
+        if len(keep)<len(m): TU[n][:]=[TU[n][i] for i in keep]
+    TU['mod/tube_rib_1'].append(rib)
+    side=lambda x:R.p(x)-R.r(x)*aside(x)
+    for n,last in(('mod/hooks',297.5),('mod/lamp_tunnel',299.)):
+        q=[]
+        for i,x in enumerate(at(TU,n)):
+            if not SIDING[0]<x<SIDING[1]: q.append(TU[n][i]); continue
+            if x>last: continue
+            a,b=side(x),side(x+1.); X=(b-a)/np.linalg.norm(b-a); Y=np.cross(Z,X); Y/=np.linalg.norm(Y); q.append(M4(X,Y,np.cross(X,Y),a))
+        TU[n][:]=q
+    n='mod/ceil'; TU[n][:]=[M for M,x in zip(TU[n],at(TU,n)) if not 254<x<299]
+    for n in [n for n in W if 'panel' in n or n.startswith('ballast')]:
+        m=at(W,n); lo=254.1-.3; hi=270.84+.3; flip=[M[:,1]@(R.p(262.)-R.p(261.))<0 for M in W[n]]; m=np.where(np.array(flip)&(m>0),m-PAN,m); keep=[i for i,x in enumerate(m) if not lo<x<hi]
+        if len(keep)<len(m): W[n][:]=[W[n][i] for i in keep]
 def old():
     """of the great bridge only the stone edge stays, its rails and wires belong to the new line now"""
     for nm in sorted(os.listdir(PK)):

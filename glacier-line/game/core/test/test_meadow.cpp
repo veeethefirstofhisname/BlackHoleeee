@@ -16,7 +16,7 @@ int main() {
     double t = now(); Masks m; CHECK(m.read(packed), "masks.bin"); if (!m.squares()) return done("meadow"); std::printf("  %zu squares of ground, %.1f MB in memory, %.1f MB on disk, read in %.2f s\n", m.squares(), static_cast<double>(m.bytes()) / 1e6, static_cast<double>(packed.size()) / 1e6, now() - t);
     { Masks x; auto cut = packed; cut.resize(cut.size() / 2); CHECK(!x.read(cut) && x.squares() == 0 && !x.at(0, 0).ok, "half a file"); CHECK(!x.read({}), "no file"); }
     Cover c; { const auto d = read_file(data_dir() + "cover.txt"); CHECK(c.read({d.begin(), d.end()}), "cover.txt"); }
-    Hull h; bool all = true; for (const char* n : {"hull_0.bin", "hull_1.bin", "hull_2.bin", "hull_3.bin"}) all = all && h.read(read_file(data_dir() + n)); if (all) h.arrange(); else std::printf("  no solid world here: plants stand on the coarse ground\n"); const Hull* solid = all ? &h : nullptr;
+    Hull h; bool all = true; for (const char* n : {"hull_0.bin", "hull_1.bin", "hull_2.bin", "hull_3.bin", "hull_4.bin"}) all = all && h.read(read_file(data_dir() + n)); if (all) h.arrange(); else std::printf("  no solid world here: plants stand on the coarse ground\n"); const Hull* solid = all ? &h : nullptr;
     t = now(); Meadow meadow(c, m, solid); std::printf("  trees of the solid world made in %.1f s\n", now() - t);
     const auto floor_at = [&](double x, double y) { GroundLook g; double r = 0; return m.height(x, y, g, r) ? g.z : 0; };
     struct Spot { const char* name; double x, y; }; const Spot spots[] = {{"village street", -151, 2626}, {"canyon road", -59, 777}, {"lake shore", 46, 4264}, {"farm meadow", -190, 480}, {"forest path", -566, 491}};

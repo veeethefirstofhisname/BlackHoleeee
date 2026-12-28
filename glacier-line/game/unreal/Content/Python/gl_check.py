@@ -27,6 +27,11 @@ def asked():
             out[n] = n in heads and saved(model_asset(n))
         return out or {'any model': False}
 
+    def people():
+        """figures with bones, and the standing ones"""
+        from gl_people import figure_asset, figures
+        return {**{'SK_' + who: saved(figure_asset(who)) for who in figures()}, **{n: saved(model_asset('people/' + n)) for n, _ in people_list()}} or {'anybody': False}
+
     look_at('files of data and story', lambda: {os.path.basename(b): same(a, b) for a, b in data_files()} or {'any file': False})
     look_at('pictures', lambda: {p['id']: saved(picture_asset(p['id'])) for p in picture_list()})
     look_at('materials', lambda: {n: saved(look_asset(n)) for n in ['MPC_Valley'] + looks()})
@@ -34,7 +39,7 @@ def asked():
     look_at('models', models)
     look_at('materials that the models ask for', lambda: {n: saved(look_asset(n)) for n in sorted({n for h in heads.values() for n in looks_of(h)})})
     look_at('models of the valley', lambda: {n: n in heads for n in world_models()})
-    look_at('people', lambda: {n: saved(model_asset('people/' + n)) for n, _ in people_list()} or {'anybody': False})
+    look_at('people', people)
     look_at('sounds', lambda: {s['name']: saved(sound_asset(s['name'])) for s in sound_list()})
     look_at('parts in C++', lambda: {n: own_class(n) is not None for n in ('GlImport', 'GlWorld', 'GlSky')})
     look_at('map', lambda: {'Valley': saved(MAP, '.umap') and STAMPS.get(MAP) == '1'})

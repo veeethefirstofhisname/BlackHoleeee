@@ -30,6 +30,7 @@ template <typename V> bool FromText(const TCHAR*& t, V& v) {
 	else if constexpr (std::is_same_v<V, FSoftObjectPath>) { v = FSoftObjectPath(Bare(t)); return true; }
 	else if constexpr (requires { v.ToSoftObjectPath(); }) { v = V(FSoftObjectPath(Bare(t))); return true; }
 	else if constexpr (requires { V::StaticStruct(); }) return StructFromText(V::StaticStruct(), t, &v);
+	else if constexpr (requires { { v.Get() } -> std::same_as<UClass*>; }) { v = (UClass*)ObjectFromText(Bare(t), UClass::StaticClass()); return true; }          // TSubclassOf
 	else if constexpr (requires { typename V::ElementType; v.Get(); std::remove_const_t<typename V::ElementType>::StaticClass(); }) { v = (typename V::ElementType*)ObjectFromText(Bare(t), std::remove_const_t<typename V::ElementType>::StaticClass()); return true; }
 	else if constexpr (requires { v.AddDefaulted_GetRef(); }) { while (*t == ' ') ++t; if (*t++ != '(') return false; v.Reset(); while (*t && *t != ')') { if (!FromText(t, v.AddDefaulted_GetRef())) return false; while (*t == ',' || *t == ' ') ++t; } if (*t) ++t; return true; }
 	else { Hint("the stand-ins cannot read this kind of value from text: " + Narrow(FString(t))); return false; }
@@ -57,7 +58,7 @@ template <typename T> void MakeOf(void* p, const FObjectInitializer& I) { if con
 ENGINE_API void Rpc(UObject* Me, const TCHAR* Name, uint32 Flags, std::function<void(UObject*)> Call, int32 Bytes);
 template <typename T> int32 SizeOf(const T& v) { if constexpr (requires { v.Num(); v.GetData(); }) { int32 n = 2; for (const auto& e : v) n += SizeOf(e); return n; } else if constexpr (std::is_same_v<T, FString>) return 4 + v.Len(); else return (int32)sizeof(T); }
 // ---- files that Unreal would load ----
-struct FAssetMaker { std::function<bool(const std::string& Package)> Has; std::function<UObject*(UPackage* Into, const std::string& Name, UClass* Wanted)> Make; }; COREUOBJECT_API std::vector<FAssetMaker>& Assets(); COREUOBJECT_API bool HasAsset(const std::string& Package);
+struct FAssetMaker { std::function<bool(const std::string& Package)> Has; std::function<UObject*(UPackage* Into, const std::string& Name, UClass* Wanted)> Make; }; COREUOBJECT_API std::vector<FAssetMaker>& Assets(); COREUOBJECT_API bool HasAsset(const std::string& Package); COREUOBJECT_API std::function<void(UObject* Asset)>& OnSaved();          // SavePackage calls it, for tests of importers
 COREUOBJECT_API std::vector<std::function<void(FReferenceCollector&)>>& Roots();          // the engine names what must stay
 COREUOBJECT_API void Loading(int32 Most);          // finishes so many of the packages that LoadPackageAsync was asked for
 COREUOBJECT_API void Start();                          // makes all classes and their default objects

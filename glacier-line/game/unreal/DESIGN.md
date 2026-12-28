@@ -130,9 +130,11 @@ Every surface is a piece of HLSL (translated from the Blender material) inside o
 | fall | Masked, dithered | Two Sided Foliage | yes | Time |
 | spray | Translucent | Default Lit, volumetric non directional | yes | cards turned to the eye by `lift` |
 | sky | Opaque | Unlit, Is Sky | yes | the only colour is Emissive, cd/m2 |
+| cloud | Additive, domain Volume, Used With Volumetric Cloud | Default Lit | no | the colour is the albedo, Through the extinction per metre (Subsurface Color), Emissive per metre; one Volumetric Advanced Material Output says how the light goes through |
 
 An output `Cut` makes any of them Masked (clip 0.5, 0 = left out); rays see it whole (Ray Tracing Quality Switch). The lake uses it twice: `M_lake_game` (coarse, whole lake) leaves out the square around the eye,
-`M_lake_near` (fine, model `lake/near`, moved by its material, shown by AGlSky) leaves out the inside of the ten nearest boats. `M_sky_dome` and `M_sky_rain` belong to no model: AGlSky loads them by name.
+`M_lake_near` (fine, model `lake/near`, moved by its material, shown by AGlSky) leaves out the inside of the ten nearest boats. `M_sky_dome`, `M_sky_rain` and `M_sky_cloud` belong to no model: AGlSky loads them by name.
+The clouds: `Cover` 0..1 = how much of the sky they cover, `Drift` = (what the wind has done in x and y, centimetres modulo 48 km; storm 0..1), `Layer` = (their lower side above the lake, their height, both km), `Flash` = light of a lightning inside them. Pictures `sky_cloud` (volume, 6 km) and `sky_weather` (48 km), made by `tool/cloud_tex.py`.
 
 Normal always comes in world space: "Tangent Space Normal" off. Raw inputs (Unreal axes and centimetres; the text converts them itself):
 
@@ -295,7 +297,8 @@ class AGlSky : public AActor { public: void Show(const gl::Show& Now, float Seco
 namespace GlHud { TSharedRef<SWidget> Make(UGlPlay* Play); bool WantsMouse(); bool Escape(); /* key Esc or the menu button of the gamepad: true if the menu used it */ }
 ```
 
-Models of people (`GlTheatre`), first one that exists: `/Game/World/People/SK_<who>` with the movement `/Game/World/People/A_<who>_<act>` or `/Game/World/People/A_<act>` (skeletal mesh, later),
+Models of people (`GlTheatre`), first one that exists: `/Game/World/People/SK_<who>`, a skeletal mesh whose bones `FGlPerson` (`GlPerson.h`) sets every picture out of `data/moves.bin` and `data/people.json`
+(`core/gl_body.h` reckons them; there are no animations of Unreal; `gl.People 0` in the console shows the standing figures instead),
 then `/Game/World/Models/people/SM_people_<who>_<act>`, then `SM_people_<who>`. If there is none, nothing is drawn and the log says so once.
 A model that has a second model `<name>_glass` (or `_glass` beside it in the world list) gets it as a second part in the same place.
 

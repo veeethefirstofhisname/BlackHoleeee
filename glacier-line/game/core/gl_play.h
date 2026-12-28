@@ -244,8 +244,9 @@ struct Play {
         s.at = walk.at; s.speed = std::hypot(walk.speed.x, walk.speed.y); s.act = walk.swims ? Act::Swim : !walk.ground ? Act::Fall : walk.crouched ? Act::Crouch : s.speed > 2.4 ? Act::Run : s.speed > .15 ? Act::Walk : Act::Stand; steps(dt); remember(dt);
     }
     /// from one coach into the next
+    /// from one coach into the next one. Where none follows the glass door in the end wall (y 9.04) stays shut
     void cross_over() {
-        Stand& s = own().s; const double stop = sheet(s.ride).end - .25; for (const bool up : {true, false}) { const double y = up ? walk.at.y : -walk.at.y; if (y < stop) continue; const int j = next_coach(s.ride, up); const bool open = j > 0 && sheet(rail.ride[static_cast<std::size_t>(j)]).name.compare(0, 6, "coach_") == 0; if (!open || sheet(s.ride).seats.empty()) { walk.at.y = up ? stop : -stop; walk.speed.y = 0; continue; } if (y < kCoachEnd) continue;
+        Stand& s = own().s; const double stop = sheet(s.ride).seats.empty() ? sheet(s.ride).end - .25 : 8.84; for (const bool up : {true, false}) { const double y = up ? walk.at.y : -walk.at.y; if (y < stop) continue; const int j = next_coach(s.ride, up); const bool open = j > 0 && sheet(rail.ride[static_cast<std::size_t>(j)]).name.compare(0, 6, "coach_") == 0; if (!open || sheet(s.ride).seats.empty()) { walk.at.y = up ? stop : -stop; walk.speed.y = 0; continue; } if (y < kCoachEnd) continue;
             Pose a, b; const int r = rail.ride[static_cast<std::size_t>(j)]; if (!pose(s.ride, a) || !pose(r, b)) continue; const double turn = turn_between(heading(a), heading(b)); V3 q = to_ride(b, from_ride(a, walk.at)); q.z = walk.at.z; q.y = clamp(q.y, -kCoachEnd + .02, kCoachEnd - .02); const bool flip = std::abs(turn) > kPi / 2; walk.view += 0; walk.at = q; if (flip) { walk.speed.x = -walk.speed.x; walk.speed.y = -walk.speed.y; } base += turn; s.yaw = std::remainder(s.yaw - turn, 2 * kPi); s.ride = r; return; }
     }
     /// vehicles push whoever stands in their way, fast ones knock over
@@ -298,7 +299,7 @@ struct Play {
     double along(double m) const { return rail.uphill ? -m : m; }
     void run_world(double dt) {
         for (const Person& p : people) if (p.here && rail.driver >= 0 && &p == &people[static_cast<std::size_t>(rail.driver)]) { rail.wish = p.train; rail.horn = p.horn; } if (rail.driver < 0) rail.horn = false; rail.step(dt, weather.wet);
-        const auto mail = fixed.find(ride_number("mail_1974")); if (mail != fixed.end() && rail.uphill && rail.ride.size() == 1) { const double buffer = rail.line().nearest(mail->second.at) + sheet(mail->first).half.y; if (rail.t.x - rail.t.length() < buffer + .03 && rail.t.x > buffer) { const double x = buffer + rail.t.length(), s = rail.t.speed; const int r = mail->first; const TrainHands h = rail.t.hands; fixed.erase(mail); rail.compose({0, r}); rail.t.x = x; rail.t.speed = s * .8; rail.t.hands = h; ++news; } }
+        const auto mail = fixed.find(ride_number("mail_1974")); if (mail != fixed.end() && rail.uphill && rail.ride.size() == 1) { const double buffer = rail.line().nearest(mail->second.at) + mail_carriage().length / 2; if (rail.t.x - rail.t.length() < buffer + .03 && rail.t.x > buffer) { const double x = buffer + rail.t.length(), s = rail.t.speed; const int r = mail->first; const TrainHands h = rail.t.hands; fixed.erase(mail); rail.compose({0, r}); rail.t.x = x; rail.t.speed = s * .8; rail.t.hands = h; ++news; } }
         const auto way = in_the_way(); for (Cruise& c : traffic.car) { Pose p; pose(c.ride, p); const double ahead = c.give_way(routes, sheet(c.ride), way, dt); c.step(routes, sheet(c.ride), dt, ahead, nearest_player(p.at) > 220); } silver_car(dt);
     }
     void silver_car(double) {
@@ -323,7 +324,7 @@ struct Play {
     void arrange(const std::string& id, double hour, const std::string& sky, const std::string& place, bool all) {
         weather.hour = hour > 0 ? hour : weather.hour; if (!sky.empty()) weather.set(sky, true); weather.by_itself = id.empty() || id == "letters"; weather.speed = weather.by_itself ? 15 : 4; for (auto i = on.begin(); i != on.end();) { if (i->compare(0, 5, "open ") == 0 || i->compare(0, 6, "light ") == 0 || i->compare(0, 5, "used ") == 0 || *i == "other_light") ++i; else i = on.erase(i); }
         if (weather.by_itself) {                                                                                                // the open valley, also after the story: the train goes round again
-            if (rail.story || rail.side || rail.ride.size() != 5) { rail.compose({0, 1, 2, 3, 4}); rail.place(3750, false); rail.t.speed = 9; } fixed.clear(); rail.story = rail.halt = false; rail.lent = true; rail.goal = 1e30; rail.cap = 1e9; mach(ride_number("motor_boat")).dead = false;
+            if (rail.story || rail.side || rail.ride.size() != 5) { rail.compose({0, 1, 2, 3, 4}); rail.place(3750, false); rail.t.speed = 9; } fixed.clear(); rail.story = rail.halt = false; rail.lent = true; rail.goal = 1e30; rail.cap = 1e9; mach(ride_number("motor_boat")).dead = false; on.insert("open bridge_signal");
             if (silver != Silver::None) { const int r = ride_number("silver_car"); traffic.remove(r); home(r); silver = Silver::None; } ++news; return;
         }
         const int n = id.size() > 1 ? id[1] - '0' : 0, silver_ = ride_number("silver_car"), blue = ride_number("blue_car"), boat = ride_number("motor_boat"), green = ride_number("green_car"), mail = ride_number("mail_1974"); rail.story = n == 1 || n >= 6; rail.lent = n != 1; rail.cap = 1e9; rail.halt = false; rail.goal = 1e30;
@@ -363,7 +364,8 @@ struct Play {
     void recall() { if (plot.version() == told) return; told = plot.version(); for (const std::string& w : kept) if (!on.count("used " + w) && plot.used(w.compare(0, 10, "rope_ring_") == 0 ? "rope_ring_3" : w)) { on.insert("used " + w); ++news; } }
 
     // ------------------------------------------------------------------ the things of the story (gl_things.h), the dark of the mountain
-    bool happened(const std::string& w) const { return on.count(w) || (w == "water rise" && on.count("water slow")); }
+    /// an entry of the list `on`, or "talk NAME": this conversation is going on
+    bool happened(const std::string& w) const { return on.count(w) || (w.compare(0, 5, "talk ") == 0 && plot.telling(w.substr(5))) || (w == "water rise" && on.count("water slow")); }
     template <class T> bool there(const T& t) const { return t.gone.empty() || !happened(t.gone); }
     bool there(const Thing& t) const { return (t.gone.empty() || !happened(t.gone)) && (t.shown.empty() || happened(t.shown)); }
     /// how many seconds the water in the mountain has been rising with its full speed, -1: it does not. After the valve is open it rises five times more slowly
@@ -415,7 +417,7 @@ struct Play {
     void place_me(const Stand& s) { goes = false; Person& p = own(); p.s = safe = s; p.s.ride = p.s.seat = p.ride = p.seat = -1; walk = Walker(); walk.at = s.at; walk.ground = true; set_view(s.yaw); black = 1; }
     /// where a guest comes into the game: beside the host, if he stands somewhere
     Stand spawn_near(int i) const { const Person& h = people[0]; if (h.s.ride < 0 && h.s.act != Act::Swim && h.s.act != Act::Fall) { Stand s; s.yaw = h.s.yaw; for (int k = i; k < i + 24; ++k) { const double a = k * 2.4, d = 1.1 + .18 * k; V3 g; if (ground(h.s.at + V3(std::sin(a) * d, std::cos(a) * d, .4), 1.6, g) && roomy(g)) { s.at = g; return s; } } } if (h.s.ride >= 0) { V3 g; if (h.s.seat >= 0 && speed(h.s.ride) < .5 && beside(h.s.ride, h.s.seat, g)) { Stand s; s.at = g; s.yaw = .5; return s; } } return spawn_place(i); }
-    Stand spawn_place(int i) const { Stand s; s.yaw = .55; const V3 mid(-171, 2749.5, 1.6); for (int k = i; k < i + 20; ++k) { const double a = k * 2.4, d = k ? 1.1 + .2 * k : 0; V3 g; if (ground(mid + V3(std::sin(a) * d, std::cos(a) * d, 0), 2.5, g) && roomy(g)) { s.at = g; return s; } } s.at = mid; return s; }
+    Stand spawn_place(int i) const { Stand s; s.yaw = .55; const V3 mid(-168.5, 2741.5, 1.45); for (int k = i; k < i + 20; ++k) { const double a = k * 2.4, d = k ? 1.1 + .2 * k : 0; V3 g; if (ground(mid + V3(std::sin(a) * d, std::cos(a) * d, 0), 2.5, g) && roomy(g)) { s.at = g; return s; } } s.at = mid; return s; }
     void spawn(int i) { Person& p = people[static_cast<std::size_t>(i)]; p.s = safe = spawn_place(i); p.ride = p.seat = -1; if (i == me) { walk = Walker(); walk.at = p.s.at; walk.ground = true; set_view(p.s.yaw); } }
 
 private:

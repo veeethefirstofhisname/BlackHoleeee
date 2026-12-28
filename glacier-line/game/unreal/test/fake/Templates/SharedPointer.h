@@ -12,8 +12,9 @@ template <class ObjectType, ESPMode Mode = ESPMode::ThreadSafe> class TWeakPtr;
 template <class ObjectType, ESPMode Mode = ESPMode::ThreadSafe> class TSharedFromThis;
 namespace SharedPointerInternals {
 template <class ObjectType> struct TRawPtrProxy { std::shared_ptr<ObjectType> P; TRawPtrProxy(TYPE_OF_NULLPTR) {} explicit TRawPtrProxy(ObjectType* InObject) : P(InObject) {} template <class D> TRawPtrProxy(ObjectType* InObject, D&& Del) : P(InObject, static_cast<D&&>(Del)) {} };
-template <class ObjectType, class OtherType, ESPMode Mode> void EnableSharedFromThis(const std::shared_ptr<ObjectType>& P, const TSharedFromThis<OtherType, Mode>* Base) { if (Base) Base->FakeSet(std::const_pointer_cast<OtherType>(std::static_pointer_cast<const OtherType>(std::const_pointer_cast<std::remove_const_t<ObjectType>>(P)))); }
-inline void EnableSharedFromThis(...) {}
+template <class ObjectType, class OtherType, ESPMode Mode> void FakeShare(const std::shared_ptr<ObjectType>* P, const TSharedFromThis<OtherType, Mode>* Base) { if (Base) Base->FakeSet(std::const_pointer_cast<OtherType>(std::static_pointer_cast<const OtherType>(std::const_pointer_cast<std::remove_const_t<ObjectType>>(*P)))); }
+inline void FakeShare(...) {}
+template <class ObjectType, class OtherType> void EnableSharedFromThis(const std::shared_ptr<ObjectType>& P, OtherType* Base) { FakeShare(&P, Base); }
 }
 #define FAKE_CONV(Other, Object) std::enable_if_t<std::is_convertible_v<Other*, Object*>, int> = 0
 template <class ObjectType, ESPMode InMode> class TSharedRef {

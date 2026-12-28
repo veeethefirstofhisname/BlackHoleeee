@@ -14,7 +14,7 @@ SCALARS = dict(Time=0., Wet=0., Wind=.2, WindHeading=0., Snow=0., Dark=0.)      
 VECTORS = {**{f'Wave{k}': (0., 0., 1., 0.) for k in range(8)}, 'LakeEye': (0., 0., 0., 0.), **{f'HullA{k}': (0., 0., 0., -1.) for k in range(10)}, **{f'HullB{k}': (0., 1., 0., 0.) for k in range(10)}}
 MPC = LOOKS + '/MPC_Valley'
 B, S, P, L = unreal.BlendMode, unreal.MaterialShadingModel, unreal.MaterialProperty, unreal.TranslucencyLightingMode
-# kind: blend, shading model, two sided (None: as the file says), where Opacity goes, further settings. The last two are for the people only
+# kind: blend, shading model, two sided (None: as the file says), where Opacity goes, further settings. `cut` and `skin` are for the people that sit frozen, person_... for those with bones (gl_people.py)
 KIND = dict(
     opaque=(B.BLEND_OPAQUE, S.MSM_DEFAULT_LIT, None, None, {}),
     coat=(B.BLEND_OPAQUE, S.MSM_CLEAR_COAT, None, None, {}),
@@ -25,9 +25,16 @@ KIND = dict(
     fall=(B.BLEND_MASKED, S.MSM_TWO_SIDED_FOLIAGE, True, P.MP_OPACITY_MASK, dict(dither_opacity_mask=True)),
     spray=(B.BLEND_TRANSLUCENT, S.MSM_DEFAULT_LIT, True, P.MP_OPACITY, dict(translucency_lighting_mode=L.TLM_VOLUMETRIC_NON_DIRECTIONAL)),
     sky=(B.BLEND_OPAQUE, S.MSM_UNLIT, True, None, dict(is_sky=True)),
+    cloud=(B.BLEND_ADDITIVE, S.MSM_DEFAULT_LIT, False, None, dict(material_domain=unreal.MaterialDomain.MD_VOLUME, used_with_volumetric_cloud=True)),      # the colour is the albedo, Through the extinction per metre
     cut=(B.BLEND_MASKED, S.MSM_DEFAULT_LIT, True, P.MP_OPACITY_MASK, dict(opacity_mask_clip_value=.5)),
-    skin=(B.BLEND_OPAQUE, S.MSM_SUBSURFACE_PROFILE, None, P.MP_OPACITY, {}))
-WHERE = dict(Metallic=P.MP_METALLIC, Roughness=P.MP_ROUGHNESS, Specular=P.MP_SPECULAR, NormalWS=P.MP_NORMAL, Emissive=P.MP_EMISSIVE_COLOR, Through=P.MP_SUBSURFACE_COLOR, Cut=P.MP_OPACITY_MASK)
+    skin=(B.BLEND_OPAQUE, S.MSM_SUBSURFACE_PROFILE, None, P.MP_OPACITY, {}),
+    person_skin=(B.BLEND_OPAQUE, S.MSM_SUBSURFACE_PROFILE, False, P.MP_OPACITY, {}),
+    person_eye=(B.BLEND_OPAQUE, S.MSM_SUBSURFACE_PROFILE, False, P.MP_OPACITY, {}),
+    person_clear=(B.BLEND_ALPHA_COMPOSITE, S.MSM_DEFAULT_LIT, False, P.MP_OPACITY, dict(translucency_lighting_mode=L.TLM_SURFACE_PER_PIXEL_LIGHTING)),      # only what it mirrors is added to what lies behind it
+    person_hair=(B.BLEND_MASKED, S.MSM_HAIR, True, P.MP_OPACITY_MASK, dict(opacity_mask_clip_value=.3333, dither_opacity_mask=True)),
+    person_cloth=(B.BLEND_OPAQUE, S.MSM_CLOTH, True, None, {}),
+    person_thing=(B.BLEND_OPAQUE, S.MSM_DEFAULT_LIT, True, None, {}))
+WHERE = dict(Metallic=P.MP_METALLIC, Roughness=P.MP_ROUGHNESS, Specular=P.MP_SPECULAR, NormalWS=P.MP_NORMAL, Emissive=P.MP_EMISSIVE_COLOR, Through=P.MP_SUBSURFACE_COLOR, Cut=P.MP_OPACITY_MASK, NormalTS=P.MP_NORMAL, Occlusion=P.MP_AMBIENT_OCCLUSION)
 WIDE = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3, 4: unreal.CustomMaterialOutputType.CMOT_FLOAT4}
 # rain: wet ground is darker and smoother. Only what looks up gets wet, and only where the instance says that it can rain there
 WET = 'float w=saturate(Wet)*Outdoors*saturate(N.z*1.6-0.2);RoughWet=lerp(Rough,0.12+0.35*Rough,w);return Base*lerp(1.0,0.62,w);'
@@ -47,7 +54,7 @@ def words(text): return set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*|/\*.*?
 # ------------------------------------------------------------------ one material
 class Nodes:
     """the nodes of one material. Inputs, parameters and pictures are made when a text asks for them, and only once"""
-    RAW = ('WP', 'WR', 'WA', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Near', 'CR', 'CU', 'Air', 'DiskA') + tuple(SCALARS) + tuple(VECTORS)
+    RAW = ('WP', 'WR', 'WA', 'LP', 'WN', 'TW', 'BW', 'LN', 'MX', 'MY', 'MZ', 'MXs', 'OP', 'Side', 'PixelAngle', 'UV0', 'UV1', 'UV2', 'UV3', 'Near', 'CR', 'CU', 'Air', 'DiskA', 'VC') + tuple(SCALARS) + tuple(VECTORS)
     def __init__(s, material, collection): s.m, s.mpc, s.got, s.n = material, collection, {}, 0
 
     def add(s, kind, **values):
@@ -95,6 +102,7 @@ class Nodes:
             t = s.add(u.MaterialExpressionTransformPosition, transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
             return s.plain(s.wire(s.constant(0, 0, 0), '', t, ''))
         if n == 'Side': return s.add(u.MaterialExpressionTwoSidedSign)
+        if n == 'VC': return s.add(u.MaterialExpressionVertexColor)                              # the colour of the points: hair of people
         if n == 'PixelAngle': return s.text(n, 'return 2.0*View.ViewSizeAndInvSize.z/View.ViewToClip[0][0];', [], [], 1)
         if n in ('UV0', 'UV1', 'UV2', 'UV3'): return s.add(u.MaterialExpressionTextureCoordinate, coordinate_index=int(n[2]))
         if n == 'Near':
@@ -108,6 +116,7 @@ class Nodes:
     def param(s, n, kind, value):
         if n not in s.got:
             if kind == 'F': s.got[n] = s.add(unreal.MaterialExpressionScalarParameter, parameter_name=n, default_value=float(value[0]))
+            elif kind == 'P': s.got[n] = s.add(unreal.MaterialExpressionScalarParameter, parameter_name=n, default_value=float(value[0]), use_custom_primitive_data=True, primitive_data_index=int(value[1]))      # a number of the thing that is drawn: SetCustomPrimitiveDataFloat in C++
             else: s.got[n] = s.add(unreal.MaterialExpressionVectorParameter, parameter_name=n, default_value=colour(value))
         return s.got[n]
 
@@ -134,13 +143,13 @@ def colour(v): v = [float(x) for x in v]; return unreal.LinearColor(*(v + [0., 0
 
 
 def coat(node, out, material, pin):
-    """the two inputs of the clear coat are hidden from Python. A helper of the C++ part connects them; without it they keep 1 and 0.1"""
+    """the two inputs of the clear coat are hidden from Python. A helper of the C++ part connects them; without it they keep 1 and 0.1. The first one is also how much cloth is fuzz and how much light comes through hair"""
     helper = getattr(own_class('GlImport'), 'connect_material_input', None)
     if helper and helper(node, out, material, pin): return
     for name in ('MP_CLEAR_COAT' if pin == 'ClearCoat' else 'MP_CLEAR_COAT_ROUGHNESS', 'MP_CUSTOM_DATA0' if pin == 'ClearCoat' else 'MP_CUSTOM_DATA1'):      # perhaps a newer version shows them
         where = getattr(P, name, None)
         if where is not None and MEL.connect_material_property(node, out, where): return
-    note('the inputs of the clear coat could not be connected: varnish has the full coat with roughness 0.1 everywhere')
+    note('the inputs of the clear coat could not be connected: varnish has the full coat with roughness 0.1 everywhere (and the cloth of people is all fuzz, their hair as bright as it can be against the light)')
 
 
 def asks(M):
@@ -178,8 +187,11 @@ def master(M, mpc, get):
         elif n == 'Opacity' and opacity: g.direct(c, n, opacity)
         elif n == 'Coat' and M['kind'] == 'coat': coat(c, n, m, 'ClearCoat')
         elif n == 'CoatRoughness' and M['kind'] == 'coat': coat(c, n, m, 'ClearCoatRoughness')
+        elif n == 'Cloth' and shade == S.MSM_CLOTH or n == 'Backlit' and shade == S.MSM_HAIR: coat(c, n, m, 'ClearCoat')
         elif n == 'CoatNormalWS' and M['kind'] == 'coat': g.wire(c, n, g.add(unreal.MaterialExpressionClearCoatNormalCustomOutput), '')
         else: note(f"{M['name']}: a material of the kind {M['kind']} has no place for {n}")
+    if M['kind'] == 'cloud':                              # how light goes through a cloud: most of it straight on, a little back, and once more without a direction
+        g.add(unreal.MaterialExpressionVolumetricAdvancedMaterialOutput, const_phase_g=.6, const_phase_g2=-.25, const_phase_blend=.35, const_multi_scattering_contribution=.55, const_multi_scattering_occlusion=.35, const_multi_scattering_eccentricity=.5, multi_scattering_approximation_octave_count=1, ground_contribution=False, gray_scale_material=False, ray_march_volume_shadow=True)
     if M['kind'] == 'water':
         w = g.add(unreal.MaterialExpressionSingleLayerWaterMaterialOutput); pins = [str(n) for n in MEL.get_material_expression_input_names(w)]
         for n, spare in (('Scatter', 'Scattering Coefficients'), ('Absorb', 'Absorption Coefficients')):
@@ -187,7 +199,9 @@ def master(M, mpc, get):
     if lift:
         g.direct(lift, '', P.MP_WORLD_POSITION_OFFSET)
         if M.get('nanite'): put(m, max_world_position_offset_displacement=100.)             # without a limit Nanite throws away pieces that sway out of their box
-    put(m, blend_mode=blend, two_sided=bool(M.get('two_sided')) if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=bool(M.get('nanite')), **more)
+    bones = M['kind'].startswith('person_')
+    if M.get('profile'): put(m, subsurface_profile=load(M['profile'], unreal.SubsurfaceProfile))
+    put(m, blend_mode=blend, two_sided=bool(M.get('two_sided')) if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=not bones, used_with_nanite=bool(M.get('nanite')), **(dict(used_with_skeletal_mesh=True) if bones else {}), **more)
     tell(m, shading_model=shade); SAID[M['name']] = told(MEL.recompile_material(m)); save(m, asset)
 
 
@@ -200,7 +214,7 @@ def instance(I, M, parent, get):
         v = v if isinstance(v, (list, tuple)) else [v]
         if n not in kinds: note(f"{I['name']}: its parent {M['name']} has no parameter {n}"); continue
         if [float(x) for x in v] == [float(x) for x in kinds[n][2]]: continue
-        if kinds[n][1] == 'F': MEL.set_material_instance_scalar_parameter_value(a, n, float(v[0]))
+        if kinds[n][1] in ('F', 'P'): MEL.set_material_instance_scalar_parameter_value(a, n, float(v[0]))
         else: MEL.set_material_instance_vector_parameter_value(a, n, colour(v))
     for n, key in I.get('textures', {}).items():
         if n not in pics: note(f"{I['name']}: its parent {M['name']} has no picture {n}"); continue

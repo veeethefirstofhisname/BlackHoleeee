@@ -1,10 +1,13 @@
-"""Step 5, people: the driver and the passengers of ../../unreal/people.zip (GLB files) become models like all others.
+"""Step 5, people. Two ways:
+1. Whoever has a figure with bones, people/<who>.fbx (tool/PEOPLE.md, section 3), becomes /Game/World/People/SK_<who>: GlPerson.cpp moves the bones. `living` does that, with materials of their own (PERSON).
+2. The driver and the passengers of ../../unreal/people.zip (GLB files) become models like all others, frozen in one pose. This is all the rest of the file, and what is drawn as long as somebody has no figure.
 A GLB is taken apart here: the pictures and the materials go the way of the looks, the shape is written as a .glm file for the importer of the C++ part, so nothing
 depends on how the importer of the engine names, turns and colours things. Only if that fails the engine imports a cleaned GLB itself (second_way).
 The people in the GLB files look along -y; here they are turned by half a turn, because all models of the game look along +y (DESIGN, section 2).
 Names: people/driver, people/p00 ... -> /Game/World/Models/people/SM_people_driver, SM_people_p00 ..."""
 import json
 import os
+import shutil
 import struct
 import zipfile
 from array import array
@@ -136,6 +139,248 @@ def second_way(name, parts):
     save(a, asset); M = None
 
 
+# ------------------------------------------------------------------ people with bones: their looks
+# Pictures: colour (sRGB; alpha: where there is hair), normal (green down, as Unreal wants it), orm (occlusion, roughness, metal; for skin the blue says how much light goes through). Every number behind the pictures is a parameter
+# of the instance and may be set in people/<who>.json: {"slots": {"cloth_1": {"kind": "cloth", "params": {"Fuzz": .8}}}}.
+# Outside: 1 with the open sky over the head (GlPerson.cpp, number 7 of the thing that is drawn), so rain only wets who stands in it. Finer things than a picture can hold (pores, threads) are made by formula and fade away before they flicker
+PROFILES = dict(skin=dict(surface_albedo=(.911, .338, .272), mean_free_path_color=(1., .089, .072), mean_free_path_distance=2.67, roughness0=.75, roughness1=1.3, lobe_mix=.85),      # measured on real skin; the same numbers that the engine takes for scanned faces
+                eye=dict(surface_albedo=(.80, .72, .66), mean_free_path_color=(1., .55, .42), mean_free_path_distance=.9, roughness0=1., roughness1=1., lobe_mix=.5))
+FIGURES = os.path.join(GAME, 'people')
+TAPS = 'float2 dx=DDX(UV0),dy=DDY(UV0);float dd=max(dot(dx,dx),dot(dy,dy));float w=saturate(Wet)*saturate(Outside);\n'
+SKIN = TAPS + """float3 c=T0.SampleGrad(SS,UV0,dx,dy).rgb,n=T1.SampleGrad(SS,UV0,dx,dy).xyz*2.0-1.0,m=T2.SampleGrad(SS,UV0,dx,dy).rgb;
+float2 q=UV0*Pores;float close=saturate(1.5-2.5*sqrt(dd)*Pores)*step(1.0,Pores)*step(1e-14,dd);float3 h=float3(0,0,0);
+if(close>0.0){float2 i=floor(q);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float2 k=i+float2(x,y);float3 r=frac(sin(float3(dot(k,float2(127.1,311.7)),dot(k,float2(269.5,183.3)),dot(k,float2(113.5,271.9))))*43758.5453);float2 d=k+r.xy-q;float s=lerp(6.0,16.0,r.z),e=exp(-s*dot(d,d))*(0.4+0.6*r.y);h+=float3(d*s*e,e);}}
+h*=close;float pit=saturate(h.z);
+Metallic=0.0;
+Roughness=lerp(clamp(m.g*Rough+0.1*pit,0.1,1.0),0.16,0.75*w);
+Specular=lerp(Shine*lerp(0.35,1.0,m.r)*(1.0-0.5*pit),0.5,0.6*w);
+NormalTS=normalize(float3(n.xy*Relief+h.xy*Pit,max(n.z,0.2)));
+Occlusion=m.r;
+Opacity=saturate(Soft+(1.0-Soft)*m.b);
+return c*Tint*(1.0-0.12*pit)*lerp(1.0,0.93,w);"""
+# the line of sight is bent at the cornea and goes on to the flat iris behind it. o: away from the middle of the iris, A: where the eye looks (the surface leans away from that by 0.68 r)
+EYE = """float2 dx=DDX(UV0),dy=DDY(UV0),uv=UV0,o=(UV0-float2(IrisU,IrisV))/IrisR;float r=length(o);
+if(Deep>0.0&&r<1.0){o=r>1e-4?o/r:float2(1.0,0.0);float s=0.68*r,k=sqrt(1.0-s*s);float3 N=normalize(WN),T=normalize(TW),B=-normalize(BW),a=o.x*T+o.y*B,b=o.x*B-o.y*T,A=k*N-s*a,R=refract(normalize(WR),N,0.7485),d=R*(Deep*(1.0-r*r)/max(-dot(R,A),0.35));
+uv+=(o*dot(d,k*a+s*N)+float2(-o.y,o.x)*dot(d,b))*(IrisR/0.585);}
+float3 c=T0.SampleGrad(SS,uv,dx,dy).rgb,n=T1.SampleGrad(SS,UV0,dx,dy).xyz*2.0-1.0,m=T2.SampleGrad(SS,UV0,dx,dy).rgb;
+Metallic=0.0;
+Roughness=clamp(m.g*Rough,0.03,1.0);
+Specular=Shine;
+NormalTS=normalize(float3(n.xy*Relief,max(n.z,0.2)));
+Occlusion=m.r;
+Opacity=Soft*smoothstep(0.9,1.15,r);
+return c*Tint;"""
+CLEAR = """float2 dx=DDX(UV0),dy=DDY(UV0);float4 a=T0.SampleGrad(SS,UV0,dx,dy);float3 n=T1.SampleGrad(SS,UV0,dx,dy).xyz*2.0-1.0,m=T2.SampleGrad(SS,UV0,dx,dy).rgb;
+float o=saturate(a.a*Dark);
+Metallic=m.b*o;
+Roughness=clamp(m.g*Rough,0.03,1.0);
+Specular=Shine;
+NormalTS=normalize(float3(n.xy*Relief,max(n.z,0.2)));
+Opacity=o;
+return a.rgb*Tint*o;"""
+HAIR = TAPS + """float4 a=T0.SampleGrad(SS,UV0,dx,dy);float3 m=T2.SampleGrad(SS,UV0,dx,dy).rgb;float level=max(0.0,0.5*log2(max(dd,1e-14)*4194304.0));
+Metallic=Many;
+Roughness=lerp(clamp(m.g*Rough*lerp(0.9,1.1,VC.g),0.15,1.0),0.2,0.7*w);
+Specular=lerp(Shine*m.r,0.6,w);
+NormalTS=float3(0.0,-1.0,0.0);
+Occlusion=m.r*lerp(0.5,1.0,VC.b);
+Backlit=Back*m.r*VC.b;
+Opacity=saturate(a.a*(1.0+0.2*level));
+return a.rgb*Tint*lerp(0.9,1.1,VC.g)*lerp(1.0,0.5,w);"""
+CLOTH = TAPS + """float3 c=T0.SampleGrad(SS,UV0,dx,dy).rgb,n=T1.SampleGrad(SS,UV0,dx,dy).xyz*2.0-1.0,m=T2.SampleGrad(SS,UV0,dx,dy).rgb;
+float2 q=UV0*Threads,i=floor(q),f=q-i-0.5;float close=saturate(1.4-2.4*sqrt(dd)*Threads)*step(1e-14,dd)*(1.0-m.b),over=frac((i.x+i.y)*0.5)<0.25?1.0:0.0,gap=saturate(2.0*dot(f,f))*close*saturate(Weave);
+n.xy=n.xy*Relief+lerp(float2(1.1*f.x,2.0*f.y),float2(2.0*f.x,1.1*f.y),over)*Weave*close;
+Metallic=m.b;
+Roughness=lerp(clamp(m.g*Rough,0.08,1.0),0.3,0.5*w*(1.0-m.b));
+Specular=Shine*lerp(0.5,1.0,m.r);
+NormalTS=normalize(float3(n.xy,max(n.z,0.2)));
+Occlusion=m.r*(1.0-0.3*gap);
+Through=saturate(c*Tint*1.2+0.03);
+Cloth=Fuzz*(1.0-m.b)*(1.0-0.9*w);
+return c*Tint*(1.0-0.18*gap)*lerp(1.0,0.55,w*(1.0-m.b));"""
+THING = TAPS + """float3 c=T0.SampleGrad(SS,UV0,dx,dy).rgb,n=T1.SampleGrad(SS,UV0,dx,dy).xyz*2.0-1.0,m=T2.SampleGrad(SS,UV0,dx,dy).rgb;
+Metallic=m.b;
+Roughness=lerp(clamp(m.g*Rough,0.04,1.0),0.15,0.5*w);
+Specular=Shine;
+NormalTS=normalize(float3(n.xy*Relief,max(n.z,0.2)));
+Occlusion=m.r;
+return c*Tint*lerp(1.0,0.8,w*(1.0-m.b));"""
+
+
+def person(kind, code, inputs, params, outputs, **more):
+    of = dict(T0=['T0', 'missing_colour', 'color'], T1=['T1', 'person_flat', 'numbers'], T2=['T2', 'person_even', 'numbers']); code = code.replace('(SS,', '(Material.Wrap_WorldGroupSettings,')
+    P = [[k, 'F', [v]] for k, v in params.items()] + [['Tint', 'C', [1., 1., 1.]]] + ([['Outside', 'P', [0., 7]]] if 'Outside' in code else [])
+    return dict(name='M_person_' + kind, kind='person_' + kind, two_sided=False, nanite=False, inputs=inputs, params=P, textures=[of[t] for t in of if t + '.' in code], outputs=BASE + [[n, 3 if n in ('NormalTS', 'Through') else 1] for n in outputs.split()], code=code, lift='', **more)
+
+
+PERSON = [person('skin', SKIN, ['UV0', 'Wet'], dict(Rough=1., Shine=.38, Relief=1., Pores=700., Pit=.06, Soft=.75), 'NormalTS Occlusion Opacity', profile=PEOPLE + '/SP_skin'),      # Pores: how many of them side by side in the whole width of the picture
+          person('eye', EYE, ['UV0', 'WR', 'WN', 'TW', 'BW'], dict(Rough=1., Shine=.33, Relief=.5, Soft=.8, Deep=0., IrisU=.5, IrisV=.5, IrisR=.148), 'NormalTS Occlusion Opacity', profile=PEOPLE + '/SP_eye'),      # one ball with a cornea that stands out and the iris painted on it. Deep: centimetres that the iris really lies behind the middle of the cornea
+          person('clear', CLEAR, ['UV0'], dict(Rough=1., Shine=.5, Relief=1., Dark=1.), 'NormalTS Opacity'),                 # glasses (alpha of the colour: 1 the frame, little for the lenses); with Dark 0 only what it mirrors is seen
+          person('hair', HAIR, ['UV0', 'VC', 'Wet'], dict(Rough=1., Shine=.4, Many=.35, Back=.6), 'NormalTS Occlusion Backlit Opacity'),      # the root of a lock is at the upper edge of its place in the picture. Colour of the points: green a number for every lock, blue the light that comes in from outside
+          person('cloth', CLOTH, ['UV0', 'Wet'], dict(Rough=1., Shine=.4, Relief=1., Fuzz=.45, Weave=.22, Threads=2000.), 'NormalTS Occlusion Through Cloth'),      # Threads: how many of them side by side in the whole width of the picture
+          person('thing', THING, ['UV0', 'Wet'], dict(Rough=1., Shine=.5, Relief=1.), 'NormalTS Occlusion')]
+USUAL = dict(skin=('skin', {}), mouth=('skin', dict(Rough=.7, Pores=0., Soft=.35)), eyes=('eye', {}), lashes=('hair', dict(Shine=.2, Many=.1, Back=.2)), brows=('hair', dict(Shine=.25, Many=.2, Back=.3)), hair=('hair', {}), glasses=('clear', {}), things=('thing', {}),
+             **{n: ('clear', dict(Dark=0., Rough=.06, Shine=.35)) for n in ('clear', 'cornea', 'tears')})                   # what is not here (cloth_1 ...) is cloth
+
+
+def figures():
+    """{who: file} of everybody who has a figure with bones"""
+    return {os.path.splitext(f)[0]: os.path.join(FIGURES, f) for f in sorted(os.listdir(FIGURES)) if f.lower().endswith('.fbx')} if os.path.isdir(FIGURES) else {}
+
+
+def figure_asset(who): return f'{PEOPLE}/SK_{clean(who)}'
+
+
+def told(who):
+    """what people/<who>.json says, or nothing"""
+    f = os.path.join(FIGURES, who + '.json'); J = read_json(f) if os.path.isfile(f) else {}; return J if isinstance(J, dict) else {}
+
+
+def slots_of(who, J):
+    """{slot: what is known about it}. Without a list the names of the pictures tell it"""
+    S = J.get('slots') or sorted({x[len(who) + 1:].rsplit('_', 1)[0] for x in os.listdir(FIGURES) if x.startswith(who + '_') and x.rsplit('.', 1)[0].endswith(('_colour', '_normal', '_orm'))})
+    return {k: v if isinstance(v, dict) else {} for k, v in S.items()} if isinstance(S, dict) else {n: {} for n in S}
+
+
+def picture_of(who, slot, said, part):
+    """the file of a picture: as the list says, or by its name"""
+    named = said.get('pictures'); named = named.get(part) if isinstance(named, dict) else None; named = named.get('file') if isinstance(named, dict) else named
+    return next((f for f in (os.path.join(FIGURES, os.path.basename(n)) for n in ([named] if isinstance(named, str) else []) + [f'{who}_{slot}_{part}.{e}' for e in ('png', 'jpg', 'jpeg')]) if os.path.isfile(f)), None)
+
+
+def person_look(who, slot, said, J):
+    """(instance, pictures) of one slot of a person"""
+    kind, usual = USUAL.get(slot.lower(), ('cloth', {})); kind = said.get('kind', kind); M = next((m for m in PERSON if m['kind'] == 'person_' + kind), None); pics, T = [], {}
+    if M is None: raise RuntimeError(f'nobody knows the kind {kind} of the slot {slot}')
+    for t, part in (('T0', 'colour'), ('T1', 'normal'), ('T2', 'orm')):
+        f = picture_of(who, slot, said, part) if any(t == x[0] for x in M['textures']) else None
+        if f: key = f'person_{who}_{slot}_{part}'; T[t] = key; pics.append(dict(id=key, srgb=part == 'colour', path=f, format=os.path.splitext(f)[1][1:].lower()))
+        elif t == 'T0' and usual.get('Dark') != 0: note(f'person {who}: the slot {slot} has no colour picture, so it is grey')
+    v = {k: [x] for k, x in usual.items()}; e = J.get('eyes')
+    if kind == 'eye' and isinstance(e, dict) and e.get('iris'): m = e.get('middle', (.5, .5)); v.update(IrisU=[m[0]], IrisV=[1 - m[1]], IrisR=[e['iris']], Deep=[.3])
+    if said.get('metres') and kind in ('skin', 'cloth') and 'Pores' not in usual: v['Pores' if kind == 'skin' else 'Threads'] = [round(said['metres'] / (.0009 if kind == 'skin' else .0006))]      # how many metres of the person the whole width of the picture shows
+    v.update({k: x if isinstance(x, list) else [x] for k, x in (said.get('params') or {}).items()}); return dict(name=look_name('persons', f'{who}_{slot}'), master=M['name'], params=v, textures=T), pics
+
+
+def light_inside(name, numbers):
+    """how light wanders through skin (or the white of the eye) before it comes out again"""
+    asset = f'{PEOPLE}/SP_{name}'; k = md5(numbers)
+    if STAMPS.fits(asset, k): return
+    a = make(asset, unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory()); s = a.get_editor_property('settings')
+    for n, v in dict(enable_burley=True, world_unit_scale=.1, tint=(1., 1., 1.), transmission_tint_color=(1., 1., 1.), extinction_scale=1., normal_scale=.08, scattering_distribution=.93, ior=1.55, **numbers).items():
+        try: s.set_editor_property(n, unreal.LinearColor(*v, 1.) if isinstance(v, tuple) else v)
+        except Exception as e: note(f'the light in {name}: this version does not know {n} ({e}), so it keeps its own number')
+    tell(a, settings=s); save(a, asset); STAMPS.set(asset, k)
+
+
+# ------------------------------------------------------------------ people with bones: their meshes
+def switch_importer(new):
+    """who reads FBX files: the old importer of the engine or the new one"""
+    unreal.SystemLibrary.execute_console_command(None, f'Interchange.FeatureFlags.Import.FBX {int(new)}')
+
+
+def old_importer(file, asset):
+    """fixed options, so that nothing depends on what somebody chose last in a window: mesh with bones, nothing else; our own materials; normals from the file, tangents made for the picture as Blender makes them"""
+    if not hasattr(unreal, 'FbxFactory'): raise RuntimeError('this version does not have it')
+    switch_importer(False); o = unreal.FbxImportUI(); u = unreal
+    for k, v in dict(automated_import_should_detect_type=False, import_mesh=True, import_as_skeletal=True, original_import_type=u.FBXImportType.FBXIT_SKELETAL_MESH, mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH, import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False, override_full_name=True).items(): o.set_editor_property(k, v)
+    d = o.get_editor_property('skeletal_mesh_import_data')
+    for k, v in dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True, import_uniform_scale=1., import_translation=u.Vector(0., 0., 0.), import_rotation=u.Rotator(0., 0., 0.), import_morph_targets=True, import_mesh_lods=False, import_meshes_in_bone_hierarchy=True, update_skeleton_reference_pose=False, use_t0_as_ref_pose=False,
+                     preserve_smoothing_groups=True, normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, normal_generation_method=u.FBXNormalGenerationMethod.MIKK_T_SPACE, vertex_color_import_option=u.VertexColorImportOption.REPLACE).items(): d.set_editor_property(k, v)
+    t = import_task(file, asset, unreal.FbxFactory()); t.set_editor_property('options', o); return t
+
+
+def new_importer(file, asset):
+    """the same with the importer that takes the place of the old one"""
+    switch_importer(True); t = import_task(file, asset); p = unreal.InterchangeGenericAssetsPipeline(); o = unreal.InterchangePipelineStackOverride()
+    for part, values in dict(common_meshes_properties=dict(recompute_normals=False, recompute_tangents=True, use_mikk_t_space=True), mesh_pipeline=dict(import_static_meshes=False, import_skeletal_meshes=True, combine_skeletal_meshes=True, create_physics_asset=False, import_morph_targets=True, build_nanite=False),
+                             material_pipeline=dict(import_materials=False), animation_pipeline=dict(import_animations=False)).items():
+        for k, v in values.items(): p.get_editor_property(part).set_editor_property(k, v)
+    o.add_pipeline(p); t.set_editor_property('options', o); return t
+
+
+def compare(mesh, who, known):
+    """what is wrong with an imported figure: its height and the places of some bones against data/people.json"""
+    b = mesh.get_imported_bounds(); at, size = b.origin, b.box_extent; low, high = at.z - size.z, at.z + size.z; tall = 100 * known.get('height', 1.7); out = []
+    if not (-12 < low < 12 and .55 * tall < high < 1.25 * tall): out.append(f'it reaches from {low:.1f} to {high:.1f} cm, a person of {tall:.0f} cm was expected')
+    bones, A = known.get('bones') or {}, getattr(unreal, 'AnimPoseExtensions', None)
+    if bones and A:
+        try:
+            pose = A.get_reference_pose(mesh.get_editor_property('skeleton')); have = {str(n).lower(): n for n in A.get_bone_names(pose)}; lost = sorted(set(bones) - set(have)); far = []
+            if lost: out.append(f"{len(lost)} bones are missing: {' '.join(lost[:8])}")
+            for n in ('pelvis', 'head', 'hand_l', 'hand_r', 'ball_l'):
+                if n in bones and n in have: t, w = A.get_ref_bone_pose(pose, have[n], unreal.AnimPoseSpaces.WORLD).translation, bones[n]; far.append((n, [max(abs(t.x - 100 * k * w[0]), abs(t.y + 100 * k * w[1]), abs(t.z - 100 * w[2])) for k in (-1, 1)]))
+            k = min((0, 1), key=lambda k: max([e[k] for _, e in far] or [0])); far = [f'{n} {e[k]:.1f} cm' for n, e in far if e[k] > 1]      # it looks along +Y like all people in Unreal, or along -Y like our other models: GlPerson.cpp takes both
+            if far: out.append(f"bones beside their places: {', '.join(far)}")
+        except Exception as e: note(f'person {who}: the bones could not be compared with people.json ({e})')
+    return out
+
+
+def fewer_triangles(mesh, who):
+    """three simpler copies for the distance: from about 6, 14 and 30 metres"""
+    try:
+        if not unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(mesh, 4): raise RuntimeError('the engine says no')
+        L = list(mesh.get_editor_property('lod_info'))
+        if not all(isinstance(l, unreal.SkeletalMeshLODInfo) for l in L): raise RuntimeError('the list of its copies looks different in this version')
+        for l, s in zip(L, (1., .22, .09, .04)): x = unreal.PerPlatformFloat(); x.set_editor_property('default', s); l.set_editor_property('screen_size', x)
+        tell(mesh, lod_info=L)
+    except Exception as e: note(f'person {who} has no simpler copies for the distance ({e}): it works, but costs more')
+
+
+def figure(who, file, known, looks):
+    """SK_<who>. The importer of the engine for FBX files is being exchanged: the old one is asked first, then the new one. If both do something wrong, that is said and the last one stays: GlPerson.cpp puts a turned or scaled figure right"""
+    asset = figure_asset(who); f = os.path.join(FOLDER, asset.rpartition('/')[2] + '.fbx'); shutil.copyfile(file, f); said, better = [], None      # the file has to carry the name of the asset
+    for way in (old_importer, new_importer, None):
+        way = way or (better if better is old_importer else None)                                  # the new one made nothing at all: the old one once more, with its faults
+        if way is None: break
+        for a in (asset, asset + '_Skeleton'):
+            if ASSETS.does_asset_exist(a): ASSETS.delete_asset(a)
+        try:
+            t = way(f, asset); TOOLS.import_asset_tasks([t]); m = imported(t, asset, unreal.SkeletalMesh); S = list(m.get_editor_property('materials')); have = [str(s.get_editor_property('material_slot_name')) for s in S]
+            if not S: raise RuntimeError('it has no slots for materials')
+        except Exception as e: said.append(f"{way.__name__.replace('_', ' ')}: {e}"); continue
+        lost = [n for n in have if n.lower() not in looks]; faults = compare(m, who, known) + ([f"nobody knows the slots {' '.join(lost)}"] if lost else [])
+        if faults and way is not better:
+            said.append(f"{way.__name__.replace('_', ' ')}: {'; '.join(faults)}"); better = better or way
+            if way is old_importer: continue
+        for s, n in zip(S, have):
+            if n.lower() in looks: s.set_editor_property('material_interface', unreal.load_asset(look_asset(looks[n.lower()])))
+        tell(m, materials=S); fewer_triangles(m, who); tell(m, positive_bounds_extension=unreal.Vector(45., 60., 25.), negative_bounds_extension=unreal.Vector(45., 60., 10.))      # arms that point, somebody who bends: the engine only knows the rest pose
+        k = m.get_editor_property('skeleton')
+        if k: save(k, str(k.get_path_name()).split('.')[0])
+        save(m, asset); os.remove(f)
+        if said: note(f"person {who}: {' | '.join(said)}")
+        return
+    raise RuntimeError(' | '.join(said))
+
+
+def living():
+    """everybody who has a figure with bones"""
+    F = figures(); sizes = os.path.join(GAME, 'data', 'people.json'); known = read_json(sizes) if F and os.path.isfile(sizes) else {}; K, I, P = {}, [], []
+    for who, f in F.items():                              # quick: who has not changed since the last time is not even opened
+        near = sorted(x for x in os.listdir(FIGURES) if x == who + '.json' or x.startswith(who + '_')); K[who] = '1 ' + md5([[x, os.path.getsize(os.path.join(FIGURES, x)), int(os.path.getmtime(os.path.join(FIGURES, x)))] for x in [os.path.basename(f)] + near])
+    todo = [w for w in F if not STAMPS.fits(figure_asset(w), K[w])]; page()['ready'] += len(F) - len(todo)
+    if not todo: return
+    os.makedirs(FOLDER, exist_ok=True); looks, was = {}, (page()['made'], page()['ready'])
+    for key, rgb in (('person_flat', (128, 128, 255, 255)), ('person_even', (255, 153, 0, 255))):          # no picture: smooth, open, rather rough, no metal
+        f = os.path.join(FOLDER, key + '.png'); P.append(dict(id=key, srgb=False, path=f, format='png'))
+        with open(f, 'wb') as w: w.write(gl_pictures.plain_png(rgb))
+    for who in todo:
+        with care(f'looks of person {who}'):
+            J = told(who); looks[who] = {}
+            for slot, said in slots_of(who, J).items(): i, p = person_look(who, slot, said, J); I.append(i); P += p; looks[who][slot.lower()] = i['name']
+    for n, v in PROFILES.items():
+        with care(f'the light in {n}'): light_inside(n, v)
+    gl_pictures.bring(gl_pictures.stand_ins() + P, 'pictures of the living people'); gl_looks.build(PERSON, I, P, 'looks of the living people'); page()['made'], page()['ready'] = was          # counts people, not their pictures
+    with Progress('people with bones', len(todo)) as bar:
+        for who in todo:
+            a = figure_asset(who)
+            if not left_out(f'person {who}', a, K[who], 'people'):
+                with care(f'person {who}'), daring({a: K[who]}): figure(who, F[who], known.get(who, {}), looks.get(who, {})); STAMPS.set(a, K[who]); page()['made'] += 1
+            bar.step(who); tidy()
+    STAMPS.save()
+
+
 # ------------------------------------------------------------------ everything
 def look(name, q):
     """the instance of one slot"""
@@ -147,6 +392,7 @@ def look(name, q):
 
 
 def run():
+    living()
     if not os.path.isfile(PEOPLE_ZIP): raise RuntimeError(f'{PEOPLE_ZIP} is missing')
     all_, k = people_list(), f'1 {md5(PEOPLE_ZIP)}'; N = [(n, inside) for n, inside in all_ if not STAMPS.fits(model_asset('people/' + n), k)]; page()['ready'] += len(all_) - len(N); os.makedirs(FOLDER, exist_ok=True)
     if not N: return

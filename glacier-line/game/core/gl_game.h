@@ -47,7 +47,7 @@ private:
     enum class Kind : std::uint8_t { Hello = 1, Welcome, Refused, State, Mine, Ask_, Answer, News, Go, Push, Sound };
     struct Guest { bool there = false, in = false; std::uint32_t stamp = 0; double stamp_at = 0, heard = -1; std::uint32_t mine = 0, moor = 0; unsigned news = ~0u, plot = ~0u; bool sky = false; };
     std::array<Guest, kPlayers> guest; std::vector<Parcel> out; std::string name, refused; double here = 0, next = 0, again = 0, news_wait = 0; bool in = false; std::uint32_t sent = 0, serial = 0;
-    struct Beat { double at, off; }; std::deque<Beat> beats; double trip = .08, trip_at = -1e9, last_state = -1e9; bool first = true;                                                   // guests: clock of the host minus the clock here
+    struct Beat { double at, off; }; std::deque<Beat> beats; double trip = .08, trip_at = -1e9, last_state = -1e9; bool first = true, known = false;                                                   // guests: clock of the host minus the clock here
 
     static std::size_t index(int i) { return static_cast<std::size_t>(i); }
     static Pack head(Kind k) { Pack p; p.u8(static_cast<std::uint32_t>(k)); return p; }
@@ -131,7 +131,7 @@ private:
     }
     void at_guest(Kind k, Unpack& u) {
         if (k == Kind::Refused) { refused = u.text(300); return; }
-        if (k == Kind::Welcome) { const int i = static_cast<int>(u.u8()); const double c = u.f64(); const Stand s = read_stand(u); if (!u.ok || in || i < 1 || i >= kPlayers || !sane(s)) return; for (Person& p : play.people) p.here = false; play.me = i; play.own().here = true; play.own().name = name; play.clock = c; play.place_me(s); play.black = 1; in = true; first = true; beats.clear(); return; }
+        if (k == Kind::Welcome) { const int i = static_cast<int>(u.u8()); const double c = u.f64(); const Stand s = read_stand(u); if (!u.ok || in || i < 1 || i >= kPlayers || !sane(s)) return; for (Person& p : play.people) p.here = false; play.me = i; play.own().here = true; play.own().name = name; play.clock = c; play.place_me(s); play.black = 1; in = true; first = true; known = false; beats.clear(); return; }
         if (!in) return;
         if (k == Kind::State) {
             const double when = u.f64(); const std::uint32_t echo = u.u32(); const double age = u.u16() / 1000.; const bool sky = u.u8() != 0; if (!u.ok || std::abs(when) > 1e9) return; beats.push_back({here, when - here}); while (beats.size() > 60) beats.pop_front(); if (echo) { const double t = here - echo / 1000. - age; if (t >= 0 && t < 3 && (t < trip || here - trip_at > 10)) { trip = t; trip_at = here; } }
@@ -146,7 +146,7 @@ private:
         if (k == Kind::News) {
             std::array<Person, kPlayers> q; for (Person& p : q) { p.here = u.u8() != 0; if (p.here) { p.name = tidy_name(u.text(200)); p.role = u.text(40); } } const std::uint32_t n = u.u8(); std::set<std::string> on; for (std::uint32_t i = 0; i < n && u.ok; ++i) on.insert(u.text(100)); const std::uint32_t m = u.u8(); std::map<int, Pose> fixed;
             for (std::uint32_t i = 0; i < m && u.ok; ++i) { const int r = static_cast<int>(u.u8()); Body b; b.at = u.place(); b.turn = u.turn(); if (r >= static_cast<int>(Play::rides())) return; Pose p; p.at = b.at; p.forward = b.turn.turn({1, 0, 0}); p.left = b.turn.turn({0, 1, 0}); p.up = b.turn.turn({0, 0, 1}); fixed[r] = p; } const std::string text = u.text(65535); if (!u.ok) return;
-            for (int i = 0; i < kPlayers; ++i) { Person& p = play.people[index(i)]; const Person& w = q[index(i)]; if (i == play.me) { p.role = w.role; continue; } if (p.here != w.here) p.trail.clear(); p.here = w.here; p.name = w.name; p.role = w.role; } play.on = on; play.fixed = fixed; play.plot.from(text); return;
+            for (int i = 0; i < kPlayers; ++i) { Person& p = play.people[index(i)]; const Person& w = q[index(i)]; if (i == play.me) { p.role = w.role; continue; } if (p.here != w.here) p.trail.clear(); p.here = w.here; p.name = w.name; p.role = w.role; } play.on = on; play.fixed = fixed; play.plot.from(text); if (!known) { known = true; play.moved.clear(); } return;      // who joins finds the gates as they are
         }
         if (k == Kind::Go) { const Stand s = read_stand(u); if (u.ok && sane(s)) play.go(s); return; }
         if (k == Kind::Push) { const int r = static_cast<int>(u.u8()); const V3 at = u.place(), q = u.vector(60) * 1000; if (u.ok && r < static_cast<int>(Play::rides()) && play.mach(r).there && play.mine(r)) play.shove(r, at, q); return; }

@@ -1,17 +1,18 @@
 #include "GlTheatre.h"
 
 #include "GlacierLine.h"
+#include "GlPerson.h"
 #include "GlPlay.h"
-#include "Animation/AnimSequence.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -29,6 +30,8 @@ namespace
 	constexpr double FadeIn = .1, FadeOut = .25, Follow = .06;      // seconds
 	constexpr double Silent = .0008;                  // as loud as this (62 dB below full) nobody hears it any more
 	constexpr double SpeedOfSound = 340;
+
+	TAutoConsoleVariable<int32> Living(TEXT("gl.People"), 1, TEXT("People with bones (SK_...) live: 1 yes, 0 no, then the standing figures are drawn. Read when somebody is seen for the first time"));
 
 	/// glass that glows while a lamp burns: the material, which bits of gl::Drawn::lamps light it, its parameter, and what that is worth switched off, burning and with the brake lamps on.
 	/// Own: what stands in the material itself, so a lamp that has this value anyway needs no material of its own
@@ -48,8 +51,7 @@ namespace
 	struct FBody
 	{
 		UStaticMesh* Solid = nullptr; UStaticMesh* Glass = nullptr;
-		USkeletalMesh* Skin = nullptr; UAnimSequence* Move = nullptr;      // people with bones
-		double Metres = 0;                            // walking: how far one round of the movement goes. 0: the clock counts seconds
+		USkeletalMesh* Skin = nullptr;                // somebody with bones: GlPerson moves them, for every movement the same mesh
 		float Far = 0;                                // centimetres. Small things are not drawn beyond, 0: always
 		TArray<TPair<int32, int32>> Glows;            // number of the material, line in Lamps
 	};
@@ -61,13 +63,14 @@ namespace
 		std::string Model, Act;
 		const FBody* Body = nullptr;
 		UMeshComponent* Main = nullptr; UStaticMeshComponent* Glass = nullptr;
+		TUniquePtr<FGlPerson> Person;                 // what lives in Main, if Body->Skin
 		USceneComponent* Carrier = nullptr;           // the part it hangs on now
 		gl::Pose At; double Size = 0;                 // where Main was put last; Size 0: nowhere yet
 		uint32 Lit = 0; bool bLit = false;            // lamps that were set last
 		TArray<UMaterialInstanceDynamic*> Glow;       // beside Body->Glows; the parts keep them alive
 		EFace Face = EFace::Gone;
 		uint64 Seen = 0, Stood = 0;                  // the last picture in which it was in the list, and in which it had a place
-		double Left = 0; float Position = -1;
+		double Left = 0;
 	};
 
 	struct FGlowing { UPointLightComponent* Part = nullptr; gl::Shining Last; bool bCone = false, bOn = false; uint64 Seen = 0; double Left = 0; };
@@ -88,6 +91,7 @@ namespace
 	bool Same(const gl::V3& A, const gl::V3& B) { return A.x == B.x && A.y == B.y && A.z == B.z; }
 	bool Same(const gl::Pose& A, const gl::Pose& B) { return Same(A.at, B.at) && Same(A.forward, B.forward) && Same(A.left, B.left) && Same(A.up, B.up); }
 	bool IsPerson(const std::string& Model) { return Model.compare(0, 7, "people/") == 0; }
+	FString Who(const std::string& Model) { return GlCore::Clean(Model.substr(7)); }
 	double Soft(double Seconds, double Time) { return 1 - std::exp(-Seconds / Time); }
 
 	/// How loud a sound still is: full inside Near, nothing outside Far. Out of doors the pressure falls with the distance; here a little slower, because no loudspeaker has the range between a horn beside the ear and a
@@ -112,7 +116,7 @@ struct AGlTheatre::FStage
 	AGlTheatre& Me;
 	std::unordered_map<std::string, FBody> Bodies;    // model|movement. The lines never move, so the things may point to them
 	std::unordered_map<std::string, FNote> Notes;
-	std::map<std::string, double> Steps{{"walk", 1.5}, {"run", 2.6}, {"crouch", 1.0}, {"swim", 0}};      // metres of one round of the movement; people.json knows it better
+	FGlCrowd Crowd;
 	std::unordered_map<std::uint64_t, FThing> Things;
 	std::unordered_map<std::uint64_t, FGlowing> Lights;
 	std::unordered_map<std::uint64_t, FVoice> Voices;
@@ -120,6 +124,7 @@ struct AGlTheatre::FStage
 	std::vector<std::pair<double, FVoice*>> Order;    // kept only to save the memory from picture to picture
 	std::vector<std::pair<FThing*, const gl::Drawn*>> Late;      // the same; the things of an unordered_map never move
 	TArray<UAudioComponent*> Spare;
+	gl::View Eye; std::shared_ptr<const gl::Valley> Ground;      // of this picture, for the people
 	uint64 Picture = 0;
 	double Clock = 0, Time = -1, Stands = 0, Open = 1;      // real seconds; clock of the rules; for how long that has been standing still; 0 the loops are closed, 1 open
 	bool bWarm = false;
@@ -133,29 +138,19 @@ struct AGlTheatre::FStage
 	const FBody* Body(const std::string& Model, const std::string& Act, bool bQuiet = false)
 	{
 		const bool bPerson = IsPerson(Model);
+		if (bPerson) { const auto Somebody = Bodies.find(Model); if (Somebody != Bodies.end()) return &Somebody->second; }      // has bones: one body for all movements
 		const std::string Name = bPerson ? Model + "|" + Act : Model;
 		const auto Old = Bodies.find(Name);
 		if (Old != Bodies.end()) return &Old->second;
 		FBody B;
 		if (bPerson)
 		{
-			const FString Who = GlCore::Clean(Model.substr(7)), Does = GlCore::Clean(Act);
-			const auto Asset = [](const FString& Short) { return FString::Printf(TEXT("/Game/World/People/%s.%s"), *Short, *Short); };
-			B.Skin = Keep(Find<USkeletalMesh>(Asset(TEXT("SK_") + Who)));
-			if (B.Skin)
-			{
-				for (const FString& Short : {FString(TEXT("A_") + Who + TEXT("_") + Does), FString(TEXT("A_") + Does), FString(TEXT("A_") + Who + TEXT("_stand")), FString(TEXT("A_stand"))})
-				{
-					if (!B.Move) B.Move = Keep(Find<UAnimSequence>(Asset(Short)));
-				}
-				if (!B.Move) UE_LOG(LogGlacierLine, Warning, TEXT("theatre: no movement %s for %s"), *Does, *Who);
-				const auto Step = Steps.find(Act);
-				if (Step != Steps.end()) B.Metres = Step->second;
-			}
-			else B.Solid = Keep(Find<UStaticMesh>(GlCore::Model(Model + "_" + Act)));
+			if (Living.GetValueOnGameThread() != 0) B.Skin = Keep(Find<USkeletalMesh>(FString::Printf(TEXT("/Game/World/People/SK_%s.SK_%s"), *Who(Model), *Who(Model))));
+			if (B.Skin) return &Bodies.emplace(Model, B).first->second;
+			B.Solid = Keep(Find<UStaticMesh>(GlCore::Model(Model + "_" + Act)));
 		}
-		if (!B.Skin && !B.Solid) B.Solid = Keep(Find<UStaticMesh>(GlCore::Model(Model)));
-		if (!B.Skin && !B.Solid)
+		if (!B.Solid) B.Solid = Keep(Find<UStaticMesh>(GlCore::Model(Model)));
+		if (!B.Solid)
 		{
 			if (bQuiet) return nullptr;
 			UE_LOG(LogGlacierLine, Warning, TEXT("theatre: no model %s, so nothing is drawn for it"), *GlCore::Text(Name));
@@ -196,12 +191,7 @@ struct AGlTheatre::FStage
 		const double T = FPlatformTime::Seconds();
 		std::vector<std::uint8_t> File;
 		std::string Trouble;
-		if (GlCore::Read("people.json", File))
-		{
-			gl::Json List;
-			if (!gl::Json::parse(File, List, Trouble)) UE_LOG(LogGlacierLine, Error, TEXT("theatre: people.json: %s"), *GlCore::Text(Trouble));
-			for (std::size_t I = 0; I < List.size(); ++I) Steps[List.key(I)] = List[I]["metres"].number(0);
-		}
+		Crowd.Read();
 		int32 Missing = 0;
 		gl::Json List;
 		if (!GlCore::Read("sounds.json", File)) { UE_LOG(LogGlacierLine, Error, TEXT("theatre: no sounds.json, so the game is silent")); }
@@ -269,11 +259,12 @@ struct AGlTheatre::FStage
 	void Undress(FThing& T)
 	{
 		if (T.Main) for (auto& Other : Things) if (Other.second.Carrier == T.Main) Other.second.Carrier = nullptr;
+		T.Person.Reset();
 		Destroy(T.Glass);
 		Destroy(T.Main);
 		T.Main = nullptr; T.Glass = nullptr; T.Carrier = nullptr;
 		T.Glow.Reset();
-		T.Size = 0; T.Face = EFace::Gone; T.Position = -1; T.bLit = false;
+		T.Size = 0; T.Face = EFace::Gone; T.bLit = false;
 	}
 
 	void Dress(FThing& T, const gl::Drawn& D)
@@ -284,24 +275,16 @@ struct AGlTheatre::FStage
 		if (New == T.Body && T.Main) return;
 		const FBody* Old = T.Body;
 		T.Body = New;
-		if (T.Main && (!Old || (Old->Skin != nullptr) != (New->Skin != nullptr) || (!New->Skin && !New->Solid))) Undress(T);
+		if (T.Main && (!Old || Old->Skin || New->Skin || !New->Solid)) Undress(T);
 		if (!New->Skin && !New->Solid) return;
 		const FTransform At = GlCore::Transform(D.at, D.size);
 		if (New->Skin)
 		{
-			USkeletalMeshComponent* Part = static_cast<USkeletalMeshComponent*>(T.Main);
-			if (!Part)
-			{
-				Part = MakeMesh<USkeletalMeshComponent>(Me.RootComponent, At);
-				Part->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
-				Part->SetSkeletalMeshAsset(New->Skin);
-				Part->RegisterComponent();
-				Part->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-				T.Main = Part;
-			}
-			else if (Old->Skin != New->Skin) Part->SetSkeletalMeshAsset(New->Skin);
-			Part->SetAnimation(New->Move);            // never started: Walk() puts it to the right place in every picture
-			T.Position = -1;
+			UPoseableMeshComponent* Part = MakeMesh<UPoseableMeshComponent>(Me.RootComponent, At);
+			Part->SetSkinnedAssetAndUpdate(New->Skin);
+			Part->RegisterComponent();
+			T.Main = Part;
+			T.Person = MakeUnique<FGlPerson>(Crowd, Who(D.model), *Part, D.key);
 			return;
 		}
 		UStaticMeshComponent* Part = static_cast<UStaticMeshComponent*>(T.Main);
@@ -345,8 +328,6 @@ struct AGlTheatre::FStage
 		}
 		// Nanite is not sure to draw the shadow of something hidden, the usual way with the simple copy of the mesh is
 		if (T.Body && T.Body->Solid) static_cast<UStaticMeshComponent*>(T.Main)->SetForceDisableNanite(Now == EFace::Shadow);
-		// nobody sees the own body, so the engine would let it stand still, and its shadow with it
-		if (T.Body && T.Body->Skin) static_cast<USkeletalMeshComponent*>(T.Main)->VisibilityBasedAnimTickOption = Now == EFace::Shadow ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
 
 	/// stands or moves freely
@@ -381,19 +362,6 @@ struct AGlTheatre::FStage
 		return true;
 	}
 
-	/// people with bones: the clock of the rules says where in the movement they are, so nobody slides over the ground
-	void Walk(FThing& T, double Clock_)
-	{
-		if (!T.Body || !T.Body->Skin || !T.Body->Move) return;
-		const double Length = T.Body->Move->GetPlayLength(), Round = T.Body->Metres > 0 ? T.Body->Metres : Length;
-		if (Length <= 0 || Round <= 0) return;
-		const double Part = Clock_ / Round;
-		const float At = static_cast<float>((Part - std::floor(Part)) * Length);
-		if (At == T.Position) return;
-		T.Position = At;
-		static_cast<USkeletalMeshComponent*>(T.Main)->SetPosition(At, false);
-	}
-
 	void Light(FThing& T, uint32 Bits)
 	{
 		if (T.bLit && T.Lit == Bits) return;
@@ -414,11 +382,11 @@ struct AGlTheatre::FStage
 		}
 	}
 
-	void Finish(FThing& T, const gl::Drawn& D)
+	void Finish(FThing& T, const gl::Drawn& D, double Seconds)
 	{
 		T.Stood = Picture;
 		Light(T, D.lamps);
-		Walk(T, D.act_time);
+		if (T.Person) T.Person->Show(D, Eye, Ground.get(), Stands > .1 ? 0 : Seconds);      // the clock of the rules stands still: a lone player reads the menu, and nobody breathes
 		Face(T, D.own && IsPerson(D.model) ? EFace::Shadow : EFace::Seen);
 	}
 
@@ -436,7 +404,7 @@ struct AGlTheatre::FStage
 			if (!T.Main) continue;
 			if (!bHanging) Place(T, D);
 			else if (!Hang(T, D)) { Late.emplace_back(&T, &D); continue; }
-			Finish(T, D);
+			Finish(T, D, Seconds);
 		}
 		// what hangs on something that hangs itself and came later in the list
 		for (std::size_t Before = Late.size() + 1; !Late.empty() && Late.size() < Before;)
@@ -447,7 +415,7 @@ struct AGlTheatre::FStage
 				FThing& T = *Late[I].first;
 				const gl::Drawn& D = *Late[I].second;
 				if (!Hang(T, D)) { ++I; continue; }
-				Finish(T, D);
+				Finish(T, D, Seconds);
 				Late.erase(Late.begin() + static_cast<std::ptrdiff_t>(I));
 			}
 		}
@@ -582,9 +550,6 @@ struct AGlTheatre::FStage
 	void Sing(const gl::Show& Now, double Seconds)
 	{
 		const UGlPlay* Play = UGlPlay::Get(&Me);
-		// nobody touches the world while a lone player reads the menu: its clock stands still. With friends it goes on, and so do the sounds
-		Stands = Now.time != Time ? 0 : Stands + Seconds;
-		Time = Now.time;
 		const bool bStill = Stands > .25 || (Stands > 0 && Play && Play->IsPaused());
 		Open = gl::towards(Open, bStill ? 0 : 1, Seconds / FadeOut);
 		const double Volume = FMath::Clamp(FGlChoices::Get().Volume, 0., 2.), Loud = Volume * Open;
@@ -692,6 +657,12 @@ void AGlTheatre::Show(const gl::Show& Now, float Seconds)
 	const double Step = FMath::Clamp(static_cast<double>(Seconds), 0., .5);
 	++S.Picture;
 	S.Clock += Step;
+	// nobody touches the world while a lone player reads the menu: its clock stands still. With friends it goes on, and so do people and sounds
+	S.Stands = Now.time != S.Time ? 0 : S.Stands + Step;
+	S.Time = Now.time;
+	const UGlPlay* Play = UGlPlay::Get(this);
+	S.Eye = Now.view;
+	S.Ground = Play ? Play->Valley() : nullptr;
 	S.Move(Now.things, Step);
 	S.Shine(Now.lights, Step);
 	S.Sing(Now, Step);

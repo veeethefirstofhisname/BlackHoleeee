@@ -1,1 +1,783 @@
 # the things of the story that move, come and go, their lamps and sounds (format: core/gl_things.h). Put together by tool/things.py from what the builders of the models wrote
+
+# --- boathouse
+thing boathouse_gate_w
+  model story/boathouse_gate_w
+  on world
+  at 94.5300 4241.8450 0.0000 0.0000 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 -158.0000 3.4000
+  when open boathouse_gate
+  sound gate
+  box 0.0000 -0.0600 0.5000 1.4600 0.0500 3.1700
+
+thing boathouse_gate_e
+  model story/boathouse_gate_e
+  on world
+  at 97.4700 4241.8450 0.0000 0.0000 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 166.0000 3.8000
+  when open boathouse_gate
+  box -1.4600 -0.0600 0.5000 0.0000 0.0500 3.1700
+
+thing boathouse_padlock
+  model story/boathouse_padlock
+  on world
+  at 95.9250 4241.8460 1.4050 0.0000 0.0000 -0.0000
+  gone used boathouse_lock
+  sound lever_click
+
+thing boathouse_flywheel
+  model story/boathouse_flywheel
+  on world
+  at 93.2800 4249.4000 1.7200 0.0000 0.0000 -0.0000
+  turn -1.0000 0.0000 0.0000 1080.0000 3.0000
+  when used generator_crank
+  gone light boathouse
+
+thing boathouse_flywheel_runs
+  model story/boathouse_flywheel_runs
+  on world
+  at 93.2800 4249.4000 1.7200 0.0000 0.0000 -0.0000
+  shown light boathouse
+
+thing boathouse_pulley
+  model story/boathouse_pulley
+  on world
+  at 93.2800 4250.5200 1.4180 0.0000 0.0000 -0.0000
+  turn -1.0000 0.0000 0.0000 4471.2000 3.0000
+  when used generator_crank
+
+thing boathouse_crank
+  model story/boathouse_crank
+  on world
+  at 93.3820 4249.4000 1.7200 0.0000 0.0000 -0.0000
+  slide 0.0280 0.0000 0.0000 3.0000
+  turn -1.0000 0.0000 0.0000 1080.0000 3.0000
+  when used generator_crank
+  sound motor_starts
+
+thing boathouse_fuel_tap
+  model story/boathouse_fuel_tap
+  on world
+  at 92.5500 4248.4200 2.3750 0.0000 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -90.0000 0.6000
+  when used fuel_tap
+  sound lever_click
+
+thing boathouse_choke
+  model story/boathouse_choke
+  on world
+  at 92.2980 4250.3600 2.0300 0.0000 0.0000 -0.0000
+  slide 0.0500 0.0000 0.0000 0.4000
+  when used choke_lever
+  sound lever_click
+
+thing boathouse_volts
+  model story/boathouse_needle
+  on world
+  at 92.3880 4250.8500 2.4460 0.0000 0.0000 -0.0000
+  turn -1.0000 0.0000 0.0000 66.0000 2.4000
+  when light boathouse
+
+thing boathouse_amperes
+  model story/boathouse_needle
+  on world
+  at 92.3880 4251.1500 2.4460 0.0000 0.0000 -0.0000
+  turn -1.0000 0.0000 0.0000 27.0000 1.8000
+  when light boathouse
+
+thing boathouse_fuse_door
+  model story/boathouse_fuse_door
+  on world
+  at 97.7860 4252.2740 2.4000 0.0000 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 -118.0000 1.1000
+  when used fuse_box
+  sound hatch
+
+thing boathouse_map
+  model story/boathouse_map
+  on world
+  at 98.0000 4252.4400 2.4000 0.0000 0.0000 -0.0000
+  gone used fuse_box
+  sound paper
+
+thing boathouse_fork
+  model story/boathouse_fork
+  on world
+  at 99.6650 4249.0000 2.2850 0.0000 0.0000 -0.0000
+  turn 0.0000 1.0000 0.0000 9.0000 0.1500
+  when talk c4_phone
+
+thing boathouse_handset
+  model story/boathouse_handset
+  on world
+  at 99.6080 4249.0000 2.3120 0.0000 0.0000 -0.0000
+  gone talk c4_phone
+  sound pick_up
+
+thing boathouse_tin_lid
+  model story/boathouse_tin_lid
+  on world
+  at 99.6925 4245.0000 2.3190 0.0000 0.0000 -0.0000
+  turn 0.0000 1.0000 0.0000 108.0000 0.9000
+  when used tin_box
+  sound hatch
+
+thing boathouse_bulbs
+  model story/boathouse_bulbs
+  on world
+  at 96.0000 4247.5000 0.0000 0.0000 0.0000 -0.0000
+  gone light boathouse
+
+thing boathouse_bulbs_on
+  model story/boathouse_bulbs_on
+  on world
+  at 96.0000 4247.5000 0.0000 0.0000 0.0000 -0.0000
+  shown light boathouse
+  sound lamp_on
+
+lamp boathouse_lamp_1
+  on world
+  at 96.0000 4246.4200 3.7440
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 700.0000 11.0000 0.0000 0.0000 0.0300 0.0000
+  when light boathouse
+
+lamp boathouse_lamp_2
+  on world
+  at 96.5500 4244.2600 3.6040
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 640.0000 10.0000 1.2915 1.5359 0.0300 0.0000
+  when light boathouse
+
+lamp boathouse_lamp_3
+  on world
+  at 94.0500 4251.8200 3.3040
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 560.0000 8.0000 1.2915 1.5359 0.0300 0.0000
+  when light boathouse
+
+lamp boathouse_lamp_4
+  on world
+  at 98.5500 4250.7400 3.3640
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 560.0000 9.0000 1.2915 1.5359 0.0300 0.0000
+  when light boathouse
+
+lamp boathouse_lamp_5
+  on world
+  at 93.5500 4248.5800 3.3640
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 560.0000 8.0000 1.2915 1.5359 0.0300 0.0000
+  when light boathouse
+
+lamp boathouse_lamp_6
+  on world
+  at 96.0000 4241.4400 3.8640
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 680.0000 13.0000 1.2915 1.5359 0.0300 0.0000
+  when light boathouse
+
+loop boathouse_engine
+  on world
+  at 92.9400 4249.4000 1.9000
+  play boat_motor 0.8500 26.0000 0.7200
+  when light boathouse
+
+loop boathouse_water
+  on world
+  at 96.2000 4241.0000 0.1000
+  play water_lap 0.5000 16.0000 1.0000
+
+# --- coach
+thing watch
+  model story/watch
+  on coach_1
+  at -0.7800 2.2050 1.7592 62.0000 0.0000 -0.0000
+  gone used watch_table
+  sound pick_up
+
+thing timetable_book
+  model story/timetable_book
+  on loco
+  at 0.4500 5.5000 2.2450 3.0000 0.0000 -0.0000
+
+thing coach_1_bag_1
+  model story/bag_case
+  on coach_1
+  at -0.9550 7.2800 1.6525 88.0000 0.0000 -0.0000
+
+thing coach_1_bag_2
+  model story/bag_basket
+  on coach_1
+  at -0.9300 7.9800 1.6525 12.0000 0.0000 -0.0000
+
+thing coach_1_bag_3
+  model story/bag_case_brown
+  on coach_1
+  at -0.9450 7.6000 2.2925 93.0000 0.0000 -0.0000
+
+thing coach_2_bag_1
+  model story/bag_case_brown
+  on coach_2
+  at -0.9500 7.8600 1.6525 -91.0000 0.0000 -0.0000
+
+thing coach_2_bag_2
+  model story/bag_basket
+  on coach_2
+  at -0.9400 7.2000 2.2925 -20.0000 0.0000 -0.0000
+
+thing coach_3_bag_1
+  model story/bag_case
+  on coach_3
+  at -0.9500 7.5000 2.2925 90.0000 0.0000 -0.0000
+
+thing coach_4_bag_1
+  model story/bag_basket
+  on coach_4
+  at -0.9300 7.3000 1.6525 31.0000 0.0000 -0.0000
+
+thing coach_4_bag_2
+  model story/bag_case_brown
+  on coach_4
+  at -0.9500 7.8800 2.2925 87.0000 0.0000 -0.0000
+
+# --- gallery
+thing gallery_rope_1
+  model story/gallery_rope_1
+  on world
+  at 50.0000 150.0000 250.0000 0.0000 0.0000 -0.0000
+  shown used rope_ring_3
+
+thing gallery_rope_2
+  model story/gallery_rope_2
+  on world
+  at 50.0000 150.0000 250.0000 0.0000 0.0000 -0.0000
+  shown used rope_ring_3
+
+thing gallery_rope_3
+  model story/gallery_rope_3
+  on world
+  at 50.0000 150.0000 250.0000 0.0000 0.0000 -0.0000
+  shown used rope_ring_3
+
+thing iron_door
+  model story/gallery_door_leaf
+  on world
+  at 64.2587 125.5746 261.7649 58.5517 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 100.0000 6.5000
+  when open iron_door
+  sound hatch
+  box 0.0450 -0.0550 0.0200 1.1850 0.1000 2.1300
+
+thing door_wheel
+  model story/gallery_door_wheel
+  on world
+  at 64.4234 124.9544 262.8649 58.5517 0.0000 -0.0000
+  turn 0.0000 1.0000 0.0000 -720.0000 2.6000
+  when used door_wheel
+  gone open iron_door
+  sound lever_click
+
+thing door_wheel_2
+  model story/gallery_door_wheel_2
+  on world
+  at 64.2587 125.5746 261.7649 58.5517 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 100.0000 6.5000
+  when open iron_door
+  shown open iron_door
+
+loop gallery_fall
+  on world
+  at 54.6000 122.6000 263.0000
+  play waterfall 1.0000 60.0000 1.0000
+
+loop gallery_drops
+  on world
+  at 140.4841 211.6106 258.7132
+  play water_lap 0.3500 26.0000 1.0000
+
+loop gallery_wind
+  on world
+  at 60.1343 122.9988 263.4379
+  play wind_open 0.3500 14.0000 0.8000
+
+thing gallery_pool
+  model story/gallery_pool
+  on world
+  at 130.0000 210.0000 258.7500 0.0000 0.0000 -0.0000
+  slide 0.0000 0.0000 3.2000 400.0000
+  when water rise
+  wet 59.3374 121.4416 66.6992 127.1015
+  wet 64.9619 124.6557 71.9020 131.4162
+  wet 69.6530 129.4307 76.1760 136.6557
+  wet 73.7429 134.9008 80.1733 142.2151
+  wet 77.7851 140.3994 84.3741 147.5648
+  wet 82.0789 145.6329 88.7813 152.6922
+  wet 86.5480 150.6890 93.3101 157.6892
+  wet 91.1031 155.6572 97.8745 162.6471
+  wet 95.6560 160.6277 102.3880 167.6561
+  wet 100.1351 165.6750 106.8282 172.7415
+  wet 104.5553 170.7835 111.2322 177.8669
+  wet 108.9550 175.9138 115.6382 182.9938
+  wet 113.3724 181.0276 120.0844 188.0837
+  wet 117.8450 186.0874 124.5927 193.1115
+  wet 122.3663 191.1008 129.1129 198.1246
+  wet 126.8727 196.1292 133.5791 203.1850
+  wet 131.2990 201.2354 137.9251 208.3546
+  wet 135.5809 206.4826 142.0818 213.6925
+  wet 139.6544 211.9297 145.9690 219.2239
+  wet 143.4467 217.5997 149.5019 224.9505
+  wet 146.8768 223.4982 152.5953 230.8735
+  wet 149.8647 229.6309 155.1701 237.0018
+  wet 152.3462 235.9891 157.2553 243.3328
+  wet 154.3699 242.5114 158.9554 249.8203
+  wet 156.0325 249.1443 160.3757 256.4144
+  wet 157.4317 255.8371 161.6201 263.0651
+  wet 158.6665 262.5396 162.7762 269.7237
+  wet 159.8180 269.2248 163.8819 276.3804
+  wet 160.9212 275.8963 164.9655 283.0381
+  wet 162.0043 282.5568 166.0551 289.6998
+  wet 163.0955 289.2093 167.1790 296.3679
+  wet 105.2656 177.6365 112.1534 184.5922
+
+# --- houses
+thing ruedi_drawer
+  model story/ruedi_drawer
+  on world
+  at 1562.0736 1865.7704 4.5150 -170.1000 0.0000 -0.0000
+  slide 0.0000 0.2700 0.0000 1.4000
+  when used ruedi_drawer
+
+thing ruedi_envelope
+  model story/ruedi_envelope
+  on world
+  at 1562.0883 1865.9708 4.5348 17.9000 0.0000 -0.0000
+  slide 0.0376 -0.2674 0.0000 1.4000
+  when used ruedi_drawer
+  gone used jetty_chain
+
+thing clock_hour_ruedi
+  model story/ruedi_clock_h
+  on world
+  at 1560.5405 1862.2209 5.6000 -170.1000 0.0000 -5.0000
+  clock hour
+
+thing clock_minute_ruedi
+  model story/ruedi_clock_m
+  on world
+  at 1560.5410 1862.2237 5.6000 -170.1000 0.0000 -60.0000
+  clock minute
+
+# --- mail
+thing mail_inside
+  model story/mail_inside
+  on mail_1974
+  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
+
+thing mail_goods
+  model story/mail_goods
+  on mail_1974
+  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
+
+thing mail_bag
+  model story/mail_bag
+  on mail_1974
+  at 1.1000 -2.1000 2.1180 90.0000 0.0000 -0.0000
+  gone used mail_bag
+  sound pick_up
+
+thing mail_strongbox_lid
+  model story/mail_strongbox_lid
+  on mail_1974
+  at -1.1500 -4.3000 1.6900 0.0000 0.0000 -0.0000
+  turn 0.0000 1.0000 0.0000 -97.0000 1.6000
+  when used strongbox
+  sound hatch
+
+thing mail_paylist
+  model story/mail_paylist
+  on mail_1974
+  at -0.9050 -4.2700 1.2975 84.0000 0.0000 -0.0000
+  gone used pencil_wall
+
+thing mail_lunch_box
+  model story/lunch_box
+  on mail_1974
+  at 0.9850 3.8000 1.5005 97.0000 0.0000 -0.0000
+  gone used lunch_box
+  sound pick_up
+
+thing mail_crossword
+  model story/mail_crossword
+  on mail_1974
+  at 0.9750 4.1250 1.5005 79.0000 0.0000 -0.0000
+  gone used lunch_box
+
+thing mail_lamp_glow_0
+  model story/mail_lamp_glow
+  on mail_1974
+  at 0.0000 -1.9000 3.3380 0.0000 0.0000 -0.0000
+  shown light mail_1974
+
+lamp mail_night_0
+  on mail_1974
+  at 0.0000 -1.9000 3.2860
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 700.0000 7.0000 1.0821 1.5010 0.0300 0.0000
+  when light mail_1974
+
+thing mail_lamp_glow_1
+  model story/mail_lamp_glow
+  on mail_1974
+  at 0.0000 3.3000 3.3380 0.0000 0.0000 -0.0000
+  shown light mail_1974
+
+lamp mail_night_1
+  on mail_1974
+  at 0.0000 3.3000 3.2860
+  to 0.0000 0.0000 -1.0000
+  light 1.0000 0.7000 0.4200 700.0000 7.0000 1.0821 1.5010 0.0300 0.0000
+  when light mail_1974
+
+# --- siding
+thing points_lever
+  model story/points_lever
+  on world
+  at 213.6605 310.2805 276.1303 -3.0912 -3.7272 0.0000
+  turn 0.0000 1.0000 0.0000 129.6000 1.3000
+  when open rock_gate
+  sound lever_click
+
+thing rock_gate
+  model story/rock_gate
+  on world
+  at 204.3972 354.0767 273.0727 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  when open rock_gate
+  sound gate
+  box -2.6000 -0.0200 0.0000 2.6200 0.5600 5.4200
+
+thing gate_rollers_0
+  model story/gate_rollers
+  on world
+  at 202.1328 354.4593 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_rollers_1
+  model story/gate_rollers
+  on world
+  at 202.4476 354.5163 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_rollers_2
+  model story/gate_rollers
+  on world
+  at 204.1007 354.8157 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_rollers_3
+  model story/gate_rollers
+  on world
+  at 204.4156 354.8728 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_rollers_4
+  model story/gate_rollers
+  on world
+  at 206.0687 355.1722 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_rollers_5
+  model story/gate_rollers
+  on world
+  at 206.3836 355.2292 278.8147 -10.2658 0.0000 -0.0000
+  slide -5.4000 0.0000 0.0000 12.0000
+  turn 0.0000 1.0000 0.0000 -2812.7019 12.0000
+  when open rock_gate
+
+thing gate_weight
+  model story/gate_weight
+  on world
+  at 200.8101 354.7482 277.9927 -10.2658 0.0000 -0.0000
+  slide 0.0000 0.0000 -5.4000 12.0000
+  when open rock_gate
+  sound chain_falls
+
+thing gate_shaft
+  model story/gate_shaft
+  on world
+  at 204.1655 355.3559 278.7927 -10.2658 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -1473.3200 12.0000
+  when open rock_gate
+
+thing gate_standing_shaft
+  model story/gate_standing_shaft
+  on world
+  at 206.5763 355.7926 278.7927 -10.2658 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 1473.3200 12.0000
+  when open rock_gate
+
+thing gate_upper_wheel
+  model story/gate_upper_wheel
+  on world
+  at 206.5763 355.7926 274.5927 -10.2658 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 1473.3200 12.0000
+  when open rock_gate
+
+thing gate_big_wheel
+  model story/gate_big_wheel
+  on world
+  at 206.9207 355.8549 274.0527 -10.2658 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -420.9486 12.0000
+  when open rock_gate
+
+thing gate_pinion
+  model story/gate_pinion
+  on world
+  at 206.9938 355.4513 274.3455 -10.2658 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 2104.7429 12.0000
+  when open rock_gate
+
+thing gate_fan
+  model story/gate_fan
+  on world
+  at 206.9938 355.4513 274.7655 -10.2658 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -6314.2288 12.0000
+  when open rock_gate
+
+thing gate_dog_a
+  model story/gate_dog
+  on world
+  at 201.3518 354.3382 274.0927 -10.2658 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 82.0000 0.8000
+  when used gate_lever_a
+  sound lever_click
+
+thing gate_dog_b
+  model story/gate_dog
+  on world
+  at 201.3518 354.3382 274.6727 -10.2658 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 82.0000 0.8000
+  when used gate_lever_b
+  sound lever_click
+
+thing gate_heap
+  model story/gate_heap
+  on world
+  at 204.3972 354.0767 273.0727 -10.2658 0.0000 -0.0000
+  gone open rock_gate
+  box -2.7000 -1.5500 -0.9000 3.0000 -0.0500 0.1000
+  box -2.6000 -0.9500 0.0000 2.7000 -0.0500 0.3800
+
+thing gate_heap_clear
+  model story/gate_heap_clear
+  on world
+  at 204.3972 354.0767 273.0727 -10.2658 0.0000 -0.0000
+  shown open rock_gate
+
+thing point_blades
+  model story/point_blades
+  on world
+  at 215.7507 314.6501 275.7248 -6.1526 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 1.4859 1.3000
+  when open rock_gate
+
+thing gate_lever_a
+  model story/gate_lever
+  on world
+  at 201.3405 356.2385 273.1419 -8.6842 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -50.0000 1.1000
+  when used gate_lever_a
+  sound lever_click
+
+thing gate_lever_b
+  model story/gate_lever
+  on world
+  at 199.5005 367.9639 272.3614 -9.2478 0.0000 -0.0000
+  turn 1.0000 0.0000 0.0000 -50.0000 1.1000
+  when used gate_lever_b
+  sound lever_click
+
+thing drain_wheel
+  model story/drain_wheel
+  on world
+  at 198.0542 379.1946 271.9588 -9.7612 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 900.0000 5.0000
+  when used drain_valve
+  sound hatch
+
+thing siding_pool
+  model story/siding_pool
+  on world
+  at 199.0000 386.7000 269.4500 0.0000 0.0000 -0.0000
+  slide 0.0000 0.0000 1.1000 300.0000
+  when water rise
+  wet 198.0399 375.2330 203.3860 378.5228
+  wet 197.6193 377.6804 202.9684 380.9789
+  wet 197.1944 380.1278 202.5463 383.4347
+  wet 196.7653 382.5753 202.1200 385.8901
+  wet 196.3324 385.0228 201.6895 388.3451
+  wet 195.8956 387.4703 201.2552 390.7997
+  wet 195.4553 389.9177 200.8172 393.2540
+  wet 195.0114 392.3651 200.3756 395.7079
+  wet 194.5642 394.8123 199.9306 398.1607
+
+# --- station
+thing clock_hour_west
+  model story/station_clock_hour
+  on world
+  at -218.2722 2391.9841 28.9750 -88.1090 0.0000 113.0000
+  clock hour 4
+
+thing clock_minute_west
+  model story/station_clock_minute
+  on world
+  at -218.2780 2391.9843 28.9750 -88.1090 0.0000 -84.0000
+  clock minute 4
+
+thing clock_hour_east
+  model story/station_clock_hour
+  on world
+  at -218.1053 2391.9786 28.9750 91.8910 0.0000 113.0000
+  clock hour 4
+
+thing clock_minute_east
+  model story/station_clock_minute
+  on world
+  at -218.0995 2391.9784 28.9750 91.8910 0.0000 -84.0000
+  clock minute 4
+
+thing clock_hour_hall
+  model story/station_clock_hour
+  on world
+  at -215.0061 2397.5093 29.6100 -88.1090 0.0000 113.0000
+  clock hour 4
+
+thing clock_minute_hall
+  model story/station_clock_minute
+  on world
+  at -215.0119 2397.5095 29.6100 -88.1090 0.0000 -84.0000
+  clock minute 4
+
+thing clock_hour_square
+  model story/station_clock_hour
+  on world
+  at -215.7361 2401.7172 30.0450 1.8910 0.0000 113.0000
+  clock hour 4
+
+thing clock_minute_square
+  model story/station_clock_minute
+  on world
+  at -215.7359 2401.7230 30.0450 1.8910 0.0000 -84.0000
+  clock minute 4
+
+loop station_telegraph
+  on world
+  at -212.7809 2392.7333 27.8500
+  play telegraph_hum 0.1200 5.0000 1.0000
+
+# --- things
+thing signal_bridge_red
+  model story/signal_glow_red
+  on world
+  at 35.2999 138.7491 290.0000 -121.1899 0.0000 -0.0000
+  gone open bridge_signal
+
+lamp signal_bridge_red_light
+  on world
+  at 35.1631 138.6663 293.2000
+  to -0.8512 -0.5153 -0.0995
+  light 1.0000 0.0600 0.0300 45.0000 22.0000 0.1745 1.0123 0.0800 0.0000
+  gone open bridge_signal
+
+thing signal_bridge_green
+  model story/signal_glow_green
+  on world
+  at 35.2999 138.7491 290.0000 -121.1899 0.0000 -0.0000
+  shown open bridge_signal
+
+lamp signal_bridge_green_light
+  on world
+  at 35.1631 138.6663 293.5000
+  to -0.8512 -0.5153 -0.0995
+  light 0.1000 1.0000 0.4500 45.0000 22.0000 0.1745 1.0123 0.0800 0.0000
+  when open bridge_signal
+
+thing signal_station_green
+  model story/signal_glow_green
+  on world
+  at -158.5089 2387.6190 26.0000 92.1944 0.0000 -0.0000
+
+thing mast_telephone_door
+  model story/mast_telephone_door
+  on world
+  at 18.3718 125.7549 290.7000 -43.7958 0.0000 -0.0000
+  turn 0.0000 0.0000 1.0000 -112.0000 1.1000
+  when beat mast_telephone
+  sound hatch
+
+thing mast_handset
+  model story/mast_handset
+  on world
+  at 18.3716 125.6626 290.7200 136.2042 0.0000 -0.0000
+
+thing photo_night
+  model story/photo_frame_night
+  on world
+  at -132.8741 2696.8922 6.6862 166.0000 0.0000 -0.0000
+  gone used photo_wall
+
+thing photo_empty
+  model story/photo_frame_empty
+  on world
+  at -132.8741 2696.8922 6.6862 166.0000 0.0000 -0.0000
+  shown used photo_wall
+
+thing jetty_chain
+  model story/jetty_chain
+  on world
+  at -160.2700 2772.4000 0.7450 172.6000 0.0000 -0.0000
+  gone used jetty_chain
+  box -0.8250 -0.0400 0.0000 0.8250 0.0400 1.0000
+
+thing jetty_chain_open
+  model story/jetty_chain_open
+  on world
+  at -160.2700 2772.4000 0.7450 172.6000 0.0000 -0.0000
+  shown used jetty_chain
+
+thing jetty_sign
+  model story/jetty_sign
+  on world
+  at -160.2700 2772.4000 1.5790 172.6000 0.0000 -0.0000
+  slide 0.0000 0.0200 -0.8140 0.4500
+  turn 1.0000 0.0000 0.0000 88.0000 0.5500
+  when used jetty_chain
+
+thing boat_motor
+  model story/boat_motor
+  on motor_boat
+  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
+
+thing boat_motor_cover
+  model story/boat_motor_cover
+  on motor_boat
+  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
+
+thing boat_motor_cord
+  model story/boat_motor_cord
+  on motor_boat
+  at 0.0000 -2.3120 0.8000 0.0000 0.0000 -0.0000
+  pull 0 .27 .08 .9
+  when used motor_cord
+

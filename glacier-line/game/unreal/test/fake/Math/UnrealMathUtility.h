@@ -28,6 +28,9 @@
 #define UE_SQRT_2 (1.4142135623730950488016887242097f)
 #define UE_SQRT_3 (1.7320508075688772935274463415059f)
 #define UE_INV_SQRT_2 (0.70710678118654752440084436210485f)
+#define UE_DOUBLE_SQRT_2 (1.4142135623730950488016887242097)
+#define UE_DOUBLE_SQRT_3 (1.7320508075688772935274463415059)
+#define UE_DOUBLE_INV_SQRT_2 (0.70710678118654752440084436210485)
 #define UE_DELTA (0.00001f)
 #define UE_THRESH_POINT_ON_PLANE (0.10f)
 #define UE_THRESH_POINTS_ARE_SAME (0.00002f)
@@ -137,7 +140,7 @@ struct FMath {
 	template <typename T1, typename T2 = T1, typename T3 = T2, typename T4 = T3> static auto FInterpConstantTo(T1 Current, T2 Target, T3 DeltaTime, T4 InterpSpeed) { using R = decltype(T1() * T2() * T3() * T4()); const R Dist = Target - Current; if (Square(Dist) < UE_SMALL_NUMBER) return static_cast<R>(Target); const R Step = InterpSpeed * DeltaTime; return static_cast<R>(Current + Clamp<R>(Dist, -Step, Step)); }
 	static FVector VInterpTo(const FVector& Current, const FVector& Target, float DeltaTime, float InterpSpeed); static FVector VInterpConstantTo(const FVector& Current, const FVector& Target, float DeltaTime, float InterpSpeed); static FRotator RInterpTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float InterpSpeed); static FRotator RInterpConstantTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float InterpSpeed); static FQuat QInterpTo(const FQuat& Current, const FQuat& Target, float DeltaTime, float InterpSpeed); static FLinearColor CInterpTo(const FLinearColor& Current, const FLinearColor& Target, float DeltaTime, float InterpSpeed);
 	static float MakePulsatingValue(const double InCurrentTime, const float InPulsesPerSecond, const float InPhase = 0.0f) { return 0.5f + 0.5f * Sin(((0.25f + InPhase) * UE_TWO_PI) + (static_cast<float>(Fmod(InCurrentTime * static_cast<double>(InPulsesPerSecond), 1.0)) * UE_TWO_PI)); }
-	static float PerlinNoise1D(float Value); static float PerlinNoise2D(const FVector2D& Location); static float PerlinNoise3D(const FVector& Location);
+	static CORE_API float PerlinNoise1D(float Value); static CORE_API float PerlinNoise2D(const FVector2D& Location); static CORE_API float PerlinNoise3D(const FVector& Location);
 	static FVector ClosestPointOnSegment(const FVector& Point, const FVector& StartPoint, const FVector& EndPoint); static double PointDistToSegment(const FVector& Point, const FVector& StartPoint, const FVector& EndPoint); static FVector RayPlaneIntersection(const FVector& RayOrigin, const FVector& RayDirection, const FPlane& Plane); static FVector LinePlaneIntersection(const FVector& Point1, const FVector& Point2, const FPlane& Plane);
 private:
 	static uint64& FakeSeed() { static thread_local uint64 s = 12345; return s; }

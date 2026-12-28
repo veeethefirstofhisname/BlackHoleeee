@@ -106,7 +106,7 @@ class Gen:
     def n_Math(s,i,k):
         o=s.N[i]['opt']['operation']; a=s.inp(i,'Value','F'); b=s.inp(i,'Value_001','F') if 'Value_001' in s.N[i]['i'] else None
         e={'ADD':'(%s+%s)','SUBTRACT':'(%s-%s)','MULTIPLY':'(%s*%s)','MAXIMUM':'max(%s,%s)','MINIMUM':'min(%s,%s)','LESS_THAN':'(%s<%s?1.0:0.0)','GREATER_THAN':'(%s>%s?1.0:0.0)','POWER':'pow(max(%s,0.0),%s)'}.get(o)
-        if e: e=e%(a,b)
+        if e: e=e%(a,'(%s)'%b if b.startswith('-') else b)                      # z-(-0.25): two signs in a row are something else in a shader
         elif o=='DIVIDE': d=s.let(i,'d','F',b); e='(%s!=0.0?%s/%s:0.0)'%(d,a,d)
         elif o=='ABSOLUTE': e='abs(%s)'%a
         elif o=='FRACT': e='frac(%s)'%a
@@ -117,7 +117,7 @@ class Gen:
         if o=='DISTANCE': return s.let(i,'','F','distance(%s,%s)'%(a,b)),'F'
         if o=='DOT_PRODUCT': return s.let(i,'','F','dot(%s,%s)'%(a,b)),'F'
         if o=='SCALE': return s.let(i,'','V','(%s)*%s'%(a,s.inp(i,'Scale','F'))),'V'
-        return s.let(i,'','V',{'ADD':'%s+%s','SUBTRACT':'%s-%s','MULTIPLY':'%s*%s'}[o]%(a,b) if o!='NORMALIZE' else 'normalize(%s)'%a),'V'
+        return s.let(i,'','V',{'ADD':'%s+%s','SUBTRACT':'%s-%s','MULTIPLY':'%s*%s'}[o]%(a,'(%s)'%b if b.startswith('-') else b) if o!='NORMALIZE' else 'normalize(%s)'%a),'V'
     def n_CombineXYZ(s,i,k): return s.let(i,'','V','float3(%s,%s,%s)'%tuple(s.inp(i,a,'F') for a in'XYZ')),'V'
     def n_SeparateXYZ(s,i,k):
         if (i,'v') not in s.memo: s.memo[(i,'v')]=s.let(i,'v','V',s.inp(i,'Vector','V'))

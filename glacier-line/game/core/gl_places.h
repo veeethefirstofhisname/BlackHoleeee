@@ -79,11 +79,12 @@ public:
 
     /// a free place on foot at or near a point: ground under the feet, room for the body, nothing between it and the point. i: people who come together stand side by side, 0 is the first
     static bool stand(const Hull& h, const V3& at, int i, V3& feet, double far = 3) {
+        const Touch roof = h.ray(at + V3(0, 0, .02), {0, 0, 1}, 1.5), under = h.down(at + V3(0, 0, .02), 4); const bool gallery = roof.ok && under.ok && roof.t + under.t > 1.7; const double high = roof.ok ? clamp(roof.t - .1, .1, 1.2) : 1.2;      // a low room in which one can stand: the search has to begin below its ceiling, not on its roof
         std::vector<V3> taken; for (double r = 0; r <= far + 1e-9; r += .4) { const int n = r < .1 ? 1 : static_cast<int>(std::ceil(2 * kPi * r / .5)); for (int k = 0; k < n; ++k) {
-            const double a = 2 * kPi * k / n + r; const V3 p = at + V3(std::cos(a) * r, std::sin(a) * r, 0); const Touch t = h.down(p + V3(0, 0, 1.2), 4.2); if (!t.ok || t.n.z < .77 || t.t < .02) continue; bool ok = true;
+            const double a = 2 * kPi * k / n + r; const V3 p = at + V3(std::cos(a) * r, std::sin(a) * r, 0); Touch t = h.down(p + V3(0, 0, 1.2), 4.2); const bool low = gallery && t.ok && t.at.z > at.z + .3; if (low) t = h.down(p + V3(0, 0, high), high + 3); if (!t.ok || t.n.z < .77 || t.t < .02) continue; bool ok = true;
             for (const V3& q : taken) ok = ok && std::hypot(q.x - t.at.x, q.y - t.at.y) > .7; if (!ok) continue; for (int e = 0; e < 6 && ok; ++e) { const Touch u = h.down(t.at + V3(std::cos(e * kPi / 3) * .2, std::sin(e * kPi / 3) * .2, .5), 1.1); ok = u.ok; }          // no edge under one foot
             if (ok) h.touching(t.at + V3(0, 0, .72), t.at + V3(0, 0, 1.52), .27, [&](const V3&, const V3&, const V3&, Ground) { ok = false; });
-            if (ok && r > .1) ok = h.free(at + V3(0, 0, std::max(t.at.z - at.z, 0.) + 1.2), t.at + V3(0, 0, 1.2)); if (!ok) continue; taken.push_back(t.at); if (static_cast<int>(taken.size()) > i) { feet = t.at; return true; } } }
+            if (ok && r > .1) ok = h.free(at + V3(0, 0, low ? high : std::max(t.at.z - at.z, 0.) + 1.2), t.at + V3(0, 0, 1.2)); if (!ok) continue; taken.push_back(t.at); if (static_cast<int>(taken.size()) > i) { feet = t.at; return true; } } }
         return false;
     }
 

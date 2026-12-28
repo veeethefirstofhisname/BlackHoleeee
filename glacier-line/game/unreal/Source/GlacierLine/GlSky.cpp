@@ -568,7 +568,8 @@ void AGlSky::Apply(bool bJump)
 		}
 		if (S.bOwnClouds)
 		{
-			static const FName Drift(TEXT("Drift"));
+			static const FName Drift(TEXT("Drift")), Layer(TEXT("Layer"));
+			CloudLook->SetVectorParameterValue(Layer, FLinearColor(static_cast<float>(L.Bottom - LakeAboveSea), static_cast<float>(L.Tall), 0));      // km above the lake, which is the zero of the world
 			CloudLook->SetVectorParameterValue(Drift, FLinearColor(static_cast<float>(FMath::Fmod(S.Drift.x, 48000.) * 100), static_cast<float>(-FMath::Fmod(S.Drift.y, 48000.) * 100), static_cast<float>(W.Storm), static_cast<float>(W.Rain)));
 			S.FlashSaid(Flash, L.Lux * .002, [this](float X) { CloudLook->SetScalarParameterValue(Scalar_Flash, X); });
 		}

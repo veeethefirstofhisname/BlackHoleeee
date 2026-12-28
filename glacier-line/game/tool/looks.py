@@ -51,7 +51,9 @@ BACK=dict(cars='alloy_v bumper bus_roof bus_yellow chrome_v coupe_blue farm_crea
 DRY=dict(cars='floor_v lamp_v pole_v seat_v trim_v vinyl_v wheel_cream',coach='alu carpet_woven ceiling_panel seat_moquette seat_red_leather seat_shell seat_side table_edge table_top table_wood wall_panel',loco='blind cab_lamp cab_wall desk driver_seat loco_grey paper',game='concrete lamp_glow lining_stone tunnel_rock',cliff='lining',houses='room'); DRY={(l,s) for l,q in DRY.items() for s in q.split()}|story('dry')
 # lamps. The film counts light in its own unit, the game in real ones (lumen, cd/m2): the number Glow is what one unit is worth. A tube of 10 units shines with 10000 cd/m2, as a real one does; Glow 0 switches it off. Rear lamps and indicators have only a trace of light of their own and stay without it
 LENS={('cars','Tailight'),('loco','tail'),('loco','cab_lamp')}      # lamps that never burned in the film: they shine in their own colour as soon as the game sets Glow (cd/m2 for white), and are dark without it
-LAMP={('coach','led'),('cars','lamp_v'),('cars','led_v'),('game','lamp_glow'),('loco','bulb')}|story('lamp'); GLOW=1000.
+LAMP={('coach','led'),('cars','lamp_v'),('cars','led_v'),('game','lamp_glow'),('loco','bulb'),('st_siding','weak_bulb')}|story('lamp'); GLOW=1000.
+# a scan whose own name has the word metal in it: the builder took its photograph for the map of the metal
+SWAP={('st_houses','ph_watering_can_metal_01_0','T1'):'watering_can_metal_01_metal.png'}; LATER={'watering_can_metal_01_metal.png':dict(path='//../assets/models/watering_can_metal_01/textures/watering_can_metal_01_metal_1k.exr',space='Non-Color',packed=False)}
 # wind: what grows in the meadow (data/cover.txt) leans with it, everything else stands still. Only slots that no tree, bush or flower pot uses, because the foot of the model has to be the foot of the plant; and GlMeadow.cpp switches the movement off beyond 70 m, which saves the computer a lot
 SWAY={('plants',s) for s in 'blade celandine_01 dandelion_01 fern_02 periwinkle_plant shrub_01 shrub_03 shrub_04 weed_plant_02'.split()}; SWING=['WP','WR','OP','MX','MY','MZ','Time','Wind','WindHeading']
 LEAN='''// wind: the foot stands still, the stalk turns around it as a whole to where the wind blows, and keeps its length. Gusts run down the valley (their way is fixed: if it followed the wind they would race over the meadow whenever the wind turns), and
@@ -79,7 +81,7 @@ def looks(S,pic):
             if kind=='masked' and not living(text,['Opacity'])[1]&{*raw,*tex,*(p for p,_ in par)}: text=re.sub(r'\nOpacity=(.*);',lambda m:'\n'+NET%m[1],text)
             if any(m[:2] in LAMP for m in part): assert all(m[:2] in LAMP for m in part),name; text=re.sub(r'\nEmissive=(.*);',r'\nEmissive=\1*Glow;',text); par.append(('Glow','F'))
             if lens: assert 'Emissive' not in dict(out) and text.count('\nreturn ')==1,name; text=re.sub(r'\nreturn (.*);\s*$',lambda m:'\nEmissive=(%s)*Glow;\nreturn %s;'%(m[1],m[1]),text); out.append(('Emissive',3)); par.append(('Glow','F'))
-            text,need=living(text,['return']+[n for n,_ in out]); T,text=once([(t,[pic(m[0],n) for m,n in zip(part,ids)]) for t,_,ids in G.tex if t in need],text); par=[(p,t) for p,t in par if p in need]
+            text,need=living(text,['return']+[n for n,_ in out]); T,text=once([(t,[pic(m[0],SWAP.get((*m[:2],t),n)) for m,n in zip(part,ids)]) for t,_,ids in G.tex if t in need],text); par=[(p,t) for p,t in par if p in need]
             def val(p,i,tint):
                 if p=='Glow': return [0. if lens else GLOW]
                 if p=='Tint': return [round(int(tint[k:k+2],16)/255,7) for k in(0,2,4)] if tint else [1.,1.,1.]      # the colour of the object is linear, as Unreal wants it
@@ -170,11 +172,26 @@ st+=h*lux/(1.5707963*r*r)*exp(-2.0*far2)*(1.0+0.4*exp(-3.0*max(d.z,0.0))*sin(Tim
 c+=(st+float3(0.90,0.95,1.0)*0.011*T_milky.SampleLevel(Material.Wrap_WorldGroupSettings,u/512.0,0).x)*far*(Stars*dark);}
 return c;'''
 DROP='Opacity=0.11*Strength*saturate(1.0-LP.z*LP.z*0.0004);Roughness=0.2;\nreturn float3(0.80,0.85,0.90);'
+CLOUD='''// clouds: T_weather says where they stand and how high they grow, T_cloud gives them their billows. Everything in kilometres, over a round earth; Drift is what the wind has done
+float3 p=float3((WA.xy-Drift.xy)*0.00001,WA.z*0.00001+dot(WA.xy,WA.xy)*7.86e-15);float h=(p.z-Layer.x)/Layer.y;Through=0;Emissive=0;
+if(h>0.0&&h<1.0){
+float3 w=T_weather.SampleLevel(Material.Wrap_WorldGroupSettings,p.xy/48.0,0).xyz;float full=saturate(Cover*2.2-1.2),c=saturate((w.x-1.0+Cover)/lerp(0.30,0.5,full)+full*0.5);
+if(c>0.0){
+float3 n=T_cloud.SampleLevel(Material.Wrap_WorldGroupSettings,p/6.0,0).xyz;
+float low=full*(0.03+0.20*n.y*w.z),tall=lerp((0.30+0.70*w.y)*sqrt(c),0.66+0.34*w.z,full),shape=saturate((h-low)/lerp(0.045,0.12,full))*saturate((tall-h)/(0.55*tall));
+float d=(n.x+1.0-n.y)/(2.0-n.y)*shape-1.0+lerp(c,0.5+0.5*c,full);
+if(d>0.0){
+float2 e=T_cloud.SampleLevel(Material.Wrap_WorldGroupSettings,p.yzx*0.5+n.zxy*0.05,0).yz;float3 f=T_cloud.SampleLevel(Material.Wrap_WorldGroupSettings,p.zxy*2.0,0).xyz;
+float q=saturate((e.x*0.55+e.y*0.27+f.y*0.18)*2.1-0.62);q=lerp(q*0.6,1.0-q,saturate((h-low)*7.0))*0.55*(1.0-0.7*d);d=saturate((d-q)/(1.0-q));
+d=saturate(d*1.6)*(0.45+h)*lerp(0.070,0.036,full)*(1.0+0.6*Drift.z);Through=d;Emissive=d*Flash*0.3*saturate(w.z*3.0-1.4);}}}
+return lerp(float3(0.995,0.995,0.995),float3(0.93,0.94,0.955),Drift.z);'''
 def sky(P):
+    for n,more in(('sky_cloud',dict(volume=[128,128,128],order='layer k stands in column k mod 16 and row k div 16, counted from the upper left corner; the third coordinate is height')),('sky_weather',{})): P.P[n]=dict(id=n,srgb=False,**{'from':'own'},file=OUT+n+'.png',exact=True,**more)
     for n,exact in(('sky_stars',True),('sky_milky',False)): P.P[n]=dict(id=n,srgb=False,**{'from':'own'},file=OUT+n+'.png',**(dict(exact=True) if exact else {}))
     N=[['Stars','F',[0.]],['Moon','F',[0.]],['StarX','V',[1.,0.,0.]],['StarY','V',[0.,1.,0.]],['StarZ','V',[0.,0.,1.]],['SunWay','V',[0.,0.,-1.]],['MoonWay','V',[0.,0.,-1.]]]
     return [dict(name='M_sky_dome',kind='sky',two_sided=True,nanite=False,inputs=['WR','PixelAngle','Time','Air','DiskA'],params=N,textures=[['T_stars','sky_stars',None],['T_milky','sky_milky',None]],outputs=[],code=DOME,lift=''),
-            dict(name='M_sky_rain',kind='spray',two_sided=True,nanite=False,inputs=['LP'],params=[['Strength','F',[1.]]],textures=[],outputs=[['Opacity',1],['Roughness',1]],code=DROP,lift='')]
+            dict(name='M_sky_rain',kind='spray',two_sided=True,nanite=False,inputs=['LP'],params=[['Strength','F',[1.]]],textures=[],outputs=[['Opacity',1],['Roughness',1]],code=DROP,lift=''),
+            dict(name='M_sky_cloud',kind='cloud',two_sided=False,nanite=False,inputs=['WA'],params=[['Cover','F',[.3]],['Flash','F',[0.]],['Drift','V',[0.,0.,0.]],['Layer','V',[2.,1.5,0.]]],textures=[['T_cloud','sky_cloud',None],['T_weather','sky_weather',None]],outputs=[['Through',3],['Emissive',3]],code=CLOUD,lift='')]
 class Pictures:
     """gives every picture its name and collects where it comes from"""
     def __init__(s,fresh=False): f=OUT+'pictures.json'; s.P={}; s.path={}; s.inv={}; s.lists={}; s.old={p['id']:p for p in json.load(open(f))['pictures'] if p['from']=='polyhaven'} if os.path.exists(f) and not fresh else {}
@@ -182,7 +199,7 @@ class Pictures:
         """(file, is it a colour) of a picture, as the material calls it"""
         if lib=='water_game': return B+'game/packed/'+name,False
         if lib not in s.inv: s.inv[lib]=json.load(open(B+'game/inv/%s.json'%lib))['images']
-        i=s.inv[lib][name]; p=B+'game/packed/'+name if i['packed'] else os.path.normpath(i['path'].replace('//',B+'lib/',1) if i['path'].startswith('//') else i['path']); return p,i['space']=='sRGB' and not re.search('_(alpha|mask|opacity)',p)      # a mask is a number, whatever the film called it
+        i=s.inv[lib].get(name) or LATER[name]; p=B+'game/packed/'+name if i['packed'] else os.path.normpath(i['path'].replace('//',B+'lib/',1) if i['path'].startswith('//') else i['path']); return p,(i['space']=='sRGB' or bool(re.search(r'(?i)_diff(use)?(_[1-8]k)?\.\w+$',p))) and not re.search('_(alpha|mask|opacity)',p)      # a mask is a number, whatever the film called it; the photograph of a surface is a colour, even where a builder forgot to say so
     def __call__(s,lib,name):
         p,colour=s.file(lib,name)
         if p not in s.path: a=re.match(r'assets/(?:models|textures4?)/([^/]+)/',os.path.relpath(p,B)); s.path[p]=(a and s.haven(a[1],p)) or {'id':named(p),'from':'own','file':p}
@@ -193,7 +210,7 @@ class Pictures:
         if asset not in s.lists:
             with urllib.request.urlopen(urllib.request.Request('https://api.polyhaven.com/files/'+asset,headers={'User-Agent':'glacier-line-setup'}),timeout=60) as r: s.lists[asset]=json.loads(r.read())
         with open(p,'rb') as f: md=hashlib.md5(f.read()).hexdigest()
-        for m,v in s.lists[asset].items():
+        for m,v in sorted(s.lists[asset].items(),key=lambda q:q[0].lower() not in os.path.basename(p).lower()):                 # two maps may be the same file: the one with the right name first
             if not isinstance(v,dict) or not any(f.get('md5')==md for r in v.values() if isinstance(r,dict) for f in r.values() if isinstance(f,dict)): continue
             q=v['4k']; k=next(x for x in(('jpg','png','exr') if re.search('(?i)diff|translucency',m) else ('png','exr','jpg')) if x in q); return {'id':named(q[k]['url']),'from':'polyhaven','asset':asset,'map':m,'size':'4k','format':k,'url':q[k]['url'],'md5':q[k]['md5']}
     def own(s):
@@ -211,7 +228,7 @@ class Pictures:
             d['file']=d['id']+e; have.add(d['file']); f=OUT+d['file']
             if not os.path.exists(f) or open(f,'rb').read()!=b.getvalue(): open(f,'wb').write(b.getvalue())
         [os.remove(f) for f in glob.glob(OUT+'*') if f.endswith(('.png','.jpg')) and os.path.basename(f) not in have]
-ABOUT=dict(marble_cliff_03_height='heights of the scan marble_cliff_03 of Poly Haven, stretched to the full range',moquette='cloth of the seats, drawn by a program',moquette_h='the same cloth as heights',table_book='cover of the book on the table, drawn by a program',table_card='card on the table, with a picture from the film of this project',table_label='label of the bottle, drawn by a program',table_map='printed map, drawn by a program from the heights of the Copernicus DEM',table_photo='a picture from the film of this project',tailight='rear lamp of the coupe. It belongs to the car model from a Blender demo file that the README of the project names',water_foam='foam, bubbles and choppy water, calculated',water_relief='slopes to the same water, calculated',water_fall='falling water, calculated',water_puff='four puffs of spray, calculated',water_wave='a loop of lake waves (slopes and heights), calculated',sky_stars='places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial',sky_milky='light of the Milky Way, from the outlines of d3-celestial')
+ABOUT=dict(st_siding_signs='stencilled letters, numbers and old signs of the hidden siding, drawn for the game',sky_cloud='billows of the clouds in three sizes, a volume in 128 layers, calculated',sky_weather='where the clouds stand over 48 km of land and how high they grow, calculated',marble_cliff_03_height='heights of the scan marble_cliff_03 of Poly Haven, stretched to the full range',moquette='cloth of the seats, drawn by a program',moquette_h='the same cloth as heights',table_book='cover of the book on the table, drawn by a program',table_card='card on the table, with a picture from the film of this project',table_label='label of the bottle, drawn by a program',table_map='printed map, drawn by a program from the heights of the Copernicus DEM',table_photo='a picture from the film of this project',tailight='rear lamp of the coupe. It belongs to the car model from a Blender demo file that the README of the project names',water_foam='foam, bubbles and choppy water, calculated',water_relief='slopes to the same water, calculated',water_fall='falling water, calculated',water_puff='four puffs of spray, calculated',water_wave='a loop of lake waves (slopes and heights), calculated',sky_stars='places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial',sky_milky='light of the Milky Way, from the outlines of d3-celestial')
 def credits(P):
     A=collections.defaultdict(list); [A[d['asset']].append(d['map']) for d in P.values() if d['from']=='polyhaven']; o=sorted((d['id'],d['file']) for d in P.values() if d['from']=='own')
     return '''# Where the pictures come from
@@ -248,7 +265,7 @@ def make(fresh=False,every=False):
     rows=lambda r:',\n'.join('  '+json.dumps(x,ensure_ascii=False) for x in r); w=lambda n,t:open(OUT+n,'w',encoding='utf-8').write(t)
     w('materials.json','{ "masters": [\n%s\n],\n"instances": [\n%s\n] }\n'%(rows(M),rows(N))); w('pictures.json','{ "pictures": [\n%s\n] }\n'%rows(P.P[k] for k in sorted(P.P))); w('CREDITS.md',credits(P.P)); print('models',len(H),'slots',len(S),'masters',len(M),'instances',len(N),'pictures',len(P.P))
 # ---- tests
-FACE=re.compile(r'p\d+_\w+|T\d+|T_\w+|V_\w+|Tint|Glow|Star[sXYZ]|SunWay|MoonWay|Moon|Strength|'+'|'.join(ORDER))         # words in a text that can only come from outside
+FACE=re.compile(r'p\d+_\w+|T\d+|T_\w+|V_\w+|Tint|Glow|Star[sXYZ]|SunWay|MoonWay|Moon|Strength|Cover|Flash|Drift|Layer|'+'|'.join(ORDER))         # words in a text that can only come from outside
 def load(): return json.load(open(OUT+'materials.json')),{p['id']:p for p in json.load(open(OUT+'pictures.json'))['pictures']}
 def check():
     D,P=load(); S=slots(heads()); bad=[]; no=lambda ok,*t:ok or bad.append(' '.join(map(str,t))); M={m['name']:m for m in D['masters']}; N={n['name']:n for n in D['instances']}; used=set(); C=collections.Counter(); G={}
@@ -266,7 +283,7 @@ def check():
         for _,i,k in m['textures']: no(i in P and kind(i)==k,'picture',m['name'],i); used.add(i)
         said=lambda c:{w for w in WORD.findall(re.sub(r'//.*','',c)) if FACE.fullmatch(w)}; a,b=said(m['code']),said(m['lift']); no(a<=set(args),'word from nowhere',m['name'],a-set(args)); no(b==set(m.get('lift_inputs',[])+m.get('lift_textures',[])),'words of the lift',m['name'],b); no(set(args)<=a|b and (m['kind'] in('water','fall','spray') or set(args)<=a),'argument that nobody reads',m['name'],set(args)-a-b); no((m['code']+m['lift']).isascii(),'letters',m['name'])
         [no(re.search(r'(?<!\w)%s='%o,m['code']),'output never set',m['name'],o) for o,_ in m['outputs']]
-        no(m['nanite']==(m['kind'] not in('glass','water','fall','spray','sky')),'nanite',m['name'])
+        no(m['nanite']==(m['kind'] not in('glass','water','fall','spray','sky','cloud')),'nanite',m['name'])
     [no(i in used,'picture that nobody needs',i) for i in P]
     for p in P.values(): no(p['from']=='own' and os.path.exists(OUT+p['file']) or p['from']=='polyhaven' and re.fullmatch(r'[0-9a-f]{32}',p['md5']) and p['url'].endswith('_4k.'+p['format']),'picture',p)
     K=collections.Counter(m['kind'] for m in M.values()); L=sorted(M.values(),key=lambda m:-len(m['code'])); T=sorted(M.values(),key=lambda m:-len(m['textures'])); print('masters',len(M),dict(K),'two sided',sum(m['two_sided'] for m in M.values()),'| instances',len(N),'| slots',len(S)); print('longest text',[(m['name'],len(m['code'])) for m in L[:4]]); print('most pictures',[(m['name'],len(m['textures'])) for m in T[:4]],'more than 14:',[m['name'] for m in T if len(m['textures'])>14]); print('most numbers',max((len(m['params']),m['name']) for m in M.values())); print('pictures',collections.Counter(p['from'] for p in P.values()),'formats',collections.Counter(p.get('format','own') for p in P.values())); [print('BAD',b) for b in bad[:60]]; print('mistakes',len(bad)); return not bad
@@ -280,12 +297,15 @@ def values(m,n): return [(([1.] if p=='Glow' else n['params'].get(p,v))+[0.]*4)[
 def here(P):
     """the viewer finds the pictures by the names of pictures.json: the small version that lies here instead of 4k. The loop of waves comes out of its big picture, with all smaller sizes"""
     import view,view_water,slangpy as spy; view.open=lambda f,*a:io.StringIO('{}') if f.endswith('/looks.json') else open(f,*a)          # the viewer opens the list of a library even if it knows it already
-    F={(os.path.relpath(f,B).split('/')[2],named(f)):f for f in sorted(glob.glob(B+'assets/[mt][oe]*/*/**',recursive=True),reverse=True) if f.endswith(('.jpg','.png','.exr'))}; view.INV['looks']=dict(images={i:dict(packed=False,space='sRGB' if p['srgb'] else 'plain',path=OUT+p['file'] if p['from']=='own' else F[p['asset'],i]) for i,p in P.items()})
+    F={(os.path.relpath(f,B).split('/')[2],named(f)):f for f in sorted(glob.glob(B+'assets/[mt][oe]*/*/**',recursive=True),reverse=True) if f.endswith(('.jpg','.png','.exr'))}; sums={}; [sums.setdefault(k[0],{}).setdefault(k[1].lower(),f) for k,f in F.items()]
+    local=lambda p:F.get((p['asset'],p['id'])) or next((f for n,f in sorted(sums[p['asset']].items()) if n.endswith(p['map'].lower().replace('diffuse','diff'))),None) or sys.exit('no local picture for %s'%p['id'])        # two maps of an asset may be the same file under two names
+    view.INV['looks']=dict(images={i:dict(packed=False,space='sRGB' if p['srgb'] else 'plain',path=OUT+p['file'] if p['from']=='own' else local(p)) for i,p in P.items()})
     for i,p in P.items():
         if 'volume' in p:
             w,h,d=p['volume']; a=np.asarray(I.open(OUT+p['file']).convert('RGBA')); a=np.ascontiguousarray(a.reshape(a.shape[0]//h,h,-1,w,4).transpose(0,2,1,3,4).reshape(d,h,w,4)); n=int(np.log2(min(w,h,d)))+1; t=view.D.create_texture(type=spy.TextureType.texture_3d,format=spy.Format.rgba8_unorm,width=w,height=h,depth=d,mip_count=n,usage=spy.TextureUsage.shader_resource); e=view.D.create_command_encoder()
             for k in range(n): e.upload_texture_data(t,0,k,np.ascontiguousarray(a)); b=a.astype(np.float32); b=(b[::2]+b[1::2])/2 if len(b)>1 else b; b=(b[:,::2]+b[:,1::2])/2; b=(b[:,:,::2]+b[:,:,1::2])/2; a=(b+.5).astype(np.uint8)
-            view.D.submit_command_buffer(e.finish()); view.TEX['looks',i]=view_water.VOL['v']=t
+            view.D.submit_command_buffer(e.finish()); view.TEX['looks',i]=t
+            if i!='sky_cloud': view_water.VOL['v']=t
     return view
 # the thing stands on the middle point of the old bridge (hl_code.PIVOT): there its place in the model plus that point has to be its place in the world, whichever of the two a text reads
 TEST='''struct MatU{SamplerState Wrap_WorldGroupSettings;};uniform MatU Material;SamplerState SW;StructuredBuffer<float4> QA;StructuredBuffer<float4> QB;uniform float4 how;

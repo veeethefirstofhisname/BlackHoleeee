@@ -97,10 +97,15 @@ def engine():
     kinds.setdefault('UObject', (None, 'CoreUObject', 'UObject/Object.h', True)); return kinds, heads
 
 
+THEIRS = set()          # structs with USTRUCT and dynamic delegates of all headers of the project: the reflection knows them everywhere
+
+
 class Header:
     def __init__(self, path, module, source):
         self.path = path; self.module = module; self.rel = os.path.relpath(path, source); self.name = os.path.splitext(os.path.basename(path))[0]
         self.raw = open(path, encoding='utf-8').read(); self.text = blank(self.raw); self.types = []; self.own = {}; self.id = 'FID_' + re.sub(r'\W', '_', self.rel)
+
+        THEIRS.update(re.findall(r'\bUSTRUCT\s*\([^)]*\)\s*struct\s+(?:\w+_API\s+)?(F\w+)', self.text)); THEIRS.update(re.findall(r'\bDECLARE_DYNAMIC_(?:MULTICAST_)?(?:SPARSE_)?DELEGATE(?:_\w+Params?)?\s*\(\s*(F\w+)', self.text)); THEIRS.update(re.findall(r'\bDECLARE_DYNAMIC_DELEGATE_RetVal\w*\s*\(\s*[^,]+,\s*(F\w+)', self.text))
 
     def line(self, at): return self.text.count('\n', 0, at) + 1
 
@@ -209,7 +214,7 @@ class Header:
             return next((w for w in (self.type_wrong(p) for p in inner) if w), None)
         if re.match(r'(TObjectPtr|TWeakObjectPtr|TSoftObjectPtr|TSubclassOf|TSoftClassPtr|TLazyObjectPtr|TScriptInterface)\s*<\s*(const\s+)?(class\s+)?[UAI]\w+\s*>$', k): return None
         if re.match(r'TEnumAsByte\s*<\s*[\w:]+\s*>$', k) or re.match(r'[UA][A-Z]\w+\s*(const\s*)?\*$', k): return None
-        if k in SIMPLE or k in self.own or re.match(r'E[A-Z]\w+$', k): return None
+        if k in SIMPLE or k in self.own or k in THEIRS or re.match(r'E[A-Z]\w+$', k): return None
         if re.match(r'F[A-Z]\w+$', k): return None if k in ENGINE[0] and ENGINE[0][k][0] is None and k not in NOT_STRUCTS else '%s is not a type that the reflection knows' % k
         return '%s is not a type that the reflection knows' % k
 

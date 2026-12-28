@@ -48,7 +48,7 @@ inline RideSheet boat(const std::string& name, const std::string& model, const s
 }
 inline RideSheet engine() {
     RideSheet s; s.name = "loco"; s.model = "loco"; s.title = "the engine"; s.kind = RideKind::Engine; s.half = {1.46, 6.62, 1.95}; s.mid = {0, 0, 1.98};
-    s.seats = {{{-.42, 4.62, 1.398}, 0, 1.17, true, false, {-2.0, 5.3, 0}}, {{.42, 4.55, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{0, 4.15, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{-.35, -4.6, 1.36}, kPi, 1.64, false, true, {-2.0, -5.3, 0}}, {{.40, -4.6, 1.36}, kPi, 1.64, false, true, {2.0, -5.3, 0}}};
+    s.seats = {{{-.42, 4.62, 1.398}, 0, 1.17, true, false, {-2.0, 5.3, 0}}, {{.58, 4.78, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{.14, 4.38, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{-.58, -4.78, 1.36}, kPi, 1.64, false, true, {-2.0, -5.3, 0}}, {{-.14, -4.38, 1.36}, kPi, 1.64, false, true, {2.0, -5.3, 0}}};
     s.front = {{0, 6.06, 3.55}, {.86, 6.25, 1.66}, {-.86, 6.25, 1.66}}; s.rear = {{0, -6.06, 3.55}, {.86, -6.25, 1.66}, {-.86, -6.25, 1.66}}; return s;
 }
 /// a coach: 64 seats, doors on the right near the front and on the left near the rear
@@ -57,7 +57,7 @@ inline RideSheet coach(int number) {
     for (int i = 0; i < 8; ++i) { const double y0 = 5.60 - 1.60 * i; for (const double x : {-1.005, -.52, .52, 1.005}) for (const double k : {-1., 1.}) s.seats.push_back({{x, y0 + k * .545, 1.02}, k < 0 ? 0 : kPi, 1.17, false, false, {}}); } return s;
 }
 /// the mail carriage of 1974: nobody sits in it. Its wide sliding door on the right side stands open
-inline RideSheet mail() { RideSheet s; s.name = "mail_1974"; s.model = "story/mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.5, 1.70}; s.mid = {0, 0, 1.80}; s.doors = {{1, .70}}; s.floor = 1.05; s.end = 6.30; return s; }
+inline RideSheet mail() { RideSheet s; s.name = "mail_1974"; s.model = "story/mail_1974"; s.title = "the mail carriage"; s.kind = RideKind::Coach; s.half = {1.30, 6.83, 1.70}; s.mid = {0, 0, 1.80}; s.doors = {{1, .70}}; s.floor = 1.05; s.end = 6.30; return s; }
 }  // namespace sheets
 constexpr double kCoachEnd = 9.45, kCoachFloor = 1.02, kCoachDoor = 7.43;       // where one coach ends and the next begins; floor; the doors: right side at +7.43, left side at -7.43
 

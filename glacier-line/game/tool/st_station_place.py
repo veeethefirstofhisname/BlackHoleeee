@@ -5,7 +5,7 @@ TIME=(8,14)                                                                     
 BENCHES=[(-1.35,5.62,0.,180.),(-23.2,3.27,0.,180.),(22.2,4.18,0.,180.),(36.0,3.90,0.,180.),(4.35,14.72,0.,0.)]; POSTS=[(-39.2,3.16),(-27.0,3.42),(15.0,4.30),(29.2,4.30),(42.0,4.14)]; NAMES=[(-31.6,3.40),(19.0,4.34)]
 LAMPS=[(-3.45,4.47),(3.85,4.47)]; WALLLAMPS=[(1.50,Y1,3.98,0.),(-15.2,SY0-.02,3.90,180.),(X1,10.1,4.42,90.)]
 CLOCK=(2.22,4.47,2.625); CLOCKS=[(HX1,10.10,3.26,-90.),(4.35,Y1,3.695,0.)]
-STAND=(2.93,5.30,0.,196.); BUCKETS=[(9.95,6.80,90.),(-2.775,14.68,0.),(23.80,4.24,0.)]
+STAND=(2.93,5.30,0.,196.); BUCKETS=[(9.95,6.80,0.,90.),(-2.775,14.68,0.,0.),(23.80,4.24,0.,0.)]
 def platform(xa,xb):
     s=Solid(); xs=np.unique(np.r_[xa,xb,[x for x in np.r_[XW-RW,XW,-21.,-8.5,-7.4,XE,XE+RE,np.arange(-44,52,2.)] if xa<x<xb]]); xs=xs[(xs>=XW-RW)&(xs<=XE+RE)]; far=lambda x:np.where(x>XE+.06,2.62,np.where(x<XW-.0,3.36,back(x))); z=ramp(xs); X=np.stack([np.stack([xs,np.full(len(xs),EDGE),z],1),np.stack([xs,far(xs),z],1)]); s.grid(X,'asphalt'); lo=X.copy(); s.grid(np.stack([np.stack([xs,np.full(len(xs),EDGE),np.full(len(xs),-1.3)],1),X[0]]),'stone')
     if xa<XW-RW: [s.box((XW-RW-k*TREAD,EDGE+.02,-1.4),(XW-RW-(k-1)*TREAD,2.60,LOW-k*RISE),'stone') for k in range(1,NS)]; wx=np.arange(-43.7,-20.9,1.9); [s.box((a,float(back((a+b)/2))-.02,-.6),(b,float(back((a+b)/2))+.42,.75),'stone') for a,b in zip(wx,np.r_[wx[1:],-20.85])]; s.quad((-44.2,3.75,.68),(-20.9,4.12,.68),(-20.9,5.9,.86),(-44.2,5.5,.86),'gravel'); s.box((-42.98,2.66,LOW),(-42.90,3.40,.75),'metal'); s.box((-42.9,3.33,-.6),(-40.2,3.8,.3),'stone')

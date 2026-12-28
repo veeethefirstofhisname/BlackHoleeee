@@ -88,6 +88,8 @@ namespace
 		double Want = 0, WantPitch = 1, WantCut = 20000, Volume = 0, Pitch = 1, Cut = 20000, Level = 0, Ends = 0, Look = 0;
 		float ToldVolume = -1, ToldPitch = -1, ToldCut = -1;      // what the part knows
 		bool bLoop = true, bHead = false, bChosen = false, bNew = true;
+		bool bSpeech = false, bWaits = false;         // somebody speaks: ends when the rules no longer name it, and waits while their clock stands still
+		double From = 0;                              // seconds of it that are over already
 		uint64 Seen = 0;
 	};
 
@@ -212,7 +214,7 @@ struct AGlTheatre::FStage
 				N.Length = N.Wave->Duration;
 				N.Wave->bLooping = N.bLoop;
 				// a loop that is silent for a while goes on where it is, instead of ending for good
-				N.Wave->VirtualizationMode = N.bLoop ? EVirtualizationMode::PlayWhenSilent : EVirtualizationMode::Disabled;
+				N.Wave->VirtualizationMode = N.bLoop || Name.compare(0, 6, "voice_") == 0 ? EVirtualizationMode::PlayWhenSilent : EVirtualizationMode::Disabled;
 			}
 			Notes.emplace(Name, N);
 		}
@@ -532,6 +534,7 @@ struct AGlTheatre::FStage
 	void Give(UAudioComponent* Part)
 	{
 		if (!Part) return;
+		Part->SetPaused(false);                       // a voice may have been waiting
 		Part->Stop();
 		Spare.Add(Part);
 	}
@@ -553,12 +556,13 @@ struct AGlTheatre::FStage
 		V.Part = Take(V.bHead, V.At);
 		V.Volume = V.Want; V.Pitch = V.WantPitch; V.Cut = V.WantCut;
 		V.Level = V.bLoop ? .02 : 1;                  // not from 0: the engine may drop a sound that begins silently
-		V.Ends = Clock + V.Note->Length / FMath::Max(V.Pitch, .1) + .3;
+		const double From = V.bSpeech ? FMath::Clamp(V.From, 0., FMath::Max(V.Note->Length - .05, 0.)) : 0;
+		V.Ends = Clock + (V.Note->Length - From) / FMath::Max(V.Pitch, .1) + .3;
 		V.Look = Clock + 1;
 		V.ToldVolume = V.ToldPitch = V.ToldCut = -1;
 		V.Part->SetSound(V.Note->Wave);
 		Tell(V, Loud);
-		V.Part->Play(V.bLoop ? Anywhere(*V.Note) : 0.f);
+		V.Part->Play(V.bLoop ? Anywhere(*V.Note) : From < .12 ? 0.f : static_cast<float>(From));      // the first picture of a line comes a moment after its beginning: nothing of the first word may be lost
 	}
 
 	/// the voice loses its part, which fades away for itself
@@ -589,7 +593,7 @@ struct AGlTheatre::FStage
 			if (V.Name != H.sound || V.bHead != H.head)
 			{
 				Release(V);                           // the car has left the asphalt: another sound under the same key
-				V.Name = H.sound; V.Note = Note(H.sound); V.bHead = H.head; V.bLoop = H.loop;
+				V.Name = H.sound; V.Note = Note(H.sound); V.bHead = H.head; V.bLoop = H.loop; V.bSpeech = H.stops;
 			}
 			const double Way = H.head ? 0 : gl::length(H.at - Now.view.at);
 			if (!H.head)
@@ -608,6 +612,7 @@ struct AGlTheatre::FStage
 			if (!V.Note->Wave) continue;
 			if (V.bLoop) { if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(V.Part ? V.Want * 1.3 : V.Want, &V); }      // who sings already has a small advantage, otherwise two equal ones would take turns
 			else if (V.Part) Order.emplace_back(1e3, &V);
+			else if (V.bSpeech) { V.From = H.from; if (!bStill && V.Want > Silent && H.from < V.Note->Length - .1) Order.emplace_back(V.Want * 50, &V); }      // also when one comes near in the middle of a sentence
 			else if (bFirst && V.Want > Silent) Order.emplace_back(V.Want * 1.5, &V);
 		}
 		if (Order.size() > static_cast<std::size_t>(MaxVoices))
@@ -621,7 +626,12 @@ struct AGlTheatre::FStage
 		{
 			FVoice& V = It->second;
 			const bool bGone = V.Seen != Picture;
-			if (V.bLoop && (bGone || !V.bChosen)) Release(V);
+			if (V.bLoop ? bGone || !V.bChosen : V.bSpeech && bGone) Release(V);
+			if (V.bSpeech && V.Part)
+			{
+				if (V.bWaits != bStill) { V.bWaits = bStill; V.Part->SetPaused(bStill); }
+				if (bStill) V.Ends += Seconds;
+			}
 			if (!V.bLoop && V.Part && Clock > V.Ends) { Give(V.Part); V.Part = nullptr; }
 			if (bGone && !V.Part) { It = Voices.erase(It); continue; }
 			if (V.Part)

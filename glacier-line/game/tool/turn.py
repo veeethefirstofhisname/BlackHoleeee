@@ -8,7 +8,7 @@ def wrong(v,t,step=1e-5,room=.60):
     """bool for every triangle.   v: points (n,3), t: triangles (m,3) as numbers of points
     Points at the same place count as one; neighbours have to use their common edge in opposite directions. A body whose faces disagree is put right as a whole:
     when it is closed its volume decides, when it is open the side with the larger area wins. A body that agrees with itself but is inside out is turned only when it is closed and
-    thin (less than `room` metres in one direction): the inside of a room is a closed box that looks inwards on purpose"""
+    thin (less than `room` metres in one direction, or in the middle less than 25 cm): the inside of a room is a closed box that looks inwards on purpose"""
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     v=np.asarray(v,float); t=np.asarray(t).astype(np.int64); m=len(t); out=np.zeros(m,bool)
     if not m: return out
@@ -19,7 +19,8 @@ def wrong(v,t,step=1e-5,room=.60):
     P=v[t]; mid=np.zeros((nb,3)); w=np.bincount(body,minlength=nb).astype(float); mid=np.stack([np.bincount(body,P[...,k].mean(1),minlength=nb) for k in range(3)],1)/np.maximum(w,1)[:,None]; Q=P-mid[body][:,None]; c=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); area=np.linalg.norm(c,axis=1)/2; vol=np.einsum('ij,ij->i',Q[:,0],np.cross(Q[:,1],Q[:,2]))/6; s=np.where(keep,1.,-1.)
     V=np.bincount(body,vol*s,minlength=nb); A=np.bincount(body,area*s,minlength=nb); openb=np.zeros(nb,bool); openb[body[own[np.repeat(st,cn)[np.repeat(cn,cn)!=2]]]] = True if (cn!=2).any() else False
     openb[:]=False; bad=np.repeat(cn!=2,cn); openb[body[own[o[bad]]]]=True; mixed=np.bincount(body,keep,minlength=nb); mixed=(mixed>0)&(mixed<w); twist=np.zeros(nb,bool); twist[body[p==q]]=True
-    lo=np.full((nb,3),1e9); hi=-lo; [np.minimum.at(lo,body,P[:,k]) for k in range(3)]; [np.maximum.at(hi,body,P[:,k]) for k in range(3)]; thin=(hi-lo).min(1)<room; size=np.abs(np.bincount(body,area,minlength=nb))**1.5
+    lo=np.full((nb,3),1e9); hi=-lo; [np.minimum.at(lo,body,P[:,k]) for k in range(3)]; [np.maximum.at(hi,body,P[:,k]) for k in range(3)]; thin=((hi-lo).min(1)<room)|(2*np.abs(V)<.25*np.abs(A)); size=np.abs(np.bincount(body,area,minlength=nb))**1.5
+    # a long beam that lies askew is thin as well: twice its volume by its skin
     side=np.where(openb,A>=0,V>=0); turn_half=~side                                       # True: the half called keep is the wrong one
     out=np.where(turn_half[body],keep,~keep); agree=~mixed; stay=twist|(agree&(openb|~thin|(np.abs(V)<1e-6*size))); out[stay[body]]=False; out[~ok]=False; return out
 def turned(n,c,v,f,q):

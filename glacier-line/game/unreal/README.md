@@ -171,6 +171,11 @@ the first time.
 "%UE%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GAME%" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory=C:\GlacierLine
 ```
 
+The short way does the same with
+`powershell -ExecutionPolicy Bypass -File C:\GlacierLine\game\glacier-line\game\unreal\setup_pc.ps1 -Steps pack`
+(it then lies in `C:\GlacierLine\finished\Windows`), and with `-Steps play` in place of `-Steps pack` it
+only starts the game in its own window, without the editor.
+
 The game is then `C:\GlacierLine\Windows\GlacierLine.exe`. This one writes a log into
 `C:\GlacierLine\Windows\GlacierLine\Saved\Logs`. When it runs well, the same line with `Shipping` in
 place of `Development` makes the last one: faster, and without a log.

@@ -42,7 +42,7 @@ def stiff(M):
     M=np.asarray(M,float).reshape(-1,3,4).copy(); s=np.linalg.norm(M[:,:,:3],axis=1); s[np.linalg.det(M[:,:,:3])<0,0]*=-1; R=M[:,:,:3]/s[:,None,:]; bad=np.abs(np.einsum('nki,nkj->nij',R,R)-np.eye(3)).max((1,2))>1e-4
     if bad.any(): R=R[bad]; M[bad,:,:3]=euler(np.arctan2(R[:,2,1],R[:,2,2]),-np.arcsin(np.clip(R[:,2,0],-1,1)),np.arctan2(R[:,1,0],R[:,0,0]))*s[bad][:,None,:]
     return M,int(bad.sum())
-def STORY(): return {f[:-5]:json.load(open(PL+f,encoding='utf-8')) for f in sorted(os.listdir(PL)) if f.startswith('st_') and f.endswith('.json')}
+def STORY(): skip=os.environ.get('SKIP','').split(); return {f[:-5]:json.load(open(PL+f,encoding='utf-8')) for f in sorted(os.listdir(PL)) if f.startswith('st_') and f.endswith('.json') and f[:-5] not in skip}      # SKIP=st_quay: without a part that is not finished yet
 def gather():
     """name of the model -> (what, matrices or None for a model at its own place)"""
     W={}; askew={}

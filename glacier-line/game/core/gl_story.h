@@ -22,6 +22,7 @@
 //   -> end
 #pragma once
 #include <cctype>
+#include <cstring>
 #include <set>
 #include <sstream>
 
@@ -46,7 +47,8 @@ struct StoryState {
 struct Step { std::string id, goal; bool extra = false; std::vector<std::string> need, until, on, act; double two = 0; };
 struct Chapter { std::string id, title, weather, at; double clock = 0; std::vector<Step> steps; };
 struct Line_ { std::string who, text, id; };                                                                    // id: number for subtitles and voices
-struct Answer { std::vector<std::string> need; std::string text, to, id; };
+struct Answer { std::vector<std::string> need; std::string text, to, id; Line_ line; };                              // line: the answer once more, as the line that the player then says. Without a text it is something one does, such as (Hang up.)
+struct Spoken { double takes = 0; std::string sounds; };                                                         // a recorded voice: its seconds and what the mouth does (Speech::play in gl_body.h)
 struct Part { std::vector<Line_> lines; std::vector<std::vector<std::string>> before; std::vector<Answer> answers; std::string next; std::vector<std::string> need; std::string otherwise; };
 struct Talk { std::string id, first; std::map<std::string, Part> parts; std::vector<std::string> order; };
 
@@ -54,7 +56,8 @@ struct Talk { std::string id, first; std::map<std::string, Part> parts; std::vec
 struct Cue { std::string what; std::vector<std::string> args; std::string raw; };
 
 struct Story {
-    std::vector<Chapter> chapters; std::map<std::string, Talk> talks; std::vector<std::string> errors; std::map<std::string, int> moods;          // moods: number of a line and the face it is said with, 0 calm (as in gl_show.h)
+    std::map<std::string, std::string> names;                                           // how a speaker is called on the screen, where it is not his own word
+    std::vector<Chapter> chapters; std::map<std::string, Talk> talks; std::vector<std::string> errors; std::map<std::string, int> moods; std::map<std::string, Spoken> voices;          // voices: by the number of the line; moods: number of a line and the face it is said with, 0 calm (as in gl_show.h)
 
     // ------------------------------------------------------------------ reading
     static bool shares(const std::string& w, const char* k) { return w == k; }
@@ -79,18 +82,27 @@ struct Story {
             if (l.compare(0, 3, "-> ") == 0) { p->next = trim(l.substr(3)); continue; }
             if (l.compare(0, 3, "if ") == 0) { const std::size_t e = l.find(" else "); if (e == std::string::npos) { wrong("if needs else"); continue; } p->need = words(l.substr(3, e - 3)); p->otherwise = trim(l.substr(e + 6)); continue; }          // this part only if ..., else jump
             if (l.compare(0, 3, "do ") == 0) { if (p->before.size() <= p->lines.size()) p->before.resize(p->lines.size() + 1); for (auto& w : split(l.substr(3), ';')) if (!w.empty()) p->before[p->lines.size()].push_back(w); continue; }
-            if (l[0] == '*') { Answer a; std::string r = trim(l.substr(1)); if (!r.empty() && r[0] == '[') { const std::size_t e = r.find(']'); a.need = words(r.substr(1, e - 1)); r = trim(r.substr(e + 1)); } const std::size_t e = r.rfind("->"); if (e == std::string::npos) { wrong("answer without ->"); continue; } a.text = trim(r.substr(0, e)); a.to = trim(r.substr(e + 2)); a.id = t->id + "." + number(++count); p->answers.push_back(a); continue; }
+            if (l[0] == '*') { Answer a; std::string r = trim(l.substr(1)); if (!r.empty() && r[0] == '[') { const std::size_t e = r.find(']'); a.need = words(r.substr(1, e - 1)); r = trim(r.substr(e + 1)); } const std::size_t e = r.rfind("->"); if (e == std::string::npos) { wrong("answer without ->"); continue; } a.text = trim(r.substr(0, e)); a.to = trim(r.substr(e + 2)); a.id = t->id + "." + number(++count); if (!a.text.empty() && a.text[0] != '(') a.line = {"you", a.text, a.id}; p->answers.push_back(a); continue; }
             const std::size_t c = l.find(": "); if (c == std::string::npos || c > 24) { wrong("who says: " + l); continue; } p->lines.push_back({l.substr(0, c), trim(l.substr(c + 2)), t->id + "." + number(++count)});
         }
     }
+    static int mood_named(const std::string& n) { static const char* const names_[] = {"calm", "glad", "sad", "worried", "angry", "surprised", "tired"}; for (int k = 0; k < 7; ++k) if (n == names_[k]) return k; return -1; }
     /// moods.txt: the face with which a line is said
     void read_moods(const std::string& text) {
-        static const char* const names[] = {"calm", "glad", "sad", "worried", "angry", "surprised", "tired"}; std::set<std::string> ids; for (const auto& t : talks) for (const auto& q : t.second.parts) for (const Line_& l : q.second.lines) ids.insert(l.id);
+        std::set<std::string> ids; for (const auto& t : talks) for (const auto& q : t.second.parts) for (const Line_& l : q.second.lines) ids.insert(l.id);
         std::istringstream f(text); std::string raw; while (std::getline(f, raw)) {
             const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const auto w = words(l); if (w.size() % 2 == 0) { errors.push_back("moods.txt: " + l); continue; }
-            for (std::size_t i = 1; i + 1 < w.size(); i += 2) { const std::string id = w[0] + "." + w[i]; int m = -1; for (int k = 0; k < 7; ++k) if (w[i + 1] == names[k]) m = k; if (m < 0 || !ids.count(id)) errors.push_back("moods.txt: " + id + " " + w[i + 1]); else moods[id] = m; }
+            for (std::size_t i = 1; i + 1 < w.size(); i += 2) { const std::string id = w[0] + "." + w[i]; const int m = mood_named(w[i + 1]); if (m < 0 || !ids.count(id)) errors.push_back("moods.txt: " + id + " " + w[i + 1]); else moods[id] = m; }
         }
     }
+    /// voices.txt: number of the line, seconds, what the mouth does. A line with the name of the player in it stands there twice: without the name, and as ".jonas" with the one that he has if nobody has changed it
+    /// more: another story whose lines may stand there too (the letters)
+    void read_voices(const std::string& text, const Story* more = nullptr) {
+        std::set<std::string> ids; for (const Story* const from : {static_cast<const Story*>(this), more}) if (from) for (const auto& t : from->talks) for (const auto& q : t.second.parts) { for (const Line_& l : q.second.lines) ids.insert(l.id); for (const Answer& a : q.second.answers) ids.insert(a.id); }
+        std::istringstream f(text); std::string raw; while (std::getline(f, raw)) { const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const auto w = words(l); const double s = w.size() == 3 ? std::atof(w[1].c_str()) : 0; if (!(s > .1 && s < 90) || !ids.count(w[0].size() > 6 && w[0].compare(w[0].size() - 6, 6, ".jonas") == 0 ? w[0].substr(0, w[0].size() - 6) : w[0])) { errors.push_back("voices.txt: " + l.substr(0, 60)); continue; } voices[w[0]] = {s, w[2]}; }
+    }
+    /// null: nobody has recorded this line
+    const Spoken* voice(const std::string& line) const { const auto i = voices.find(line); return i == voices.end() ? nullptr : &i->second; }
     int mood(const std::string& line) const { const auto i = moods.find(line); return i == moods.end() ? 0 : i->second; }
     static std::string number(int i) { std::string s = std::to_string(i); while (s.size() < 3) s = "0" + s; return s; }
 
@@ -136,15 +148,34 @@ struct Story {
     mutable std::map<std::string, std::pair<std::string, double>> waiting;      // steps that need two: who was first, and when
 };
 
+/// makes the 24 letters of letters.txt a story of its own with one chapter, "letters", which is open in the free valley: every letter is an extra step, its text and what the person says are a conversation
+inline void read_letters(const std::string& text, Story& st) {
+    struct Letter { std::string id, place, to, by, now, gift, page, who, mood; std::vector<std::string> says; }; std::vector<Letter> all; std::istringstream f(text); std::string raw; int n = 0;
+    while (std::getline(f, raw)) {
+        ++n; const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const std::size_t b = l.find_first_of(" \t"); const std::string k = l.substr(0, b), r = b == std::string::npos ? "" : trim(l.substr(b)); const auto wrong = [&] { st.errors.push_back("letters line " + std::to_string(n) + ": " + l.substr(0, 40)); };
+        if (k == "letter") { const auto w = words(r); if (w.size() < 2) { wrong(); continue; } Letter q; q.id = "letter_" + w[0]; q.place = w[1]; all.push_back(q); continue; } if (all.empty()) { wrong(); continue; }
+        Letter& q = all.back(); if (k == "to") q.to = r; else if (k == "from") q.by = r; else if (k == "now") q.now = r; else if (k == "who") q.who = r; else if (k == "mood") q.mood = r; else if (k == "gift") q.gift = r; else if (k == "text") q.page += (q.page.empty() ? "" : "\n\n") + r; else if (k == "says") q.says.push_back(r); else if (k != "voice") wrong();
+    }
+    Chapter c; c.id = "letters"; c.title = "The open valley";
+    for (const Letter& q : all) {
+        const bool nobody = q.now.compare(0, 6, "Nobody") == 0; const std::string who = q.now.substr(0, q.now.find_first_of(",.:")); std::string low = who; for (const char* a : {"The ", "An ", "A ", "What "}) if (low.compare(0, std::strlen(a), a) == 0) low[0] = static_cast<char>(low[0] + 32); if (!nobody && !q.who.empty()) st.names[q.who] = who;
+        Step s; s.id = q.id; s.extra = true; s.goal = nobody ? "Read the letter to " + q.to.substr(0, q.to.find(',')) : "Give the letter to " + low; s.on.push_back("use " + q.place); s.act.push_back("say " + q.id); c.steps.push_back(s);
+        Talk& t = st.talks[q.id]; t = Talk(); t.id = q.id; t.first = "start"; t.order.push_back("start"); Part& p = t.parts["start"]; p.lines.push_back({"letter", "To: " + q.to + "\nFrom: " + q.by + "\n" + q.page, q.id + ".001"}); for (const std::string& x : q.says) { p.lines.push_back({nobody ? "" : q.who.empty() ? who : q.who, x, q.id + "." + Story::number(static_cast<int>(p.lines.size()) + 1)}); if (!q.mood.empty()) { const int m = Story::mood_named(q.mood); if (m < 0) st.errors.push_back(q.id + ": mood " + q.mood); else st.moods[p.lines.back().id] = m; } }
+        if (!q.gift.empty() && q.gift != "none") { p.before.resize(p.lines.size() + 1); p.before.back().push_back("gift " + q.gift); }
+    }
+    if (!c.steps.empty()) st.chapters.push_back(c);
+}
+
 /// one conversation while it is going on
 struct Conversation {
-    const Story* story = nullptr; const Talk* talk = nullptr; std::string part; std::size_t line = 0; bool over = true;
-    bool start(const Story& st, const std::string& id, StoryState& s, const std::string& who, std::vector<Cue>& out) { const auto i = st.talks.find(id); if (i == st.talks.end()) return false; story = &st; talk = &i->second; over = false; jump(talk->first, s, who, out); return true; }
-    const Line_* now() const { if (over) return nullptr; const Part& p = talk->parts.at(part); return line < p.lines.size() ? &p.lines[line] : nullptr; }
+    const Story* story = nullptr; const Talk* talk = nullptr; std::string part; std::size_t line = 0; const Answer* said = nullptr; bool over = true;          // said: the answer that was chosen and is being spoken now
+    bool start(const Story& st, const std::string& id, StoryState& s, const std::string& who, std::vector<Cue>& out) { const auto i = st.talks.find(id); if (i == st.talks.end()) return false; story = &st; talk = &i->second; over = false; said = nullptr; jump(talk->first, s, who, out); return true; }
+    const Line_* now() const { if (over) return nullptr; if (said) return &said->line; const Part& p = talk->parts.at(part); return line < p.lines.size() ? &p.lines[line] : nullptr; }
     /// answers that can be chosen after the last line
     std::vector<const Answer*> answers(const StoryState& s) const { std::vector<const Answer*> o; if (over || now()) return o; for (const auto& a : talk->parts.at(part).answers) if (Story::all(s, a.need)) o.push_back(&a); return o; }
-    void next(StoryState& s, const std::string& who, std::vector<Cue>& out) { if (over || !now()) return; ++line; effects(s, who, out); if (!now() && answers(s).empty()) jump(talk->parts.at(part).next.empty() ? "end" : talk->parts.at(part).next, s, who, out); }
-    void choose(const Answer& a, StoryState& s, const std::string& who, std::vector<Cue>& out) { jump(a.to, s, who, out); }
+    void next(StoryState& s, const std::string& who, std::vector<Cue>& out) { if (over || !now()) return; if (said) { const Answer* const a = said; said = nullptr; jump(a->to, s, who, out); return; } ++line; effects(s, who, out); if (!now() && answers(s).empty()) jump(talk->parts.at(part).next.empty() ? "end" : talk->parts.at(part).next, s, who, out); }
+    /// the player says what was chosen; after that the conversation goes on where the answer leads
+    void choose(const Answer& a, StoryState& s, const std::string& who, std::vector<Cue>& out) { if (over) return; if (a.line.text.empty()) jump(a.to, s, who, out); else said = &a; }
 private:
     void effects(StoryState& s, const std::string& who, std::vector<Cue>& out) { const Part& p = talk->parts.at(part); if (line < p.before.size()) story->act(s, p.before[line], who, out); }
     void jump(const std::string& to, StoryState& s, const std::string& who, std::vector<Cue>& out) {

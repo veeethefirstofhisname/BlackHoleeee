@@ -23,6 +23,13 @@ inline const std::vector<Station>& stations() {
         {"ruedi", "ruedi", "c2", "", "", "at ruedi", "stand"}, {"ruedi", "ruedi", "c3", "", "c3_drive", "at ruedi", "stand"}, {"ruedi", "ruedi", "c3", "c3_drive", "c3_pickup", "with", "stand"}, {"ruedi", "ruedi", "c3", "c3_pickup", "c3_back", "in blue_car", "sit"}, {"ruedi", "ruedi", "c3", "c3_back", "", "beside blue_car", "stand"}, {"ruedi", "ruedi", "c4", "", "", "at ruedi_cafe", "sit"}, {"ruedi", "ruedi", "c7", "c7_couple", "", "at ruedi_bridge", "stand"},
         {"sepp", "sepp", "c5", "", "has:jeep_key", "at sepp", "stand"}, {"sepp", "sepp", "c5", "", "c5_up", "in green_car", "sit"}, {"sepp", "sepp", "c5 c6", "c5_up", "", "beside green_car", "stand"}, {"sepp", "sepp", "c7", "c7_couple", "", "at sepp_bridge", "stand"},
         {"kobel", "kobel", "c7", "c7_couple", "", "at kobel", "stand arms_crossed"}, {"old_man", "old_man", "letters", "", "", "at coach_seat_far", "sit"},
+        // the open valley: whoever gets one of the twenty four letters
+        {"ruedi", "ruedi", "letters", "", "", "at ruedi", "stand"}, {"sepp", "sepp", "letters", "", "", "at sepp_farm", "stand"}, {"tomas", "tomas", "letters", "", "", "at tomas_platform", "stand"}, {"aylin", "aylin", "letters", "", "", "at aylin_letters", "stand"},
+        {"mira", "mira", "letters", "", "", "at mira_letters", "stand"}, {"martin", "grauholz", "letters", "", "", "at martin_hotel", "stand"}, {"hess", "hess", "letters", "", "", "at hess", "stand"}, {"gina", "gina", "letters", "", "", "at gina", "stand"},
+        {"frei", "frei", "letters", "", "", "at frei", "stand"}, {"amsler", "amsler", "letters", "", "", "at amsler", "stand"}, {"vreni", "vreni", "letters", "", "", "at vreni", "stand"}, {"vogt", "vogt", "letters", "", "", "at vogt", "stand"},
+        {"bieri", "bieri", "letters", "", "", "at bieri", "stand"}, {"lauber", "lauber", "letters", "", "", "at lauber", "stand"}, {"aldo", "aldo", "letters", "", "", "at aldo", "stand"}, {"demir", "demir", "letters", "", "", "at demir", "stand"},
+        {"marta", "marta", "letters", "", "", "at marta", "stand"}, {"rosa", "rosa", "letters", "", "", "at rosa", "stand"}, {"ueli", "ueli", "letters", "", "", "at ueli", "stand"}, {"egli", "egli", "letters", "", "", "in lake_boat", "sit"},
+        {"rosmarie", "rosmarie", "letters", "", "", "at rosmarie", "stand"},
         // guests on the platform in the morning, and half the village at the bridge in the evening
         {"crowd_1", "guest_1", "c2", "", "c2_photo", "at waiting_1", "stand"}, {"crowd_2", "guest_2", "c2", "", "c2_photo", "at waiting_2", "stand"}, {"crowd_3", "woman_1", "c2", "", "c2_photo", "at waiting_3", "stand"},
         {"cafe_1", "guest_3", "c2 c3 c4 letters", "", "", "at cafe_guest_1", "sit"}, {"cafe_2", "guest_4", "c2 c3 c4 letters", "", "", "at cafe_guest_2", "sit"},
@@ -36,14 +43,14 @@ inline const std::vector<Second>& seconds() { static const std::vector<Second> f
 
 /// a place in a vehicle for somebody who comes along. seat: its number in the sheet, -1: a place that players do not have. high: of the seat above the feet
 struct Berth { V3 at; double yaw = 0; bool stands = false; V3 door; int seat = -1; double high = .46; };
-inline double seat_height(const RideSheet& c, int seat) { return c.kind == RideKind::Boat ? .30 : c.kind == RideKind::Engine ? .50 : c.name == "post_bus" ? (seat == 0 ? .52 : .46) : c.kind == RideKind::Car ? (c.model == "jeep_body" ? .48 : .30) : .46; }
+inline double seat_height(const RideSheet& c, int seat) { return seat >= 0 && static_cast<std::size_t>(seat) < c.seats.size() ? c.seats[static_cast<std::size_t>(seat)].high : .46; }
 inline std::vector<Berth> berths(int r, const V3& near_to) {
     const RideSheet& c = Play::sheet(r); std::vector<Berth> o; if (c.seats.size() < 2) return o;
     const auto seat = [&](std::size_t k) { const Seat& s = c.seats[k]; o.push_back({s.at, s.yaw, s.stands, s.door, static_cast<int>(k), seat_height(c, static_cast<int>(k))}); };
-    const auto more = [&](const V3& at, double yaw, bool stands, std::size_t like) { o.push_back({at, yaw, stands, c.seats[like].door, -1, seat_height(c, static_cast<int>(like))}); };
+    const auto more = [&](const V3& at, double yaw, bool stands, std::size_t like, double high = -1) { o.push_back({at, yaw, stands, c.seats[like].door, -1, high < 0 ? seat_height(c, static_cast<int>(like)) : high}); };
     if (c.kind == RideKind::Engine) { if (near_to.y >= 0) { seat(1); seat(2); more({.92, 4.20, 1.36}, -.35, true, 1); more({.05, 3.35, 1.36}, 0, true, 1); more({-.05, 2.60, 1.36}, 0, true, 1); } else { seat(3); seat(4); more({0, -3.95, 1.36}, kPi, true, 3); more({.05, -3.20, 1.36}, kPi, true, 3); more({-.05, -2.50, 1.36}, kPi, true, 3); } return o; }
     if (c.kind == RideKind::Boat) { more({-.34, .10, .16}, 0, false, 1); more({.34, .10, .16}, 0, false, 1); more({0, 1.0, .20}, 0, false, 2); return o; }
-    if (c.kind == RideKind::Car && c.name != "post_bus") { seat(1); if (c.model == "jeep_body") { more({-.42, -1.24, .36}, .06, false, 0); more({.42, -1.24, .36}, -.06, false, 1); more({0, -1.24, .36}, 0, false, 1); } else { more({-.36, -.82, -.04}, 0, false, 0); more({.36, -.82, -.04}, 0, false, 1); } return o; }
+    if (c.kind == RideKind::Car && c.name != "post_bus") { seat(1); if (c.model == "jeep_body") { more({-.32, -1.24, .585}, .06, false, 0, .30); more({.32, -1.24, .585}, -.06, false, 1, .30); more({0, -1.24, .585}, 0, false, 1, .30); } else { more({-.34, -.92, .235}, 0, false, 0, .15); more({.34, -.92, .235}, 0, false, 1, .15); } return o; }
     std::vector<std::pair<double, std::size_t>> n; for (std::size_t k = c.kind == RideKind::Car ? 1 : 0; k < c.seats.size(); ++k) n.emplace_back(std::abs(c.seats[k].at.y - near_to.y) + .4 * std::abs(c.seats[k].at.x - near_to.x), k); std::sort(n.begin(), n.end()); for (std::size_t i = 0; i < n.size() && i < 12; ++i) seat(n[i].second); return o;
 }
 
@@ -64,7 +71,7 @@ struct Company {
     static V3 into(const Play& p, int ride, const V3& w) { Pose q; return ride >= 0 && p.pose(ride, q) ? to_ride(q, w) : w; }
     static double heading(const Play& p, int ride) { Pose q; return ride >= 0 && p.pose(ride, q) ? Play::heading(q) : 0; }
     static V3 feet_of(const Play& p, const Extra& e) { return valley(p, e.s.ride, e.s.at); }
-    static double head_height(const Extra& e) { return e.sits ? e.high + .74 : e.s.act == Act::Crouch ? 1.05 : e.s.act == Act::Swim ? 1.5 : 1.62; }
+    static double head_height(const Extra& e) { return e.sits ? e.high + (e.high < .12 ? .765 : .80) : e.s.act == Act::Crouch ? 1.05 : e.s.act == Act::Swim ? 1.5 : 1.62; }
     static void change_ride(const Play& p, Extra& e, int ride) { if (e.s.ride == ride) return; const V3 w = feet_of(p, e); const double y = e.s.yaw + heading(p, e.s.ride); e.s.ride = ride; e.s.at = into(p, ride, w); e.s.yaw = std::remainder(y - heading(p, ride), 2 * kPi); }
     /// does a closed gate or a door of the story stand between two places?
     static bool behind(const Play& p, const V3& a, const V3& b) {
@@ -78,7 +85,8 @@ struct Company {
     }
     /// the head of somebody, in the valley. who: a name of the story, "you" is the first player
     bool head(const Play& p, const std::string& who, V3& w) const {
-        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && i == 0) || (!q.role.empty() && q.role == who))) { w = i == p.me ? p.eye() : p.world(q.s, V3(0, 0, Play::tall(q.s))); return true; } }
+        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && i == 0) || (!q.role.empty() && q.role == who))) { w = i == p.me ? p.eye() : p.world(q.s, Play::above(q.s)); return true; } }
+        if (who == "bus_driver") { const int r = ride_number("post_bus"); Pose c; if (!p.pose(r, c)) return false; const Seat& k = Play::sheet(r).seats[0]; w = from_ride(c, k.at + V3(0, k.ahead, k.eye)); return true; }          // he belongs to the traffic, not to these people
         for (const Extra& e : people) if (e.here && e.who == who) { w = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); return true; } return false;
     }
 
@@ -117,7 +125,7 @@ struct Company {
     void listen(const Play& p) {
         voices = p.plot.voices(); std::map<int, std::pair<std::string, double>> n; std::string first; for (const Plot::Voice& v : voices) { const auto i = since.find(v.chat); n[v.chat] = i != since.end() && i->second.first == v.line + v.who ? i->second : std::make_pair(v.line + v.who, now); if (first.empty() && (v.all || std::find(v.people.begin(), v.people.end(), 0) != v.people.end())) first = std::to_string(v.chat); }
         since.swap(n); if (first != talk) { talk = first; ++round; }
-        for (const Plot::Voice& v : voices) { for (const std::string& o : v.others) { const auto i = faces.find(o); if (i != faces.end()) i->second.second = now; } if (!v.who.empty()) faces[v.who] = {p.v->story.mood(v.line), now}; }
+        for (const Plot::Voice& v : voices) { for (const std::string& o : v.others) { const auto i = faces.find(o); if (i != faces.end()) i->second.second = now; } if (!v.who.empty()) faces[v.who] = {p.plot.told().mood(v.line), now}; }
     }
     const Plot::Voice* voice() const { for (const Plot::Voice& v : voices) if (std::to_string(v.chat) == talk) return &v; return nullptr; }
 
@@ -278,10 +286,10 @@ struct Company {
             const bool in = v.others.count(who) > 0; V3 s; const bool there = !v.who.empty() && head(p, v.who, s); if (!in && !(there && length(s - my_head) < 9)) continue; if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
             hears = true; if (there && length(s - my_head) < 40) { w = s; return true; } if (v.waits && who != "you" && head(p, "you", w)) return true;
         }
-        const Person& h = p.people[0]; if (!h.here || who == "you") return false; const V3 e = h.s.ride >= 0 || p.me != 0 ? p.world(h.s, V3(0, 0, Play::tall(h.s))) : p.eye(), d = my_head - e, l = p.look(h.s); const double n = length(d); if (n < 5 && n > .2 && dot(d, l) > n * .94) { w = e; return true; } return false;
+        const Person& h = p.people[0]; if (!h.here || who == "you") return false; const V3 e = h.s.ride >= 0 || p.me != 0 ? p.world(h.s, Play::above(h.s)) : p.eye(), d = my_head - e, l = p.look(h.s); const double n = length(d); if (n < 5 && n > .2 && dot(d, l) > n * .94) { w = e; return true; } return false;
     }
     /// somebody who has no part in the story looks back now and then when a player looks at him from near by
-    bool glance(const Play& p, const V3& my_head, std::uint64_t key, V3& w) const { if (std::fmod(now * .13 + static_cast<double>(key % 97) * .377, 1) > .55) return false; for (const Person& h : p.people) { if (!h.here) continue; const V3 e = p.world(h.s, V3(0, 0, Play::tall(h.s))), d = my_head - e; const double n = length(d); if (n > .3 && n < 4.5 && dot(d, p.look(h.s)) > n * .965) { w = e; return true; } } return false; }
+    bool glance(const Play& p, const V3& my_head, std::uint64_t key, V3& w) const { if (std::fmod(now * .13 + static_cast<double>(key % 97) * .377, 1) > .55) return false; for (const Person& h : p.people) { if (!h.here) continue; const V3 e = p.world(h.s, Play::above(h.s)), d = my_head - e; const double n = length(d); if (n > .3 && n < 4.5 && dot(d, p.look(h.s)) > n * .965) { w = e; return true; } } return false; }
     void face(const Play& p, Extra& e, double dt) const {
         V3 w; bool speaks, hears; const V3 my = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); if (*e.doing) return; if (!focus(p, e.who, my, w, speaks, hears)) { e.turns = false; if (std::strncmp(e.job->where, "at ", 3) == 0 || e.stage == 3) turn(e, e.home, 1.3 * dt); return; } const V3 d = into(p, e.s.ride, w) - e.s.at; if (std::hypot(d.x, d.y) < .3) return; const double y = yaw_of(d), a = std::abs(turn_between(e.s.yaw, y)); if (a > .7) e.turns = true; if (e.turns) { turn(e, y, 2.6 * dt); if (a < .15) e.turns = false; }
     }

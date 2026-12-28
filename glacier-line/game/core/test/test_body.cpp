@@ -86,7 +86,8 @@ void eyes(const Moves& m) {
 
 void words() {
     const double T = Speech::seconds_of(kTalk), rate = static_cast<double>(std::strlen(kTalk)) / T; std::printf("  speaks %.1f letters a second\n", rate); CHECK(rate > 10.5 && rate < 16, "%.1f", rate); Speech s; s.set("mama papa", 0); int closed = 0; bool shut = false; for (double t = 0; t < s.seconds(); t += .004) { const double c = s.at(t).shut; if (c > .95 && !shut) { ++closed; shut = true; } if (c < .3) shut = false; } CHECK(closed == 4, "lips close %d times", closed);
-    s.set("Hello there", 2.5); CHECK(std::abs(s.seconds() - 2.5) < 1e-6, "length"); s.set("\xC3\xBC\xC3", 0); s.set("", 0); CHECK(s.seconds() < .2, "nothing"); const std::string big(5000, 'a'); s.set(big.c_str(), 0); for (double t = 0; t < 500; t += 3.1) CHECK(std::isfinite(s.at(t).jaw), "long");
+    s.set("Hello there", 2.5); CHECK(std::abs(s.seconds() - 2.5) < 1e-6, "length"); CHECK(s.play(".4M4A8.4m2i6t2") && std::abs(s.seconds() - .75) < 1e-6 && s.at(.15).shut > .9 && s.at(.15).jaw < .2 && s.at(.30).jaw > .5 && s.at(.30).shut < .1 && s.at(.525).shut > .8 && s.at(.625).wide > .2 && !s.talking(-.1) && s.talking(.3) && s.beat(.05, .25) && !s.beat(.45, .74), "the mouth of a recorded voice: %.2f %.2f %.2f", s.at(.15).shut, s.at(.30).jaw, s.at(.525).shut); CHECK(!s.play("") && !s.play(nullptr) && std::abs(s.seconds() - .75) < 1e-6, "nothing recorded"); { const std::string many(3000, 'a'); CHECK(s.play(many.c_str()) && s.play("?!x\xC3 9A") && s.at(.01).jaw >= 0, "nonsense"); }
+    s.set("\xC3\xBC\xC3", 0); s.set("", 0); CHECK(s.seconds() < .2, "nothing"); const std::string big(5000, 'a'); s.set(big.c_str(), 0); for (double t = 0; t < 500; t += 3.1) CHECK(std::isfinite(s.at(t).jaw), "long");
 }
 
 /// everything in wild order, with nonsense in between

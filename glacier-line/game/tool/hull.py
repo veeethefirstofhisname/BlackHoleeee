@@ -132,7 +132,7 @@ def story():
     """what the places of the story add: a floor where the ballast lies (it is left out everywhere else), and their models"""
     t=time.time(); BED=[(2.3,-.62),(1.6,-.20),(-1.6,-.20),(-2.3,-.62)]; R=ribbon('rail',-1429,4779,BED,GRAVEL)+(ribbon('siding',255,343.5,BED,GRAVEL) if os.path.exists(OUT+'siding.line') else []); C=[]; miss=[]
     for f in sorted(os.listdir(PL)):
-        if not(f.startswith('st_') and f.endswith('.json')): continue
+        if not(f.startswith('st_') and f.endswith('.json')) or f[:-5] in os.environ.get('SKIP','').split(): continue
         J=json.load(open(PL+f,encoding='utf-8')).get('models',{}); q=np.load(PL+f[:-5]+'.npz') if os.path.exists(PL+f[:-5]+'.npz') else None
         for k in (q.files if q is not None else ()):
             n=k.replace('__','/'); j=J.get(n,{}); M=np.asarray(q[k],float).reshape(-1,3,4); o=own(n)

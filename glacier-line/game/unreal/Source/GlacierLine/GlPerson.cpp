@@ -335,7 +335,7 @@ void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley
 	A.act = gl::body::act_named(Now.act);
 	A.doing = L.doing.c_str();
 	A.looks = L.looks; A.look = Point(L.look);
-	A.says = L.says.c_str(); A.said_for = L.said_for; A.say_takes = L.say_takes;
+	A.says = L.says.c_str(); A.said_for = L.said_for; A.say_takes = L.say_takes; A.sounds = L.sounds.c_str();
 	A.listens = L.listens;
 	A.mood = static_cast<gl::body::Mood>(FMath::Clamp(L.mood, 0, 6));
 	for (std::size_t S = 0; S < 2; ++S)

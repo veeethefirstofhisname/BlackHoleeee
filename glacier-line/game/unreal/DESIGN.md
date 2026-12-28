@@ -167,6 +167,10 @@ In Unreal: BC7, wrap, sRGB as given, no virtual texture streaming. Normal pictur
 
 `{ "sounds": [ { "name": "rail_roll", "file": "rail_roll.wav", "loop": true, "gain": 0.8, "about": "wheels on the rail at 40 km/h" } ] }`, wav, 48 kHz, 16 bit, mono (stereo only for sounds in the head).
 
+**Voices:** every line and every answer of the story is spoken: `sounds/voices/voice_<conversation>_<number>.wav` (24 kHz, mono, made by `tool/voices.py`), listed in the same table with `"loop": false`. A line with the player's name in it exists twice, without the name and with `Jonas` (`..._jonas`).
+`story/voices.txt` holds one row for each of them: number of the line, seconds, and what the mouth does (`Speech::play` in `core/gl_body.h`: a letter for the shape, a number for the frames of 25 ms). The rules read it: a line stands as long as its voice, and the lips follow the sounds.
+The twenty four old letters are read aloud by the ones who wrote them (`voice_letter_l07_001`, in the ears of whoever reads the page), and answered by the ones who get them today (`voice_letter_l07_002`, at their heads).
+
 ## 7. The rules seen from Unreal (`core/gl_game.h`, `core/gl_play.h`, `core/gl_show.h`)
 
 ```cpp
@@ -199,6 +203,9 @@ public:
   (seconds; for walking and running: metres that were walked). See `GlTheatre` in section 8 for the order in which models are looked for.
 - `View.roll` grows when the head leans to the right, `yaw` grows to the right (0 looks to +y, north), `pitch` up. `View.fov` is the angle across.
 - `Heard`: a key that appears for the first time starts the sound; `loop` ones play until they are missing in the list, the others play once to their end. Volume in the end: `gain` of sounds.json x `volume`.
+  `stops`: a voice. It ends (fades quickly) when its key leaves the list, because somebody has skipped the line, and waits while the clock of the rules stands still. `from`: seconds of it that are over already, for whoever joins or comes near in the middle of a line.
+- `Life.sounds` is what the mouth of a speaker does (a row of `voices.txt`); without it the mouth goes by the letters of `Life.says`.
+- `Life.hold`: what the two hands hold (an old letter, the hand lamp). The thing itself is drawn by the rules at its own place (keys from 60900 on, `story/letter_07`, `story/hand_lamp` with its glowing lens), and the hands go to it, never the other way round.
 - Macros: windows.h defines `near`, `far`, `small`, `interface`, `min`, `max`, `IN`, `OUT`; the engine defines `check`, `verify`, `PI`, `TEXT`. The headers in `core/` use some of these as names.
   Only `GlCore.h` includes them, with all these macros pushed away before and brought back afterwards. Everybody else includes `GlCore.h`, never a file of `core/` directly.
 - `core/` is C++17 without exceptions of its own; `std::vector` and `std::string` stay on the side of the rules.

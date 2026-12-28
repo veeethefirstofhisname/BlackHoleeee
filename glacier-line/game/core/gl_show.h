@@ -12,7 +12,7 @@ struct Grip { bool on = false; V3 at, along; double tight = .6; };
 struct Life {
     std::string doing;                                // a movement that one is busy with ("read", "wave"); nothing: as it comes
     bool looks = false; V3 look;                      // the point one looks at; false: looks around as people do
-    std::string says; double said_for = 0, say_takes = 0;                   // what one says now, seconds since it began, length of the voice (0: nobody knows)
+    std::string says; double said_for = 0, say_takes = 0; std::string sounds;       // what one says now, seconds since it began, length of the voice (0: nobody knows), what the mouth does (Speech::play)
     bool listens = false; int mood = 0;               // 0 calm, 1 glad, 2 sad, 3 worried, 4 angry, 5 surprised, 6 tired
     std::array<Grip, 2> hold;                         // left hand, right hand
     bool wheel = false; V3 hub, axis; double rim = .19, turned = 0;         // both hands at a steering wheel: its middle, the way from the wheel to the driver, its radius, how far it is turned (radians, grows to the right)
@@ -37,7 +37,7 @@ struct Drawn {
 struct Shining { std::uint64_t key = 0; V3 at, to{0, 0, -1}; double r = 1, g = 1, b = 1; double lumen = 800, reach = 20, inner = 0, outer = 0, size = .03; bool shadow = false; };     // outer 0: shines everywhere, otherwise half the angle of the cone
 
 /// a sound. loop: goes on as long as it is in the list; otherwise it is played once when its key appears for the first time
-struct Heard { std::uint64_t key = 0; std::string sound; V3 at; double volume = 1, pitch = 1, near = 3, far = 120; bool loop = true, head = false; };                                     // near: full volume inside, far: silent outside. head: in the ears, without a place
+struct Heard { std::uint64_t key = 0; std::string sound; V3 at; double volume = 1, pitch = 1, near = 3, far = 120; bool loop = true, head = false, stops = false; double from = 0; };                                     // near: full volume inside, far: silent outside. head: in the ears, without a place. stops: a voice, which ends when it leaves the list and waits while the clock stands still; from: seconds of it that are over already, for whoever comes later
 
 /// the eye
 struct View { V3 at; double yaw = 0, pitch = 0, roll = 0, fov = 78; double shake = 0; bool inside = false, under_water = false; };                                                            // yaw: 0 looks to +y, grows towards +x; roll grows when the head leans to the right. fov: across, degrees. inside: in a room or vehicle

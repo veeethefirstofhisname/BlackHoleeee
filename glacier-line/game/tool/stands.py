@@ -8,7 +8,7 @@ import json,random,glob,os
 R='/home/user/BlackHoleeee/glacier-line/'; B='/tmp/claude-0/s/952884577171/scratchpad/b3d/'; T=json.load(open(B+'game/place/town.json')); S=json.load(open(R+'unreal/scene.json')); out=[__doc__.split('\n',1)[1]]; out=['# '+q.strip() for q in out[0].split('\n')]
 n=lambda *a: ' '.join(('%.3f'%q).rstrip('0').rstrip('.') if isinstance(q,float) else str(q) for q in a)
 cw=lambda a: float(round(((-a+180)%360)-180,1))
-C=T['cars']; out+=[n('ride','blue_car',-148.,2741.,1.9,81.)]+[n('ride',k,float(c['x']),float(c['y']),float(c['z']),cw(c['yaw'])) for k,c in(('silver_car',C[3]),('green_car',C[2]))]+[n('ride','farm_car',-194.,437.3,259.62,-165.4)]
+C=T['cars']; out+=[n('ride','blue_car',-148.,2741.,1.9,81.)]+[n('ride',k,float(c['x']),float(c['y']),float(c['z']),cw(c['yaw'])) for k,c in(('silver_car',C[3]),)]+[n('ride','green_car',-56.02,2774.64,2.85,-165.),n('ride','farm_car',-194.,437.3,259.62,-165.4)]          # green: where it stood in the film the ground falls towards a wall, nobody gets out of there again
 out+=[n('ride','motor_boat',-161.9,2775.35,0.,77.),n('ride','lake_boat',-210.,3300.,0.,20.)]; b=T['boats']; own={0:'boat_1',4:'boat_2'}
 for i,q in enumerate(b): out.append(n('ride',own[i],float(q['x']),float(q['y']),0.,cw(q['yaw']+180)) if i in own else n('sail' if 'sail' in q['model'] and q['y']>2800 else 'boat',q['model'],float(q['x']),float(q['y']),cw(q['yaw'])))
 FREE=[(1,-.52,1.855),(1,.52,2.945)]                                                  # the seat where the player wakes up, and the one of Mira

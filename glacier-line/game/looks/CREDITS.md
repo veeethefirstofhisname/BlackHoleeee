@@ -2,7 +2,7 @@
 
 ## Scans from Poly Haven
 
-459 pictures of 141 assets, licence CC0 1.0: Poly Haven gives all its assets to the public domain (https://polyhaven.com/license).
+462 pictures of 143 assets, licence CC0 1.0: Poly Haven gives all its assets to the public domain (https://polyhaven.com/license).
 They are not in this folder. The PC loads the 4k versions from Poly Haven, `pictures.json` holds the addresses.
 
 | asset | maps |
@@ -17,8 +17,8 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | asphalt_04 | Diffuse, Displacement |
 | bench_vice_01 | Diffuse, Metal, Rough, nor_gl |
 | brass_blowtorch | Diffuse, Metal, Rough, nor_gl |
-| brown_leather | Diffuse, nor_gl |
-| brown_mud_leaves_01 | Diffuse |
+| brown_leather | Diffuse, Displacement, nor_gl |
+| brown_mud_leaves_01 | Diffuse, Displacement |
 | brown_planks_03 | Diffuse, Rough, nor_gl |
 | brown_planks_09 | Diffuse, Displacement |
 | can_rusted | Diffuse, Metal, Rough, nor_gl |
@@ -28,12 +28,14 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | coated_pine | Diffuse, nor_gl |
 | compost_bags | Diffuse, nor_gl |
 | concrete_wall_007 | Diffuse |
+| cotton_jersey | Displacement |
 | croissant | Diffuse, Rough, nor_gl |
 | cross_pein_hammer | Diffuse, Metal, Rough, nor_gl |
 | crowbar_01 | Diffuse, Metal, Rough, nor_gl |
 | dandelion_01 | Alpha, Diffuse, Mask, Rough, nor_gl |
 | dirty_carpet | Diffuse, Displacement |
 | dry_branches_medium_01 | Diffuse, Rough, nor_gl |
+| fabric_leather_02 | Displacement |
 | fern_02 | Alpha, Diffuse, Rough, nor_gl |
 | fir_tree_01 | bark_diff, bark_nor_gl, twig_alpha, twig_diff, twig_nor_gl |
 | forest_ground_04 | Diffuse |
@@ -53,7 +55,6 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | leafy_grass | Diffuse, Displacement |
 | marble_cliff_01 | Diffuse |
 | marble_cliff_03 | Diffuse, Displacement |
-| medieval_blocks_02 | Diffuse, Displacement |
 | metal_jerrycan | Diffuse, Metal, Rough, nor_gl |
 | metal_jug | Diffuse, Rough, nor_gl |
 | metal_office_desk | Diffuse, Metal, Rough, nor_gl |
@@ -118,6 +119,7 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | sofa_02 | Diffuse, Metal, Rough, nor_gl |
 | tree_stump_02 | Diffuse, nor_gl |
 | utility_box_02 | Diffuse, nor_gl |
+| velour_velvet | Displacement |
 | vintage_cabinet_01 | a_diff, a_metal, a_nor_gl, a_rough, b_diff, b_nor_gl, b_rough |
 | vintage_hand_drill | Diffuse, Metal, Rough, nor_gl |
 | vintage_oil_lamp | Diffuse, Metal, Rough, flame_alpha, flame_diff, glass_alpha, glass_diff, glass_metal, glass_nor_gl, glass_rough, nor_gl |
@@ -165,6 +167,16 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | st_boathouse_plates.png | dials, plates and small enamel signs of the generator, drawn for the game |
 | st_boathouse_signs.png | enamel signs of the boathouse, drawn for the game |
 | st_boathouse_webs.png | spider webs, drawn for the game |
+| st_cars_bus.png | instruments of the post bus, drawn for the game |
+| st_cars_bus_lit.png | instruments of the post bus, drawn for the game, as they look when the lamps are on |
+| st_cars_coupe.png | instruments, radio and signs of the coupe, drawn for the game |
+| st_cars_coupe_lit.png | instruments, radio and signs of the coupe, drawn for the game, as they look when the lamps are on |
+| st_cars_grain.png | grain of moulded plastic, calculated |
+| st_cars_holes.png | holes of a loudspeaker cover, calculated |
+| st_cars_jeep.png | instruments of the farm jeep, drawn for the game |
+| st_cars_jeep_lit.png | instruments of the farm jeep, drawn for the game, as they look when the lamps are on |
+| st_cars_paper.png | newspaper, delivery slip and line map, drawn for the game |
+| st_cars_paper_lit.png | newspaper, delivery slip and line map, drawn for the game, as they look when the lamps are on |
 | st_coach_book.png | two pages of an old timetable with notes in pencil and ink, the paper band of a bank, drawn for the game |
 | st_coach_note.png | three lines in pencil on a leaf from a pad, drawn for the game |
 | st_coach_watch.png | colours of the scanned pocket watch of Poly Haven (CC0), made over as silver, without a word on the dial |
@@ -230,6 +242,8 @@ The people begin with the body, skins, teeth and shoes of MakeHuman and its comm
 How they move was recorded from real people. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The movements in `data/moves.bin` were cut, cleaned, joined and in parts laid by hand for this game.
 
 The coupe begins with the free demo car by Mike Pan from the Blender project.
+
+The voices of the story were made with the speech model Kokoro 82M v1.0 by hexgrad (https://github.com/hexgrad/kokoro, Apache License 2.0), taken from the npm packages kokoro-fp32a-shards, kokoro-fp32b-shards, kokoro-fp32c-shards and kokoro-js. The speakers are mixtures of the model's own synthetic voices, changed in pitch, size of the throat, age and mood by `tool/voices.py`. Nobody's voice is imitated.
 
 ## Data
 

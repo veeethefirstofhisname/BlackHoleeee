@@ -8,18 +8,21 @@
 # Works with the PowerShell that every Windows has (5.1). Everything it says also stands in setup.log, what is ready in setup.json, both in the folder of the game.
 param(
     [string]$Where = '',                                                 # folder of the game. Empty: the open folder if it is called GlacierLine, otherwise C:\GlacierLine
-    [string[]]$Steps = @('all'),                                         # look, git, compiler, engine, game, build, make, open; none: only make the functions known (for the test)
+    [string[]]$Steps = @('all'),                                         # look, git, compiler, engine, game, build, make, open. Only when they are named: play (the game in its own window, without the editor), pack (the finished program). none: only make the functions known (for the test)
     [string]$Branch = 'claude/practical-heisenberg-apc1qb',
     [string]$Want = '5.9',                                               # version of Unreal
-    [switch]$AnyEngine                                                   # also take an older Unreal that is already there
+    [switch]$AnyEngine,                                                  # also take an older Unreal that is already there
+    [switch]$Final                                                       # for the step pack: the last version, faster and without a log
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'                                 # the blue bar makes downloads many times slower
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 $Repo = 'https://github.com/veeethefirstofhisname/BlackHoleeee'
 $AllSteps = 'look', 'git', 'compiler', 'engine', 'game', 'build', 'make', 'open'
+$MoreSteps = 'play', 'pack'                                               # never by themselves
 $script:Done = [ordered]@{}
 $script:AnyEngineAsked = [bool]$AnyEngine
+$script:FinalAsked = [bool]$Final
 
 # ------------------------------------------------------------------ small helpers
 function Say([string]$Text, [string]$Colour = 'Gray') { Write-Host $Text -ForegroundColor $Colour; if ($script:Log) { Add-Content -LiteralPath $script:Log -Value ((Get-Date -Format 'HH:mm:ss ') + $Text) -Encoding UTF8 } }
@@ -204,6 +207,26 @@ function Step-Open {
     Say '    Then: the green Play button at the top, or Alt + P. Esc ends the game.' 'Green'; Note-State 'open' 'started'; return $true
 }
 
+# ------------------------------------------------------------------ play: the game in its own window, as a player sees it. Quicker than the editor and with more memory for the picture
+function Step-Play {
+    Title 'Starting the game without the editor'
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing" }
+    Start-Process -FilePath "$e\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$script:Project`" -game -fullscreen"
+    Say '    The game opens by itself. The first start takes some minutes, then its menu appears. Alt + F4 closes it.' 'Green'; Note-State 'play' 'started'; return $true
+}
+
+# ------------------------------------------------------------------ pack: the finished program, a folder that also runs on a PC without Unreal
+function Step-Pack {
+    $kind = $(if ($script:FinalAsked) { 'Shipping' } else { 'Development' }); Title "Making the finished program ($kind, takes long the first time)"
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'pack.log'; $to = Join-Path $script:Where 'finished'
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'))) { throw 'run the step make first' }
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Saved\Cooked'))) { Need-Space 40 'the finished program' }
+    $n = Run "`"$e\Engine\Build\BatchFiles\RunUAT.bat`" BuildCookRun -project=`"$script:Project`" -noP4 -utf8output -platform=Win64 -clientconfig=$kind -build -cook -stage -pak -archive -archivedirectory=`"$to`"" $f { param($l) $l -match 'BUILD (SUCCESSFUL|FAILED)|\*{8,}.*COMMAND|Cooked packages \d+000 |Error: |error C\d+|ExitCode=' }
+    $x = @(Get-ChildItem -LiteralPath $to -Filter 'GlacierLine.exe' -Recurse -Depth 2 -ErrorAction SilentlyContinue)[0]
+    if ($n -ne 0 -or -not $x) { Note-State 'pack' "failed ($n), see pack.log"; Say '    The program could not be made. The whole text stands in pack.log.' 'Red'; return $false }
+    Say "    ready: $($x.FullName)" 'Green'; Say '    Copy the whole folder Windows to give it to somebody. It needs no Unreal, only Windows and a graphics card with ray tracing.' 'Green'; Note-State 'pack' "ready ($kind)"; return $true
+}
+
 # ------------------------------------------------------------------ when it stops: everything that Claude needs to know, as one text that can be pasted into the chat
 function Important([string]$File, [string]$Find, [int]$Most) {
     if (-not (Test-Path -LiteralPath $File)) { return }
@@ -217,6 +240,7 @@ function Give-Report([string]$Step) {
         $l += Important (Join-Path $script:Where 'make.log') 'GLACIER LINE|LogPython: Error|LogGl(Import|acierLine): Error|Fatal error|Unhandled Exception|Assertion failed|Failed to compile' 60
         $r = Join-Path (Split-Path $script:Project) 'Saved\gl_report.json'; if (Test-Path -LiteralPath $r) { $t = [IO.File]::ReadAllText($r); if ($t.Length -gt 4000) { $t = $t.Substring(0, 4000) }; $l += '--- gl_report.json:', $t }
     }
+    if ($Step -eq 'pack') { $l += Important (Join-Path $script:Where 'pack.log') 'Error: |error [A-Z]+\d+|ERROR:|Unhandled|Fatal error|Assertion failed|ExitCode=|BUILD FAILED|Unknown Cook Failure' 80 }
     if (Test-Path -LiteralPath $script:Log) { $l += '--- setup.log, its end:'; $l += @(Get-Content -LiteralPath $script:Log -Tail 14) }
     $t = $l -join "`r`n"                                                  # without the names of the folder, of the person and of the PC
     foreach ($q in @(@("$script:Game\glacier-line\game\unreal\", ''), @($env:USERPROFILE, '~'), @($env:USERNAME, 'user'), @($env:COMPUTERNAME, 'pc'))) { if ($q[0] -and $q[0].Length -gt 2) { $t = $t -replace [regex]::Escape($q[0]), $q[1] } }
@@ -233,8 +257,8 @@ function Start-All {
     New-Item -ItemType Directory -Force -Path $script:Where | Out-Null; $script:Temp = Join-Path $script:Where 'temp'; New-Item -ItemType Directory -Force -Path $script:Temp | Out-Null
     $script:Log = Join-Path $script:Where 'setup.log'; $script:State = Join-Path $script:Where 'setup.json'; $script:Game = Join-Path $script:Where 'game'; $script:Project = Join-Path $script:Game 'glacier-line\game\unreal\GlacierLine.uproject'
     if (Test-Path -LiteralPath $script:State) { try { $o = Get-Content -LiteralPath $script:State -Raw | ConvertFrom-Json; foreach ($q in $o.PSObject.Properties) { $script:Done[$q.Name] = $q.Value } } catch { } }
-    $words = @($Steps | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ }); $strange = @($words | Where-Object { $_ -ne 'all' -and $_ -notin $AllSteps }); if ($strange.Count) { Say "There is no step $($strange -join ', '). The steps are: $($AllSteps -join ' ')" 'Red'; return $false }
-    $todo = @($AllSteps | Where-Object { $_ -in $words -or 'all' -in $words }); Say "Glacier Line, folder $script:Where, steps: $($todo -join ' ')" 'White'
+    $words = @($Steps | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ }); $strange = @($words | Where-Object { $_ -ne 'all' -and $_ -notin ($AllSteps + $MoreSteps) }); if ($strange.Count) { Say "There is no step $($strange -join ', '). The steps are: $(($AllSteps + $MoreSteps) -join ' ')" 'Red'; return $false }
+    $todo = @($AllSteps | Where-Object { $_ -in $words -or 'all' -in $words }) + @($MoreSteps | Where-Object { $_ -in $words }); Say "Glacier Line, folder $script:Where, steps: $($todo -join ' ')" 'White'
     $script:AnyEngine = [bool]$script:AnyEngineAsked
     if (-not $script:AnyEngine -and -not (Find-Engine) -and (Free-Space) -lt 70) {                                  # a rented PC often brings an Unreal along and has no room for a second one. An older one is good enough to find mistakes with
         $o = Find-Engine -Any; if ($o -and [version](Engine-Version $o) -ge [version]'5.6') { $script:AnyEngine = $true; Say "There is no room for Unreal $Want, but Unreal $(Engine-Version $o) is here already, so that one is used for now." 'Yellow' }

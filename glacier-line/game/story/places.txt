@@ -150,3 +150,24 @@ crowd_10            person   rail:-176.6:-3.80,-0.65,14                2     som
 aylin               person   -190.90,2395.30,26.35,245                 2.2   a young woman with a rope over her shoulder
 arrival             spot     -218.60,2391.20,26.35                    7     the platform in front of the station hall
 beat_gate           person   siding:293.5:-0.60,-0.20,175             3     Beat, who comes into the mountain with the engine
+
+# where the people of the letters stand in the open valley
+sepp_farm           person   -187.00,434.00,+0.0,-163                   2.4   Sepp, in the yard of his farm
+tomas_platform      person   -222.30,2391.00,26.35,100                   2.4   Tomas, under the clock of the station
+hess                person   -71.80,447.70,+0.0,172                     2.4   Bruno Hess, at the bench
+gina                person   -176.10,2673.00,6.14,167                   2.4   Gina Ferri, in front of her bakery
+frei                person   -1118.00,862.00,+0.0,59                    2.6   Emil Frei, in front of his hut
+amsler              person   -65.00,2803.00,+0.0,0                      2.6   Kaspar Amsler, in the boat yard
+vreni               person   -106.00,2657.10,+0.0,-64                   2.4   Vreni Kunz, in her garden
+vogt                person   -75.20,2759.10,+0.0,-79                    2.4   Heinrich Vogt, at his door
+bieri               person   -769.00,4680.00,+0.0,146                   2.6   Walter Bieri, in front of the farm on the other shore
+lauber              person   -54.60,2781.10,+0.0,-81                    2.4   Ernst Lauber, in front of his kitchen
+aldo                person   60.00,2640.00,+0.0,-129                    2.6   Aldo, with the ball under his arm
+demir               person   574.20,2013.40,3.00,41                     2.4   Hasan Demir, the father of Aylin
+aylin_letters       person   573.20,2013.55,3.00,52                     2.4   Aylin, with her father
+marta               person   -79.20,4241.20,+0.0,80                     2.6   Marta Iten
+rosa                person   -609.20,717.20,+0.0,119                    2.6   Rosa Moser, beside the bee house
+ueli                person   -158.80,2764.30,0.74,169                   2.4   Ueli, who was there in 1974
+martin_hotel        person   -297.40,2781.50,+0.0,106                   2.4   Martin Grauholz, in front of his hotel
+rosmarie            person   -106.20,2718.10,+0.0,-110                  2.4   Rosmarie Abt
+mira_letters        person   -107.00,2719.30,+0.0,-140                  2.4   Mira, who has asked her a hundred questions already

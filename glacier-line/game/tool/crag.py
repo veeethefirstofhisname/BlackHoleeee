@@ -28,7 +28,8 @@ def beside(ways,x,y,s,far):
     """does one of these roads come close to the square?"""
     p=np.concatenate([np.load(V+'way_%s.npz'%n)['P'][:,:2] for n in ways]); return bool((np.hypot(np.maximum(np.abs(p[:,0]-x-s/2)-s/2,0),np.maximum(np.abs(p[:,1]-y-s/2)-s/2,0))<far).any())
 if __name__=='__main__':
-    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; w=([] if wa or wy else [float(a) for a in sys.argv[2:6]]) or [-1e9,-1e9,1e9,1e9]; todo=[]; B_=np.load(V+'creek_bed.npz'); bi,bj=np.nonzero(B_['K']>0); wp=np.stack([float(B_['x0'])+bj*.5,float(B_['y0'])+bi*.5],-1); gx,gy=float(q['x0']),float(q['y0'])
+    q=np.load(V+'crags.npz'); c,d=q['c'].astype(np.float32),q['d'].astype(np.float32); os.makedirs(OUT,exist_ok=True); wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; w=([] if wa or wy else [float(a) for a in sys.argv[2:6]]) or [-1e9,-1e9,1e9,1e9]; todo=[]; B_=np.load(V+'creek_bed.npz'); bi,bj=np.nonzero(B_['K']>0); wp=np.stack([float(B_['x0'])+bj*.5,float(B_['y0'])+bi*.5],-1); gx,gy=float(q['x0']),float(q['y0']); fp=np.zeros((0,2))
+    if os.path.exists(V+'fill.npz'): B_=np.load(V+'fill.npz'); bi,bj=np.nonzero(B_['K']>.1); fp=np.stack([float(B_['x0'])+bj+.5,float(B_['y0'])+bi+.5],-1)      # the closed trenches beside the old cliff
     for x in np.arange(-3584,3584,S_):
         for y in np.arange(-2560,5632,S_):
             if x+S_<=w[0] or x>=w[2] or y+S_<=w[1] or y>=w[3]: continue
@@ -36,8 +37,9 @@ if __name__=='__main__':
             if wa and not ((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any(): continue
             i=slice(max(int((y-gy)/2),0),int((y+S_-gy)/2)),slice(max(int((x-gx)/2),0),int((x+S_-gx)/2)); m=c[i]>.3
             cr=((wp[:,0]>x-4)&(wp[:,0]<x+S_+4)&(wp[:,1]>y-4)&(wp[:,1]<y+S_+4)).any()
-            if m.sum()*4<18 and not cr: continue
-            near=float(np.min(d[i][m])) if m.any() else 60.; near=min(near,60.) if cr else near; todo.append((x,y,next(k for k,a in enumerate(CLASS) if near<a[0] or k==3)))
+            fi=((fp[:,0]>x-4)&(fp[:,0]<x+S_+4)&(fp[:,1]>y-4)&(fp[:,1]<y+S_+4)).any()
+            if m.sum()*4<18 and not cr and not fi: continue
+            near=float(np.min(d[i][m])) if m.any() else 60.; near=min(near,60.) if cr or fi else near; todo.append((x,y,next(k for k,a in enumerate(CLASS) if near<a[0] or k==3)))
     print('cells',len(todo),np.bincount([a[2] for a in todo]),flush=True); cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
     with mp.get_context('fork').Pool(4) as p:
         for r in p.imap_unordered(cell,sorted(todo,key=lambda a:a[2]),chunksize=1):

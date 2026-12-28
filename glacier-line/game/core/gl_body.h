@@ -285,6 +285,15 @@ public:
         total = t + .05; if (length_ > .2 && total > 0) { const float k = static_cast<float>(length_ / total); for (int i = 0; i < n; ++i) { parts[static_cast<std::size_t>(i)].from *= k; parts[static_cast<std::size_t>(i)].takes *= k; } total = length_; }
     }
     double seconds() const { return total; }
+    /// the mouth of a recorded voice, made with it: a letter for what the mouth does (AEIOU vowels, M lips together, F teeth on the lip, T tongue, S, R, H as in ship, K, D as in this, W), a capital one where the stress lies, a point for silence;
+    /// after each the time it takes, in frames of 25 ms. false: there is nothing, all stays as it was
+    bool play(const char* s) {
+        if (!s || !*s) return false; int m = 0, now = 0; for (const char* c = s; *c;) {
+            const char k = *c++; int d = 0; while (*c >= '0' && *c <= '9' && d < 100000) d = d * 10 + (*c++ - '0'); if (d <= 0) d = 1; const char up = k >= 'a' && k <= 'z' ? static_cast<char>(k - 32) : k; static const char names[] = "AEIOUMFTSRHKDW"; const char* const at_ = up == '.' ? nullptr : std::strchr(names, up);
+            if (at_ && *at_ && m < kMost) { parts[static_cast<std::size_t>(m)] = {static_cast<float>(now * .025), static_cast<float>(d * .025), static_cast<std::uint8_t>(at_ - names), static_cast<std::uint8_t>(k == up)}; ++m; } now += d;
+        }
+        n = m; total = now * .025; return true;
+    }
     /// the mouth t seconds after the beginning: neighbours pull at every letter, closed lips really close
     Mouth at(double t) const {
         Mouth o; if (n == 0 || t < -.2 || t > total + .3) return o; int lo = 0, hi = n; while (lo < hi) { const int m = (lo + hi) / 2; if (static_cast<double>(parts[static_cast<std::size_t>(m)].from) < t) lo = m + 1; else hi = m; }
@@ -295,7 +304,8 @@ public:
     bool beat(double a, double b) const { for (int i = first_after(a); i < n && static_cast<double>(parts[static_cast<std::size_t>(i)].from) <= b; ++i) if (parts[static_cast<std::size_t>(i)].strong) return true; return false; }
     bool talking(double t) const { const int i = first_after(t); if (t < 0 || t > total) return false; if (i < n && static_cast<double>(parts[static_cast<std::size_t>(i)].from) - t < .10) return true; if (i == 0) return false; const Bit& p = parts[static_cast<std::size_t>(i - 1)]; return t < static_cast<double>(p.from) + static_cast<double>(p.takes) + .10; }
 private:
-    enum Kind : std::uint8_t { A, E, I, O, U, M, F, T, S, R, Sh, K, Th, W }; static constexpr int kMost = 900;
+    enum Kind : std::uint8_t { A, E, I, O, U, M, F, T, S, R, Sh, K, Th, W };                // in this order in play() and shape()
+    static constexpr int kMost = 900;
     struct Bit { float from, takes; std::uint8_t kind, strong; }; std::array<Bit, kMost> parts{}; int n = 0; double total = 0;
     static bool new_end(unsigned ch) { return !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')); }
     static void pause(double& t, double d, bool& w) { t += d; w = true; }
@@ -312,7 +322,7 @@ struct Ask {
     V3 at; double yaw = 0; Act act = Act::Stand;                                    // yaw: 0 looks to +y, grows towards +x
     const char* doing = "";                                                         // name of a movement that one is busy with ("read", "point_r", "wave", "drive_train"); nothing: chosen here
     bool looks = false; V3 look;                                                    // the point one looks at (the eyes of somebody else); false: looks around as people do
-    const char* says = ""; double said_for = 0, say_takes = 0;                      // what one says now, seconds since it began, length of the recorded voice (0: Speech::seconds_of)
+    const char* says = ""; double said_for = 0, say_takes = 0; const char* sounds = "";                // what one says now, seconds since it began, length of the recorded voice (0: Speech::seconds_of), what the mouth does then (Speech::play; nothing: made from the letters)
     bool listens = false; Mood mood = Mood::Calm;
     std::array<Hold, 2> hold;                                                       // left hand, right hand
     double seat = 0;                                                                // height of the seat above at; 0: a chair
@@ -368,7 +378,7 @@ private:
     V3& at(int b) { return pose.at[ix(b)]; } Quat& turn(int b) { return pose.turn[ix(b)]; }
     static bool fine(double x) { return std::isfinite(x) && std::abs(x) < 1e7; } static bool fine(const V3& v) { return fine(v.x) && fine(v.y) && fine(v.z); }
     void tidy(Ask& a) const {
-        if (!fine(a.at)) a.at = last; if (!fine(a.yaw)) a.yaw = last_yaw; if (!fine(a.look)) a.looks = false; if (!a.says) a.says = ""; if (!a.doing) a.doing = ""; if (!fine(a.said_for)) a.said_for = 0; if (!fine(a.say_takes)) a.say_takes = 0; if (!fine(a.seat)) a.seat = 0; if (!fine(a.push)) a.push = V3(); if (!fine(a.floor[0]) || !fine(a.floor[1]) || !fine(a.floor_up) || a.floor_up.z < .2) a.uneven = false;
+        if (!fine(a.at)) a.at = last; if (!fine(a.yaw)) a.yaw = last_yaw; if (!fine(a.look)) a.looks = false; if (!a.says) a.says = ""; if (!a.doing) a.doing = ""; if (!a.sounds) a.sounds = ""; if (!fine(a.said_for)) a.said_for = 0; if (!fine(a.say_takes)) a.say_takes = 0; if (!fine(a.seat)) a.seat = 0; if (!fine(a.push)) a.push = V3(); if (!fine(a.floor[0]) || !fine(a.floor[1]) || !fine(a.floor_up) || a.floor_up.z < .2) a.uneven = false;
         a.seat = clamp(a.seat, 0, 1.2); const double p = length(a.push); if (p > 15) a.push *= 15 / p; for (Hold& h : a.hold) if (!fine(h.at) || !fine(h.along) || !fine(h.grip)) h.on = false;
     }
     /// between the frame of Ask::at and the space of the body, which looks along facing
@@ -389,7 +399,7 @@ private:
 
     void speaking(const Ask& a) {
         std::uint32_t h = 2166136261u; for (const char* c = a.says; *c; ++c) h = (h ^ static_cast<unsigned char>(*c)) * 16777619u; if (!*a.says) { speaks = talks = false; said = 0; return; }
-        if (h != said || a.said_for < said_at - .5) { if (h != said) speech.set(a.says, a.say_takes); said = h; gesture = dice.in(.35, 1) * lively; said_before = a.said_for - 1e-3; } else said_before = said_at; said_at = a.said_for; speaks = said_at < speech.seconds(); talks = speaks && speech.talking(said_at);
+        if (h != said || a.said_for < said_at - .5) { if (h != said && !speech.play(a.sounds)) speech.set(a.says, a.say_takes); said = h; gesture = dice.in(.35, 1) * lively; said_before = a.said_for - 1e-3; } else said_before = said_at; said_at = a.said_for; speaks = said_at < speech.seconds(); talks = speaks && speech.talking(said_at);
     }
 
     // ------------------------------------------------------------------------------------------------------------ which movement
@@ -435,7 +445,8 @@ private:
 
     // ------------------------------------------------------------------------------------------------------------ small things that never stop
     struct Look { double smile, in, out, frown, squint, jaw, slump, lids; };
-    static const Look& mood_of(Mood m) { static const std::array<Look, 7> l{{{.07, 0, 0, 0, 0, 0, 0, 0}, {.72, .10, .14, 0, .42, .02, -.02, 0}, {-.42, .60, -.12, .10, .08, 0, .09, .14}, {-.18, .55, .10, .38, .14, 0, .02, 0}, {-.28, -.50, -.10, .90, .36, 0, -.03, 0}, {.05, .85, .90, 0, -.40, .22, -.05, -.10}, {-.08, .10, -.12, 0, .10, .02, .08, .30}}}; return l[std::min<std::size_t>(static_cast<std::size_t>(m), 6)]; }
+    static constexpr double kLids = .19;                                            // awake and at rest the upper lid covers the edge of the iris by one or two millimetres; the figures are built with the lid at that edge, and whoever shows the whole ring stares
+    static const Look& mood_of(Mood m) { static const std::array<Look, 7> l{{{.07, 0, 0, 0, 0, 0, 0, 0}, {.72, .10, .14, 0, .42, .02, -.02, 0}, {-.42, .60, -.12, .10, .08, 0, .09, .14}, {-.18, .55, .10, .38, .14, 0, .02, 0}, {-.28, -.50, -.10, .90, .36, 0, -.03, 0}, {.05, .85, .90, 0, -.40, .22, -.05, -.10}, {-.08, .10, -.12, 0, .10, .02, .08, .22}}}; return l[std::min<std::size_t>(static_cast<std::size_t>(m), 6)]; }
     Soft bob; Soft3 mid, stance; V3 eyes_b{0, .1, 1.63}, head_f; double head_goal = 0, head_goal_p = 0, chest_goal = 0;
     double age_share() const { return clamp((r.age - 60) / 25, 0, 1); }
 
@@ -579,7 +590,7 @@ private:
             put(b_cheek + d, V3(k * .0008 * up_, .0014 * std::max(0., up_) + .0010 * round * -1, .0068 * std::max(0., up_) + .0014 * look_[4].x)); turn(b_cheek + d) = H; const double in = look_[1].x + beat_, ou = look_[2].x + beat_ * (1 + .4 * k * smile_side), fr = look_[3].x; put(b_brow_in + d, V3(-k * .0042 * fr, .0010 * fr, .0066 * in - .0036 * fr)); turn(b_brow_in + d) = H; put(b_brow_out + d, V3(0, 0, .0050 * ou - .0008 * fr)); turn(b_brow_out + d) = H;
             // the eyes look at the point, both at the same one; the lids go with them
             const int e = b_eye + d; at(e) = joint(e); const V3 mid_ = eyes_b + dir_of(wrap(eye_yaw - facing), eye_pitch) * eye_far, q = inv(H).turn(mid_ - at(e)); double y = std::atan2(q.x, std::max(q.y, .1 * length(q))), p = dir_pitch(q); const bool page = !std::strcmp(doing.data(), "read"); y = lerp(.12 * wander(seed, 81, clock * (page ? 1.1 : .4)), y, rules.x); p = lerp(page ? -.22 : -.04, p, rules.x);
-            const double m = std::max(std::abs(y) / .62, p > 0 ? p / .42 : -p / .55); if (m > 1) { y /= m; p /= m; } { V3& was = ey[ix(s)]; V3 go(y - was.x, p - was.y, 0); const double n = length(go), top_ = 11 * dt; if (begun && n > top_) go *= top_ / n; was += go; y = was.x; p = was.y; } turn(e) = H * rz(-y) * rx(p); const double sq = look_[4].x, close = clamp(blink + look_[6].x, -.2, 1); const double follow = p * (p < 0 ? .72 : .80) + (sq < 0 ? -.10 * sq : -.06 * sq), lid_ = lerp(clamp(follow, -r.lid * .85, .30), -r.lid, clamp(close, 0, 1)) + (close < 0 ? -.2 * close : 0);
+            const double m = std::max(std::abs(y) / .62, p > 0 ? p / .42 : -p / .55); if (m > 1) { y /= m; p /= m; } { V3& was = ey[ix(s)]; V3 go(y - was.x, p - was.y, 0); const double n = length(go), top_ = 11 * dt; if (begun && n > top_) go *= top_ / n; was += go; y = was.x; p = was.y; } turn(e) = H * rz(-y) * rx(p); const double sq = look_[4].x, close = clamp(blink + (1 - blink) * (look_[6].x + kLids), -.2, 1); const double follow = p * (p < 0 ? .72 : .80) + (sq < 0 ? -.10 * sq : -.06 * sq), lid_ = lerp(clamp(follow, -r.lid * .85, .30), -r.lid, clamp(close, 0, 1)) + (close < 0 ? -.2 * close : 0);
             at(b_lid_up + d) = joint(b_lid_up + d); turn(b_lid_up + d) = H * rx(lid_) * rz(-y * .10); at(b_lid_low + d) = joint(b_lid_low + d); turn(b_lid_low + d) = H * rx(clamp(p * .25, -.12, .06) + .06 * std::max(0., sq) + .05 * std::max(0., up_) + .07 * blink) * rz(-y * .10);
         }
     }

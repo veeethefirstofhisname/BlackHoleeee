@@ -3,6 +3,9 @@
 #   to       what is written on the envelope
 #   from     who wrote it
 #   now      who gets it today
+#   who      the short name of this person, for the voice, the lips and the place (core/gl_company.h)
+#   mood     the face with which he answers
+#   voice    who reads the letter aloud: the one who wrote it (tool/voices.py)
 #   text     the letter (several lines are one paragraph each)
 #   says     what the person says after reading it
 #   gift     what the player gets for the free valley (nothing if missing)
@@ -11,6 +14,7 @@ letter l01 grave_jakob walk
 to     Jakob Steiner, Driver, Engine 614
 from   Lena, seven years old
 now    Nobody opens this one but you. Lena is your mother.
+voice  lena
 text   Dear Papa, happy birthday. I drew the train for you because you are always in it and never see it from outside.
 text   It has three wagons. The teacher said there is only room for two, but you told me three, so I stuck on more paper.
 says   (You fold the drawing open on the stone. Three wagons. The third one is on a piece of paper that somebody glued on with great care.)
@@ -20,6 +24,9 @@ letter l02 cafe_table walk
 to     Anna Rieder, Mail Service, Night Train
 from   Lukas, eleven years old
 now    Nelly Brunner, who was Anna Rieder
+who    nelly
+mood   glad
+voice  lukas
 text   Dear Anna, my tooth is out. It did not hurt, but I screamed a little so that Mother would let me stay at home.
 text   When you come on Saturday bring the comic with the diver. If you do not come I will read yours without asking.
 says   He did read them without asking. All of them. I found out thirty years later, because he had corrected the spelling.
@@ -29,6 +36,9 @@ letter l03 ruedi_house car
 to     Ruedi Zaugg, Signal Box
 from   The Health Fund of the Railway Workers
 now    Ruedi Zaugg
+who    ruedi
+mood   sad
+voice  fund
 text   Dear Mr Zaugg, we have looked at your request again. The fund will pay the whole bill of the doctor for your wife.
 text   You owe nobody anything. We wish her a quick recovery.
 says   The fourteenth. Two days. If this had come two days sooner, I would have hung up the telephone. Read me the last line again, please. No, the one before.
@@ -38,6 +48,9 @@ letter l04 farm_yard car
 to     Josef Imhof, at the farm above the village
 from   The School of Veterinary Medicine
 now    Sepp, who is called Josef only by the tax office
+who    sepp
+mood   surprised
+voice  school
 text   Dear Mr Imhof, we are pleased to tell you that you have passed the examination. Your place is waiting for you.
 text   Please answer before the first of March. If we do not hear from you, we will give the place to somebody else.
 says   So I did pass! And I told everybody for fifty years that the school was not good enough for me. Do you hear that, Bella? You could have had a doctor. Now you have me.
@@ -47,6 +60,9 @@ letter l05 bridge_lookout walk
 to     Bruno Hess, Camp One, Bed 14
 from   The hospital
 now    Bruno Hess, 77, on the bench that looks at the mountain
+who    hess
+mood   surprised
+voice  hospital
 text   Dear Mr Hess, there was a mistake with the pictures of your heart. They belong to another Mr Hess, who is 91.
 text   Yours is as strong as a horse. Please climb all the mountains you like.
 says   I have been sitting on this bench for fifty years, because they told me not to walk uphill. (He stands up.) What is up there, behind the second bend? Is it nice?
@@ -56,6 +72,9 @@ letter l06 bakery walk
 to     Paolo Ferri, Camp Two
 from   Lucia, his wife
 now    Gina Ferri, 50, the baker, whose first day in the world is in this letter
+who    gina
+mood   glad
+voice  lucia
 text   Paolo, it is a girl. She has your ears, I am sorry to say. She was hungry before she was dry.
 text   I have not given her a name. I tell everybody that her father will bring one down from the mountain on Sunday.
 says   He came down on Sunday and had no idea. He walked into the room and said, Gina, because that was the name of the bakery where he had just asked for the way. So I am named after a bakery. And look where I am standing.
@@ -65,6 +84,9 @@ letter l07 fort_hut car
 to     Corporal Emil Frei, Post Seven, Siding F
 from   The Department of Defence, Section Mountains
 now    Emil Frei, 74, in the hut at the mountain lake
+who    frei
+mood   calm
+voice  army
 text   Corporal, Post Seven is closed from today. The siding will be taken off all maps. Hand in the key and go home.
 text   You will talk about it to nobody. We thank you for your watchfulness.
 says   Go home. I see. I wondered why nobody came to relieve me. (He takes a key from his neck.) Fifty years, two months and nine days. Would you sign here, please? I would like to do this properly.
@@ -74,6 +96,9 @@ letter l08 boat_yard boat
 to     Amsler and Son, Boat Builders
 from   Heinrich Vogt, Camp Three
 now    Kaspar Amsler, 41, the grandson
+who    amsler
+mood   surprised
+voice  heinrich
 text   Dear Mr Amsler, here are the three hundred francs for the boat. Please paint her blue and write VRENI on the back.
 text   I will ask Vreni on the first of May, in the middle of the lake, where she cannot run away.
 says   There are three hundred francs in here. And we never built it. My grandfather always wondered who the man was who stood at the gate on the first of May and looked so sad. Well. An order is an order. Come back when the paint is dry.
@@ -83,6 +108,9 @@ letter l09 vreni_garden walk
 to     Vreni Kunz, The House with the Pear Tree
 from   Heinrich Vogt, Camp Three
 now    Vreni Kunz, 73, who never married
+who    vreni
+mood   surprised
+voice  heinrich
 text   Miss Kunz, I am the man who carries your shopping up the hill and then does not know what to say.
 text   Would you go out in a boat with me on the first of May? If you do not answer, I will understand, and I will still carry the shopping.
 says   He did. Until last winter. Every Tuesday, every bag. And in fifty years he only once asked me if I liked boats, and I thought he was talking about the weather. (She takes her hat.) Is he at home, do you think?
@@ -92,6 +120,9 @@ letter l10 heinrich_door walk
 to     Heinrich Vogt, Camp Three
 from   Vreni Kunz
 now    Heinrich Vogt, 79
+who    vogt
+mood   glad
+voice  young_vreni
 text   Mr Vogt, my neighbour says that a man who carries bags for two years and says nothing must be asked.
 text   So I am asking. Do you like dancing? I am free on Saturday, and on all the other ones.
 says   (He reads it. He reads it again. He puts on a tie.) If you see her before I do, tell her Saturday is fine.
@@ -101,6 +132,9 @@ letter l11 far_farm boat
 to     Walter Bieri, Camp One
 from   Ernst Lauber, on the other side of the lake
 now    Walter Bieri, 80. He moved across the lake to get away from Ernst Lauber
+who    bieri
+mood   angry
+voice  young_ernst
 text   Walter, knight takes pawn on e5. Check. I hope you have better ideas than your last twelve moves.
 text   Write soon. The board is on my kitchen table and my wife wants to eat there again.
 says   So he did answer. I thought he had stopped, because he saw that he was losing! Fifty years I did not greet him in the shop. Take this to him. King to f8. And tell him he is still losing.
@@ -110,6 +144,9 @@ letter l12 ernst_kitchen walk
 to     Ernst Lauber (this one is new; Walter has just written it on the back of a shopping list)
 from   Walter Bieri
 now    Ernst Lauber, 82
+who    lauber
+mood   glad
+voice  bieri
 text   Ernst. King to f8. You still move your queen too early. Your friend, Walter.
 says   He has not changed. (He takes a cloth from the kitchen table. The board is under it. All the pieces are still in their places.) Tell me honestly. Does he look old?
 gift   chess_on_the_pier
@@ -118,6 +155,9 @@ letter l13 football_meadow walk
 to     The Football Club of the Dam, Mr Ferri or Mr Demir
 from   The Football Club of the Village
 now    What is left of both teams: nine men, one ball, four good knees
+who    aldo
+mood   angry
+voice  club
 text   Gentlemen, we expect you on Sunday the third of March at two o'clock on the meadow by the lake.
 text   If you do not come, we win three to nothing. Please bring your own ball. Ours is in the lake.
 says   We never got an invitation! They wrote in the newspaper that we were afraid. Aldo, get your shoes. No, the other ones, the ones you can still tie.
@@ -127,6 +167,9 @@ letter l14 demir_house car
 to     Mehmet Demir, Camp Two
 from   His father
 now    Hasan Demir, 58, his son and the father of Aylin
+who    demir
+mood   sad
+voice  well
 text   My son, the well has water. We dug where you told us, beside the old wall, and at eleven metres it came.
 text   The whole village drank from it before I did. They ask who found it. I say, my boy, the one who builds lakes.
 says   He used to tell us that he had dreamed about a well once, and that he never found out if there was water. I will call my cousins tonight. It still runs, you know. We all drank from it in the summer.
@@ -136,6 +179,9 @@ letter l15 platform walk
 to     The Stationmaster, Lake Station
 from   Alfred Stucki, Clockmaker
 now    Tomas Weber, because there is no stationmaster any more
+who    tomas
+mood   surprised
+voice  clock
 text   Dear Sir, I have repaired your clock, and it runs four minutes fast. Please do not tell anybody. I did it on purpose.
 text   In twenty years nobody in this village has missed a train. They all believe that they are quick.
 says   Four minutes! I have adjusted that clock every spring for three years, and every autumn somebody turned it forward again. (He looks up at it.) I think I will leave it.
@@ -145,6 +191,9 @@ letter l16 post_bus car
 to     Miss Graf, Teacher
 from   Peter, 3rd class
 now    The driver of the post bus, who is the Peter in question
+who    bus_driver
+mood   surprised
+voice  peter
 text   Dear Miss Graf, the frog in your desk was me. I mean I put it there. It was called Otto and it was very friendly.
 text   I am sorry. I am not sorry that you jumped on the chair, because it was funny. Your Peter.
 says   Ah. She asked the whole class and I said nothing, and Fritz had to stay behind for a week. Fritz is the mayor now. I think I will keep this letter in the bus, behind the sun visor.
@@ -154,6 +203,9 @@ letter l17 nonna_kitchen walk
 to     Teresa Conti, Camp Kitchen
 from   Her sister in Bergamo
 now    Klara Brunner, who bought the pots of the camp kitchen at an auction
+who    klara
+mood   surprised
+voice  sister
 text   Teresa, here is the recipe, because you ask every week. Six onions, not four. Everybody always says four.
 text   The secret is that you let them cook until you believe that you have ruined everything. Then ten minutes more.
 says   Six onions. I have been cooking this soup from the old notebook for twenty years, and every guest over seventy says, very nice, but at the camp it was better. Sit down. You are not leaving before I have tried this.
@@ -163,6 +215,9 @@ letter l18 far_chapel boat
 to     The girl with the yellow umbrella, Platform, Lake Station
 from   A passenger of the 17:12
 now    Marta Iten, 71. The umbrella still stands beside her door
+who    marta
+mood   sad
+voice  passenger
 text   You will think that I am mad. We looked at each other for the time that a train stands in a station.
 text   I come through again on the twenty first. If you stand there with the umbrella I will get out, even if my ticket goes further.
 says   The twenty first. It was so windy on the twenty first that I left it at home. I was there! He looked out of the window and I waved, and he did not get out. I always thought he was rude.
@@ -172,6 +227,9 @@ letter l19 coach_seat_far train
 to     The conductor of the 17:12
 from   Passenger of the 17:12
 now    An old man who still takes this train every month, on the twenty first, and looks out at the lake station
+who    old_man
+mood   surprised
+voice  passenger
 text   Dear Sir, on the platform of the lake station there is sometimes a young woman with a yellow umbrella.
 text   Would you be so kind and ask for her name? I would do it myself, but the train always leaves.
 says   (He listens to all of it, and then he asks only one question.) On the other side of the lake, you say. Does this train go there? No. Of course not. Do you have a boat?
@@ -181,6 +239,9 @@ letter l20 bee_house walk
 to     Oskar Moser, Beekeeper
 from   A beekeeper in the next valley
 now    Rosa Moser, 33, his granddaughter
+who    rosa
+mood   surprised
+voice  bees
 text   Dear friend, here she is: one queen, alive, calm, of the best family. Please open the box at once and in a warm room.
 text   Yours lost their queen, you wrote. Do not tell them that she comes from the other side of the mountain.
 says   (She opens the little wooden box. It is empty, and somebody has gnawed a hole in the corner.) From the inside. Do you see? So that is where the bees in the tunnel come from. Grandfather used to say that the mountain hums.
@@ -190,6 +251,9 @@ letter l21 band_room walk
 to     The Brass Band of the Village
 from   The conductor of the band of the dam
 now    The band, on the pier, with seven new players and one who was there
+who    ueli
+mood   glad
+voice  march
 text   Friends, here are the notes for the march for the opening of the dam. It is called Six One Four, after the engine.
 text   The tuba has a very long note in the middle. That is the tunnel. Do not breathe there, please.
 says   We played at the opening without a march. We played Happy Birthday, because it was the only thing we all knew. (They hand out the sheets.) From the top. Ueli, you are the tunnel.
@@ -199,6 +263,9 @@ letter l22 grauholz_hotel car
 to     Viktor Grauholz, Dam Company, Personal
 from   The Cantonal Bank
 now    Martin Grauholz, who was eight years old then
+who    martin
+mood   sad
+voice  bank
 text   Sir, all your accounts are empty. We will not give you another day. On Monday we inform the police.
 text   You have until then to pay the men. We advise you to tell them the truth. They have waited patiently, and they like you.
 says   They like you. That is what the bank wrote. (He is quiet for a long time.) He could have told them. They would have shouted for a day. And then somebody would have made soup. Thank you. I believe I will hang this up in the hall.
@@ -208,6 +275,9 @@ letter l23 lake_boat boat
 to     Fritz Egli, Camp Two
 from   His mother
 now    Fritz Egli, 76, who fishes in the middle of the lake every day
+who    egli
+mood   sad
+voice  mother
 text   Fritz, put on the thick socks. I know that you are reading this in the thin ones.
 text   There are two pairs in the parcel that comes with the next train, and a cake. Share the cake. Do not share the socks.
 says   (He looks down at his feet for a while. Then he pulls the boots off.) Thin ones. She would have known. The parcel did come, in seventy four. The letter was the part that was missing. I shared the socks and ate the cake alone.
@@ -217,6 +287,9 @@ letter l24 mira_rosmarie walk
 to     Hans Keller, Camp One
 from   Rosmarie Abt, The House beside the Church
 now    Rosmarie Abt, 75. Hans Keller was the grandfather of Mira
+who    rosmarie
+mood   sad
+voice  bride
 text   Dear Hans, you asked me on Sunday, and I ran away, because I did not want you to see that I was crying. The answer is yes.
 text   Come down with the next train and ask me again. This time I will stand still.
 says   He never came. I thought that he had changed his mind. And he thought that I had said no. (She looks at Mira for a long time.) You have his chin. If this letter had arrived, my dear, you would not be here. So I think the train was right to be late. Come in. I want to hear everything about him.

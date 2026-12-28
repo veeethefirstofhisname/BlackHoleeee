@@ -53,7 +53,7 @@ DRY=dict(cars='floor_v lamp_v pole_v seat_v trim_v vinyl_v wheel_cream',coach='a
 LENS={('cars','Tailight'),('loco','tail'),('loco','cab_lamp')}      # lamps that never burned in the film: they shine in their own colour as soon as the game sets Glow (cd/m2 for white), and are dark without it
 LAMP={('coach','led'),('cars','lamp_v'),('cars','led_v'),('game','lamp_glow'),('loco','bulb'),('st_siding','weak_bulb')}|story('lamp'); GLOW=1000.
 # a scan whose own name has the word metal in it: the builder took its photograph for the map of the metal
-SWAP={('st_houses','ph_watering_can_metal_01_0','T1'):'watering_can_metal_01_metal.png'}; LATER={'watering_can_metal_01_metal.png':dict(path='//../assets/models/watering_can_metal_01/textures/watering_can_metal_01_metal_1k.exr',space='Non-Color',packed=False)}
+SWAP={(l,'ph_watering_can_metal_01_0','T1'):'watering_can_metal_01_metal.png' for l in('st_houses','st_quay')}; LATER={'watering_can_metal_01_metal.png':dict(path='//../assets/models/watering_can_metal_01/textures/watering_can_metal_01_metal_1k.exr',space='Non-Color',packed=False)}
 # wind: what grows in the meadow (data/cover.txt) leans with it, everything else stands still. Only slots that no tree, bush or flower pot uses, because the foot of the model has to be the foot of the plant; and GlMeadow.cpp switches the movement off beyond 70 m, which saves the computer a lot
 SWAY={('plants',s) for s in 'blade celandine_01 dandelion_01 fern_02 periwinkle_plant shrub_01 shrub_03 shrub_04 weed_plant_02'.split()}; SWING=['WP','WR','OP','MX','MY','MZ','Time','Wind','WindHeading']
 LEAN='''// wind: the foot stands still, the stalk turns around it as a whole to where the wind blows, and keeps its length. Gusts run down the valley (their way is fixed: if it followed the wind they would race over the meadow whenever the wind turns), and
@@ -63,6 +63,7 @@ float3 rq=frac(OP*float3(0.0010731,0.0011369,0.0009787)+0.137);rq+=dot(rq,rq.yzx
 float gust=0.5+0.25*sin(dot(p,float2(0.47,0.17))-t*1303.0)+0.25*sin(dot(p,float2(0.22,-0.02))-t*521.0+1.0);
 float lean=(Wind*(0.10+0.42*gust*gust)+(0.012+0.08*Wind)*(0.6*sin(t*1900.0+own)+0.4*sin(t*2810.0+own*1.7))+0.02*Wind*sin(t*8800.0+own*2.3))*h/(h+0.06)*near;
 return (float3(cos(WindHeading),-sin(WindHeading),0)*(lean-lean*lean*lean/6.0)-up*(lean*lean*0.5))*h*100.0;'''
+def about(A,i): return A[i] if i in A else A[re.sub('_lit$','',i)]+', as they look when the lamps are on'
 def dry(l,s): return l=='table' or (l,re.sub(r'\.\d+$','',s.split('#')[0])) in DRY
 def glows(part):
     """a material of the scans often shines with the colour black: that is no light"""
@@ -256,6 +257,8 @@ How they move was recorded from real people. The data used in this project was o
 
 The coupe begins with the free demo car by Mike Pan from the Blender project.
 
+The voices of the story were made with the speech model Kokoro 82M v1.0 by hexgrad (https://github.com/hexgrad/kokoro, Apache License 2.0), taken from the npm packages kokoro-fp32a-shards, kokoro-fp32b-shards, kokoro-fp32c-shards and kokoro-js. The speakers are mixtures of the model's own synthetic voices, changed in pitch, size of the throat, age and mood by `tool/voices.py`. Nobody's voice is imitated.
+
 ## Data
 
 Height data: USGS 3DEP.
@@ -266,7 +269,7 @@ The printed map and the two pictures from the film show land from the Copernicus
 The stars and the outlines of the Milky Way come from d3-celestial 0.7.35 (https://www.npmjs.com/package/d3-celestial), under this licence:
 
 %s
-'''%(sum(map(len,A.values())),len(A),'\n'.join('| %s | %s |'%(a,', '.join(sorted(m))) for a,m in sorted(A.items())),'\n'.join('| %s | %s |'%(f,{**ABOUT,**{clean(k):v for q in STORY.values() for k,v in q.get('pictures',{}).items()}}[i]) for i,f in o),open(OUT+'LICENSE-d3-celestial.txt',encoding='utf-8').read().strip())
+'''%(sum(map(len,A.values())),len(A),'\n'.join('| %s | %s |'%(a,', '.join(sorted(m))) for a,m in sorted(A.items())),'\n'.join('| %s | %s |'%(f,about({**ABOUT,**{clean(k):v for q in STORY.values() for k,v in q.get('pictures',{}).items()}},i)) for i,f in o),open(OUT+'LICENSE-d3-celestial.txt',encoding='utf-8').read().strip())
 def make(fresh=False,every=False):
     H=heads(every); S=slots(H); P=Pictures(fresh); a,b=looks({k:v for k,v in S.items() if k[0]!='water_game'},P); c,d=water(P,{s for l,s in S if l=='water_game'}); M,N=a+c+sky(P),b+d; P.own()
     for m in M: m['textures']=[[t,i,'volume' if 'volume' in P.P[i] else 'color' if P.P[i]['srgb'] else 'linear'] for t,i,_ in m['textures']]

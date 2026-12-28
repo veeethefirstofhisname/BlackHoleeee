@@ -167,7 +167,8 @@ class Ground:
     def __init__(s):
         s.base=Base(Fine()); s.net=Net(base2()); q=np.load(GEO+'near.npz'); v=q['v']; st=float(v[0,1,0]-v[0,0,0]); X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=v[...,2]+3.*(1-ss(0,14,e)); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2,Y[0,0]-st/2,st); s.nh=Soft(cv2.GaussianBlur(z,(0,0),.9),X[0,0]-st/2,Y[0,0]-st/2,st); s.nm={k:g(q[k]) for k in('rock','gravel','mead','path','wet')}; s.hole=g(q['hole'])
         q=np.load(GEO+'vil.npz',allow_pickle=True); v=q['v']; st=.5; X,Y=v[...,0],v[...,1]; e=np.minimum.reduce([X-X[0,0],X[0,-1]-X,Y-Y[0,0],Y[-1,0]-Y]); z=np.load(V+'vil_z.npy').astype(float); z=z+3.*(1-ss(0,16,e))*(v[...,2]>0); g=lambda a:Grid(a.astype(np.float32),X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vh=Soft(z,X[0,0]-st/2+DX,Y[0,0]-st/2+DY,st); s.vm={k:g(q[k]) for k in NAMES}; s.nogrow=g(q['nogrow']); c=np.array(VI.LANES['cam'][1],float)+[DX,DY]; d=cKDTree(resample(np.c_[c,c[:,0]*0],.5)[:,:2]).query(np.stack([X.ravel()+DX,Y.ravel()+DY],-1),distance_upper_bound=4.)[0].reshape(X.shape); w=1-ss(1.6,2.6,d); s.vm['mead']=g(np.maximum(q['mead'],q['path']*w)); s.vm['path']=g(q['path']*(1-w)); c=resample(np.c_[np.array(VI.LANES['main'][1],float),np.zeros(len(VI.LANES['main'][1]))],1.)[:81]+[DX,DY,0]; s.climb=Line(c,1.); q=np.array(VI.LANES['water'][1],float); c=resample(np.c_[q,np.zeros(len(q))],1.)+[DX,DY,0]; a=np.load(V+'way_corner.npz')['P'][0]; s.rest=Line(c[int(np.argmin(np.hypot(c[:,0]-a[0],c[:,1]-a[1])))+1:],1.)
-        import os; s.creek=None
+        import os; s.creek=None; s.fill=None
+        if os.path.exists(V+'fill.npz'): q=np.load(V+'fill.npz'); s.fill={k:f(q[k],float(q['x0']),float(q['y0']),float(q['st'])) for k,f in(('H',Soft),('K',Grid))}      # the two trenches beside the old cliff, closed (fill.py)
         if os.path.exists(V+'creek_bed.npz'): q=np.load(V+'creek_bed.npz'); s.creek={k:Grid(q[k],float(q['x0'])-.25,float(q['y0'])-.25,.5) for k in 'HKTAL' if k in q}
         q=np.load(V+'lakes2.npz'); from scipy.ndimage import distance_transform_edt as _d; s.tarn=Grid((1-ss(24,34,_d(~(q['tarn']>0))*2.)).astype(np.float32),-3600.,-2600.,2.); s.lv=float(q['lv'])
         q=np.load(V+'cover.npz'); f=lambda k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])); s.mead,s.wood,s.slope=f('mead'),f('wood'),f('slope'); q=np.load(V+'crags.npz'); f=lambda k:Grid(q[k].astype(np.float32),float(q['x0']),float(q['y0']),float(q['st'])); s.rc,s.rb=f('c'),f('b'); p=np.load(V+'rail.npz'); s.mouth=np.array([[np.interp(a,p['x'],p['P'][:,k]) for k in(0,1)] for ab in TUNNEL for a in ab if p['x'][0]<a<p['x'][-1]])
@@ -182,6 +183,8 @@ class Ground:
         if s.creek is not None:                                                      # the stream bed that the simulated water needs (torrent.py bed)
             K=s.creek['K'](x,y); m=K>0
             if m.any(): b,q,a=s.creek['H'](x[m],y[m]),s.creek['T'](x[m],y[m]),s.creek['A'](x[m],y[m]); a=a+np.minimum(a,1.5)*fbm(x[m],y[m],scale=5.,oct=4,seed=96)*.8; h[m]=h[m]*(1-K[m])+(b*(1-q)+np.maximum(b,smin(h[m],b+.2+.80*np.maximum(a,0),.5))*q)*K[m]       # banks of 40 degrees; where the mountain is steeper, rock stands behind them
+        kf_=np.zeros(len(x)) if s.fill is None else s.fill['K'](x,y); m=kf_>0
+        if m.any(): h[m]=h[m]*(1-kf_[m])+s.fill['H'](x[m],y[m])*kf_[m]
         kv=ss(0,12,vin(x,y)) if (x.max()>-300)&(x.min()<100)&(y.max()>2540)&(y.min()<2960) else np.zeros(len(x)); m=kv>0
         if m.any(): h[m]=h[m]*(1-kv[m])+s.vh(x[m],y[m])*kv[m]
         wob=fbm(x,y,scale=3.,oct=4,seed=310); n1=fbm(x,y,scale=9.,oct=3,seed=651); N=s.net; free=1-np.maximum(kv,0)
@@ -201,11 +204,15 @@ class Ground:
             K,q=s.creek['K'](x,y),s.creek['T'](x,y); fl=1-ss(.75,1.15,sl); gb=K*(1-q)*fl
             if 'L' in s.creek: lv=s.creek['L'](x,y,0); M['wet']=np.maximum(M['wet']*(1-K),(1-ss(.03,.40,h-lv+n1*.12+wob*.08))*(lv>-1e3)); gb=np.maximum(gb,(1-ss(.15,.75,h-lv+n1*.35+wob*.15))*(lv>-1e3)*fl)
             M['gravel']=np.maximum(M['gravel']*(1-K*(1-fl)),gb); M['rock']=M['rock']*(1-gb)
-        M['mead']=np.clip(s.mead(x,y)+n1*.35*(4*s.mead(x,y)*(1-s.mead(x,y))),0,1)
+        M['mead']=np.clip(s.mead(x,y)+n1*.35*(4*s.mead(x,y)*(1-s.mead(x,y))),0,1); bare=M['rock'].copy()
         for k,G_,ks in((kn,s.nm,('rock','gravel','mead','path','wet')),(kv,s.vm,NAMES)):
             m=k>0
             if m.any():
                 for q in NAMES: M[q][m]=M[q][m]*(1-k[m])+(G_[q](x[m],y[m])*(1 if q!='path' else 1-kf[m]) if q in G_ else 0.)*k[m]
+        m=kf_>0
+        if m.any():                                                                      # new hillside: rock where it is steep, grass on the rest
+            new=dict(rock=bare[m],mead=np.clip(.8+n1[m]*.8,0,1)*(1-bare[m]),gravel=ss(.35,.8,wob[m]+.25)*bare[m]*(1-bare[m])*2)
+            for q in NAMES: M[q][m]=M[q][m]*(1-kf_[m])+new.get(q,0.)*kf_[m]
         for nm in order:
             l=N.ways[nm]; r,j=D[nm]
             if l.kind=='path': M['path']=np.maximum(M['path'],1-ss(.55,1.0,r+wob*.45))
@@ -234,9 +241,14 @@ class Ground:
         E=s.rc(x,y); bw=None
         if s.creek is not None and st<=1. and (s.creek['K'](x,y)>0).any():               # new steep banks along the stream: broken rock there too
             K=s.creek['K'](x,y); hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.7/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=int(round(2.5/st)); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); E=np.maximum(E*(1-K*(1-s.creek['T'](x,y))*(1-ss(1.,1.5,gr))),ss(0,.25,K)*ss(1.02,1.5,gr+n1*.25)*ss(1.7,3.2,rg)); bw=np.clip(rg/15.,.1,.42)
+        bf=None
+        if (kf_>.02).any() and st<=2.:                                                       # the closed trenches: large broken blocks as in the old cliff
+            hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.9/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=max(int(round(3./st)),1); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); E=np.maximum(E,ss(.15,.75,kf_)*ss(.92,1.32,gr+n1*.35)*ss(1.7,3.2,rg)); bf=np.clip(rg/9.,.15,1.)*(kf_>.02)
         m=E>0; bg=np.full(len(x),.1); pull=np.zeros(X.shape+(3,))
         if m.any():
-            bg[m]=s.rb(x[m],y[m]) if bw is None else np.maximum(s.rb(x[m],y[m]),bw[m]*(K[m]>0)); mo=np.min(np.hypot(x[m][:,None]-s.mouth[:,0],y[m][:,None]-s.mouth[:,1]),1); E[m]*=ss(.25,2.6,A[m])*ss(5.5,11.,mo); q=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1.5/st,.6)); n=np.stack([-np.gradient(q,axis=1)/st,-np.gradient(q,axis=0)/st,np.ones(X.shape)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); pull=-n*(ss(.25,.7,E)*(.6+2.9*bg)).reshape(X.shape)[...,None]
+            bg[m]=s.rb(x[m],y[m]) if bw is None else np.maximum(s.rb(x[m],y[m]),bw[m]*(K[m]>0))
+            if bf is not None: bg[m]=np.maximum(bg[m],bf[m])
+            mo=np.min(np.hypot(x[m][:,None]-s.mouth[:,0],y[m][:,None]-s.mouth[:,1]),1); E[m]*=ss(.25,2.6,A[m])*ss(5.5,11.,mo); q=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1.5/st,.6)); n=np.stack([-np.gradient(q,axis=1)/st,-np.gradient(q,axis=0)/st,np.ones(X.shape)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); pull=-n*(ss(.25,.7,E)*(.6+2.9*bg)).reshape(X.shape)[...,None]
         q=slice(p,p+ny),slice(p,p+nx); s.parts=dict(crag=E.reshape(X.shape)[q],big=bg.reshape(X.shape)[q],pull=pull[q],edge=A.reshape(X.shape)[q],zroad=Zr.reshape(X.shape)[q],rail=rr.reshape(X.shape)[q],roads={k:v[0].reshape(X.shape)[q] for k,v in D.items()},stream=da.reshape(X.shape)[q]); return X[q],Y[q],H[q],np.stack([np.clip(M[k],-1 if k=='mead' else 0,1).reshape(X.shape)[q] for k in NAMES],-1).astype(np.float32),hole.reshape(X.shape)[q]
     def smooth(s,H,k): return cv2.GaussianBlur(H.astype(np.float32),(0,0),k).astype(float)
 def picture(H,M,st):

@@ -80,6 +80,8 @@ struct Play {
     static double heading(const Pose& p) { return yaw_of(p.forward); }
     V3 look(const Stand& s) const { const double c = std::cos(s.pitch); const V3 d(std::sin(s.yaw) * c, std::cos(s.yaw) * c, std::sin(s.pitch)); Pose p; return s.ride >= 0 && pose(s.ride, p) ? p.forward * d.y - p.left * d.x + p.up * d.z : d; }
     static double tall(const Stand& s) { if (s.seat >= 0 && s.ride >= 0 && static_cast<std::size_t>(s.seat) < sheet(s.ride).seats.size()) return sheet(s.ride).seats[static_cast<std::size_t>(s.seat)].eye; return s.act == Act::Crouch ? 1.05 : s.act == Act::Swim ? 1.55 : 1.66; }
+    /// from the place of somebody to the eyes
+    static V3 above(const Stand& s) { V3 o(0, 0, tall(s)); if (s.seat >= 0 && s.ride >= 0 && static_cast<std::size_t>(s.seat) < sheet(s.ride).seats.size()) { const Seat& q = sheet(s.ride).seats[static_cast<std::size_t>(s.seat)]; o = o + yaw_forward(q.yaw) * q.ahead; } return o; }
     bool taken(int r, int k) const { if (sheet(r).kind == RideKind::Coach && full[static_cast<std::size_t>(r)][static_cast<std::size_t>(k)]) return true; if (sheet(r).name == "post_bus" && k == 0) return true; for (const Person& p : people) if (p.here && ((p.s.ride == r && p.s.seat == k) || (p.ride == r && p.seat == k))) return true; return false; }
     /// is a car or boat moved by this computer?
     bool mine(int r) const { const Machine& m = mach(r); return m.driver == me ? own().s.ride == r : host && m.driver < 0; }
@@ -137,7 +139,7 @@ struct Play {
     void set_view(double world_or_ride_yaw, double pitch = 0) { base = now.yaw - world_or_ride_yaw; (void)pitch; }
     /// the picture does not jump: it swings to the new place
     template <class F> void softly(F&& change) { const V3 a = eye(); const double y = look_yaw(); change(); const V3 b = eye(); if (length(a - b) < 3.2) { swing += a - b; swing_yaw += turn_between(look_yaw(), y); } else { swing = V3(); swing_yaw = 0; } }
-    V3 eye() const { const Stand& s = own().s; Pose p; const bool in = s.ride >= 0 && pose(s.ride, p); if (s.seat >= 0) { const V3 q = s.at + V3(0, 0, tall(s)); return in ? from_ride(p, q) : q; } const V3 q(walk.at.x, walk.at.y, walk.view_set ? walk.eyes() : walk.at.z + walk.eye); return in ? from_ride(p, q) : q; }
+    V3 eye() const { const Stand& s = own().s; Pose p; const bool in = s.ride >= 0 && pose(s.ride, p); if (s.seat >= 0) { const V3 q = s.at + above(s); return in ? from_ride(p, q) : q; } const V3 q(walk.at.x, walk.at.y, walk.view_set ? walk.eyes() : walk.at.z + walk.eye); return in ? from_ride(p, q) : q; }
     double look_yaw() const { return yaw_of(look(own().s)); }
     void sit(int r, int k) {
         softly([&] { Stand& s = own().s; const Seat& q = sheet(r).seats[static_cast<std::size_t>(k)]; s.ride = r; s.seat = k; s.at = q.at; set_view(q.yaw); s.yaw = q.yaw; walk.view_set = false; }); waits = false; own().ride = r; own().seat = k; camera = 0;
@@ -357,7 +359,7 @@ struct Play {
     }
     std::string last_used;
     void find_facts() {
-        facts.clock = clock; facts.people.clear(); for (int i = 0; i < kPlayers; ++i) { const Person& p = people[static_cast<std::size_t>(i)]; if (!p.here) continue; Facts::Person q; q.number = i; q.name = p.name; q.role = p.role; q.at = p.s.at; if (p.s.ride >= 0) q.in = sheet(p.s.ride).name; q.eye = world(p.s, V3(0, 0, tall(p.s))); q.look = look(p.s); q.doing = p.s.seat < 0 ? Doing::Foot : sheet(p.s.ride).seats[static_cast<std::size_t>(p.s.seat)].drives ? Doing::Driver : Doing::Passenger; facts.people.push_back(q); }
+        facts.clock = clock; facts.people.clear(); for (int i = 0; i < kPlayers; ++i) { const Person& p = people[static_cast<std::size_t>(i)]; if (!p.here) continue; Facts::Person q; q.number = i; q.name = p.name; q.role = p.role; q.at = p.s.at; if (p.s.ride >= 0) q.in = sheet(p.s.ride).name; q.eye = world(p.s, above(p.s)); q.look = look(p.s); q.doing = p.s.seat < 0 ? Doing::Foot : sheet(p.s.ride).seats[static_cast<std::size_t>(p.s.seat)].drives ? Doing::Driver : Doing::Passenger; facts.people.push_back(q); }
         facts.rides.clear(); for (int r = 0; r < static_cast<int>(rides()); ++r) { Facts::Ride q; if (!pose(r, q.at)) continue; q.speed = speed(r); facts.rides[sheet(r).name] = q; } facts.train.ok = !rail.ride.empty(); const double a = rail.t.x, b = rail.t.x - rail.t.length(); facts.train.front = rail.uphill ? -a : a; facts.train.back = rail.uphill ? -b : b; facts.train.speed = rail.t.speed; facts.train.cars.clear(); for (const int r : rail.ride) facts.train.cars.push_back(sheet(r).name);
         if (!facts.free) { const Hull* h = &v->world; facts.free = [h](const V3& p, const V3& q) { return h->free(p, q); }; }
     }

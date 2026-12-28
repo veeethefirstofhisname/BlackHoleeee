@@ -5,7 +5,7 @@
 # on VEHICLE MODEL x y z yaw    a person or a thing that is fixed in a vehicle: place and turning of the model
 ride blue_car -148 2741 1.9 81
 ride silver_car -196.2 2717.6 2.998 52
-ride green_car -56.602 2780.001 2.448 -14
+ride green_car -56.02 2774.64 2.85 -165
 ride farm_car -194 437.3 259.62 -165.4
 ride motor_boat -161.9 2775.35 0 77
 ride lake_boat -210 3300 0 20

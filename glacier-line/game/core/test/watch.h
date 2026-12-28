@@ -3,7 +3,7 @@
 #include "bot.h"
 struct Watch {
     struct Was { V3 at; int ride = -2; bool here = false, sits = false, seen = false; double far = 0, air = 0, wall = 0, both = 0; V3 stands_at; };
-    std::map<std::string, Was> was; std::map<std::string, std::pair<int, std::string>> found; std::set<std::string> faces, spoke; bool dark = true; double left = 0, seconds = 0; long looks = 0, frames = 0; double worst = 0;
+    std::map<std::string, Was> was; std::map<std::string, std::pair<int, std::string>> found; std::set<std::string> faces, spoke; bool dark = true; std::array<long, 7> moods{}; double left = 0, seconds = 0; long looks = 0, frames = 0; double worst = 0;
     void note(const std::string& what, double t, const Play& p, const std::string& who, const V3& w, const std::string& more = "") { char b[200]; std::snprintf(b, sizeof b, "%s %.0f s: %s at (%.2f,%.2f,%.2f) %s", p.plot.chapter().c_str(), t, who.c_str(), w.x, w.y, w.z, more.c_str()); auto& f = found[what]; if (f.first++ < 6) f.second += std::string("\n        ") + b; }
     void look(const Session& s, double t, double dt) {
         ++frames; dark = dark || s.stage.company.dark; if ((left -= dt) > 0) return; const double step = .1; left = step; ++looks; const Play& p = s.play; const Company& c = s.stage.company; const V3 host = p.world(p.people[0].s); seconds += step;
@@ -22,7 +22,7 @@ struct Watch {
             q.at = w; q.ride = e.s.ride; q.here = true; q.sits = e.sits; q.seen = seen; q.stands_at = e.s.at;
         }
         dark = false; for (const Plot::Voice& v : c.voices) if (!v.who.empty() && v.who != "letter" && v.who != "radio" && v.line.find("_radio") == std::string::npos && v.line.find("_phone") == std::string::npos) {                 // voices out of the radio and the telephone have no face
-            spoke.insert(v.who); V3 w; const std::string key = p.plot.chapter() + " " + v.who + " (" + v.line.substr(0, v.line.find('.')) + ")"; if (!c.head(p, v.who, w)) { if (faces.insert(key).second) note("speaks and is not there", t, p, key, host); } else if (length(w - host) > 14 && faces.insert(key).second) note("speaks far away", t, p, key, w, std::to_string(static_cast<int>(length(w - host))) + " m"); }
+            spoke.insert(v.who); ++moods[static_cast<std::size_t>(clamp(c.mood_of(v.who), 0, 6))]; V3 w; const std::string key = p.plot.chapter() + " " + v.who + " (" + v.line.substr(0, v.line.find('.')) + ")"; if (!c.head(p, v.who, w)) { if (faces.insert(key).second) note("speaks and is not there", t, p, key, host); } else if (length(w - host) > 14 && faces.insert(key).second) note("speaks far away", t, p, key, w, std::to_string(static_cast<int>(length(w - host))) + " m"); }
     }
-    int report() const { int n = 0; std::printf("PEOPLE watched for %.0f s, longest step in view %.2f m, %zu voices\n", seconds, worst, spoke.size()); for (const auto& f : found) { std::printf("  -- %s: %d times%s\n", f.first.c_str(), f.second.first, f.second.second.c_str()); n += f.second.first; } if (found.empty()) std::printf("  nothing wrong with the people\n"); return n; }
+    int report() const { int n = 0; std::printf("PEOPLE watched for %.0f s, longest step in view %.2f m, %zu voices, faces calm %ld glad %ld sad %ld worried %ld angry %ld surprised %ld tired %ld\n", seconds, worst, spoke.size(), moods[0], moods[1], moods[2], moods[3], moods[4], moods[5], moods[6]); for (const auto& f : found) { std::printf("  -- %s: %d times%s\n", f.first.c_str(), f.second.first, f.second.second.c_str()); n += f.second.first; } if (found.empty()) std::printf("  nothing wrong with the people\n"); return n; }
 };

@@ -54,7 +54,7 @@ struct Talk { std::string id, first; std::map<std::string, Part> parts; std::vec
 struct Cue { std::string what; std::vector<std::string> args; std::string raw; };
 
 struct Story {
-    std::vector<Chapter> chapters; std::map<std::string, Talk> talks; std::vector<std::string> errors;
+    std::vector<Chapter> chapters; std::map<std::string, Talk> talks; std::vector<std::string> errors; std::map<std::string, int> moods;          // moods: number of a line and the face it is said with, 0 calm (as in gl_show.h)
 
     // ------------------------------------------------------------------ reading
     static bool shares(const std::string& w, const char* k) { return w == k; }
@@ -83,6 +83,15 @@ struct Story {
             const std::size_t c = l.find(": "); if (c == std::string::npos || c > 24) { wrong("who says: " + l); continue; } p->lines.push_back({l.substr(0, c), trim(l.substr(c + 2)), t->id + "." + number(++count)});
         }
     }
+    /// moods.txt: the face with which a line is said
+    void read_moods(const std::string& text) {
+        static const char* const names[] = {"calm", "glad", "sad", "worried", "angry", "surprised", "tired"}; std::set<std::string> ids; for (const auto& t : talks) for (const auto& q : t.second.parts) for (const Line_& l : q.second.lines) ids.insert(l.id);
+        std::istringstream f(text); std::string raw; while (std::getline(f, raw)) {
+            const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const auto w = words(l); if (w.size() % 2 == 0) { errors.push_back("moods.txt: " + l); continue; }
+            for (std::size_t i = 1; i + 1 < w.size(); i += 2) { const std::string id = w[0] + "." + w[i]; int m = -1; for (int k = 0; k < 7; ++k) if (w[i + 1] == names[k]) m = k; if (m < 0 || !ids.count(id)) errors.push_back("moods.txt: " + id + " " + w[i + 1]); else moods[id] = m; }
+        }
+    }
+    int mood(const std::string& line) const { const auto i = moods.find(line); return i == moods.end() ? 0 : i->second; }
     static std::string number(int i) { std::string s = std::to_string(i); while (s.size() < 3) s = "0" + s; return s; }
 
     // ------------------------------------------------------------------ asking

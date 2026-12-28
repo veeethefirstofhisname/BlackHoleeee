@@ -1,0 +1,64 @@
+# Glacier Line: the face with which every line is said. Conversation, then number of the line and mood. What is not here is said calmly.
+# moods: calm glad sad worried angry surprised tired. A face stays until the same person says something else or the conversation is over
+
+# chapter 1
+c1_wake  001 glad  002 sad  004 glad  007 surprised  009 glad  010 glad  012 surprised  013 surprised
+c1_watch  001 surprised  003 surprised  004 worried  005 sad  007 sad  008 surprised  009 worried  010 worried
+c1_boy  003 surprised  006 sad
+c1_conductor  003 glad  006 glad  007 worried
+c1_camera  001 glad  002 surprised  003 surprised  004 worried  005 worried  006 glad
+c1_stop  001 surprised  002 worried  003 glad  004 worried  005 worried  006 surprised  007 worried
+c1_beat  001 angry  004 surprised  005 surprised  006 glad  009 sad  010 worried  011 sad  012 worried
+c1_order  001 angry  002 surprised  003 worried  005 surprised  007 worried  008 glad  009 glad
+c1_wall  001 surprised  003 surprised  004 surprised  005 sad  007 angry  008 worried
+c1_timetable  002 glad  003 surprised  004 surprised  005 surprised
+
+# chapter 2
+c2_martin  001 glad  002 worried  003 angry  004 glad  007 surprised  008 sad  009 angry  010 glad  011 glad  012 glad
+c2_map  001 tired  003 surprised  005 surprised  006 surprised  009 glad  010 sad  011 glad
+c2_photo  001 surprised  003 surprised  004 worried  005 glad
+c2_match  001 glad  002 sad  003 surprised  005 surprised  009 sad  010 angry  011 glad
+c2_klara  001 tired  003 glad  005 surprised  008 worried  009 glad  010 glad
+c2_nelly  001 glad  003 surprised  007 glad  008 surprised  009 worried  011 sad  012 worried  013 surprised  014 glad
+c2_bells  003 surprised  004 glad
+c2_deed  001 tired  002 surprised  003 surprised  004 worried
+
+# chapter 3
+c3_ruedi  002 surprised  003 glad  004 worried  007 sad  008 glad  009 sad
+c3_envelope  002 surprised  003 sad  004 surprised
+c3_chase1  001 worried  002 glad  003 sad  004 sad  005 sad  006 worried
+c3_chase2  001 worried  002 sad  003 sad  004 sad  007 sad  008 sad  009 glad  010 surprised  011 glad
+c3_anna  001 surprised  002 worried  003 worried  004 surprised  005 sad  006 surprised  007 surprised  008 worried
+
+# chapter 4
+c4_chain  001 worried  002 angry  005 worried  006 glad  007 worried
+c4_middle  001 worried  002 worried  003 worried
+c4_land  002 tired  004 surprised
+c4_light  001 glad  002 surprised
+c4_sheet  001 glad  002 surprised  003 surprised  005 worried  006 sad  007 glad  008 surprised
+c4_phone  002 surprised
+c4_receipt  001 glad  002 glad
+
+# chapter 5
+c5_sepp  001 glad  002 worried  003 angry  005 angry  006 glad
+c5_farm  005 glad  006 glad
+c5_behind  001 surprised  002 surprised  003 surprised  004 worried  005 surprised
+c5_barn  002 surprised  003 sad
+
+# chapter 6
+c6_gallery  002 worried  003 worried  004 worried  005 surprised
+c6_there  001 surprised  002 glad  003 surprised  004 sad  005 sad
+c6_brake  002 surprised  003 angry  004 surprised  005 glad
+c6_letters  001 surprised  002 sad  003 sad  004 glad
+c6_paylist  001 surprised  002 surprised  005 surprised  006 angry  007 surprised
+c6_lunchbox  001 surprised  002 surprised  003 angry
+c6_wall  001 sad  002 sad  003 sad  004 sad  005 surprised  008 surprised  009 surprised  010 sad  011 sad
+c6_radio  002 worried  004 glad  006 worried
+
+# chapter 7
+c7_beat  001 glad  002 sad  003 worried  004 worried  005 worried  006 sad  007 surprised  008 sad  009 glad
+c7_couple  001 glad  002 glad  003 glad
+c7_bridge  001 surprised  002 worried  003 sad  004 glad
+c7_kobel  001 angry  004 sad  005 sad  007 sad  008 sad
+c7_decide  001 glad  002 sad  003 glad  004 surprised  005 sad  006 glad  007 worried  011 glad  012 angry  013 angry  014 sad  015 glad  017 angry  018 sad  019 glad  020 surprised  021 surprised  022 glad  023 sad  025 sad  027 glad  028 sad  029 sad  030 sad  031 sad  032 sad  033 sad  034 sad  035 glad  036 worried  037 glad  038 glad
+c7_watch  002 glad  003 glad  004 glad

@@ -150,7 +150,7 @@ public:
     /// what he does besides: whom he looks at, what he says, how the vehicle pushes him. who: name in the story, "" for a stranger
     void alive(const Play& p, Drawn& d, const std::string& who, int ride, const V3& at, double yaw, double head) const {
         Life& l = d.life; const V3 my = Company::valley(p, ride, at + V3(0, 0, head)); V3 w; bool speaks = false, hears = false; l.uneven = ride < 0;
-        if (who.empty() ? company.glance(p, my, d.key, w) : company.focus(p, who, my, w, speaks, hears)) { l.looks = true; l.look = seen_from(p, ride, w); } l.listens = hears;
+        if (who.empty() ? company.glance(p, my, d.key, w) : company.focus(p, who, my, w, speaks, hears)) { l.looks = true; l.look = seen_from(p, ride, w); } l.listens = hears; if (!who.empty()) l.mood = company.mood_of(who);
         if (speaks) for (const Plot::Voice& v : company.voices) if (v.who == who) { l.says = v.said; l.said_for = company.said_for(v.chat); break; }
         Pose c; if (ride >= 0 && static_cast<std::size_t>(ride) < push.size() && p.pose(ride, c)) { const V3& a = push[static_cast<std::size_t>(ride)]; const double x = -dot(a, c.left), y = dot(a, c.forward), si = std::sin(yaw), co = std::cos(yaw); l.push = V3(x * co - y * si, x * si + y * co, dot(a, c.up)); }
     }

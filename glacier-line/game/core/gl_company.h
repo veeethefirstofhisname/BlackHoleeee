@@ -56,7 +56,7 @@ struct Extra {
 
 struct Company {
     struct Crumb { int ride = -1; V3 at; double m = 0; bool air = false; };
-    std::deque<Crumb> path; std::vector<Extra> people; std::vector<Plot::Voice> voices; std::map<int, std::pair<std::string, double>> since; std::map<int, std::pair<V3, V3>> flow;            // since: when a line of a conversation began; flow: speed of a vehicle and how it changes, for the push
+    std::deque<Crumb> path; std::vector<Extra> people; std::vector<Plot::Voice> voices; std::map<int, std::pair<std::string, double>> since; std::map<std::string, std::pair<int, double>> faces; std::map<int, std::pair<V3, V3>> flow;            // since: when a line of a conversation began; flow: speed of a vehicle and how it changes, for the push
     double rest = 0, now = 0, out_at = -1; int round = 0, followers = 0; bool settled = false, dark = true, known = false; Stand was; Crumb rest_at; std::string talk, chapter; View eye; const Second* post = nullptr;
 
     // ------------------------------------------------------------------ where things are
@@ -117,6 +117,7 @@ struct Company {
     void listen(const Play& p) {
         voices = p.plot.voices(); std::map<int, std::pair<std::string, double>> n; std::string first; for (const Plot::Voice& v : voices) { const auto i = since.find(v.chat); n[v.chat] = i != since.end() && i->second.first == v.line + v.who ? i->second : std::make_pair(v.line + v.who, now); if (first.empty() && (v.all || std::find(v.people.begin(), v.people.end(), 0) != v.people.end())) first = std::to_string(v.chat); }
         since.swap(n); if (first != talk) { talk = first; ++round; }
+        for (const Plot::Voice& v : voices) { for (const std::string& o : v.others) { const auto i = faces.find(o); if (i != faces.end()) i->second.second = now; } if (!v.who.empty()) faces[v.who] = {p.v->story.mood(v.line), now}; }
     }
     const Plot::Voice* voice() const { for (const Plot::Voice& v : voices) if (std::to_string(v.chat) == talk) return &v; return nullptr; }
 
@@ -284,6 +285,8 @@ struct Company {
     void face(const Play& p, Extra& e, double dt) const {
         V3 w; bool speaks, hears; const V3 my = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); if (*e.doing) return; if (!focus(p, e.who, my, w, speaks, hears)) { e.turns = false; if (std::strncmp(e.job->where, "at ", 3) == 0 || e.stage == 3) turn(e, e.home, 1.3 * dt); return; } const V3 d = into(p, e.s.ride, w) - e.s.at; if (std::hypot(d.x, d.y) < .3) return; const double y = yaw_of(d), a = std::abs(turn_between(e.s.yaw, y)); if (a > .7) e.turns = true; if (e.turns) { turn(e, y, 2.6 * dt); if (a < .15) e.turns = false; }
     }
+    /// the face somebody makes: that of his last line, as long as the conversation goes on and a little longer
+    int mood_of(const std::string& who) const { const auto i = faces.find(who); return i == faces.end() || now - i->second.second > 4 ? 0 : i->second.first; }
     double said_for(int chat) const { const auto i = since.find(chat); return i == since.end() ? 0 : std::max(0., now - i->second.second); }
 };
 

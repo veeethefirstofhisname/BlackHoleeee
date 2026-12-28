@@ -96,7 +96,7 @@ namespace
 	public:
 		FGlPen(const FGeometry& Area, FSlateWindowElementList& InOut, int32 InLayer) : Out(InOut), Layer(InLayer)
 		{
-			const FVector2D Size = Area.GetLocalSize();
+			const FVector2D Size(Area.GetLocalSize());
 			Unit = UnitOf(Size);
 			W = Size.X / Unit;
 			H = Size.Y / Unit;
@@ -116,7 +116,7 @@ namespace
 		double Width(const FString& Text, EFont Kind, double Size) const
 		{
 			if (Text.IsEmpty()) return 0;
-			const FVector2D Got = Measure->Measure(Text, Font(Kind, Size), static_cast<float>(Whole));
+			const FVector2D Got(Measure->Measure(Text, Font(Kind, Size), static_cast<float>(Whole)));
 			return Got.X / Whole;
 		}
 		/// a dark shape without edges, for words in front of snow: rounded boxes in each other, together they get darker like a soft step
@@ -301,7 +301,7 @@ namespace
 
 		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Area, const FSlateRect&, FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle&, bool) const override
 		{
-			const FVector2D Size = Area.GetLocalSize();
+			const FVector2D Size(Area.GetLocalSize());
 			if (Size.X < 8 || Size.Y < 8) return LayerId;
 			const double Seconds = FMath::Clamp(static_cast<double>(Args.GetDeltaTime()), 0.0, .1);
 			FGlPen Pen(Area, Out, LayerId);
@@ -902,7 +902,7 @@ namespace
 		// ------------------------------------------------------------------ the picture
 		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Area, const FSlateRect&, FSlateWindowElementList& Out, int32 LayerId, const FWidgetStyle&, bool) const override
 		{
-			const FVector2D Size = Area.GetLocalSize();
+			const FVector2D Size(Area.GetLocalSize());
 			if (Size.X < 8 || Size.Y < 8 || Way.Num() == 0) return LayerId;
 			const double Seconds = FMath::Clamp(static_cast<double>(Args.GetDeltaTime()), 0.0, .1);
 			FGlPen Pen(Area, Out, LayerId);
@@ -1097,7 +1097,7 @@ namespace
 		}
 		void Written() { bChanged = true; Fill(); }
 
-		FVector2D Point(const FGeometry& Area, const FPointerEvent& Event) const { const FVector2D Size = Area.GetLocalSize(), At = Area.AbsoluteToLocal(Event.GetScreenSpacePosition()); return At / FGlPen::UnitOf(Size); }
+		FVector2D Point(const FGeometry& Area, const FPointerEvent& Event) const { const FVector2D Size(Area.GetLocalSize()), At(Area.AbsoluteToLocal(Event.GetScreenSpacePosition())); return At / FGlPen::UnitOf(Size); }
 		int32 Under(const FVector2D& At) const
 		{
 			if (At.X < Left - 30 || At.X > Left + LabelWide + FieldWide + 60) return INDEX_NONE;

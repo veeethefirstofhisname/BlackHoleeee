@@ -2,6 +2,8 @@
 // The host decides about the train, the weather, the traffic, the story and who sits where. Every player moves the own body and the car or boat in the own hands; the others hear of it (gl_game.h).
 #pragma once
 #include <array>
+#include <cctype>
+#include <cstdio>
 #include <functional>
 #include <map>
 #include <memory>

@@ -173,6 +173,8 @@ void AGlPlayerController::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResul
 	int32 X = 0, Y = 0;
 	GetViewportSize(X, Y);
 	SeeAs(Play->Now(), X > 0 && Y > 0 ? FMath::Clamp(X * 9. / (Y * 16.), 1., 3.) : 1., OutResult);
+	// The engine keeps the angle up and down and reckons it out of FOV, which goes across, and AspectRatio. Unless it is told the shape of the window it takes 4 to 3, and the view gets a third too wide
+	OutResult.AspectRatio = X > 0 && Y > 0 ? static_cast<float>(X) / static_cast<float>(Y) : 16.f / 9.f;
 	// The engine makes a fine picture out of several old ones. After a jump these show another place and have to go. Nobody travels faster than 60 m/s
 	if (FVector::Dist(Eye, OutResult.Location) > 300 + 6000 * DeltaTime && PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
 	Eye = OutResult.Location;
@@ -214,7 +216,7 @@ void AGlPlayerController::Drop()
 {
 	Going.Reset();
 	if (!HasAuthority()) { if (UGlPlay* Play = UGlPlay::Get(this)) Play->GiveUp(TEXT("The connection was broken: the host sends something that this game does not understand.")); }
-	else if (UNetConnection* Line = GetNetConnection()) Line->Close();
+	else Destroy();                                    // the engine does not delete the player of a guest, it ends his connection (the way of AGameSession::KickPlayer)
 }
 
 // ================================================================== the pawn

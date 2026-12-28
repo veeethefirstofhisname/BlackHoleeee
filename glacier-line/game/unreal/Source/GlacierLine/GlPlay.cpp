@@ -21,6 +21,7 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CoreMisc.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"

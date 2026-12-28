@@ -32,6 +32,13 @@ WIDE = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterial
 # rain: wet ground is darker and smoother. Only what looks up gets wet, and only where the instance says that it can rain there
 WET = 'float w=saturate(Wet)*Outdoors*saturate(N.z*1.6-0.2);RoughWet=lerp(Rough,0.12+0.35*Rough,w);return Base*lerp(1.0,0.62,w);'
 MEL = unreal.MaterialEditingLibrary
+SAID = {}                                                 # material -> what the compiler says about it (newer versions tell it at once)
+
+
+def told(answer):
+    """the errors that newer versions give back after compiling, as one text. Older ones give nothing"""
+    if answer is None or isinstance(answer, bool): return ''
+    return ' | '.join([answer] if isinstance(answer, str) else [str(x) for x in answer])[:600]
 
 
 def words(text): return set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*|/\*.*?\*/', ' ', text, flags=re.S)))
@@ -181,7 +188,7 @@ def master(M, mpc, get):
         g.direct(lift, '', P.MP_WORLD_POSITION_OFFSET)
         if M.get('nanite'): put(m, max_world_position_offset_displacement=100.)             # without a limit Nanite throws away pieces that sway out of their box
     put(m, blend_mode=blend, two_sided=bool(M.get('two_sided')) if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=bool(M.get('nanite')), **more)
-    tell(m, shading_model=shade); MEL.recompile_material(m); save(m, asset)
+    tell(m, shading_model=shade); SAID[M['name']] = told(MEL.recompile_material(m)); save(m, asset)
 
 
 def instance(I, M, parent, get):
@@ -254,6 +261,7 @@ def failed(names, log):
             if bar.done % 20 == 0: tidy()
     bad = {}
     with care('reading the log'): bad = log.bad_looks(names)
+    bad = {**{n: SAID[n] for n in names if SAID.get(n)}, **bad}
     sure = any(N.values()) or bool(bad)                   # nothing at all: this start has no graphics, so nothing was compiled
     for n, k in N.items():
         if sure and not k and n not in bad: note(f'{n} shows no instructions, but the log says nothing about it: look at it in the editor')

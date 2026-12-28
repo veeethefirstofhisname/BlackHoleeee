@@ -144,7 +144,7 @@ def water(pic,used):
         text=re.sub(r'\bT0\b','along',text)                                        # T0 is the name of a picture in all other texts
         if n=='mist_game': lift=re.sub(r'\bMX\b','MXs',lift); lr=['MXs' if r=='MX' else r for r in lr]
         vol=[t for t in tex if t[0]=='V']; text='\n'.join(l for l in READ.split('\n') if vol or ' S3(' not in l)+re.sub(r'\b(\w+)\.Sample\(SS,',lambda m:'G.S%d(%s,SS,'%(3 if m[1] in vol else 2,m[1]),text); kind=dict(stream_game='water',lake_game='water',fall_game='fall',mist_game='spray')[n]
-        for name,text,lift,raw,lr,out in(((n,FAR+text,'',raw+['LakeEye'],[],[*out,('Cut',1)]),('lake_near',SHIFT+boats()+text,SHIFT+lift,raw+['WA','LakeEye']+HULL,lr+['LakeEye'],[*out,('Cut',1)])) if n=='lake_game' else ((n,text,lift,raw,lr,out),)):
+        for name,text,lift,raw,lr,out in(((n,FAR+text,'',raw+['LakeEye'],[],[*out,('Cut',1)]),('lake_near',SHIFT+boats()+text,SHIFT+lift.replace('return float3(0,0,','return float3(LakeEye.xy,'),raw+['WA','LakeEye']+HULL,lr+['LakeEye'],[*out,('Cut',1)])) if n=='lake_game' else ((n,text,lift,raw,lr,out),)):
             if name not in used: continue
             M.append(dict(name='M_'+name,kind=kind,two_sided=kind!='water',nanite=False,inputs=[r for r in ORDER if r in raw or r in lr],params=[],textures=[[t,pic('water_game',water_hl.PIC[t]),None] for t in tex],outputs=[list(o) for o in out],code=text,lift=lift,lift_inputs=[r for r in ORDER if r in lr],lift_textures=lt)); N.append(dict(name=instance('water_game',name),master='M_'+name,params={},textures={}))
     return M,N

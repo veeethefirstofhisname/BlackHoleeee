@@ -21,6 +21,7 @@
 //   do set told_mira 1                                       the same effects as in the story
 //   -> end
 #pragma once
+#include <cctype>
 #include <set>
 #include <sstream>
 

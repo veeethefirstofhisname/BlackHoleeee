@@ -307,7 +307,7 @@ struct AGlTheatre::FStage
 		UStaticMeshComponent* Part = static_cast<UStaticMeshComponent*>(T.Main);
 		if (Part)
 		{
-			if (T.Glow.Num() > 0) { Part->EmptyOverrideMaterials(); T.Glow.Reset(); }
+			if (T.Glow.Num() > 0) { for (const TPair<int32, int32>& G : Old->Glows) Part->SetMaterial(G.Key, nullptr); T.Glow.Reset(); }
 			Part->SetStaticMesh(New->Solid);
 		}
 		else

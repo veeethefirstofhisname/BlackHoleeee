@@ -26,4 +26,18 @@ def run(last=-1356.):
         w[:,2]+=up; t=w[f]; nn=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); g=np.zeros_like(w); [np.add.at(g,f[:,i],nn) for i in range(3)]; g/=np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-12); b=up>.02; n2=n.astype(float); n2[b]=g[b]
         glm.write(f0,(w-np.array(H['at'])).astype(np.float32),n2.astype(np.float32),c,f,H['parts'],step=H['step'],cstep=H['cs'],**{i:j for i,j in H.items() if i in('name','lib','kind','at')},hump=1); print('rock',name,'points raised',int(b.sum()),'most %.2f m'%up.max())
     print('ready' if all_ else 'nothing to do',all_)
-if __name__=='__main__': run()
+def plants():
+    """trees and plants that stand in the raised ground come up with it (after forest.py, woods.py and run()); steep places lose their trees. Can be run again at any time"""
+    from scipy.interpolate import LinearNDInterpolator; PL=PK+'../place/'; w=[]
+    for name,q in json.load(open(PK+'land/index.json')).items():
+        x,y,s=q[:3]
+        if x>900 or x+s<780 or y>-790 or y+s<-910: continue
+        H,v,n,c,f=glm.read(PK+'land/'+name+'.glm')
+        if H.get('hump'): w.append(v.astype(float)+np.array(H['at']))
+    w=np.concatenate(w); w=w[(w[:,0]>795)&(w[:,0]<890)&(w[:,1]>-895)&(w[:,1]<-805)]; Z=LinearNDInterpolator(w[:,:2],w[:,2])
+    for name in('forest','woods','woods_far'):
+        d=dict(np.load(PL+name+'.npz',allow_pickle=True)); x,y,z=(d[k].astype(float) for k in 'xyz'); k=np.flatnonzero((x>800)&(x<885)&(y>-890)&(y<-810)); g=Z(x[k],y[k]); ok=np.isfinite(g); k,g=k[ok],g[ok]; low=g-z[k]>.25
+        if not low.any(): print(name,len(k),'here, nothing buried'); continue
+        e=.6; slope=np.hypot(Z(x[k]+e,y[k])-Z(x[k]-e,y[k]),Z(x[k],y[k]+e)-Z(x[k],y[k]-e))/(2*e); big=np.array([any(t in str(d['names'][q]).lower() for t in('tree','spruce','fir','pine','larch','broad','beech','maple','birch')) for q in d['kind'][k]]); off=low&(~np.isfinite(slope)|(slope>np.where(big,1.1,1.9)))
+        z[k[low]]=g[low]-.03; d['z']=z.astype(d['z'].dtype); n=len(x); keep=np.ones(n,bool); keep[k[off]]=False; d={q:(v[keep] if v.ndim and len(v)==n else v) for q,v in d.items()}; np.savez(PL+name+'.new.npz',**d); os.replace(PL+name+'.new.npz',PL+name+'.npz'); print(name,len(k),'here,',int(low.sum()),'were buried,',int(off.sum()),'of them taken away (too steep)')
+if __name__=='__main__': run() if sys.argv[1:]!=['plants'] else plants()

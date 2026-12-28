@@ -8,6 +8,6 @@ t crags; $P -W ignore crag.py make way forest corner | tail -1; $P -W ignore cra
 t holes; $P -W ignore track.py holes | tail -2; $P -W ignore top_end.py | tail -1
 t roads; $P -W ignore roads.py all | tail -3
 t bridges; $P -W ignore bridges.py | tail -2
-t town; $P -W ignore town.py | tail -2; t forest; OMP_NUM_THREADS=2 NUMBA_NUM_THREADS=2 $P -W ignore forest.py | tail -3
+t town; $P -W ignore town.py | tail -2; t forest; OMP_NUM_THREADS=2 NUMBA_NUM_THREADS=2 $P -W ignore forest.py | tail -3; $P -W ignore top_end.py plants
 t quick; NUMBA_NUM_THREADS=2 $P -W ignore quick.py make | tail -1; t lines; $P -W ignore lines.py | tail -1
 t hull; $P -W ignore hull.py all | tail -2; t DONE

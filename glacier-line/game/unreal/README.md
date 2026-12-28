@@ -30,7 +30,9 @@ irm https://raw.githubusercontent.com/veeethefirstofhisname/BlackHoleeee/claude/
 Two things only you can do: say *Yes* when Windows asks whether an installer may change something, and
 log in to the window of Epic Games when the script asks for it. It then waits for Unreal and goes on by
 itself. You can stop it and paste the same line again at any time, what is ready is left alone.
-What it does stands in `setup_pc.ps1`, what it said in `C:\GlacierLine\setup.log`.
+What it does stands in `setup_pc.ps1`, what it said in `C:\GlacierLine\setup.log`. If it stops because
+something is wrong, it copies a short report for you: open the chat with Claude on this PC, press
+Ctrl + V and send it. The same text lies in `C:\GlacierLine\report.txt`.
 
 On a **rented PC**: set it so that it does not switch itself off while this works, and switch it off
 yourself when you are finished.
@@ -43,7 +45,8 @@ The rest of this page is the same by hand, step by step, and help when something
    *Library*, the **+** beside *Engine Versions*, choose 5.9, *Install*.
 2. **Visual Studio 2026** (the free Community edition is enough). It builds the parts of the game that
    are written in C++. In its installer tick **Desktop development with C++** and
-   **Game development with C++**, and leave the parts on the right side as they are.
+   **Game development with C++**. Then open *Individual components* and also tick the build tools
+   **v14.50** for x64/x86: Unreal 5.9 does not work with the newer 14.51 that comes by itself.
 3. **Git for Windows** from git-scm.com. Then open the Start menu, type `cmd`, press Enter, and copy
    these three lines into the black window. They fetch only the game, not the film and the page:
 
@@ -83,7 +86,7 @@ The first lines come after a minute or more. When it is finished, look for the l
 `GLACIER LINE` in capital letters:
 
 - `GLACIER LINE READY` means that everything is there.
-- `GLACIER LINE NOT READY: 3 of 169 pictures, ...` says what is missing. Start the same command again.
+- `GLACIER LINE NOT READY: 3 of 171 pictures, ...` says what is missing. Start the same command again.
 
 **3. Open the project and play.**
 
@@ -165,14 +168,17 @@ When the game runs in the editor, this makes a folder that you can copy to anoth
 the first time.
 
 ```
-"%UE%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GAME%" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory=C:\GlacierLine
+"%UE%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GAME%" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory=C:\GlacierLine
 ```
 
-The game is then `C:\GlacierLine\Windows\GlacierLine.exe`.
+The game is then `C:\GlacierLine\Windows\GlacierLine.exe`. This one writes a log into
+`C:\GlacierLine\Windows\GlacierLine\Saved\Logs`. When it runs well, the same line with `Shipping` in
+place of `Development` makes the last one: faster, and without a log.
 
 ## For those who change something here
 
 - `DESIGN.md` is the plan: names, axes, file formats, who does what.
+- `TROUBLE.md` says what to change when the compiler, the scripts or the picture complain.
 - `Content/Python` holds the scripts of the second command. `gl_setup.py` is the entry.
 - `Source/GlacierLine` is the game, `Source/GlacierLineEditor` makes meshes out of the model files.
 - `test/dry_pc.ps1` tries `setup_pc.ps1` with played installers (PowerShell 7, also on Linux).

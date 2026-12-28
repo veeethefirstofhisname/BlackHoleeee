@@ -115,6 +115,13 @@ namespace
 	/// their leaves are single thin triangles: when such a mesh gets coarser in the distance, what is left has to grow, or the trees become bare
 	bool IsFoliage(const FString& Name) { return Name.StartsWith(TEXT("trees_")) || Name.StartsWith(TEXT("broad_")) || Name.StartsWith(TEXT("plants_")) || Name.StartsWith(TEXT("woods/")); }
 
+	/// Rays never meet pieces of forest, ballast, grass, herbs and small stones, but they do meet the young birches (GlWorld.cpp: RaysOf, GlMeadow.cpp: Take). What they do not meet needs no memory for them
+	bool RaysMeet(const FString& Name)
+	{
+		if (Name.StartsWith(TEXT("plants_"))) return Name.StartsWith(TEXT("plants_br"));
+		return !Name.StartsWith(TEXT("woods/")) && !Name.StartsWith(TEXT("ballast_"));
+	}
+
 	// ------------------------------------------------------------------ places where the versions of the engine differ
 	/// Sets a property by its name and the text of its value, as in a settings file. For names that are not the same in every version: a wrong one is then a line in the log and not the end of the build
 	bool SetText(const UStruct* Kind, void* Where, const TCHAR* Name, const TCHAR* Value, UObject* Owner = nullptr)
@@ -378,7 +385,7 @@ namespace
 			Body->CollisionTraceFlag = CTF_UseSimpleAsComplex; Body->DefaultInstance.SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 		}
 		SetText(*Mesh, TEXT("bHasNavigationData"), TEXT("False"));
-		SetText(*Mesh, TEXT("bSupportRayTracing"), J.bSpray ? TEXT("False") : TEXT("True"));                          // rays would take every drop for a wall
+		SetText(*Mesh, TEXT("bSupportRayTracing"), !J.bSpray && !J.bWater && RaysMeet(J.Name) ? TEXT("True") : TEXT("False"));      // rays would take every drop for a wall and moving water for a flat board
 		if (J.bWater || J.bSpray) for (const TCHAR* Room : { TEXT("PositiveBoundsExtension"), TEXT("NegativeBoundsExtension") }) SetText(*Mesh, Room, J.bSpray ? SprayRoom : WaterRoom);
 		// a separate mesh for the rays is off for the whole project (DefaultEngine.ini). If somebody turns it on, it is as good as the simple copy
 		if (J.bNanite) SetText(*Mesh, TEXT("RayTracingProxySettings"), *FString::Printf(TEXT("(FallbackTarget=PercentTriangles,FallbackPercentTriangles=%f)"), FallbackShare(J)));

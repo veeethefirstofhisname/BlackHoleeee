@@ -78,8 +78,8 @@ function Step-Git {
 # ------------------------------------------------------------------ compiler: builds the parts of the game written in C++
 function Find-Compiler {
     $w = First-Path @("${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"); if (-not $w) { return '' }
-    foreach ($p in @(& $w -products * -version '[17.14,' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)) {
-        $v = @(Get-ChildItem -LiteralPath (Join-Path $p 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^14\.(4[4-9]|[5-9]\d)\.' } | Sort-Object Name)
+    foreach ($p in @(& $w -all -products * -version '[17.14,)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)) {
+        $v = @(Get-ChildItem -LiteralPath (Join-Path $p 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^14\.(4[4-9]|50)\.' } | Sort-Object Name)
         if ($v.Count) { return "$p, MSVC $($v[-1].Name)" }
     }
     return ''
@@ -158,21 +158,21 @@ function Step-Build {
     Title 'Building the C++ part'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'build.log'
     $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK)' }
-    if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude: send a photo of these lines, or connect this PC.' 'Red'; return $false }
+    if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude.' 'Red'; return $false }
     Say '    built' 'Green'; Note-State 'build' 'ready'; return $true
 }
 
 # ------------------------------------------------------------------ make: pictures, materials, meshes, sounds, map. Unreal stops itself before the memory is full, then it goes on with a new start
 function Step-Make {
     Title 'Making pictures, materials, models, sounds and the map (the long part)'
-    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'make.log'; $before = -1
+    $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'make.log'; $before = $null
     for ($n = 1; $n -le 12; $n++) {
         $script:Last = ''; Say "    start $n"
-        $x = Run "`"$e\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`" `"$script:Project`" -run=pythonscript -script=`"gl_setup.py all`" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput" $f { param($l) if ($l -cmatch 'GLACIER LINE (READY|NOT READY)') { $script:Last = $l }; $l -match 'glacier|LogGlImport|LogPython: Error|Fatal error|Unhandled Exception' }
+        $x = Run "`"$e\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`" `"$script:Project`" -run=pythonscript -script=`"gl_setup.py all`" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput" $f { param($l) if ($l -cmatch 'GLACIER LINE (READY|NOT READY)') { $script:Last = $l }; $l -cmatch 'Glacier Line:|GLACIER LINE|LogGl(Import|acierLine)|LogPython: Error|Fatal error|Unhandled Exception' }
         if ($script:Last -cmatch 'GLACIER LINE READY') { Say '    everything is there' 'Green'; Note-State 'make' 'ready'; return $true }
-        $stamps = Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'; $now = 0; if (Test-Path -LiteralPath $stamps) { $now = (Get-Item -LiteralPath $stamps).Length }
-        Note-State 'make' "start $n ended with $x, $now bytes of stamps: $script:Last"
-        if ($now -eq $before) { break }; $before = $now                  # a start that made nothing new: once more does not help
+        $stamps = Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'; $now = ''; if (Test-Path -LiteralPath $stamps) { $now = [IO.File]::ReadAllText($stamps) }
+        Note-State 'make' "start $n ended with $x, $($now.Length) letters of stamps: $script:Last"
+        if ($now -ceq $before) { break }; $before = $now                 # a start that changed nothing: once more does not help. (The text, not its length: what stopped the program is counted in there, and after two times it is left out)
     }
     Say '    Not everything is there yet. The last lines above and the file Saved\gl_report.json in the project say what is missing.' 'Yellow'; return $false
 }
@@ -183,6 +183,29 @@ function Step-Open {
     Start-Process -FilePath "$e\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$script:Project`""
     Say '    Unreal opens now. The first time it prepares the small programs of the graphics card for a while: a number counts down at the bottom right.' 'Green'
     Say '    Then: the green Play button at the top, or Alt + P. Esc ends the game.' 'Green'; Note-State 'open' 'started'; return $true
+}
+
+# ------------------------------------------------------------------ when it stops: everything that Claude needs to know, as one text that can be pasted into the chat
+function Important([string]$File, [string]$Find, [int]$Most) {
+    if (-not (Test-Path -LiteralPath $File)) { return }
+    $a = @([IO.File]::ReadAllLines($File)); $h = @($a | Where-Object { $_ -match $Find } | ForEach-Object { if ($_.Length -gt 420) { $_.Substring(0, 420) } else { $_ } } | Select-Object -Unique | Select-Object -First $Most)
+    "--- $(Split-Path $File -Leaf), $($a.Count) lines. The important ones:"; $h; '--- its end:'; $a | Select-Object -Last 8 | ForEach-Object { if ($_.Length -gt 300) { $_.Substring(0, 300) } else { $_ } }
+}
+function Give-Report([string]$Step) {
+    $l = @("Glacier Line on the PC stopped at the step '$Step'."); foreach ($k in $script:Done.Keys) { $l += "${k}: $($script:Done[$k])" }
+    if ($Step -eq 'build') { $l += Important (Join-Path $script:Where 'build.log') '(fatal )?error [A-Z]+\d+|: error|ERROR:|unresolved external|warning C\d+|Result:|Using .*compiler' 90 }
+    if ($Step -eq 'make') {
+        $l += Important (Join-Path $script:Where 'make.log') 'GLACIER LINE|LogPython: Error|LogGl(Import|acierLine): Error|Fatal error|Unhandled Exception|Assertion failed|Failed to compile' 60
+        $r = Join-Path (Split-Path $script:Project) 'Saved\gl_report.json'; if (Test-Path -LiteralPath $r) { $t = [IO.File]::ReadAllText($r); if ($t.Length -gt 4000) { $t = $t.Substring(0, 4000) }; $l += '--- gl_report.json:', $t }
+    }
+    if (Test-Path -LiteralPath $script:Log) { $l += '--- setup.log, its end:'; $l += @(Get-Content -LiteralPath $script:Log -Tail 14) }
+    $t = $l -join "`r`n"                                                  # without the names of the folder, of the person and of the PC
+    foreach ($q in @(@("$script:Game\glacier-line\game\unreal\", ''), @($env:USERPROFILE, '~'), @($env:USERNAME, 'user'), @($env:COMPUTERNAME, 'pc'))) { if ($q[0] -and $q[0].Length -gt 2) { $t = $t -replace [regex]::Escape($q[0]), $q[1] } }
+    if ($t.Length -gt 16000) { $t = $t.Substring(0, 16000) + "`r`n(the rest is cut off)" }
+    $f = Join-Path $script:Where 'report.txt'; Set-Content -LiteralPath $f -Value $t -Encoding UTF8; $there = $true; try { Set-Clipboard -Value $t } catch { $there = $false }
+    Say ''
+    if ($there) { Say 'What went wrong is copied already. Open the chat with Claude on this PC (claude.ai), click into the text field, press Ctrl + V and send it.' 'White'; Say "It also stands in $f." }
+    else { Say "Open $f, copy everything in it and send it to Claude in the chat." 'White' }
 }
 
 # ------------------------------------------------------------------ all in their order
@@ -196,7 +219,7 @@ function Start-All {
     if ('all' -in $words) { Say 'On a rented PC: choose Always On (Run in Background) while this works, otherwise it may switch itself off. And switch the PC off yourself when you are finished.' 'White' }
     foreach ($s in $todo) {
         $ok = $false; try { $ok = [bool]@(& ('Step-' + $s.Substring(0, 1).ToUpper() + $s.Substring(1)))[-1] } catch { Say "    stopped: $($_.Exception.Message)" 'Red'; Note-State $s "stopped: $($_.Exception.Message)" }
-        if (-not $ok -and $s -ne 'look') { Say ''; Say "It stopped at the step '$s'. Start the same line again to go on from here." 'Yellow'; return $false }
+        if (-not $ok -and $s -ne 'look') { Say ''; Say "It stopped at the step '$s'. Start the same line again to go on from here." 'Yellow'; try { Give-Report $s } catch { Say "    (no report: $($_.Exception.Message))" }; return $false }
     }
     Say ''; Say 'Finished.' 'Green'; return $true
 }

@@ -37,16 +37,18 @@ THIRD_PARTY_INCLUDES_START
 #if defined(_MSC_VER)
 #pragma warning(push)
 // numbers that become smaller types, names that cover other names, parts that are never reached: all wanted in the rules, which are tested outside
-#pragma warning(disable : 4018 4100 4127 4189 4244 4245 4267 4305 4389 4456 4457 4458 4459 4505 4701 4702 4703 4800)
+#pragma warning(disable : 4018 4100 4127 4146 4189 4244 4245 4267 4305 4334 4389 4456 4457 4458 4459 4505 4701 4702 4703 4706 4800 4804 4805 4806 4996)
 #endif
 
 // what the rules take from the standard library
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -84,6 +86,11 @@ THIRD_PARTY_INCLUDES_START
 #pragma pop_macro("min")
 #pragma pop_macro("verify")
 THIRD_PARTY_INCLUDES_END
+#if defined(_MSC_VER)
+// to the end of the file that includes this one: the optimiser puts rules into the functions of this layer and then finds parts that are never reached. Unreal 5.8 and later make an error of that.
+// It has to stand behind the line above, which brings back the old state
+#pragma warning(disable : 4702)
+#endif
 
 namespace GlCore
 {

@@ -34,6 +34,13 @@ if __name__=='__main__':
         elif m=='rail': [S.add('track/'+k) for k,v in json.load(open(T+'pkg/track/index.json')).items() if max(v[0]-p[0],p[0]-v[2],v[1]-p[1],p[1]-v[3])<min(reach,1500)]
         elif m.startswith('@'):                                                    # a list of placed pieces, only those near the eye
             q=np.load(T+'place/'+m[1:]+'.npz'); f=np.array([np.sin(np.radians(yaw)),np.cos(np.radians(yaw))])
+            if 'kind' in q.files:                                                  # trees, bushes and stones: number of the kind, place, size, turn (and tilt). TREES = metres up to which they are drawn, small things a third of it
+                X=np.c_[q['x'],q['y'],q['z']].astype(float); d=X[:,:2]-p[:2]; L_=np.hypot(*d.T); far=float(os.environ.get('TREES',240. if m=='@forest' else reach)); N=[str(n) for n in q['names']]; big=np.array([n.startswith(('trees_','broad_','woods')) for n in N])[q['kind']]
+                c=(L_<np.where(big,far,far/3))&(d@f>-25)&(d@np.array([f[1],-f[0]])*np.sign(d@np.array([f[1],-f[0]]))<np.maximum(d@f,0)*np.tan(np.radians(fov/2+6))+14); n=0
+                for j in np.unique(q['kind'][c]):
+                    w=np.flatnonzero(c&(q['kind']==j)); u=q['turn'][w].astype(float); al,be=(q[o][w].astype(float) if o in q.files else np.zeros(len(w)) for o in 'ab'); ca,sa,cb,sb,cc,sc=np.cos(al),np.sin(al),np.cos(be),np.sin(be),np.cos(u),np.sin(u)
+                    R=np.stack([np.stack([cc*cb,cc*sb*sa-sc*ca,cc*sb*ca+sc*sa],-1),np.stack([sc*cb,sc*sb*sa+cc*ca,sc*sb*ca-cc*sa],-1),np.stack([-sb,cb*sa,cb*ca],-1)],1)*q['s'][w].astype(float)[:,None,None]; S.add(N[j].replace('__','/'),np.concatenate([R,X[w][:,:,None]],2)); n+=len(w)
+                print(m,n,'plants and stones'); continue
             for k in q.files:
                 a=q[k]; d=a[:,:2,3]-p[:2]; c=(np.hypot(*d.T)<min(reach,110. if k.startswith('ballast') else 260. if 'panel' in k or 'hooks' in k else 1e9))&(d@f>-30); 
                 if c.any(): S.add(k.replace('__','/'),a[c])

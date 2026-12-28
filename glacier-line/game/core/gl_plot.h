@@ -18,6 +18,7 @@
 // Who takes part in a conversation: whoever pressed the key; whoever arrived, saw or got in, with everybody in the same vehicle; everybody, if the story itself started it (start, wait, train). They can skip lines and answer.
 // Who hears it: they, and everybody within 12 m of them or of the place, or in the same vehicle (but a letter covers only the screen of whoever reads it). If nobody answers for 25 seconds, those who hear it may; after 60 seconds everybody takes part.
 #pragma once
+#include <cstdio>
 #include <deque>
 #include <list>
 #include <memory>

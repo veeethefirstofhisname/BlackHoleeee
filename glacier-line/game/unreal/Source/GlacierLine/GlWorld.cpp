@@ -16,6 +16,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Misc/CoreMisc.h"
 #include "Misc/Paths.h"
 #include "SceneTypes.h"
 #include "Tasks/Task.h"
@@ -395,7 +396,9 @@ void AGlWorld::MakePart(int32 Index)
 	Part->SetVisibleInRayTracing(bRays);
 	Part->SetAffectDynamicIndirectLighting(bRays);            // otherwise Lumen would keep pictures of the sides of 270,000 pieces of far forest
 	Part->SetAffectDistanceFieldLighting(false);
-	Part->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;      // the wind in the bushes must not draw the shadows of a whole hillside again in every picture
+	// the wind in the bushes must not draw the shadows of a whole hillside again in every picture. By name, because the member is protected
+	static const FProperty* ShadowCache = FindFProperty<FProperty>(UPrimitiveComponent::StaticClass(), TEXT("ShadowCacheInvalidationBehavior"));
+	if (ShadowCache) ShadowCache->ImportText_InContainer(TEXT("Rigid"), Part, Part, PPF_None);
 	if (P.What == gl::What::Bush) Part->SetWorldPositionOffsetDisableDistance(6000);
 	Part->SetStaticMesh(Mesh);
 #if WITH_EDITOR

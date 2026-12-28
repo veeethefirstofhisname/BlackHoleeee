@@ -8,6 +8,7 @@
 #include "HAL/PlatformTime.h"
 #include "Tasks/Task.h"
 #include "UObject/UObjectGlobals.h"
+#include "UObject/UnrealType.h"
 
 #include "GlCore.h"
 
@@ -133,6 +134,10 @@ UInstancedStaticMeshComponent* AGlMeadow::Take()
 		Part->SetVisibleInRayTracing(false);
 		Part->SetReceivesDecals(false);
 		Part->SetAffectDistanceFieldLighting(false);
+		Part->SetAffectDynamicIndirectLighting(false);        // as in GlWorld.cpp: no pictures of their sides for Lumen
+		// as in GlWorld.cpp: the wind must not draw all shadows around the player again in every picture
+		static const FProperty* ShadowCache = FindFProperty<FProperty>(UPrimitiveComponent::StaticClass(), TEXT("ShadowCacheInvalidationBehavior"));
+		if (ShadowCache) ShadowCache->ImportText_InContainer(TEXT("Rigid"), Part, Part, PPF_None);
 		Part->SetNumCustomDataFloats(1);
 	}
 	Used.Add(Part);

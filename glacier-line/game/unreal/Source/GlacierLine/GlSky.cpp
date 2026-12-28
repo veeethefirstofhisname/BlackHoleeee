@@ -294,8 +294,8 @@ AGlSky::AGlSky()
 	GL_SET(AutoExposureHighPercent, 90);
 	GL_SET(AutoExposureMinBrightness, 13);
 	GL_SET(AutoExposureMaxBrightness, 15);
-	GL_SET(AutoExposureSpeedUp, 3);                   // stops per second: out of a tunnel quickly, into it a little slower
-	GL_SET(AutoExposureSpeedDown, 1.8f);
+	GL_SET(AutoExposureSpeedUp, 8);                   // stops per second: out of a tunnel quickly, into it a little slower
+	GL_SET(AutoExposureSpeedDown, 4);
 	GL_SET(LocalExposureHighlightContrastScale, .85f);
 	GL_SET(LocalExposureShadowContrastScale, .85f);
 	GL_SET(LocalExposureDetailStrength, 1);
@@ -597,8 +597,8 @@ void AGlSky::Apply(bool bJump)
 	const double Inside = lerp(FMath::Min(L.Low, 8.), 2.5, Rock), Low = lerp(L.Low, Inside, Shut);      // deep in the rock it is as dark by day as by night
 	P.AutoExposureMinBrightness = static_cast<float>(Low - Brighter - 1.5 * S.Under);
 	P.AutoExposureMaxBrightness = static_cast<float>(FMath::Max(L.High, Low + .1) - Brighter);
-	P.AutoExposureSpeedUp = bJump ? 40.f : 3.f;
-	P.AutoExposureSpeedDown = bJump ? 40.f : 1.8f;
+	P.AutoExposureSpeedUp = bJump ? 40.f : 8.f;
+	P.AutoExposureSpeedDown = bJump ? 40.f : 4.f;
 	// from a room the bright valley has to stay visible behind the window: the camera holds back the bright parts there more than outside
 	P.LocalExposureHighlightContrastScale = static_cast<float>(lerp(.85, .55, Shut));
 	P.LocalExposureShadowContrastScale = static_cast<float>(lerp(.85, .70, Shut));

@@ -13,7 +13,7 @@ namespace gl {
 class Session {
 public:
     struct Parcel { int to = 0; bool safe = false; std::vector<std::uint8_t> bytes; };
-    static constexpr std::uint32_t kVersion = 1;                                         // players can only meet with the same number
+    static constexpr std::uint32_t kVersion = 2;                                         // players can only meet with the same number
 
     Session(std::shared_ptr<const Valley> v, const Settings& s) : play(std::move(v), s.host), name(tidy_name(s.name)) {
         play.own().name = name; if (s.host) { play.move = [this](int i, const Stand& t) { Pack p = head(Kind::Go); write(p, t); post(i, true, p); }; play.shout = [this](const Bang& b) { Pack p = head(Kind::Sound); p.text(b.sound); p.place(b.at); p.share(b.loud); p.f32(b.pitch); p.f32(b.near); p.f32(b.far); for (int i = 1; i < kPlayers; ++i) if (guest[index(i)].in) post(i, true, p); };

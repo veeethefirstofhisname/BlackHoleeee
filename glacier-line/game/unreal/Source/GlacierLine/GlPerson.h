@@ -36,6 +36,9 @@ public:
 	void Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley* Ground, double Seconds);
 	/// false: this mesh has not the bones of our people, so it only stands there. The log says it
 	bool IsAlive() const;
+	/// What one sees of oneself: the same figure once more, whose head and neck are drawn together into a point, so the camera can stand where the eyes are. It follows every bone, and is only seen while the camera really is
+	/// at the eyes of this body (not while it is still on its way into a seat, or up at the lookout for the last picture). It lives longer than this; null: no longer
+	void Mirror(UPoseableMeshComponent* Headless);
 
 private:
 	struct FBody;

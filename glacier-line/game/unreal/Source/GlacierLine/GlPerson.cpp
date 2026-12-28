@@ -78,6 +78,8 @@ namespace
 	struct FPart
 	{
 		UPoseableMeshComponent* Mesh = nullptr;
+		UPoseableMeshComponent* Twin = nullptr;       // the same figure without its head, or null
+		int32 Neck = INDEX_NONE;                      // the bone from which on the twin has nothing
 		TArray<int32> Up, Bone;                       // for every bone of the mesh: its parent, and its number in the evaluator or INDEX_NONE
 		TArray<FName> Names;
 		TArray<FTransform> Own, Rest, Now;            // rest pose seen from the parent, rest pose seen from the part, and what it is in this picture, seen from the part
@@ -158,7 +160,8 @@ namespace
 			if (Then >= 1 && First(Who + TEXT(" apart"))) UE_LOG(LogGlacierLine, Warning, TEXT("theatre: SK_%s and people.json do not belong together: the bone %s is %.1f cm beside its place"), *Who, *Names[Which].ToString(), FMath::Min(As, Then));
 		}
 
-		void Write(const gl::body::Bones& Pose)
+		/// Shift: centimetres seen from the part, by which the whole body stands beside its place
+		void Write(const gl::body::Bones& Pose, const FVector& Shift)
 		{
 			for (int32 I = 0; I < Now.Num(); ++I)
 			{
@@ -167,7 +170,7 @@ namespace
 					const std::size_t B = static_cast<std::size_t>(Bone[I]);
 					FQuat Q = Turn(Pose.turn[B]) * Rest[I].GetRotation();
 					Q.Normalize();
-					Now[I] = FTransform(Q, GlCore::Place(Pose.at[B]), Rest[I].GetScale3D());
+					Now[I] = FTransform(Q, GlCore::Place(Pose.at[B]) + Shift, Rest[I].GetScale3D());
 				}
 				else if (Up[I] >= 0) Now[I] = Own[I] * Now[Up[I]];
 				if (Now[I].ContainsNaN()) return;     // never into the picture: a triangle without a place can stop the graphics card
@@ -181,7 +184,19 @@ namespace
 #endif
 			// The part would do this itself with its next tick, one picture too late. Asked as a USkinnedMeshComponent, where it is public for certain
 			static_cast<USkinnedMeshComponent*>(Mesh)->RefreshBoneTransforms(nullptr);
+			if (!Twin || !Twin->IsVisible()) return;
+#if GL_BONES_AT_ONCE
+			if (Twin->BoneSpaceTransforms.Num() != Now.Num()) return;
+			Twin->BoneSpaceTransforms = Into;
+			if (Neck >= 0) Twin->BoneSpaceTransforms[Neck].SetScale3D(FVector(.001));      // all bones of the head hang on this one
+#else
+			for (int32 I = 0; I < Now.Num(); ++I) if (Bone[I] >= 0) Twin->SetBoneTransformByName(Names[I], Now[I], EBoneSpaces::ComponentSpace);
+			for (int32 I = 0; I < Now.Num(); ++I) if (Below(I, Neck)) Twin->SetBoneTransformByName(Names[I], FTransform(Now[Neck].GetRotation(), Now[Neck].GetLocation(), FVector(.001)), EBoneSpaces::ComponentSpace);
+#endif
+			static_cast<USkinnedMeshComponent*>(Twin)->RefreshBoneTransforms(nullptr);
 		}
+
+		bool Below(int32 I, int32 Over) const { while (I >= 0 && I != Over) I = Up[I]; return I >= 0; }
 	};
 
 	/// who this is. The places at rest come from the mesh itself, because its skin is bound to those
@@ -231,6 +246,7 @@ struct FGlPerson::FBody
 	FPart Part;
 	gl::body::Person Person;
 	double Phase = 0, Due = 0;                        // so that not all of them are stepped in the same picture; seconds since the last step
+	double Back[3] = {0, 0, 0};                       // how far the own body stands beside its place, metres to the right, ahead and up
 	double Look = 0; float Open = -1, Told = -1;      // seconds until the next look for a roof; 1: open sky over the head; what the materials know
 	bool bBegun = false;
 
@@ -258,6 +274,7 @@ struct FGlPerson::FBody
 		if (Is == Told) return;
 		Told = FMath::Abs(Open - Is) < .01f ? Open : Is;
 		Part.Mesh->SetCustomPrimitiveDataFloat(Sky, Told);
+		if (Part.Twin) Part.Twin->SetCustomPrimitiveDataFloat(Sky, Told);
 	}
 };
 
@@ -275,10 +292,23 @@ FGlPerson::~FGlPerson() = default;
 
 bool FGlPerson::IsAlive() const { return Body->Part.Known >= 20; }
 
+void FGlPerson::Mirror(UPoseableMeshComponent* Headless)
+{
+	FPart& P = Body->Part;
+	P.Twin = Headless;
+	if (!Headless) return;
+	P.Neck = P.Find(gl::body::b_neck_02);
+	if (P.Neck < 0) P.Neck = P.Find(gl::body::b_head);
+	Headless->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Headless->SetBoundsScale(FMath::Max(2.f, P.Mesh->BoundsScale));
+	if (Body->Told >= 0) Headless->SetCustomPrimitiveDataFloat(Sky, Body->Told);
+}
+
 void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley* Ground, double Seconds)
 {
 	FBody& B = *Body;
 	if (!IsAlive()) return;
+	if (B.Part.Twin && !Now.own) B.Part.Twin->SetVisibility(false);
 	const gl::Life& L = Now.life;
 	const double Size = Now.size > 0 ? Now.size : 1;
 
@@ -337,5 +367,20 @@ void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley
 
 	B.Person.step(B.Book.Moves, A, Step);
 	B.bBegun = true;
-	B.Part.Write(B.Person.pose);
+
+	// ---------------- the own body: the camera stands over the middle of the feet, but the eyes of somebody who stands are a hand's breadth ahead of that. So the body goes back until both are one, or one would look down into
+	// one's own collar. Who sits has the hips on the seat and the hands on the wheel: nothing is moved
+	FVector Shift = FVector::ZeroVector;
+	if (B.Part.Twin && Now.own)
+	{
+		const gl::V3 Eyes = (B.Person.pose.at[gl::body::b_eye] + B.Person.pose.at[gl::body::b_eye + gl::body::kSide]) / 2;
+		const bool bSits = Now.act.compare(0, 3, "sit") == 0 || Now.act.compare(0, 5, "drive") == 0;
+		const double High = GlCore::Metres(B.Part.Mesh->GetComponentTransform().InverseTransformPosition(GlCore::Place(Eye.at))).z - Eyes.z;      // the rules crouch lower than the figure does
+		const double Want[3] = {bSits ? 0 : FMath::Clamp(-Eyes.x, -.15, .15), bSits ? 0 : FMath::Clamp(-Eyes.y, -.4, .1), bSits ? 0 : FMath::Clamp(High, -.35, .1)};
+		for (int32 K = 0; K < 3; ++K) B.Back[K] += (Want[K] - B.Back[K]) * (B.Part.Twin->IsVisible() ? 1 - std::exp(-Step / .15) : 1);
+		Shift = GlCore::Place(gl::V3(B.Back[0], B.Back[1], B.Back[2]));
+		const FVector Mine = B.Part.Mesh->GetComponentTransform().TransformPosition(GlCore::Place(Eyes) + Shift);
+		B.Part.Twin->SetVisibility(FVector::Dist(Mine, GlCore::Place(Eye.at)) < 45);
+	}
+	B.Part.Write(B.Person.pose, Shift);
 }

@@ -15,9 +15,9 @@ def tube(i):
         for p,q in([(a,74.6),(85.9,b)] if a<TB.CH<b else [(a,b)]): v,f,_=TB.rock(p,q,.075,.10,.06,.02); S.add(*coarse(v,f),'rock')
         if a<TB.CH<b: v,f,_=TB.chamber(.13); S.add(*coarse(v,f,.045),'rock'); v,f,_=TB.room_floor(); S.add(*coarse(v,f,.02),'mud'); room(S)
     for u in T.U_SETS[(T.U_SETS>a)&(T.U_SETS<b)]:
-        for s in(-1,1): S.box((-.085,-.085,-.1),(.085,.085,2.13),'wood',inv(MG,WAY.M(u,s*1.035)))
+        for s in(-1,1): S.box((-.085 if s>0 else -.6,-.085,-.1),(.6 if s>0 else .085,.085,2.13),'wood',inv(MG,WAY.M(u,s*1.035)))          # reaches far into the rock: nobody is squeezed through between a post and the wall
     for u in T.U_ARCH[(T.U_ARCH>a)&(T.U_ARCH<b)]:
-        for s in(-1,1): S.box((-.04,-.03,-.1),(.04,.03,1.35),'metal',inv(MG,WAY.M(u,s*.93)))
+        for s in(-1,1): S.box((-.04 if s>0 else -.6,-.03,-.1),(.6 if s>0 else .04,.03,1.35),'metal',inv(MG,WAY.M(u,s*.93)))
     p,q=max(a,T.DECK[0]),min(b,T.DECK[1])
     if q>p: u=np.linspace(p,q,int((q-p)/1.)+2); z=T.deck(u); [skin(S,np.stack([G(u,n0,z*k0+(1-k0)*-.05),G(u,n1,z*k1+(1-k1)*-.05)],1),'wood',w_) for n0,k0,n1,k1,w_ in((-.25,1,.25,1,Z3),(.25,1,.25,0,WAY.right(u).mean(0)),(-.25,1,-.25,0,-WAY.right(u).mean(0)))]
     if i==0: v,f,_,_=D.passage()[-1]; S.add(*coarse(times(inv(MG,D.MD),v),f,.01),'stone')

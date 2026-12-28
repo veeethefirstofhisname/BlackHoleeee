@@ -33,6 +33,8 @@ namespace
 
 	TAutoConsoleVariable<int32> Living(TEXT("gl.People"), 1, TEXT("People with bones (SK_...) live: 1 yes, 0 no, then the standing figures are drawn. Read when somebody is seen for the first time"));
 
+	TAutoConsoleVariable<int32> OwnBody(TEXT("gl.Body"), 1, TEXT("What one sees of oneself in the first person view: 1 the own body with its hands, without its head; 0 nothing, only the shadow"));
+
 	/// glass that glows while a lamp burns: the material, which bits of gl::Drawn::lamps light it, its parameter, and what that is worth switched off, burning and with the brake lamps on.
 	/// Own: what stands in the material itself, so a lamp that has this value anyway needs no material of its own
 	struct FLamp { const TCHAR* Look; uint32 Bits; const TCHAR* Number; float Own, Off, On, Brake; };
@@ -64,6 +66,7 @@ namespace
 		const FBody* Body = nullptr;
 		UMeshComponent* Main = nullptr; UStaticMeshComponent* Glass = nullptr;
 		TUniquePtr<FGlPerson> Person;                 // what lives in Main, if Body->Skin
+		UPoseableMeshComponent* Twin = nullptr;       // the own body without its head. It hangs on Main; GlPerson says when it is seen
 		USceneComponent* Carrier = nullptr;           // the part it hangs on now
 		gl::Pose At; double Size = 0;                 // where Main was put last; Size 0: nowhere yet
 		uint32 Lit = 0; bool bLit = false;            // lamps that were set last
@@ -261,8 +264,9 @@ struct AGlTheatre::FStage
 		if (T.Main) for (auto& Other : Things) if (Other.second.Carrier == T.Main) Other.second.Carrier = nullptr;
 		T.Person.Reset();
 		Destroy(T.Glass);
+		Destroy(T.Twin);
 		Destroy(T.Main);
-		T.Main = nullptr; T.Glass = nullptr; T.Carrier = nullptr;
+		T.Main = nullptr; T.Glass = nullptr; T.Twin = nullptr; T.Carrier = nullptr;
 		T.Glow.Reset();
 		T.Size = 0; T.Face = EFace::Gone; T.bLit = false;
 	}
@@ -320,10 +324,12 @@ struct AGlTheatre::FStage
 	{
 		if (T.Face == Now || !T.Main) return;
 		T.Face = Now;
+		if (T.Twin && Now != EFace::Shadow) T.Twin->SetVisibility(false);
 		for (UPrimitiveComponent* Part : {static_cast<UPrimitiveComponent*>(T.Main), static_cast<UPrimitiveComponent*>(T.Glass)})
 		{
 			if (!Part) continue;
 			Part->SetCastHiddenShadow(Now == EFace::Shadow);
+			Part->SetAffectIndirectLightingWhileHidden(Now == EFace::Shadow);      // a window pane or the lake shows the whole person, with the head
 			Part->SetVisibility(Now == EFace::Seen);
 		}
 		// Nanite is not sure to draw the shadow of something hidden, the usual way with the simple copy of the mesh is
@@ -386,6 +392,22 @@ struct AGlTheatre::FStage
 	{
 		T.Stood = Picture;
 		Light(T, D.lamps);
+		if (T.Person && D.own && !T.Twin && OwnBody.GetValueOnGameThread() != 0)
+		{
+			// its shadow, and what is seen of it in glass and water, is that of Main, which stands at the same place unseen
+			T.Twin = MakeMesh<UPoseableMeshComponent>(T.Main, FTransform::Identity);
+			T.Twin->SetCastShadow(false);
+			T.Twin->SetVisibleInRayTracing(false);
+			T.Twin->SetSkinnedAssetAndUpdate(T.Body->Skin);
+			T.Twin->RegisterComponent();
+			T.Person->Mirror(T.Twin);
+		}
+		else if (T.Twin && OwnBody.GetValueOnGameThread() == 0)
+		{
+			T.Person->Mirror(nullptr);
+			Destroy(T.Twin);
+			T.Twin = nullptr;
+		}
 		if (T.Person) T.Person->Show(D, Eye, Ground.get(), Stands > .1 ? 0 : Seconds);      // the clock of the rules stands still: a lone player reads the menu, and nobody breathes
 		Face(T, D.own && IsPerson(D.model) ? EFace::Shadow : EFace::Seen);
 	}

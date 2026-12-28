@@ -8,7 +8,7 @@ namespace gl {
 /// what a surface is made of: sound of the steps, grip of the wheels
 enum class Ground : std::uint8_t { Rock, Grass, Gravel, Asphalt, Stone, Wood, Metal, Snow, Forest, Mud };
 
-struct Touch { bool ok = false; double t = 0; V3 at, n{0, 0, 1}; Ground kind = Ground::Rock; };
+struct Touch { bool ok = false; double t = 0; V3 at, n{0, 0, 1}; Ground kind = Ground::Rock; bool back = false; };      // back: a ray came from behind, out of the wall or the rock
 
 /// nearest point of the triangle a, b, c to p
 inline V3 nearest_on_triangle(const V3& p, const V3& a, const V3& b, const V3& c) {
@@ -55,7 +55,7 @@ public:
         while (k) {
             const std::uint32_t at_ = st[--k]; const Node& m = nodes[at_]; double t0 = 0, t1 = best.t; for (int i = 0; i < 3; ++i) { double u = (m.lo[i] - s[i]) * inv[i], w = (m.hi[i] - s[i]) * inv[i]; if (u > w) std::swap(u, w); t0 = std::max(t0, u); t1 = std::min(t1, w); } if (t0 > t1 + 1e-6) continue;
             if (!m.n) { st[k++] = m.a; st[k++] = at_ + 1; continue; }
-            for (std::uint32_t i = 0; i < m.n; ++i) { const std::uint32_t j = order[m.a + i]; double t; const V3 a = point(f[3 * j]), b = point(f[3 * j + 1]), c = point(f[3 * j + 2]); if (ray_triangle(p, d, a, b, c, t) && t < best.t) { best.t = t; best.ok = true; best.kind = kind[j]; V3 e = unit(cross(b - a, c - a)); if (dot(e, d) > 0) e = -e; best.n = e; best.at = o + d * t; } }
+            for (std::uint32_t i = 0; i < m.n; ++i) { const std::uint32_t j = order[m.a + i]; double t; const V3 a = point(f[3 * j]), b = point(f[3 * j + 1]), c = point(f[3 * j + 2]); if (ray_triangle(p, d, a, b, c, t) && t < best.t) { best.t = t; best.ok = true; best.kind = kind[j]; V3 e = unit(cross(b - a, c - a)); best.back = dot(e, d) > 0; if (best.back) e = -e; best.n = e; best.at = o + d * t; } }
         }
     }
 private:

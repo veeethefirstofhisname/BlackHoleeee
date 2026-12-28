@@ -298,7 +298,7 @@ namespace GlHud { TSharedRef<SWidget> Make(UGlPlay* Play); bool WantsMouse(); bo
 ```
 
 Models of people (`GlTheatre`), first one that exists: `/Game/World/People/SK_<who>`, a skeletal mesh whose bones `FGlPerson` (`GlPerson.h`) sets every picture out of `data/moves.bin` and `data/people.json`
-(`core/gl_body.h` reckons them; there are no animations of Unreal; `gl.People 0` in the console shows the standing figures instead),
+(`core/gl_body.h` reckons them; there are no animations of Unreal; `gl.People 0` in the console shows the standing figures instead; one's own body is seen without its head, `gl.Body 0` hides it),
 then `/Game/World/Models/people/SM_people_<who>_<act>`, then `SM_people_<who>`. If there is none, nothing is drawn and the log says so once.
 A model that has a second model `<name>_glass` (or `_glass` beside it in the world list) gets it as a second part in the same place.
 

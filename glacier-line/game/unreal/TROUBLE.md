@@ -109,6 +109,10 @@ fetches the news, builds, and makes only what is missing.
 `gl_people.py` makes `/Game/World/People/SK_<who>` out of `people/<who>.fbx`; `GlPerson.cpp` steps the evaluator (`core/gl_body.h`) and writes its places into the bones, in the numbers of `moves.bin` and `people.json`.
 Whoever has no FBX is drawn as before, frozen in one pose. **`gl.People 0`** in the console (before the person is first seen) shows everybody in the old way: the quickest test whether something comes from here.
 
+**The own body** (hands on the wheel, legs, jacket when one looks down) is the same figure once more without head and neck (`FGlPerson::Mirror`), seen only by the camera at its eyes; the figure with the head stands at the same place unseen and gives the shadow and
+the mirror image. `gl.Body 0` switches it off at once. If one looks into the own collar: in `GlPerson.cpp`, `Show`, the limits of `Want` move the body back and down (−.4 m and −.35 m at most). If panes and the lake show somebody without a head,
+`SetAffectIndirectLightingWhileHidden` and `SetVisibleInRayTracing(false)` in `GlTheatre.cpp` do not work as expected in this version: take the second one out and leave only the shadow.
+
 | What one sees | Do |
 |---|---|
 | people stand with arms half spread and do not move | the log says why: no `moves.bin`, or fewer than 20 known bones (the importer has renamed them). If it says nothing: `GL_BONES_AT_ONCE 0` |

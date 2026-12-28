@@ -40,37 +40,65 @@ private:
     void small(const Hull& h, const WalkHands& w, double dt, const Waters& water, bool first) {
         const V3 f(std::sin(w.yaw), std::cos(w.yaw), 0), r(std::cos(w.yaw), -std::sin(w.yaw), 0); V3 want = f * w.ahead + r * w.side; const double l = length(want); if (l > 1) want = want / l;
         const WaterLook wl = water ? water(at) : WaterLook{}; depth = std::max(0., wl.surface - at.z); const bool swam = swims; swims = depth > (swam ? 1.1 : 1.3);
-        if (w.crouch) crouched = true; else if (crouched) { bool ok = true; h.touching(at + V3(0, 0, 1.18), at + V3(0, 0, height - radius), radius * .9, [&](const V3&, const V3&, const V3&, Ground) { ok = false; }); crouched = !ok; }
+        duck = std::max(0., duck - dt); if (w.crouch || duck > 0) crouched = true; else if (crouched) { bool ok = true; h.touching(at + V3(0, 0, 1.18), at + V3(0, 0, height - radius), radius * .9, [&](const V3&, const V3&, const V3&, Ground) { ok = false; }); crouched = !ok; }
         double top_speed = swims ? (w.run ? 1.35 : .95) : crouched ? .85 : w.run ? 4.5 : 1.55; if (w.ahead < -.1) top_speed *= .72; if (!swims) top_speed *= 1 - .6 * clamp(depth / 1.2, 0, 1);
         if (ground) { const double up = -(normal.x * want.x + normal.y * want.y) / std::max(normal.z, .3); if (up > 0) top_speed *= 1 - .55 * clamp(up / 1.1, 0, 1); if (kind == Ground::Snow) top_speed *= .7; }
         const V3 flow = depth > .15 ? wl.flow * clamp((depth - .15) / .9, 0, 1) : V3(); const V3 goal = want * top_speed + V3(flow.x, flow.y, 0); const double grip = swims ? 2.2 : ground ? (l > .05 ? 11 : 14) : 2.; V3 dv(goal.x - speed.x, goal.y - speed.y, 0); const double q = length(dv), a = grip * dt; if (ground || swims || l > .05) { if (q > a) dv = dv * (a / q); speed += dv; }
         const bool slips = ground && normal.z < steep; if (slips) { const V3 fall = V3(normal.x, normal.y, 0) * (kGravity * .75 * normal.z * dt); speed.x += fall.x; speed.y += fall.y; const double up = speed.x * normal.x + speed.y * normal.y, nn = normal.x * normal.x + normal.y * normal.y; if (up < 0) { speed.x -= normal.x * up / nn; speed.y -= normal.y * up / nn; } }
         if (first && w.jump && ground && !slips && !crouched && !swims) { speed.z = 3.35 + clamp(-(normal.x * speed.x + normal.y * speed.y) / std::max(normal.z, .5), -.8, 1); ground = false; top = at.z; }      // who runs uphill takes the climb along into the jump
-        const V3 before = at; blocked = false;
+        const V3 before = at; blocked = held = false;
         if (swims) { const double z = wl.surface - 1.42; speed.z += ((z - at.z) * 9 - speed.z * 4.5) * dt; at += speed * dt; ground = false; top = at.z; }
         else if (ground) { speed.z = 0; at.x += speed.x * dt; at.y += speed.y * dt; }
         else { speed.z -= kGravity * dt; speed.z = std::max(speed.z, -55.); at += speed * dt; top = std::max(top, at.z); }
-        push(h, before);
-        // feet
-        const double reach = ground ? down : std::max(.06, -speed.z * dt + .06); const Floor o = find_floor(h, at, .2, ground ? step : .3, reach);
+        const double sank = speed.z; push(h, before);
+        // feet. Whoever comes down between a wall and a slope, or into a gap between rocks, is held up by something that is no floor under his middle: that is a landing too, or he would hang there for ever
+        const bool rests = !ground && !swims && held && sank <= 0 && speed.z > -.6;
+        const double reach = ground || rests ? down : std::max(.06, -speed.z * dt + .06); const Floor o = find_floor(h, at, .2, ground ? step : .3, reach);
         if (o.ok && (ground || speed.z <= 0 || dot(speed, o.n) < 0) && !(swims && o.z < at.z - .02)) {      // uphill the slope itself carries the feet up: what counts is whether they come nearer to it
-            if (!ground) { fell = std::max(0., top - o.z); speed.z = 0; } ground = !swims || o.z >= at.z - .02; at.z = ground && o.z > at.z ? std::min(o.z, at.z + 5.5 * dt + .004) : std::max(o.z, at.z - 7 * dt - .004); normal = o.n; kind = o.kind; top = at.z;
+            if (!ground) { fell = std::max(0., top - o.z); speed.z = 0; } ground = !swims || o.z >= at.z - .02; const double z = ground && o.z > at.z ? std::min(o.z, at.z + 5.5 * dt + .004) : std::max(o.z, at.z - 7 * dt - .004);
+            if (z > at.z + 1e-4 && roof(h, V3(at.x, at.y, z)) > std::max(roof(h, at), kTouch) + 1e-6) { at.x = before.x; at.y = before.y; speed.x *= .2; speed.y *= .2; blocked = true; if (l > .05) pressed += dt; if (pressed > .2 && !crouched) { crouched = true; duck = .8; pressed = 0; } } else { at.z = z; pressed = std::max(0., pressed - dt); }      // nobody climbs with his head into the ceiling; who tries it for a moment ducks
+            normal = o.n; kind = o.kind; top = at.z;
         } else if (ground) { ground = false; top = at.z; }
+        else if (rests) { ground = true; fell = std::max(0., top - at.z); speed.z = 0; normal = V3(0, 0, 1); top = at.z; }
         walked += std::hypot(at.x - before.x, at.y - before.y);
     }
     /// out of walls and rocks
     void push(const Hull& h, const V3& before) {
+        const V3 goal = at; double low = 0; bool clear = false;
         for (int k = 0; k < 5; ++k) {
-            const double low = (ground ? step : 0) + radius; const V3 a = at + V3(0, 0, std::min(low, tall() - radius)), b = at + V3(0, 0, tall() - radius); double most = 1e-4; V3 out;
+            const double from = (ground ? step : 0) + radius; const V3 a = at + V3(0, 0, std::min(from, tall() - radius)), b = at + V3(0, 0, tall() - radius); double most = 1e-4; V3 out; low = 0;
             h.touching(a, b, radius, [&](const V3& p, const V3& q, const V3& n, Ground) {
                 V3 d = p - q; double e = length(d); if (e < 1e-6) { d = dot(before - at, n) >= 0 ? n : -n; e = 0; } else d = d / e; double depth_ = radius - e;
-                if (ground) { if (d.z > .72) return; const double s = std::hypot(d.x, d.y); if (s < .2) { blocked = true; return; } depth_ = std::min(depth_ / s, radius); d = V3(d.x / s, d.y / s, 0); }
+                if (ground) { if (d.z > .72) return; const double s = std::hypot(d.x, d.y); if (s < .2) { low = std::max(low, depth_); return; } depth_ = std::min(depth_ / s, radius); d = V3(d.x / s, d.y / s, 0); }
                 if (depth_ > most) { most = depth_; out = d; } });
-            if (most <= 1e-4) break;
-            at += out * most; const double v = dot(speed, out); if (v < 0) speed -= out * v; if (k == 4) { at.x = before.x; at.y = before.y; speed.x = speed.y = 0; }
+            if (most <= 1e-4) { clear = true; break; }
+            at += out * most; held |= out.z > .25; const double v = dot(speed, out); if (v < 0) speed -= out * v;
         }
-        if (ground && blocked) { at.x = before.x; at.y = before.y; speed.x *= .2; speed.y *= .2; }
+        const auto stay = [&] { at.x = before.x; at.y = before.y; speed.x *= .2; speed.y *= .2; blocked = true; };
+        if (!clear || (ground && low > 0)) {      // between walls that stand too close, or with the head under something: never in any deeper, but always out of it
+            V3 wall; const double was = tight(h, before, &wall), over = std::max(roof(h, before), kTouch) + 1e-6; if (!clear) { at.x = goal.x; at.y = goal.y; }
+            const auto worse = [&] { return tight(h, at) > was + .002 || roof(h, at) > over; };      // a fixed limit for the head: with one for every step it would creep through a sloping ceiling
+            if (worse()) {      // not that way; perhaps along the wall that is nearest
+                const double s = std::hypot(wall.x, wall.y); const V3 n = s > .2 ? V3(wall.x / s, wall.y / s, 0) : V3(), way(at.x - before.x, at.y - before.y, 0), along = way - n * dot(way, n);
+                at.x = before.x + along.x; at.y = before.y + along.y; if (s > .2 && !worse()) speed -= n * dot(speed, n); else stay();
+            }
+            if (ground && low > .02 && was > .02) crouched = true;
+        }
+        // whatever pushes: the middle of the body never gets through the front of a surface (thin walls; stones from which somebody jumps against them)
+        const double high = tall() - radius, knee = std::min(ground ? step + .5 * radius : radius, high); const auto through = [&](const V3& p, const V3& q) {
+            const V3 d = q - p; const double l = length(d); if (l < 1e-5) return false; for (const double z : {knee, high}) { const Touch t = h.ray(p + V3(0, 0, z), d, l + .01); if (t.ok && !t.back) return true; } return false; };
+        if (through(before, at)) { stay(); if (std::abs(at.z - before.z) > 1e-4 && through(before, at)) { at.z = before.z; speed.z = std::min(speed.z, 0.); } }
     }
+    /// how deep somebody who stands there would stick in walls and ceilings
+    double tight(const Hull& h, const V3& there, V3* wall = nullptr) const {
+        double most = 0; h.touching(there + V3(0, 0, std::min((ground ? step : 0) + radius, tall() - radius)), there + V3(0, 0, tall() - radius), radius, [&](const V3& p, const V3& q, const V3&, Ground) { const V3 d = p - q; const double e = length(d); if (d.z > .72 * e || radius - e <= most) return; most = radius - e; if (wall && e > 1e-6) *wall = d / e; }); return most;
+    }
+    /// how deep the head sticks in what is above it
+    double roof(const Hull& h, const V3& there) const {
+        const V3 head = there + V3(0, 0, tall() - radius); double most = 0; h.touching(head, head + V3(0, 0, .001), radius, [&](const V3& p, const V3& q, const V3&, Ground) { const V3 d = p - q; const double e = length(d); if (d.z < -.6 * e) most = std::max(most, radius - e); }); return most;
+    }
+    static constexpr double kTouch = .02;                   // so deep the hair may be in the ceiling
+    bool held = false; double pressed = 0, duck = 0;       // seconds: how long the head has been in the way, how long he still ducks because of it
 };
 
 }  // namespace gl

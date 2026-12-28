@@ -1344,7 +1344,10 @@ namespace
 				Say(TEXT("The heights of the mountains come from the laser scans of the 3D Elevation Program of the U.S. Geological Survey."), 16);
 				Say(TEXT("Contains modified Copernicus Sentinel data 2020 and 2022."), 16);
 				Say(TEXT("The printed map and two pictures in the train show land from the Copernicus DEM, \u00a9 DLR e.V. 2010 to 2014 and \u00a9 Airbus Defence and Space GmbH 2014 to 2018, provided under Copernicus by the European Union and ESA, all rights reserved."), 16);
-				Say(TEXT("One picture, the rear lamp of a car, belongs to a car model from a Blender demo file."), 16);
+				Say(TEXT("The people begin with body shapes, skins, teeth and shoes of the MakeHuman community (makehumancommunity.org), given to everybody under the licence CC0 1.0. Their faces, hair and clothes were made for this game. Nobody of them is a real person."), 16);
+				Say(TEXT("How they move was recorded from real people. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."), 16);
+				Say(TEXT("The small cars begin with the free demo car by Mike Pan from the Blender project."), 16);
+				Say(TEXT("The stars and the Milky Way come from d3-celestial, copyright 2015 Olaf Frohn, all rights reserved. Its licence lies beside the pictures of the game."), 16);
 				Say(TEXT("Glacier Line uses the Unreal\u00ae Engine. Unreal\u00ae is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal\u00ae Engine, Copyright 1998 to 2026, Epic Games, Inc. All rights reserved."), 16);
 				BackRow(26);
 				break;

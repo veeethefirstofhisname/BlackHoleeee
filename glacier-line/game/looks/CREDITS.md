@@ -223,6 +223,14 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | water_relief.png | slopes to the same water, calculated |
 | water_wave.png | a loop of lake waves (slopes and heights), calculated |
 
+## People, movements and the car
+
+The people begin with the body, skins, teeth and shoes of MakeHuman and its community (http://www.makehumancommunity.org), all under CC0 1.0. `tool/people_credits.py` lists every single one with its author. Faces, hair, clothes and carried things were made for this game. Nobody of them is a real person.
+
+How they move was recorded from real people. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The movements in `data/moves.bin` were cut, cleaned, joined and in parts laid by hand for this game.
+
+The coupe begins with the free demo car by Mike Pan from the Blender project.
+
 ## Data
 
 Height data: USGS 3DEP.

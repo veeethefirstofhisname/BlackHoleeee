@@ -1,6 +1,7 @@
 // From the game (gl_play.h) to what one computer draws and plays (gl_show.h): vehicles and their wheels, people, lamps, the eye, every sound, the words on the screen.
 // Nothing in here changes the game.
 #pragma once
+#include "gl_parts.h"
 #include "gl_play.h"
 
 namespace gl {
@@ -16,10 +17,12 @@ inline const std::vector<Figure>& figures() {
 inline const char* player_model(int number) { static const char* const n[] = {"people/jonas", "people/mira", "people/tomas", "people/aylin", "people/guest_1", "people/guest_2", "people/guest_3", "people/guest_4"}; return n[std::max(0, std::min(number, 7))]; }
 
 struct Stage {
-    static constexpr std::uint64_t kRide = 1000, kWheel = 2000, kFixed = 10000, kBoat = 20000, kPerson = 30000, kFigure = 31000, kDriver = 32000, kLight = 40000, kLoop = 50000, kThing = 60000;
+    static constexpr std::uint64_t kRide = 1000, kWheel = 2000, kFixed = 10000, kBoat = 20000, kPerson = 30000, kFigure = 31000, kDriver = 32000, kLight = 40000, kLoop = 50000, kThing = 60000, kPart = 70000;
 
     // what has to be remembered from picture to picture
     double now = -1, turn = 0, away = 0, indoors = 0, forest = 0, shore = 0, look_again = 0, air_flow = 0, pipe = 1, last_speed = 0, wind_at_head = 0, bell_left = 0, bell_wait = 0; int last_hour = -1; bool horned = false; std::map<int, char> horns; std::map<int, double> rpm; V3 shore_at, eye_was; double heard_flash = -100, chimed = 0; std::vector<Bang> bangs; std::uint64_t count = 0;
+    double collector = -1, wipe = 0, platform_again = 0; std::array<CoachDoors, 4> coach_doors{}; std::array<bool, 8> foot{}, platform{};               // the train: height of the collector, where the wipers are (0 to 1: once over and back), doors, which entrances have ground to step onto, and at which ones it is a platform
+
 
     static bool list_has(const char* list, const std::string& w) { std::istringstream f(list); std::string q; while (f >> q) if (q == w) return true; return false; }
     static bool in_vehicle(const Play& p) { return p.own().s.ride >= 0; }
@@ -53,7 +56,21 @@ struct Stage {
         const Train& t = p.rail.t; air_flow += (clamp(std::abs(t.pipe - pipe) / std::max(dt, 1e-3) * 4, 0, 1) - air_flow) * (1 - std::exp(-dt / .12)); pipe = t.pipe; if (std::abs(last_speed) > .12 && std::abs(t.speed) <= .12) hear(p, "air_release", train_at(p, 0), .8, 1, 4, 120); last_speed = t.speed;
         if (p.rail.horn && !horned) hear(p, "loco_horn", train_at(p, 0), 1, 1, 25, 2600); horned = p.rail.horn; const double left = p.rail.leaves(); if (left >= 0 && left < 5 && now - chimed > 20) { chimed = now; for (std::size_t i = 1; i < p.rail.ride.size(); ++i) hear(p, "door_chime", train_at(p, i), .7, 1, 4, 45); }
         for (int r = 5; r < static_cast<int>(Play::rides()); ++r) { bool h = p.mach(r).there && p.mach(r).horn; const int c = p.traffic.index(r); if (c >= 0) h = p.traffic.car[static_cast<std::size_t>(c)].horn; char& was = horns[r]; Pose k; if (h && !was && p.pose(r, k)) hear(p, "car_horn", k.at + V3(0, 0, .8), 1, Play::sheet(r).name == "post_bus" ? .74 : 1, 8, 600); was = h; if (p.mach(r).there && Play::sheet(r).kind == RideKind::Boat && p.mine(r) && p.mach(r).d.boat && p.mach(r).d.boat->slam > .55) { double& at = rpm[1000 + r]; if (now - at > .5) { at = now; hear(p, "boat_slam", p.mach(r).b.at, p.mach(r).d.boat->slam, .95 + .1 * roll(), 3, 120); } } }
-        thunder(p); bells(p, dt);
+        thunder(p); bells(p, dt); train_parts(p, dt);
+    }
+    /// collector, wipers and doors of the train. The wire of the hidden siding ends at its gate
+    void train_parts(const Play& p, double dt) {
+        const Railway& q = p.rail; if (q.ride.empty()) return; const double m = q.t.middle(0) - 2.2, high = (q.side && std::abs(m) > 298.5) || !q.t.hands.current ? parts::kFolded : parts::wire(q.line(), m); collector = collector < 0 ? high : towards(collector, high, dt * .45);
+        const bool rain = p.weather.rain > .04 && !tunnel(p, 0); if (rain || wipe > 0) { wipe += dt / (p.weather.rain > .5 ? 1. : 1.6); if (wipe >= 1) wipe = rain ? wipe - 1 : 0; }
+        const bool still = std::abs(q.t.speed) < .05, look = still && (platform_again -= dt) < 0; if (look) platform_again = 1; if (!still) { platform_again = 0; foot.fill(false); platform.fill(false); } const double leaves = q.leaves();
+        for (std::size_t i = 1; i < q.ride.size(); ++i) {
+            const int r = q.ride[i]; if (r < 1 || r > 4) continue; const Pose c = q.pose(i); CoachDoors& d = coach_doors[static_cast<std::size_t>(r - 1)];
+            for (std::size_t k = 0; k < 6; ++k) {
+                const bool entrance = k < 2; const V3 w = from_ride(c, parts::coach_doors()[k]); const std::size_t n = static_cast<std::size_t>(r - 1) * 2 + k; if (entrance && look) { V3 at; const bool ground = p.step_off(r, static_cast<int>(k), at); foot[n] = ground; platform[n] = ground && to_ride(c, at).z > -.3; } bool open = entrance && still && platform[n] && leaves > 2.6;      // on the open line only for somebody who stands there
+                if (!entrance || (still && foot[n])) for (const Person& h : p.people) if (h.here && h.s.seat < 0 && length(p.world(h.s, V3()) - w) < (d[k] > .5 ? 1.9 : 1.45)) open = true;
+                const double was = d[k]; d[k] = towards(was, open ? 1 : 0, dt / (entrance ? 1.9 : .8)); if ((open && was <= 0) || (!open && was >= 1)) hear(p, "door_slide", w + V3(0, 0, 1), entrance ? .7 : .3, open ? 1 : .93, 2, entrance ? 35 : 14);
+            }
+        }
     }
 
 private:
@@ -93,11 +110,21 @@ public:
     static Pose about_turn(Pose q) { q.forward = -q.forward; q.left = -q.left; return q; }
     /// a place in a vehicle as the rules count it, for the model that is drawn
     static Pose in_model(int r, Pose q) { if (!Play::sheet(r).turned) return q; for (V3* a : {&q.at, &q.forward, &q.left, &q.up}) { a->x = -a->x; a->y = -a->y; } return q; }
+    /// what moves on a vehicle of the train (gl_parts.h), also on the mail carriage while it stands alone in the mountain
+    void train(const Play& p, int r, const Drawn& d, Show& s) const {
+        const Railway& q = p.rail; const int i = q.index(r); std::vector<Gear> o; const double far = length(d.at.at - s.view.at);
+        if (i >= 0) { const auto k = static_cast<std::size_t>(i); parts::running(o, q.t.v[k], q.line(), q.t.middle(k), d.at, q.back[k] != 0, q.back[k] ? -q.t.x : q.t.x); }
+        else { const Line& l = p.v->side_up.empty() ? p.v->up : p.v->side_up; parts::running(o, mail_carriage(), l, l.nearest(d.at.at), d.at, false, 0); }
+        if (r == 0) {
+            parts::collector(o, collector); if (far < 60) { const Train& t = q.t; const double hard = std::max(t.hands.air, t.hands.emergency ? 1. : 0.), v = std::abs(t.speed) * 3.6, press = 5 - (t.hands.emergency ? 5 : 1.6) * t.pipe, cyl = 3.8 * t.pipe; Desk a; a.power = std::max(t.hands.lever, 0.); a.electric = std::max(-t.hands.lever, 0.); a.air = hard; a.direction = t.hands.reverser; a.speed = v; a.pipe = press; a.cylinder = cyl; a.force = t.power / 1000 * (t.hands.reverser < 0 ? -1 : 1); a.wiper = .5 - .5 * std::cos(2 * kPi * wipe); parts::cab(o, a, false); Desk b; b.speed = v; b.pipe = press; b.cylinder = cyl; b.hand_brake = 0; parts::cab(o, b, true); }
+        } else if (r <= 4) parts::doors(o, coach_doors[static_cast<std::size_t>(r - 1)]);
+        for (std::size_t k = 0; k < o.size(); ++k) { Drawn w; w.key = kPart + static_cast<std::uint64_t>(r) * 64 + k; w.on = d.key; w.model = o[k].model; w.at = o[k].at; w.own = d.own; w.lamps = d.lamps; s.things.push_back(w); }
+    }
     void things(const Play& p, Show& s) const {
         for (int r = 0; r < static_cast<int>(Play::rides()); ++r) {
             Drawn d; if (!p.pose(r, d.at)) continue; const RideSheet& c = Play::sheet(r); if (c.turned) d.at = about_turn(d.at); d.key = kRide + static_cast<std::uint64_t>(r); d.model = c.model; d.own = p.own().s.ride == r; const Machine& m = p.mach(r); const int t = p.traffic.index(r);
             if (c.kind == RideKind::Engine) d.lamps = 1u | 8u; else if (c.kind == RideKind::Coach) d.lamps = 8; else if (c.kind == RideKind::Car) { const bool on = lit(p, r); d.lamps = (on ? 3u : 0u) | ((t >= 0 ? p.traffic.car[static_cast<std::size_t>(t)].wait > 0 : m.driver >= 0 && m.gas < -.03) ? 4u : 0u) | (c.name == "post_bus" && p.weather.dark() ? 8u : 0u); }
-            s.things.push_back(d); if (c.kind != RideKind::Car) continue;
+            s.things.push_back(d); if (c.kind == RideKind::Engine || c.kind == RideKind::Coach) train(p, r, d, s); if (c.kind != RideKind::Car) continue;
             const CarSetup& k = c.car; double steer = m.steer, turned = m.roll; if (t >= 0) { const Cruise& q = p.traffic.car[static_cast<std::size_t>(t)]; steer = std::atan(k.wheelbase * q.bend(p.routes)); turned = q.turned; }
             for (int i = 0; i < 4; ++i) { const bool front = i < 2, left = i % 2 == 0; V3 hub; if (t < 0 && p.mine(r) && m.d.car) hub = m.b.at + m.b.turn.turn(m.d.car->hub(i)); else hub = from_ride(d.at, {left ? -k.track / 2 : k.track / 2, front ? k.model_front : k.model_front - k.wheelbase, k.radius}); Drawn w; w.key = kWheel + static_cast<std::uint64_t>(r * 4 + i); w.model = c.wheel; w.own = d.own; w.at = wheel(d.at, hub, front ? steer : 0, std::fmod(turned, 2 * kPi), left); s.things.push_back(w); }
         }

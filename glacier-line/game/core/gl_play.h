@@ -198,15 +198,15 @@ struct Play {
         if (c.kind == RideKind::Coach) return give(Do::Rise, "Stand up", s.ride, s.seat, V3(0, c.seats[static_cast<std::size_t>(s.seat)].at.y, kCoachFloor)); if (c.kind != RideKind::Engine) { V3 at; if (speed(s.ride) > 2.5 || !beside(s.ride, s.seat, at)) return o; return give(Do::Off, "Get out", s.ride, s.seat, at); }
         if (s.seat == 0) return give(Do::Rise, "Leave the driver's seat", 0, taken(0, 1) ? 2 : 1, V3()); V3 at; if (speed(0) < .3 && beside(0, s.seat, at)) return give(Do::Off, "Get out", 0, s.seat, at); if (rail.ride.size() > 1 && sheet(rail.ride[1]).name.compare(0, 6, "coach_") == 0) return give(Do::Coach, "Into the coach", rail.ride[1], -1, V3(0, rail.back[1] ? -8.8 : 8.8, kCoachFloor)); return o;
     }
-    static const char* door_sound(int r) { return sheet(r).seats.empty() ? "step_metal_1" : "door_slide"; }      // the door of the old mail carriage has been open for fifty years
+    /// the doors of the coaches open by themselves when somebody is near: they are heard in gl_stage.h
     void act(const Offer& o) {
         switch (o.what) {
             case Do::Use: if (host) plot.use(me, o.place); else if (send) { Ask a; a.what = Wish::Use; a.place = o.place; send(a); } break;
             case Do::Sit: ask_seat(o.ride, o.seat); break;
             case Do::Rise: if (o.ride == 0) ask_seat(0, o.seat); else rise(true, o.at); break;
-            case Do::Off: if (sheet(o.ride).kind == RideKind::Car) bang("car_door", o.at, .7); else if (sheet(o.ride).kind == RideKind::Coach) bang(door_sound(o.ride), o.at, .8); step_out(o.at); break;
-            case Do::On: bang(door_sound(o.ride), walk.at, .8); step_in(o.ride, o.at, -sheet(o.ride).doors[static_cast<std::size_t>(o.seat)].side * kPi / 2); break;
-            case Do::Coach: bang("door_slide", eye(), .5); step_in(o.ride, o.at, o.at.y < 0 ? 0 : kPi); break;
+            case Do::Off: if (sheet(o.ride).kind == RideKind::Car) bang("car_door", o.at, .7); else if (sheet(o.ride).kind == RideKind::Coach) bang("step_metal_1", o.at, .6); step_out(o.at); break;
+            case Do::On: bang("step_metal_1", walk.at, .6); step_in(o.ride, o.at, -sheet(o.ride).doors[static_cast<std::size_t>(o.seat)].side * kPi / 2); break;
+            case Do::Coach: bang("step_metal_2", eye(), .4); step_in(o.ride, o.at, o.at.y < 0 ? 0 : kPi); break;
             case Do::Halt: if (host) { const int i = traffic.index(o.ride); if (i >= 0) traffic.car[static_cast<std::size_t>(i)].halt = 1; } else if (send) { Ask a; a.what = Wish::Halt; a.ride = o.ride; send(a); } break;
             case Do::Free: black = 1; if (sheet(o.ride).kind == RideKind::Boat) off_the_bank(o.ride); else roadside(o.ride); bang("land_1", mach(o.ride).b.at, .4); break;
             default: break;

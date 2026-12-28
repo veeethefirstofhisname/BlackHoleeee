@@ -46,6 +46,12 @@ function Fetch([string]$Url, [string]$To, [string]$Signer = '') {
 function First-Path([string[]]$List) { foreach ($p in $List) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } } return '' }
 
 # ------------------------------------------------------------------ look: what kind of PC is this
+function Add-Media([int]$Kind) {                                         # many rented PCs run Windows Server. It leaves out the media files that Unreal asks for when it starts
+    $f = "$env:SystemRoot\System32\mfplat.dll"; if ($Kind -le 1 -or (Test-Path -LiteralPath $f)) { return }
+    Say '    adding the media part that Windows Server leaves out. If Windows asks whether it may: Yes.'
+    try { if (Is-Admin) { Install-WindowsFeature -Name Server-Media-Foundation | Out-Null } else { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '-NoProfile -Command Install-WindowsFeature -Name Server-Media-Foundation' -Wait } } catch { Say "    it said: $($_.Exception.Message)" }
+    if (Test-Path -LiteralPath $f) { Say '    added' 'Green' } else { Say '    !! It is not there yet. If Unreal says later that mfplat.dll is missing, start Windows anew and then this line again.' 'Yellow' }
+}
 function Step-Look {
     Title 'This PC'
     $good = $true; $o = Get-CimInstance Win32_OperatingSystem; $memory = [math]::Round($o.TotalVisibleMemorySize / 1MB); $cpu = @(Get-CimInstance Win32_Processor); $threads = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
@@ -59,6 +65,7 @@ function Step-Look {
     $free = [math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB); Say "    $free GB are free on the disk of $script:Where"
     if (-not (Find-Engine) -and $free -lt 150) { Say '    !! That is little. Unreal, the build tools and the game together need about 150 GB.' 'Yellow' }
     if (Is-Admin) { try { New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWord -Force | Out-Null } catch { } }
+    Add-Media ([int]$o.ProductType)
     Note-State 'look' "$($o.Caption) | $memory GB | $threads threads | $card $video GB | $free GB free"; return $good
 }
 

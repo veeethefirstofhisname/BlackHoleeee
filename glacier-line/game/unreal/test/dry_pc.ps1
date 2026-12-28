@@ -10,7 +10,7 @@ $top = Split-Path $PSScriptRoot -Parent
 . (Join-Path $top 'setup_pc.ps1') -Steps none -Where "$c/GlacierLine"
 $script:Calls = @(); $script:Clock = 0; $script:Sick = @{}
 function New-Thing([string]$Path, [string]$Text = 'x') { New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null; Set-Content -LiteralPath $Path -Value $Text }
-function Get-CimInstance([string]$Class) { switch ($Class) { 'Win32_OperatingSystem' { [pscustomobject]@{Caption = 'Microsoft Windows 11 Pro'; TotalVisibleMemorySize = 64 * 1MB } } 'Win32_Processor' { [pscustomobject]@{Name = 'AMD EPYC 7R32 '; NumberOfLogicalProcessors = 16 } } 'Win32_VideoController' { [pscustomobject]@{Name = 'NVIDIA A10G'; DriverVersion = '32.0.15.7283' } } } }
+function Get-CimInstance([string]$Class) { switch ($Class) { 'Win32_OperatingSystem' { [pscustomobject]@{Caption = 'Microsoft Windows 11 Pro'; TotalVisibleMemorySize = 64 * 1MB; ProductType = $(if ($script:Sick.server) { 3 } else { 1 }) } } 'Win32_Processor' { [pscustomobject]@{Name = 'AMD EPYC 7R32 '; NumberOfLogicalProcessors = 16 } } 'Win32_VideoController' { [pscustomobject]@{Name = 'NVIDIA A10G'; DriverVersion = '32.0.15.7283' } } } }
 function Get-PSDrive { [pscustomobject]@{Root = "$c/"; Free = 250GB } }
 function Is-Admin { return $false }
 function Set-Clipboard([string]$Value) { $script:Clip = $Value }
@@ -21,10 +21,11 @@ function Give-Engine([string]$V, [switch]$Half) {
     $e = "$c/Program Files/Epic Games/UE_$V"; foreach ($f in 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', 'Engine/Binaries/Win64/UnrealEditor.exe', 'Engine/Build/BatchFiles/Build.bat') { New-Thing "$e/$f" }; $n = $V.Split('.'); New-Thing "$e/Engine/Build/Build.version" "{`"MajorVersion`": $($n[0]), `"MinorVersion`": $($n[1]), `"PatchVersion`": 0}"
     if ($Half) { New-Item -ItemType Directory -Force -Path "$e/.egstore/bps" | Out-Null } else { if (Test-Path "$e/.egstore") { Remove-Item -Recurse -Force "$e/.egstore" }; New-Thing "$c/ProgramData/Epic/UnrealEngineLauncher/LauncherInstalled.dat" (ConvertTo-Json @{InstallationList = @(@{AppName = "UE_$V"; InstallLocation = $e }) }) }
 }
-function Start-Process([string]$FilePath, $ArgumentList = '', [switch]$Wait, [switch]$PassThru) {
+function Start-Process([string]$FilePath, $ArgumentList = '', [string]$Verb = '', [switch]$Wait, [switch]$PassThru) {
     $script:Calls += "start $(($FilePath -replace '.*[\\/]')) $ArgumentList"; $code = 0
     if ($FilePath -match 'git\.exe$') { New-Thing "$c/Local/Programs/Git/cmd/git.exe" }
     elseif ($FilePath -match 'vs_BuildTools') { $script:Vs = $true; $code = 3010; New-Thing "${env:ProgramFiles(x86)}/Windows Kits/10/Include/10.0.26100.0/um/windows.h" }
+    elseif ($FilePath -match 'powershell' -and $Verb -eq 'RunAs' -and $ArgumentList -match 'Server-Media-Foundation' -and $script:Sick.server -ne 'no') { New-Thing "$c/Windows/System32/mfplat.dll" }
     elseif ($FilePath -match 'msiexec') { New-Thing "${env:ProgramFiles(x86)}/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe" }
     if ($PassThru) { return [pscustomobject]@{ExitCode = $code } }
 }
@@ -50,6 +51,9 @@ Write-Host '--- once more: only news, build and look'; $script:Sick = @{ }; Chec
 Write-Host '--- the compiler finds a mistake'; $script:Sick = @{build = $true }; Check (-not (Go)) 'it stops'; Check ($script:Starts -eq 0) 'nothing is made with a broken program'; Check ((Get-Content "$c/GlacierLine/setup.log" -Raw) -match 'error C2039') 'the mistake is shown'; Check ($script:Clip -match 'GlSky\.cpp\(12\): error C2039' -and $script:Clip -match "stopped at the step 'build'" -and $script:Clip.Length -lt 17000) 'it lies ready to be pasted into the chat'; Check ((Get-Content "$c/GlacierLine/report.txt" -Raw) -match 'C2039') 'and in report.txt'
 Write-Host '--- pictures that never come'; $script:Sick = @{never = $true }; Check (-not (Go 'make')) 'it stops'; Check ($script:Starts -le 3) "not for ever: $($script:Starts) starts"; Check ($script:Clip -match "stopped at the step 'make'" -and $script:Clip -match 'NOT READY') 'the report about the making'
 Write-Host '--- no internet for the tools'; $script:Vs = $false; $script:Sick = @{fetch = 'vs_BuildTools' }; Check (-not (Go 'compiler,engine')) 'it stops'; Check (@($script:Calls -match 'UnrealEditor').Count -eq 0) 'and does not go on'; $script:Vs = $true
+Write-Host '--- Windows Server'; $script:Sick = @{ }; Check (Go 'look') 'an ordinary Windows'; Check ($script:Calls.Count -eq 0) 'nothing is added to an ordinary Windows'
+$script:Sick = @{server = 'no' }; Check (Go 'look') 'nobody pressed Yes: it goes on all the same'; Check ((Get-Content "$c/GlacierLine/setup.log" -Raw) -match 'mfplat\.dll is missing') 'and says what to do'
+$script:Sick = @{server = 'yes' }; Check (Go 'look') 'with Yes'; Check (@($script:Calls -match 'Server-Media-Foundation').Count -eq 1) 'the media part is added'; Check (Go 'look') 'once more'; Check ($script:Calls.Count -eq 0) 'only once'
 Write-Host '--- a step that does not exist'; Check (-not (Go 'cook')) 'it says so'
 Write-Host '--- an older Unreal'; Remove-Item -Recurse -Force "$c/Program Files/Epic Games"; Remove-Item -Force "$c/ProgramData/Epic/UnrealEngineLauncher/LauncherInstalled.dat"; Give-Engine '5.7'; Check ((Find-Engine) -eq '' -and (Find-Engine -Any) -match 'UE_5\.7') 'is not taken without asking'
 $script:AnyEngine = $true; Check (Go 'game,build') 'is taken if it is wanted'; Check ((Get-Content $script:Project -Raw) -match '"EngineAssociation": "5\.7"') 'the project asks for the version that is there'; $script:AnyEngine = $false

@@ -17,7 +17,7 @@ fetches the news, builds, and makes only what is missing.
 | C4702, unreachable code | both `Build.cs` | `CppCompileWarningSettings.UnreachableCodeWarningLevel = WarningLevel.Off;` in the constructor. Never in the `Target.cs` files: the engine refuses that |
 | C4458, C4459 in `GlHud.cpp` | after `#include "GlCore.h"` | `#pragma warning(disable : 4458 4459)` |
 | `CppStandard` too old | both `Build.cs` | delete the line `CppStandard = …` |
-| `BuildSettingsVersion.Latest`, `EngineIncludeOrderVersion.Latest` | both `Target.cs` | `BuildSettingsVersion.V8`, `EngineIncludeOrderVersion.Unreal5_9` |
+| `BuildSettingsVersion.Latest`, `EngineIncludeOrderVersion.Latest` | both `Target.cs` | leave `Latest` if it is any way possible, it fits every version. Otherwise by the engine: 5.6 `V5`, `Unreal5_6`; 5.7 `V6`, `Unreal5_7`; 5.8 `V7`, `Unreal5_8`; 5.9 `V8`, `Unreal5_9` |
 | wants 14.50 or takes 14.51 | `setup_pc.ps1`, line of `Build.bat` | add `-Compiler=VisualStudio2022` |
 | LNK2019 with a name of `Net/Core` or `FUniqueNetId` | `GlacierLine.Build.cs` | add `"NetCore"`, or `"CoreOnline"` |
 | `CancelPending` | `GlPlay.cpp` | `GEngine->Exec(&W, TEXT("CANCEL"));`, or `GEngine->SetClientTravel(World, TEXT("?closed"), TRAVEL_Absolute);` |
@@ -45,7 +45,7 @@ fetches the news, builds, and makes only what is missing.
 | `GetExpressionInputForProperty`, `MP_CustomData0/1` | `GlImport.cpp`, `ConnectMaterialInput` | look at `UMaterialEditingLibrary::ConnectMaterialProperty` of this version |
 | `bStopWhenOwnerDestroyed` | `GlTheatre.cpp` | leave the line out |
 | `BoneSpaceTransforms` (private, or gone) | `GlPerson.cpp`, top | `#define GL_BONES_AT_ONCE 0`: the bones are then written by name, tested as well, a little slower |
-| `RefreshBoneTransforms(nullptr)` | `GlPerson.cpp`, `Write` | `Mesh->MarkRefreshTransformDirty();`, or leave it out: people are then one picture late |
+| `RefreshBoneTransforms(nullptr)` | `GlPerson.cpp`, `Write` | leave the line out: it is only for the very first picture, afterwards the tick of the part does it (`SetTickGroup(TG_PostUpdateWork)`) |
 | `GetRefSkeleton`, `FReferenceSkeleton` | `GlPerson.cpp`, `Read` | `#include "Engine/SkeletalMesh.h"`, `Cast<USkeletalMesh>(Mesh->GetSkinnedAsset())->GetRefSkeleton()` |
 | `SetSkinnedAssetAndUpdate` | `GlTheatre.cpp`, `Dress` | `SetSkinnedAsset(…)` before `RegisterComponent()` |
 | `PoseableMeshComponent` is gone altogether | `GlTheatre.cpp`, `GlPerson.cpp` | the third way in section 5 |
@@ -57,7 +57,7 @@ fetches the news, builds, and makes only what is missing.
 |---|---|
 | the map cannot be made without a window | open the editor, then type below the log: `py gl_setup.py level check` |
 | `CERTIFICATE_VERIFY_FAILED` for pictures | `gl_pictures.py`, `certificates()`: add `c.verify_flags &= ~ssl.VERIFY_X509_STRICT` (Python 3.13 is stricter; the chain and the name are still checked) |
-| the program ends at a material | it is left out after two starts; the text of the compiler stands in `gl_report.json`. If every one ends it: `said = None` instead of the call of `recompile_material` |
+| the program ends at a material | it is left out after two starts. What the compiler says about its text stands in `make.log` and in `Saved\Logs`: look for "Failed to compile Material". Never call `recompile_material`: in 5.8 it ends the whole program when a text is wrong |
 | `M_sky_cloud` cannot be made (a name of the cloud node, or the domain) | leave it out: without it the clouds of the engine take over by themselves. The kind `cloud` in `gl_looks.py` |
 | "expected unqualified-id" in a material text | one of the short names (`G`, `GL`, `T0`, `SS`, `P`) is a macro now: rename it in `tool/looks.py` |
 | `DDX`, `DDY` unknown | `ddx`, `ddy`; in the texts for rays 0 |
@@ -118,6 +118,7 @@ the mirror image. `gl.Body 0` switches it off at once. If one looks into the own
 | What one sees | Do |
 |---|---|
 | people stand with arms half spread and do not move | the log says why: no `moves.bin`, or fewer than 20 known bones (the importer has renamed them). If it says nothing: `GL_BONES_AT_ONCE 0` |
+| they follow one picture late (a hand beside the wheel while the car turns), or stand still in the rest pose | the tick of the part comes before `UGlPlay::Tick` or not at all: call `RefreshBoneTransforms` in `Write` in every picture. That costs the smear behind arms and legs that swing |
 | they lie on the ground, are tiny, or look away from where they go | the log says how much `SK_<who>` was turned or scaled. It is put right by itself if `people.json` lists the person; better are other options in `gl_people.py`, `old_importer` |
 | the FBX is not imported at all | two importers are tried. The new one alone: in `figure` only `new_importer`. Is `Interchange.FeatureFlags.Import.FBX` gone, `FbxFactory` as well, then the first attempt fails, the second does it |
 | grey, or like a chessboard | the slot names in the log must be `skin`, `eyes`, `cloth_1` …; a new importer may have added something. `py gl_setup.py people again` |
@@ -126,6 +127,7 @@ the mirror image. `gl.Body 0` switches it off at once. If one looks into the own
 | hair too thin far away / like wood close by | `person_hair` in `gl_looks.py`: `opacity_mask_clip_value` lower / higher; the root of the hair at the lower edge of its picture: `NormalTS=float3(0,1,0)` in `gl_people.py` |
 | wax instead of skin, or chalk | `Soft` (light that wanders inside, 0 to 1), `Shine`, `Rough` of `M_person_skin`; for one person in `people/<who>.json`: `"slots": {"skin": {"params": {"Soft": 0.6}}}` |
 | eyes: the iris swims when one walks past | `Deep` of `M_person_eye` (centimetres, 0 switches it off) |
+| dark stains on the clothes at the armpits, or clothes without any depth in the folds | `Shade` of `M_person_cloth`: lower / higher (0 to 1) |
 | pores or threads too large | `Pores`, `Threads`: how many of them side by side in the whole width of the picture. Best is `"metres"` in the slot of `<who>.json` |
 | wet people in the coach, dry ones in the rain | `Outside` in the materials is number 7 of the thing that is drawn (`Sky` in `GlPerson.cpp`): both must have the same number |
 | too slow | `Close`, `Middle`, `Distant` at the top of `GlPerson.cpp` (metres up to which every picture, 30 and 15 times a second are reckoned) |

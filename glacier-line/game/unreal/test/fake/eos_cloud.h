@@ -9,6 +9,7 @@ struct Cloud { double Answer = .15, Trip = .06, Loss = .02, Slow = 0; int Comput
 ENGINE_API Cloud& Eos();
 ENGINE_API void EosTick(double Seconds);               // the clock, and the tick of every computer that the plug-in keeps going
 ENGINE_API void EosExpire();                           // every computer hears that its entry ends soon
+ENGINE_API void EosForget();                           // the entry of every computer has run out, and nobody hears of it (they slept)
 ENGINE_API void EosCloseLobbies();                     // the service forgets every lobby
 ENGINE_API int EosLobbies();                           // how many there are
 ENGINE_API void EosEnd();                              // nothing may be left: complains otherwise

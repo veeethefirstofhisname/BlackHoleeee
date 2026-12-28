@@ -330,7 +330,7 @@ The second way for the bytes of `gl::Session`. The first one (an address, `Clien
   takes lines from members of his lobby. The lobby carries nothing of the game; if the service forgets it, it is made again with the same code and nobody notices.
 - **The packets.** Channel 0, reliable and ordered: the first byte is 0 or 1 (a piece of `FGlPieces`) or a word: 2 Hello and 3 Welcome with the number of the visit, 4 Bye with a reason, 5 Pulse. Channel 1, unreliable: the last
   byte of the number of the visit, then the parcel (at most 900 bytes). So nothing of an old visit reaches a new one.
-- **Time.** 30 s for each step, 20 s of silence and somebody is gone, a pulse after 3 s without anything else, 1 s for the good-bye before the line is cut. A new game waits for the end of the old one by itself.
+- **Time.** 30 s for each step, 90 s of silence and somebody is gone (the first loading of the valley holds the game thread for long), a pulse after 3 s without anything else, 1 s for the good-bye before the line is cut. A new game waits for the end of the old one by itself.
 - **Calls of the library** only write a note, found by a number and never by a pointer. A call that comes after the end finds nobody.
 - **Tests:** `./build.sh run friends` (the class alone: eight players, a ninth, breaks of every kind) and `./build.sh run code chapter=c1 sec=20` (two games), with the small service in `test/fake/fake_eos.cpp`.
 

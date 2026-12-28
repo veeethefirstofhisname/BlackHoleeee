@@ -194,7 +194,7 @@ Metallic=m.b;
 Roughness=lerp(clamp(m.g*Rough,0.08,1.0),0.3,0.5*w*(1.0-m.b));
 Specular=Shine*lerp(0.5,1.0,m.r);
 NormalTS=normalize(float3(n.xy,max(n.z,0.2)));
-Occlusion=m.r*(1.0-0.3*gap);
+Occlusion=(1.0-Shade*(1.0-m.r))*(1.0-0.3*gap);
 Through=saturate(c*Tint*1.2+0.03);
 Cloth=Fuzz*(1.0-m.b)*(1.0-0.9*w);
 return c*Tint*(1.0-0.18*gap)*lerp(1.0,0.55,w*(1.0-m.b));"""
@@ -217,7 +217,7 @@ PERSON = [person('skin', SKIN, ['UV0', 'Wet'], dict(Rough=1., Shine=.38, Relief=
           person('eye', EYE, ['UV0', 'WR', 'WN', 'TW', 'BW'], dict(Rough=1., Shine=.33, Relief=.5, Soft=.8, Deep=0., IrisU=.5, IrisV=.5, IrisR=.148), 'NormalTS Occlusion Opacity', profile=PEOPLE + '/SP_eye'),      # one ball with a cornea that stands out and the iris painted on it. Deep: centimetres that the iris really lies behind the middle of the cornea
           person('clear', CLEAR, ['UV0'], dict(Rough=1., Shine=.5, Relief=1., Dark=1.), 'NormalTS Opacity'),                 # glasses (alpha of the colour: 1 the frame, little for the lenses); with Dark 0 only what it mirrors is seen
           person('hair', HAIR, ['UV0', 'VC', 'Wet'], dict(Rough=1., Shine=.4, Many=.35, Back=.6), 'NormalTS Occlusion Backlit Opacity'),      # the root of a lock is at the upper edge of its place in the picture. Colour of the points: green a number for every lock, blue the light that comes in from outside
-          person('cloth', CLOTH, ['UV0', 'Wet'], dict(Rough=1., Shine=.4, Relief=1., Fuzz=.45, Weave=.22, Threads=2000.), 'NormalTS Occlusion Through Cloth'),      # Threads: how many of them side by side in the whole width of the picture
+          person('cloth', CLOTH, ['UV0', 'Wet'], dict(Rough=1., Shine=.4, Relief=1., Fuzz=.45, Weave=.22, Threads=2000., Shade=.55), 'NormalTS Occlusion Through Cloth'),      # Threads: how many of them side by side in the whole width of the picture. Shade: how much of the shade in the picture counts. It was reckoned with the arms held out, so all of it would leave dark stains at the armpits
           person('thing', THING, ['UV0', 'Wet'], dict(Rough=1., Shine=.5, Relief=1.), 'NormalTS Occlusion')]
 USUAL = dict(skin=('skin', {}), mouth=('skin', dict(Rough=.7, Pores=0., Soft=.35)), eyes=('eye', {}), lashes=('hair', dict(Shine=.2, Many=.1, Back=.2)), brows=('hair', dict(Shine=.25, Many=.2, Back=.3)), hair=('hair', {}), glasses=('clear', {}), things=('thing', {}),
              **{n: ('clear', dict(Dark=0., Rough=.06, Shine=.35)) for n in ('clear', 'cornea', 'tears')})                   # what is not here (cloth_1 ...) is cloth

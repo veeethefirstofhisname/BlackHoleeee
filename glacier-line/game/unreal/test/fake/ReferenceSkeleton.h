@@ -10,4 +10,4 @@ struct ENGINE_API FReferenceSkeleton {
 	int32 FakeAdd(FName Name, int32 Parent, const FTransform& Pose) { check(Parent < FakeInfo.Num()); FakeInfo.Add({Name, Parent}); FakePose.Add(Pose); return FakeInfo.Num() - 1; }
 	TArray<FMeshBoneInfo> FakeInfo; TArray<FTransform> FakePose;
 };
-namespace fake { ENGINE_API void Bones(FReferenceSkeleton& s); }      // the bones of a person of the rules (core/gl_body.h), every one with axes of its own
+namespace fake { ENGINE_API void Bones(FReferenceSkeleton& s); ENGINE_API void BonesDrawn(); }      // the bones of a person of the rules (core/gl_body.h), every one with axes of its own

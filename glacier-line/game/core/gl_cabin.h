@@ -69,7 +69,7 @@ inline void show(std::vector<Gear>& o, const std::string& model, const Panel& p)
     const Cabin* c = of(model); if (!c) return; for (const Gear& g : c->fixed) o.push_back(g); for (const Gear& g : c->loose) o.push_back(g);
     o.push_back({p.lamps ? c->lit : c->dials, c->dials_at}); if (*c->saloon) o.push_back({p.dark ? c->saloon_lit : c->saloon, parts::put(0, 0, 0)});
     const V3& w = c->wheel.at.at; o.push_back({c->wheel.model, parts::put(w.x, w.y, w.z, 0, c->wheel_pitch, 360 * p.steer)});
-    for (const auto& d : {std::pair<const Dial*, double>{&c->speed, std::abs(p.speed_kmh)}, {&c->rpm, p.rpm}, {&c->fuel, p.fuel}, {&c->heat, p.heat}}) if (*d.first->needle) o.push_back(d.first->shows(d.second));
+    for (const auto& d : std::initializer_list<std::pair<const Dial*, double>>{{&c->speed, std::abs(p.speed_kmh)}, {&c->rpm, p.rpm}, {&c->fuel, p.fuel}, {&c->heat, p.heat}}) if (*d.first->needle) o.push_back(d.first->shows(d.second));
     for (const Gear& g : c->wipers) o.push_back({g.model, parts::put(g.at.at.x, g.at.at.y, g.at.at.z, 0, 64.4624, -95 * clamp(p.wiper, 0, 1))});
     const auto pedal = [&](const Gear& g, double k) { if (*g.model) o.push_back({g.model, parts::put(g.at.at.x, g.at.at.y, g.at.at.z, 0, c->tread * clamp(k, 0, 1))}); }; pedal(c->clutch, 0); pedal(c->brake, p.brake); pedal(c->gas, p.gas);
 }

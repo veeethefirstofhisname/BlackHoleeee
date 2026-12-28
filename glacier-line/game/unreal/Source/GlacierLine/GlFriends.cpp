@@ -66,7 +66,7 @@ namespace
 {
 	// ------------------------------------------------------------------ numbers
 	constexpr double StepTime = 30;                    // seconds that every single step may take
-	constexpr double SilentTime = 20, LeftTime = 4;    // so long nothing was heard: gone; the same when the service has said already that he has left
+	constexpr double SilentTime = 90, LeftTime = 4;    // so long nothing was heard: gone (the first loading of the valley can hold the game thread for a minute); the same when the service has said already that he has left
 	constexpr double PulseTime = 3;                    // at least so often something is sent, so that the other side knows that we are there
 	constexpr double KnockTime = 1;                    // a guest asks again and again until the host answers
 	constexpr double LingerTime = 1;                   // the good-bye needs a moment on its way before the line is cut
@@ -177,6 +177,13 @@ namespace
 	void EOS_CALL IsCut(const EOS_P2P_OnRemoteConnectionClosedInfo* Info) { if (!Info) return; FNote Note; Note.User = Info->RemoteUserId; Note.Extra = static_cast<int32>(Info->Reason); Drop(Info->ClientData, MoveTemp(Note)); }
 
 	// ------------------------------------------------------------------ the connection to the service
+	/// Some versions of the plug-in only load the library and start it when the first one asks. Asking twice is harmless
+	template <class T> bool Started(T* Manager)
+	{
+		if (!Manager) return false;
+		if constexpr (requires { Manager->Initialize(); }) { if (!Manager->IsInitialized()) (void)Manager->Initialize(); }
+		return Manager->IsInitialized();
+	}
 #if GL_FRIENDS_PLUGIN
 	/// Sets what this version of the plug-in has, and leaves the rest alone
 	template <class T> void FillIn(T& Config, const FNumbers& N)
@@ -200,7 +207,7 @@ namespace
 		bool Open(const FNumbers& N)
 		{
 			IEOSSDKManager* Manager = IEOSSDKManager::Get();
-			if (!Manager || !Manager->IsInitialized()) { UE_LOG(LogGlacierLine, Error, TEXT("friends: the plug-in EOSShared is not running")); return false; }
+			if (!Started(Manager)) { UE_LOG(LogGlacierLine, Error, TEXT("friends: the plug-in EOSShared is not running")); return false; }
 			FEOSSDKPlatformConfig Config;
 			FillIn(Config, N);
 			// "it is there already" is a good answer, too: in the editor every game begins here anew
@@ -209,8 +216,8 @@ namespace
 			if (Held.IsValid()) Handle = *Held;
 			return Handle != nullptr;
 		}
-		/// the plug-in does it
-		void Tick() {}
+		/// the plug-in does it, too, but perhaps not in every picture
+		void Tick() { if (Handle) EOS_Platform_Tick(Handle); }
 		void Shut() { Handle = nullptr; Held.Reset(); }
 	};
 #else
@@ -221,7 +228,7 @@ namespace
 		{
 			// the plug-in has still loaded and started the library; a second EOS_Initialize would be refused
 			IEOSSDKManager* Manager = IEOSSDKManager::Get();
-			if (!Manager || !Manager->IsInitialized()) { UE_LOG(LogGlacierLine, Error, TEXT("friends: the plug-in EOSShared is not running")); return false; }
+			if (!Started(Manager)) { UE_LOG(LogGlacierLine, Error, TEXT("friends: the plug-in EOSShared is not running")); return false; }
 			EOS_Platform_Options How = {};
 			How.ApiVersion = EOS_PLATFORM_OPTIONS_API_LATEST;
 			How.ProductId = N.Product.c_str();
@@ -388,6 +395,8 @@ struct FGlFriends::FInside
 			How.ApiVersion = EOS_CONNECT_ADDNOTIFYAUTHEXPIRATION_API_LATEST;
 			ExpiryNote = EOS_Connect_AddNotifyAuthExpiration(Connect, &How, Mark(Box, 0, EWhat::Expires), &Expires);
 		}
+		// the entry at the service may have run out meanwhile, for example while the computer slept
+		if (Me && EOS_Connect_GetLoginStatus(Connect, Me) != EOS_ELoginStatus::EOS_LS_LoggedIn) Me = nullptr;
 		if (Me) { SignedIn(); return; }
 		MakeDevice();
 	}

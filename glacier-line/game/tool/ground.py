@@ -1,5 +1,5 @@
 """the finished ground: the bent scan with railway, roads and paths cut in, painted with eight layers.
-ground.py cover | crags | village | kerbs (after st_quay) | lines | look x0 y0 x1 y1 step out.jpg"""
+ground.py cover | crags | cuts | village | kerbs (after st_quay) | lines | look x0 y0 x1 y1 step out.jpg"""
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from route import *; from scipy.spatial import cKDTree; from scipy.ndimage import spline_filter,binary_closing,binary_opening
 GEO=W0+'b3d/geo/'; NAMES=('lane','quay','rock','gravel','mead','path','edge','wet')
 class Soft(Grid):
@@ -159,10 +159,18 @@ def crags():
     from scipy.spatial import cKDTree; q=np.load(V+'rail.npz'); k=(q['x']>-268)&(q['x']<-190); p=q['P'][k][:,:2]; i=(X>p[:,0].min()-60)&(X<p[:,0].max()+60)&(Y>p[:,1].min()-60)&(Y<p[:,1].max()+60); near_[i]=1-ss(28,52,cKDTree(p).query(np.c_[X[i],Y[i]])[0])          # the first thing that the player sees from the train: here rock begins on gentler slopes
     c[m]=ss(1.12,1.55,s[m]+.34*near_[m]+fbm(X[m],Y[m],scale=22,oct=4,seed=86)*.9)
     d=np.full((H,W),255,np.uint8); P=reach(); i=((P-[G.x0,G.y0])/st).astype(int); o=(i[:,0]>0)&(i[:,1]>0)&(i[:,0]<W)&(i[:,1]<H); d[i[o,1],i[o,0]]=0; d=cv2.distanceTransform(d,cv2.DIST_L2,5)*st; c*=ss(900,780,d)
-    k=ss(-9,-2,inpoly(CORE,X,Y)); i=k>0; k[i]*=1-beside_film(X[i],Y[i]); c*=(1-k)*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2990); c[v]*=1-ss(-30,-10,vin(X[v],Y[v]))
-    b=np.clip(cv2.GaussianBlur((c>.4).astype(np.float32),(0,0),9/st)*1.25-.05,.10,1.); k=label(c>.3)[0]; n=np.bincount(k.ravel())*st*st; c*=np.where(n[k]<22,0,1)*(k>0); c=cv2.GaussianBlur(c,(0,0),.7); np.savez(V+'crags.npz',c=c.astype(np.float16),b=b.astype(np.float16),d=np.minimum(d,2000).astype(np.float16),x0=G.x0,y0=G.y0,st=st)
+    k=ss(-9,-2,inpoly(CORE,X,Y)); i=k>0; k[i]*=1-beside_film(X[i],Y[i]); o=(1-k)*(1-ss(-4,4,inpoly(FARM,X,Y))); v=(X>-330)&(X<110)&(Y>2500)&(Y<2990); o[v]*=1-ss(-30,-10,vin(X[v],Y[v])); c*=o
+    b=np.clip(cv2.GaussianBlur((c>.4).astype(np.float32),(0,0),9/st)*1.25-.05,.10,1.); k=label(c>.3)[0]; n=np.bincount(k.ravel())*st*st; c*=np.where(n[k]<22,0,1)*(k>0); c=cv2.GaussianBlur(c,(0,0),.7); np.savez(V+'crags.npz',c=c.astype(np.float16),b=b.astype(np.float16),d=np.minimum(d,2000).astype(np.float16),o=o.astype(np.float16),x0=G.x0,y0=G.y0,st=st)
     for a_,b_ in((0,22),(22,70),(70,220),(220,900)): q=(d>=a_)&(d<b_)&(c>.3); print('rock %d to %d m from a road: %d m2 on the map, %d m2 of wall'%(a_,b_,q.sum()*st*st,(np.sqrt(1+s[q]**2)).sum()*st*st))
 MOVED={(-18,2820):(-15.9,2816.2),(-52,2796):(-59.2,2788.8)}                             # two houses at the shore stood half on the street: place in the film, new place
+def cutsq(a): (i,j),gx,gy,st,n=a; m=int(n*st); LAID[0].patch(gx+j*st+.5,gy+i*st+.5,m,m,1.); return (i,j),LAID[0].parts['cut'].reshape(n,m//n,n,m//n).max((1,3))
+LAID=[None]
+def cuts():
+    """the rock that shows only because roads and railway were cut into the mountain (Ground.patch): the strongest value in every square of crags.npz, for settle.py rock"""
+    import multiprocessing as mp; from scipy.spatial import cKDTree; q=np.load(V+'crags.npz'); gx,gy,st=(float(q[k]) for k in('x0','y0','st')); h,w=q['c'].shape; n=32; k=cKDTree(reach()); i,j=np.meshgrid(np.arange(0,h-n+1,n),np.arange(0,w-n+1,n),indexing='ij'); d=k.query(np.c_[gx+(j.ravel()+n/2)*st,gy+(i.ravel()+n/2)*st])[0]; T=[(a,b) for a,b,c in zip(i.ravel().tolist(),j.ravel().tolist(),d) if c<n*st*.71+27]; LAID[0]=Ground(); C=np.zeros((h,w),np.float32)
+    with mp.get_context('fork').Pool(4) as p:
+        for (a,b),c in p.imap_unordered(cutsq,[(t,gx,gy,st,n) for t in T],chunksize=8): C[a:a+n,b:b+n]=c
+    np.savez_compressed(V+'cuts.npz',c=C.astype(np.float16),x0=gx,y0=gy,st=st); print('squares',len(T),'rock in cuts on',int((C>.3).sum()*st*st),'m2 of the map')
 def village():
     """the ground of the village without the ripples it had in the film"""
     v=np.load(GEO+'vil.npz',allow_pickle=True)['v']; X,Y,z=v[...,0]+DX,v[...,1]+DY,v[...,2]; a,b=vraw_film(X,Y),vraw(X,Y)[0]; k=1-ss(.03,.15,np.abs(z-a)); n=z+np.clip(b-a,-.25,.25)*k; w=np.clip(cv2.GaussianBlur((np.abs(b-a)>.003).astype(np.float32),(0,0),4)*2,0,1)*cv2.GaussianBlur(k.astype(np.float32),(0,0),1.5)*k; g_=np.hypot(np.gradient(z,axis=0),np.gradient(z,axis=1))/.5; w=w*(1-ss(.0,.25,cv2.GaussianBlur((g_>.6).astype(np.float32),(0,0),2.5))); n=n*(1-w)+cv2.GaussianBlur(n.astype(np.float32),(0,0),2.2)*w;
@@ -192,7 +200,7 @@ class Ground:
         if os.path.exists(V+'bank.npz'): q=np.load(V+'bank.npz'); s.bank={k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])) for k in 'HKG'}      # shores of the stream at the foot of the great bridge (fill.py bank)
         if os.path.exists(V+'creek_bed.npz'): q=np.load(V+'creek_bed.npz'); s.creek={k:Grid(q[k],float(q['x0'])-.25,float(q['y0'])-.25,.5) for k in 'HKTAL' if k in q}
         q=np.load(V+'lakes2.npz'); from scipy.ndimage import distance_transform_edt as _d; s.tarn=Grid((1-ss(24,34,_d(~(q['tarn']>0))*2.)).astype(np.float32),-3600.,-2600.,2.); s.lv=float(q['lv'])
-        q=np.load(V+'cover.npz'); f=lambda k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])); s.mead,s.wood,s.slope=f('mead'),f('wood'),f('slope'); q=np.load(V+'crags.npz'); f=lambda k:Grid(q[k].astype(np.float32),float(q['x0']),float(q['y0']),float(q['st'])); s.rc,s.rb=f('c'),f('b'); p=np.load(V+'rail.npz'); s.mouth=np.array([[np.interp(a,p['x'],p['P'][:,k]) for k in(0,1)] for ab in TUNNEL for a in ab if p['x'][0]<a<p['x'][-1]])
+        q=np.load(V+'cover.npz'); f=lambda k:Grid(q[k],float(q['x0']),float(q['y0']),float(q['st'])); s.mead,s.wood,s.slope=f('mead'),f('wood'),f('slope'); q=np.load(V+'crags.npz'); f=lambda k:Grid(q[k].astype(np.float32),float(q['x0']),float(q['y0']),float(q['st'])); s.rc,s.rb=f('c'),f('b'); s.ro=f('o') if 'o' in q else None; p=np.load(V+'rail.npz'); s.mouth=np.array([[np.interp(a,p['x'],p['P'][:,k]) for k in(0,1)] for ab in TUNNEL for a in ab if p['x'][0]<a<p['x'][-1]])
     def patch(s,x0,y0,nx,ny,st,pad=None):
         """heights and layers on a grid; corner points at x0+i*st, y0+j*st"""
         p=max(int(np.ceil(4./st)),4) if pad is None else pad; X,Y=np.meshgrid(x0+(np.arange(nx+2*p)-p)*st,y0+(np.arange(ny+2*p)-p)*st); x,y=X.ravel(),Y.ravel(); h=s.base(x,y); M={k:np.zeros(len(x)) for k in NAMES}; hole=np.zeros(len(x),bool)
@@ -271,12 +279,20 @@ class Ground:
         bf=None
         if (kf_>.02).any() and st<=2.:                                                       # the closed trenches: large broken blocks as in the old cliff
             hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.9/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=max(int(round(3./st)),1); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); E=np.maximum(E,ss(.15,.75,kf_)*ss(.92,1.32,gr+n1*.35)*ss(1.7,3.2,rg)); bf=np.clip(rg/9.,.15,1.)*(kf_>.02)
+        bc=cu=cw=None
+        if s.ro is not None and st<=1. and (A<24.).any():                                    # cuttings and steep slopes beside the ways were blasted out of the mountain: broken rock shows there too, and not only where the mountain itself was steep
+            hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.7/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=max(int(round(2.5/st)),1); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); e_=ss(24,17,A)*ss(1.,1.38,gr+n1*.22)*ss(1.5,2.9,rg)*s.ro(x,y)*(1-kv); cu=np.where(e_>E+.05,e_,0.); E=np.maximum(E,e_); bc=np.clip(rg/10.,.12,.55)*(e_>.02); cw=ss(24,17,A)*ss(.95,1.35,gr+n1*.22)          # cw: steep right beside a way, whoever made it so
         m=E>0; bg=np.full(len(x),.1); pull=np.zeros(X.shape+(3,))
         if m.any():
             bg[m]=s.rb(x[m],y[m]) if bw is None else np.maximum(s.rb(x[m],y[m]),bw[m]*(K[m]>0))
             if bf is not None: bg[m]=np.maximum(bg[m],bf[m])
-            mo=np.min(np.hypot(x[m][:,None]-s.mouth[:,0],y[m][:,None]-s.mouth[:,1]),1); E[m]*=ss(.25,2.6,A[m])*ss(5.5,11.,mo); q=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1.5/st,.6)); n=np.stack([-np.gradient(q,axis=1)/st,-np.gradient(q,axis=0)/st,np.ones(X.shape)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); pull=-n*(ss(.25,.7,E)*(.6+2.9*bg)).reshape(X.shape)[...,None]
-        q=slice(p,p+ny),slice(p,p+nx); s.parts=dict(crag=E.reshape(X.shape)[q],big=bg.reshape(X.shape)[q],pull=pull[q],edge=A.reshape(X.shape)[q],zroad=Zr.reshape(X.shape)[q],rail=rr.reshape(X.shape)[q],roads={k:v[0].reshape(X.shape)[q] for k,v in D.items()},stream=da.reshape(X.shape)[q]); return X[q],Y[q],H[q],np.stack([np.clip(M[k],-1 if k=='mead' else 0,1).reshape(X.shape)[q] for k in NAMES],-1).astype(np.float32),hole.reshape(X.shape)[q]
+            if bc is not None: bg[m]=np.maximum(bg[m],bc[m])
+            mo=np.min(np.hypot(x[m][:,None]-s.mouth[:,0],y[m][:,None]-s.mouth[:,1]),1); k=ss(.25,2.6,A[m])
+            if cw is not None: k=k+(ss(.05,.85,A[m])-k)*cw[m]          # a blasted wall stands with its foot beside the road, without a smooth strip
+            k*=ss(5.5,11.,mo); E[m]*=k
+            if cu is not None: cu[m]*=k; cw[m]*=E[m]
+            q=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(1.5/st,.6)); n=np.stack([-np.gradient(q,axis=1)/st,-np.gradient(q,axis=0)/st,np.ones(X.shape)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); pull=-n*(ss(.25,.7,E)*(.6+2.9*bg)).reshape(X.shape)[...,None]
+        q=slice(p,p+ny),slice(p,p+nx); s.parts=dict(crag=E.reshape(X.shape)[q],cut=(np.zeros(X.shape) if cu is None else cu.reshape(X.shape))[q],blast=(np.zeros(X.shape) if cw is None else np.where(m,cw,0.).reshape(X.shape))[q],big=bg.reshape(X.shape)[q],pull=pull[q],edge=A.reshape(X.shape)[q],zroad=Zr.reshape(X.shape)[q],rail=rr.reshape(X.shape)[q],roads={k:v[0].reshape(X.shape)[q] for k,v in D.items()},stream=da.reshape(X.shape)[q]); return X[q],Y[q],H[q],np.stack([np.clip(M[k],-1 if k=='mead' else 0,1).reshape(X.shape)[q] for k in NAMES],-1).astype(np.float32),hole.reshape(X.shape)[q]
     def smooth(s,H,k): return cv2.GaussianBlur(H.astype(np.float32),(0,0),k).astype(float)
 def picture(H,M,st):
     """seen from above, lit from the north west"""
@@ -286,6 +302,7 @@ def picture(H,M,st):
 if __name__=='__main__':
     if sys.argv[1]=='cover': cover()
     if sys.argv[1]=='crags': crags()
+    if sys.argv[1]=='cuts': cuts()
     if sys.argv[1]=='village': village()
     if sys.argv[1]=='kerbs': kerbs()
     if sys.argv[1]=='lines':

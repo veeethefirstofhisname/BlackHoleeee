@@ -84,6 +84,7 @@ namespace
 		TArray<FName> Names;
 		TArray<FTransform> Own, Rest, Now;            // rest pose seen from the parent, rest pose seen from the part, and what it is in this picture, seen from the part
 		int32 Known = 0;
+		bool bShown = false;                          // the very first picture is not left to the tick
 
 		void Read(UPoseableMeshComponent& Part)
 		{
@@ -182,8 +183,9 @@ namespace
 #else
 			for (int32 I = 0; I < Now.Num(); ++I) if (Bone[I] >= 0) Mesh->SetBoneTransformByName(Names[I], Now[I], EBoneSpaces::ComponentSpace);
 #endif
-			// The part would do this itself with its next tick, one picture too late. Asked as a USkinnedMeshComponent, where it is public for certain
-			static_cast<USkinnedMeshComponent*>(Mesh)->RefreshBoneTransforms(nullptr);
+			// The tick of the part does the rest in the same picture, because it comes late (FGlPerson::FGlPerson). Only the first time it is asked directly, as a USkinnedMeshComponent, where that is public for certain.
+			// Never in every picture: finished twice between two pictures, the bones look to the renderer as if they had stood still, and arms and legs that swing leave smears
+			if (!bShown) { bShown = true; static_cast<USkinnedMeshComponent*>(Mesh)->RefreshBoneTransforms(nullptr); }
 			if (!Twin || !Twin->IsVisible()) return;
 #if GL_BONES_AT_ONCE
 			if (Twin->BoneSpaceTransforms.Num() != Now.Num()) return;
@@ -193,7 +195,6 @@ namespace
 			for (int32 I = 0; I < Now.Num(); ++I) if (Bone[I] >= 0) Twin->SetBoneTransformByName(Names[I], Now[I], EBoneSpaces::ComponentSpace);
 			for (int32 I = 0; I < Now.Num(); ++I) if (Below(I, Neck)) Twin->SetBoneTransformByName(Names[I], FTransform(Now[Neck].GetRotation(), Now[Neck].GetLocation(), FVector(.001)), EBoneSpaces::ComponentSpace);
 #endif
-			static_cast<USkinnedMeshComponent*>(Twin)->RefreshBoneTransforms(nullptr);
 		}
 
 		bool Below(int32 I, int32 Over) const { while (I >= 0 && I != Over) I = Up[I]; return I >= 0; }
@@ -282,6 +283,7 @@ FGlPerson::FGlPerson(const FGlCrowd& Crowd, const FString& Who, UPoseableMeshCom
 {
 	// how often the bones move is decided below. Without this the engine keeps back what it believes nobody sees: the own body, or somebody of whom only the shadow or the mirror image is seen
 	Part.VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Part.SetTickGroup(TG_PostUpdateWork);         // after UGlPlay::Tick has written the bones, in the same picture
 	// the borders of the mesh are those of the rest pose; an arm that points or a hand on a wheel is outside. gl_people.py makes them larger, this is for a mesh that came in another way
 	const FVector Wide = Part.GetSkinnedAsset() ? Part.GetSkinnedAsset()->GetBounds().BoxExtent : FVector(100);
 	const double Narrow = FMath::Min(Wide.X, Wide.Y);
@@ -300,6 +302,7 @@ void FGlPerson::Mirror(UPoseableMeshComponent* Headless)
 	P.Neck = P.Find(gl::body::b_neck_02);
 	if (P.Neck < 0) P.Neck = P.Find(gl::body::b_head);
 	Headless->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Headless->SetTickGroup(TG_PostUpdateWork);
 	Headless->SetBoundsScale(FMath::Max(2.f, P.Mesh->BoundsScale));
 	if (Body->Told >= 0) Headless->SetCustomPrimitiveDataFloat(Sky, Body->Told);
 }

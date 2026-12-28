@@ -16,3 +16,4 @@ typedef struct EOS_ProductUserIdDetails* EOS_ProductUserId; typedef struct EOS_C
 #define EOS_PRODUCTUSERID_MAX_LENGTH 32
 EOS_DECLARE_FUNC(EOS_EResult) EOS_ProductUserId_ToString(EOS_ProductUserId AccountId, char* OutBuffer, int32_t* InOutBufferLength);
 enum class EOS_EExternalCredentialType : int32_t { EOS_ECT_EPIC = 0, EOS_ECT_DEVICEID_ACCESS_TOKEN = 10 };
+enum class EOS_ELoginStatus : int32_t { EOS_LS_NotLoggedIn = 0, EOS_LS_UsingLocalProfile = 1, EOS_LS_LoggedIn = 2 };

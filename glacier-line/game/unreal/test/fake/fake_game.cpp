@@ -39,6 +39,7 @@
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "ReferenceSkeleton.h"
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CoreDelegates.h"
@@ -346,7 +347,7 @@ static void Travel(UGameInstance* g) { FTravel& t = Travels()[g]; if (t.Next.IsE
 static double SinceCollect = 0;
 void fake::Picture(double dt) {
 	Time().Delta = dt; Time().Now += dt; ++GFrameCounter; FCoreDelegates::OnBeginFrame.Broadcast(); PumpGameThread(); Input(); Loading(4); for (UGameInstance* g : std::vector<UGameInstance*>(All())) { GEngine->GameViewport = g->FakeViewport; Travel(g); } Deliver(dt);
-	for (UGameInstance* g : std::vector<UGameInstance*>(All())) { if (!g->FakeWorld) continue; GEngine->GameViewport = g->FakeViewport; g->FakeWorld->Tick(LEVELTICK_All, (float)dt); } if (!All().empty()) GEngine->GameViewport = Game()->FakeViewport; FTickableGameObject::TickObjects(nullptr, LEVELTICK_All, false, (float)dt); AudioFrame(dt);
+	for (UGameInstance* g : std::vector<UGameInstance*>(All())) { if (!g->FakeWorld) continue; GEngine->GameViewport = g->FakeViewport; g->FakeWorld->Tick(LEVELTICK_All, (float)dt); } if (!All().empty()) GEngine->GameViewport = Game()->FakeViewport; FTickableGameObject::TickObjects(nullptr, LEVELTICK_All, false, (float)dt); BonesDrawn(); AudioFrame(dt);
 	static const double Every = FCString::Atod(*Setting(TEXT("/Script/Engine.GarbageCollectionSettings"), TEXT("gc.TimeBetweenPurgingPendingKillObjects"), TEXT("61.1"))); SinceCollect += dt; if (bCollectNow || SinceCollect > FMath::Min(Every, 2.0)) { SinceCollect = 0; bCollectNow = false; CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS); }          // more often than on a PC, so that an object that nobody holds is found out
 	Deliver(-1); for (UGameInstance* g : std::vector<UGameInstance*>(All())) { GEngine->GameViewport = g->FakeViewport; SlatePicture(g->FakeViewport, (float)dt); } if (!All().empty()) GEngine->GameViewport = Game()->FakeViewport; FTSTicker::GetCoreTicker().Tick((float)dt); PumpGameThread(); FCoreDelegates::OnEndFrame.Broadcast();
 }

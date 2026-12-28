@@ -154,7 +154,11 @@ def group(part):
     for p, asset, a in keep:
         with care(f"picture {p['id']}"):
             save(a, asset)
-            if asset == picture_asset(p['id']): STAMPS.set(asset, stamp(p)); page()['made'] += 1
+            if asset == picture_asset(p['id']):
+                STAMPS.set(asset, stamp(p)); page()['made'] += 1
+                if p.get('url') and os.path.realpath(file_of(p)).startswith(os.path.realpath(FOLDER) + os.sep):
+                    try: os.remove(file_of(p))            # the photographs are about 18 GB, and the asset carries its own copy
+                    except OSError: pass
 
 
 def plain_png(rgba, n=64):

@@ -15,13 +15,13 @@ your fault: the script says what is missing, and you can start it again as often
 | Memory | 32 GB, more is better |
 | Graphics card | with ray tracing (DirectX 12) and at least 8 GB, better 12 GB or more |
 | Disk | an SSD with about 200 GB free. Most of that is for Unreal itself |
-| Internet | the script fetches about 150 photographs of stone, wood, cloth and plants, some GB in total |
+| Internet | the script fetches about 480 photographs of stone, wood, cloth and plants, about 18 GB in total. Each one is deleted again as soon as Unreal has taken it in |
 
 ## The short way: one line
 
-Open the Start menu, type `powershell`, press Enter, and paste this line. It looks at the PC, installs
-Git, the build tools of Microsoft and the Epic Games Launcher, fetches the game, builds it, makes all
-pictures, materials and models, and opens it in Unreal.
+Right click on the Start button, choose *Terminal (Admin)* or *PowerShell (Admin)*, say *Yes*, and paste
+this line. It looks at the PC, installs Git, the build tools of Microsoft and the Epic Games Launcher,
+fetches the game, builds it, makes all pictures, materials and models, and opens it in Unreal.
 
 ```
 irm https://raw.githubusercontent.com/veeethefirstofhisname/BlackHoleeee/claude/practical-heisenberg-apc1qb/glacier-line/game/unreal/setup_pc.ps1 | iex
@@ -35,7 +35,9 @@ something is wrong, it copies a short report for you: open the chat with Claude 
 Ctrl + V and send it. The same text lies in `C:\GlacierLine\report.txt`.
 
 On a **rented PC**: set it so that it does not switch itself off while this works, and switch it off
-yourself when you are finished.
+yourself when you are finished. Making everything needs about 60 GB of free disk. With less than 30 GB
+the script fetches only the source and builds it, which is enough to see whether the C++ part compiles.
+Make the disk bigger, paste the same line again, and the rest follows.
 
 The rest of this page is the same by hand, step by step, and help when something goes wrong.
 
@@ -105,7 +107,7 @@ bottom right). Until that is finished, things can look grey or jerky.
 | data | copies the lines of railway and roads, the valley and the story | `Content\Data` |
 | pictures | fetches the photographs, checks each one, makes textures of them | `Content\World\Pictures` |
 | looks | makes the materials: rock, varnish, leaves, water | `Content\World\Looks` |
-| models | makes about 2800 meshes: land, forest, houses, bridges, trains, cars | `Content\World\Models` |
+| models | makes about 3600 meshes: land, forest, houses, bridges, trains, cars | `Content\World\Models` |
 | people | makes the driver and the passengers | `Content\World\Models\people` |
 | sounds | takes the sounds in | `Content\World\Sounds` |
 | level | makes the map of the valley | `Content\Maps` |

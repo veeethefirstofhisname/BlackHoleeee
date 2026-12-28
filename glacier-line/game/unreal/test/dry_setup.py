@@ -246,7 +246,10 @@ class Engine:
             if any(k & (k - 1) for k in o.size): o.v['mip_gen_settings'] = s.type('TextureMipGenSettings').TMGS_NO_MIPMAPS
             if not o.v.get('defer_compression') and o.size[0]: keep(o, 'built', o.built + 1)
         if hasattr(o, 'path'): keep(o, 'dirty', True)
-    def compile(s, m): keep(m, 'told_', m.told_ + 1); keep(m, 'last', s.graph(m))
+    def compile(s, m):
+        n = m.path.rsplit('/', 1)[1]
+        if n in s.mode.get('kills', ()): raise EngineDown(f'the engine went down with {n}', s.project)
+        keep(m, 'told_', m.told_ + 1); keep(m, 'last', s.graph(m))
     def ids(s, c): return {p.v['parameter_name']: k for k, p in enumerate(c.v.get('scalar_parameters', []) + c.v.get('vector_parameters', []))}
 
     # ---- assets
@@ -416,10 +419,7 @@ class Engine:
         k = s.out(from_expression, from_output_name)
         if k is None or property_.name in s.mode.get('refuses', ()): return False
         from_expression.owner.roots[property_.name] = (from_expression, k); return True
-    def MaterialEditingLibrary_recompile_material(s, material):
-        n = material.path.rsplit('/', 1)[1]
-        if n in s.mode.get('kills', ()): raise EngineDown(f'the engine went down with {n}', s.project)
-        s.compile(material); keep(material, 'dirty', True)
+    def MaterialEditingLibrary_recompile_material(s, material): raise EngineDown('recompile_material ends 5.8 when the text of a material is wrong: nobody calls it', s.project)
     def trouble(s, g):
         """what the translator of the engine would complain about"""
         for n in g['nodes']:
@@ -608,7 +608,7 @@ def check_master(project, M, srgb, helper):
     g, v = d['graph'], d['set']; blend, shade, sides = KINDS[kind]; C = {n['set']['description']: n for n in g['nodes'] if n['kind'] == 'Custom'}; pic = lambda k: f"TextureObjectParameter[parameter_name %s, sampler_type SAMPLERTYPE_{'COLOR' if srgb.get(k, True) else 'LINEAR_COLOR'}, texture /Game/World/Pictures/T_{re.sub('[^A-Za-z0-9_]', '_', k.replace('-', 'm'))}]"
     if shade == 'TWO_SIDED_FOLIAGE' and 'Through' not in have: shade = 'DEFAULT_LIT'
     if 'Cut' in have: blend = 'MASKED'
-    want = dict(blend_mode='BLEND_' + blend, shading_model='MSM_' + shade, two_sided=M['two_sided'] if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=M['nanite'])
+    want = dict(blend_mode='BLEND_' + blend, shading_model='MSM_' + shade, two_sided=M['two_sided'] if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=True, used_with_nanite=M['nanite'] or M['kind'] == 'soft')
     if kind in ('masked', 'cut') or 'Cut' in have: want['opacity_mask_clip_value'] = .5
     if kind == 'sky': want['is_sky'] = True
     if kind == 'cloud': want.update(material_domain='MD_VOLUME', used_with_volumetric_cloud=True)
@@ -955,7 +955,8 @@ def real_place():
 
 def real(stub):
     with real_place() as s:
-        t = time.time(); e = start(stub, s.project); ok(e.last == 'LogPython: GLACIER LINE READY', e.last); E = {k: x for k, x in steps(e, 'errors').items() if x}; ok(not E, f'errors {E}'); size = lambda p: tuple(p['volume']) if p.get('volume') else size_of(os.path.join(s.game, 'looks', p['file'])) if p['from'] == 'own' else size_of(os.path.join(s.project, 'Saved', 'Pictures', f"T_{p['id']}.{p['format']}"))
+        t = time.time(); e = start(stub, s.project); ok(e.last == 'LogPython: GLACIER LINE READY', e.last); E = {k: x for k, x in steps(e, 'errors').items() if x}; ok(not E, f'errors {E}'); size = lambda p: tuple(p['volume']) if p.get('volume') else size_of(os.path.join(s.game, 'looks', p['file'])) if p['from'] == 'own' else (4, 4)
+        left = {f"T_{p['id']}.{p['format']}" for p in s.P if p['from'] != 'own'} & set(os.listdir(os.path.join(s.project, 'Saved', 'Pictures'))); ok(not left, f'{len(left)} photographs still lie on the disk after their import')
         check_looks(s.project, s.J, s.P, True); check_pictures(s.project, s.P, size, False); N = [os.path.relpath(os.path.join(d, f), os.path.join(GAME, 'models'))[:-4].replace(os.sep, '/') for d, _, fs in os.walk(os.path.join(GAME, 'models')) for f in fs if f.endswith('.glm')]; bare = 0
         for n in N: folder = n.rpartition('/')[0] or 'one'; d = read(s.project, f"/Game/World/Models/{folder}/SM_{re.sub('[^A-Za-z0-9_]', '_', n.replace('-', 'm'))}"); ok(d is not None, f'model {n}'); bare += None in d['more']['looks']
         ok(not bare, f'{bare} models without one of their materials'); print(f"   {time.time() - t:.0f} s, made {steps(e, 'made')}, counted {e.report['counted']}"); N = {k: x for k, x in steps(e, 'notes').items() if x}; ok(not N, f'notes {N}')
@@ -1020,7 +1021,7 @@ def living(stub):
         e = go(); ok(not n(e, 'errors') and not n(e, 'notes') and e.down is None, f"errors {n(e, 'errors')}, notes {n(e, 'notes')}, {e.down}"); G = sys.modules['gl_people']; print(f"   first start: made {n(e, 'made')}, ready {n(e, 'ready')}")
         for who, S in (('testa', SLOTS), ('testo', ['skin', 'cloth_1'])):
             d = read(s.project, A + who); ok(d is not None and read(s.project, A + who + '_Skeleton') is not None, f'{who} is missing'); got = {m['material_slot_name']: m['material_interface'] for m in d['set']['materials']}; ok(got == {k: f'/Game/World/Looks/MI_persons__{who}_{k}' for k in S}, f'{who}: {got}')
-            ok(d['more']['way'] == 'old' and [round(l['screen_size']['default'], 2) for l in d['set']['lod_info']] == [1., .22, .09, .04] and d['set']['positive_bounds_extension']['x'] == 45, f"{who}: {d['more']['way']} {d['set']['lod_info']}")
+            ok(d['more']['way'] == 'old' and [round(l['screen_size']['default'], 2) for l in d['set']['lod_info']] == [1., .5, .22, .1] and d['set']['positive_bounds_extension']['x'] == 45, f"{who}: {d['more']['way']} {d['set']['lod_info']}")
             for k in S:
                 i = read(s.project, f'/Game/World/Looks/MI_persons__{who}_{k}'); kind = G.USUAL.get(k, ('cloth',))[0]; ok(i['parent'] == '/Game/World/Looks/M_person_' + kind, f"{who} {k}: {i['parent']}"); want = {t: f'/Game/World/Pictures/T_person_{who}_{k}_{x}' for t, x in (('T0', 'colour'), ('T1', 'normal'), ('T2', 'orm')) if not (kind == 'hair' and t == 'T1') and (who, k, x) != ('testo', 'cloth_1', 'orm')}; ok({t: x for t, x in i['values'].items() if t[0] == 'T' and t[1:].isdigit()} == want, f"{who} {k}: {i['values']}")
                 for t, x in want.items(): q = read(s.project, x); ok(q is not None and q['set']['srgb'] is (t == 'T0'), f'{x}: {q and q["set"]}')

@@ -29,7 +29,7 @@ def run(*what):
     for f in FILES: sys.modules.pop(f, None)              # in the open editor the files may have changed since the last run
     b = importlib.import_module('gl_base'); b.say(f"engine {unreal.SystemLibrary.get_engine_version()}, steps: {' '.join(todo)}{', again' if 'again' in words else ''}")
     free = shutil.disk_usage(b.PROJECT).free / 1e9; began = time.time(); good = True
-    if free < 40: b.say(f'only {free:.0f} GB are free on this disk, that may be too little')
+    if free < 60: b.say(f'only {free:.0f} GB are free on this disk, that may be too little')
     gone = [n for n in ('GlImport', 'GlWorld', 'GlSky') if {'models', 'people', 'level'} & set(todo) and b.own_class(n) is None]
     if gone: unreal.log_error(f"Glacier Line: the C++ part of the project is not there ({', '.join(gone)}). Better stop here and build it first (README): models, people and the map need it")
     unreal.AssetRegistryHelpers.get_asset_registry().search_all_assets(True)                 # without a window nobody has looked yet which assets exist

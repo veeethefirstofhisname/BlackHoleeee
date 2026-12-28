@@ -1,5 +1,5 @@
 # Glacier Line: makes a Windows PC ready for the game. It installs what is missing, fetches the game, builds it and opens it in Unreal.
-# Open the Start menu, type powershell, press Enter, and paste this one line:
+# Right click on the Start button, choose Terminal (Admin) or PowerShell (Admin), say Yes, and paste this one line (an ordinary PowerShell does it as well, then Windows asks in between):
 #
 #   irm https://raw.githubusercontent.com/veeethefirstofhisname/BlackHoleeee/claude/practical-heisenberg-apc1qb/glacier-line/game/unreal/setup_pc.ps1 | iex
 #
@@ -8,7 +8,7 @@
 # Works with the PowerShell that every Windows has (5.1). Everything it says also stands in setup.log, what is ready in setup.json, both in the folder of the game.
 param(
     [string]$Where = '',                                                 # folder of the game. Empty: the open folder if it is called GlacierLine, otherwise C:\GlacierLine
-    [string[]]$Steps = @('all'),                                         # look, git, compiler, engine, game, build, make, open. Only when they are named: play (the game in its own window, without the editor), pack (the finished program). none: only make the functions known (for the test)
+    [string[]]$Steps = @('all'),                                         # look, git, engine, compiler, game, build, make, open. Only when they are named: play (the game in its own window, without the editor), pack (the finished program). none: only make the functions known (for the test)
     [string]$Branch = 'claude/practical-heisenberg-apc1qb',
     [string]$Want = '5.9',                                               # version of Unreal
     [switch]$AnyEngine,                                                  # also take an older Unreal that is already there
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'                                 # the blue bar makes downloads many times slower
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 $Repo = 'https://github.com/veeethefirstofhisname/BlackHoleeee'
-$AllSteps = 'look', 'git', 'compiler', 'engine', 'game', 'build', 'make', 'open'
+$AllSteps = 'look', 'git', 'engine', 'compiler', 'game', 'build', 'make', 'open'
 $MoreSteps = 'play', 'pack'                                               # never by themselves
 $script:Done = [ordered]@{}
 $script:AnyEngineAsked = [bool]$AnyEngine
@@ -30,11 +30,19 @@ function Title([string]$Text) { Say ''; Say "=== $Text" 'Cyan' }
 function Note-State([string]$Step, [string]$Text) { $script:Done[$Step] = $Text; if ($script:State) { ($script:Done | ConvertTo-Json) | Set-Content -LiteralPath $script:State -Encoding UTF8 } }
 function Is-Admin { try { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { return $false } }
 
-# Runs a command line exactly as it stands and gives back its exit code. File: all lines go there. Show: a function that decides which lines the window shows
+# Runs a command line exactly as it stands and gives back its exit code. File: all lines go there. Show: a function that decides which lines the window shows.
+# Some programs leave helpers behind that keep the pipe open (the compiler does): so it does not wait for the end of the pipe, but until the program has ended and nothing comes any more
 function Run([string]$Line, [string]$File = '', [scriptblock]$Show = $null) {
     $i = New-Object System.Diagnostics.ProcessStartInfo; $i.FileName = "$env:SystemRoot\System32\cmd.exe"; $i.Arguments = '/d /s /c "' + $Line + ' 2>&1"'; $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.CreateNoWindow = $true
     $p = [System.Diagnostics.Process]::Start($i); $w = $null; if ($File) { $w = New-Object System.IO.StreamWriter($File, $false) ; $w.AutoFlush = $true }
-    try { while ($null -ne ($l = $p.StandardOutput.ReadLine())) { if ($w) { $w.WriteLine($l) }; if ($null -eq $Show -or (& $Show $l)) { Say "    $l" } } } finally { if ($w) { $w.Dispose() } }
+    try {
+        $t = $p.StandardOutput.ReadLineAsync()
+        while ($true) {
+            $ended = $p.HasExited; if (-not $t.Wait(2000)) { if ($ended) { break }; continue }
+            $l = $t.Result; if ($null -eq $l) { break }
+            if ($w) { $w.WriteLine($l) }; if ($null -eq $Show -or (& $Show $l)) { Say "    $l" }; $t = $p.StandardOutput.ReadLineAsync()
+        }
+    } finally { if ($w) { $w.Dispose() } }
     $p.WaitForExit(); return $p.ExitCode
 }
 
@@ -84,8 +92,9 @@ function Find-Git { $c = Get-Command git.exe -ErrorAction SilentlyContinue; if (
 function Step-Git {
     Title 'Git (fetches the game)'
     if (-not (Find-Git)) {
-        $r = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest'; $a = @($r.assets | Where-Object { $_.name -match '^Git-[\d.]+-64-bit\.exe$' })[0]; if (-not $a) { throw 'no installer of Git was found' }
-        $f = Join-Path $script:Temp 'git.exe'; Fetch $a.browser_download_url $f 'Johannes Schindelin|Git for Windows|Open Source Developer'
+        # GitHub answers 60 questions an hour for one address, and rented PCs share theirs: without an answer a version that is known to exist is taken
+        $u = 'https://github.com/git-for-windows/git/releases/download/v2.51.0.windows.1/Git-2.51.0-64-bit.exe'; try { $r = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest'; $a = @($r.assets | Where-Object { $_.name -match '^Git-[\d.]+-64-bit\.exe$' })[0]; if ($a) { $u = $a.browser_download_url } } catch { Say '    the list of versions does not answer, a known version is taken' }
+        $f = Join-Path $script:Temp 'git.exe'; Fetch $u $f 'Johannes Schindelin|Git for Windows|Open Source Developer'
         $w = '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /SP-'; if (-not (Is-Admin)) { $w += ' /CURRENTUSER' }
         $p = Start-Process -FilePath $f -ArgumentList $w -Wait -PassThru; if (-not (Find-Git)) { throw "the installer of Git ended with $($p.ExitCode)" }
     }
@@ -95,8 +104,10 @@ function Step-Git {
 # ------------------------------------------------------------------ compiler: builds the parts of the game written in C++
 function Find-Compiler {
     $w = First-Path @("${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"); if (-not $w) { return '' }
-    foreach ($p in @(& $w -all -products * -version '[17.14,)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)) {
-        $v = @(Get-ChildItem -LiteralPath (Join-Path $p 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^14\.(4[4-9]|50)\.' } | Sort-Object Name)
+    # which compiler fits hangs on the engine that is here: 5.6 and 5.7 know no Visual Studio 2026 (18), 5.6 to 5.9 also take 14.38, only 5.9 asks for 17.14 or newer. 14.39 to 14.43 are refused by some of them, 14.51 by all
+    $e = Find-Engine; $u = [version]$(if ($e) { Engine-Version $e } else { $Want }); $range = $(if ($u -lt [version]'5.8') { '[17.8,18.0)' } elseif ($u -lt [version]'5.9') { '[17.8,)' } else { '[17.14,)' }); $good = $(if ($u -lt [version]'5.6') { '^14\.38\.' } else { '^14\.(38|4[4-9]|50)\.' })
+    foreach ($p in @(& $w -all -products * -version $range -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)) {
+        $v = @(Get-ChildItem -LiteralPath (Join-Path $p 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $good -and (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\x64\cl.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\x64\link.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\x64\msvcrt.lib')) } | Sort-Object Name)          # an installation that was cut in the middle does not count
         if ($v.Count) { return "$p, MSVC $($v[-1].Name)" }
     }
     return ''
@@ -104,12 +115,15 @@ function Find-Compiler {
 function Find-Sdk { $d = "${env:ProgramFiles(x86)}\Windows Kits\10\Include"; $v = @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^10\.0\.(\d+)\.' -and [int]$Matches[1] -ge 22621 -and (Test-Path -LiteralPath (Join-Path $_.FullName 'um\windows.h')) } | Sort-Object Name); if ($v.Count) { return $v[-1].Name }; return '' }
 function Step-Compiler {
     Title 'Build tools of Microsoft (Visual Studio 2022, only the parts that are needed)'
+    while (Get-Process -Name 'vs_BuildTools', 'vs_setup_bootstrapper' -ErrorAction SilentlyContinue) { Say '    an installer of Visual Studio is still at work, waiting for it'; Start-Sleep -Seconds 15 }          # this window was closed in the middle and opened again
     if (-not (Find-Compiler) -or -not (Find-Sdk)) {
         Need-Space 8 'the build tools'
         Say '    This takes 5 to 20 minutes. If Windows asks whether the installer may change something: Yes.'
         $f = Join-Path $script:Temp 'vs_BuildTools.exe'; Fetch 'https://aka.ms/vs/17/release/vs_BuildTools.exe' $f 'Microsoft Corporation'
         $parts = 'Microsoft.VisualStudio.Workload.VCTools', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', 'Microsoft.VisualStudio.Component.Windows11SDK.26100', 'Microsoft.Net.Component.4.8.1.SDK', 'Microsoft.Net.Component.4.8.1.TargetingPack', 'Microsoft.Net.Component.4.6.2.TargetingPack'
-        $p = Start-Process -FilePath $f -ArgumentList ('--quiet --wait --norestart --nocache ' + (($parts | ForEach-Object { "--add $_" }) -join ' ')) -Wait -PassThru
+        if ((Engine-Version (Find-Engine -Any)) -match '^5\.[0-5]$') { $parts += 'Microsoft.VisualStudio.Component.VC.14.38.17.8.x86.x64' }          # an old engine that was forced with -AnyEngine does not take the newest compiler
+        $h = @{}; if (-not (Is-Admin)) { $h.Verb = 'RunAs' }          # a quiet installer ends at once with 5007 when it has to ask for the rights itself
+        $p = Start-Process @h -FilePath $f -ArgumentList ('--quiet --wait --norestart --nocache ' + (($parts | ForEach-Object { "--add $_" }) -join ' ')) -Wait -PassThru
         if ($p.ExitCode -notin 0, 3010) { Say "    the installer ended with $($p.ExitCode)" 'Yellow' }
         if (-not (Find-Compiler) -or -not (Find-Sdk)) { throw "the build tools are not there (installer: $($p.ExitCode)). Its report lies in $env:TEMP, files dd_*.log" }
         if ($p.ExitCode -eq 3010) { Say '    Windows wants to start anew some time. That can wait.' }
@@ -156,32 +170,38 @@ function Step-Engine {
 
 # ------------------------------------------------------------------ game: the files of the game, not the film and the page
 function Step-Game {
-    Title 'The game itself (about 1.5 GB)'
-    $g = Find-Git; if (-not $g) { throw 'Git is missing: run the step git first' }; $to = $script:Game
-    if (-not (Test-Path -LiteralPath (Join-Path $to '.git'))) {
-        Need-Space 4 'the game'
-        if ((Run "`"$g`" clone --depth 1 --filter=blob:none --sparse -b $Branch $Repo `"$to`"" (Join-Path $script:Temp 'clone.log')) -ne 0) { throw 'the game could not be fetched' }
-        if ((Run "`"$g`" -C `"$to`" config core.longpaths true") -ne 0) { throw 'Git does not take its settings' }
-        if ((Run "`"$g`" -C `"$to`" sparse-checkout set --no-cone /glacier-line/game/ /glacier-line/unreal/people.zip" (Join-Path $script:Temp 'files.log')) -ne 0) { throw 'the files of the game could not be fetched' }
+    Title 'The game itself'
+    $g = Find-Git; if (-not $g) { throw 'Git is missing: run the step git first' }; $to = $script:Game; $q = "`"$g`" -c safe.directory=* -C `"$to`""; $new = $false; $there = Test-Path -LiteralPath (Join-Path $to '.git')
+    if ($there -and -not (Test-Path -LiteralPath (Join-Path $to 'glacier-line')) -and (Run "$q rev-parse -q --verify HEAD" '' { $false }) -ne 0) { Remove-Item -LiteralPath $to -Recurse -Force; $there = $false }          # a fetch that was cut off before the first file came: nothing of anybody can be in there
+    if (-not $there) {
+        $new = $true
+        if ((Run "`"$g`" clone --depth 1 --filter=blob:none --sparse -c core.autocrlf=false -c core.longpaths=true -b $Branch $Repo `"$to`"" (Join-Path $script:Temp 'clone.log')) -ne 0) { throw 'the game could not be fetched' }
     } else {
-        $own = Join-Path $script:Temp 'status.log'; [void](Run "`"$g`" -C `"$to`" status --porcelain --untracked-files=no" $own { $false })
-        if ((Test-Path -LiteralPath $own) -and (Get-Item -LiteralPath $own).Length -gt 0) { Say '    Files of the game were changed on this PC. They stay as they are, nothing new is fetched.' 'Yellow' }
-        elseif ((Run "`"$g`" -C `"$to`" pull --ff-only --depth 50 origin $Branch" (Join-Path $script:Temp 'pull.log')) -ne 0) { Say '    Nothing new could be fetched. It goes on with the files that are here.' 'Yellow' }
+        if (-not (Get-Process -Name git -ErrorAction SilentlyContinue)) { Get-ChildItem -LiteralPath (Join-Path $to '.git') -Recurse -Force -Filter '*.lock' | Remove-Item -Force }          # what a Git that was cut off leaves behind
+        if (Test-Path -LiteralPath $script:Project) { $s = Get-Content -LiteralPath $script:Project -Raw; $n = $s -replace '("EngineAssociation":\s*")[^"]*(")', '${1}5.9${2}'; if ($n -ne $s) { Set-Content -LiteralPath $script:Project -Value $n -Encoding ASCII -NoNewline } }          # our own change for an older engine (below) must not look like a change by hand
+    }
+    # below 30 GB nothing can be made anyway (Step-Make): then only the source comes, 8 MB in place of 2.5 GB. The rest follows by itself when the disk is bigger
+    $some = (Free-Space) -lt 30 -and -not (Test-Path -LiteralPath (Join-Path $to 'glacier-line\game\models')); $what = $(if ($some) { '/glacier-line/game/unreal/ /glacier-line/game/core/' } else { '/glacier-line/game/ /glacier-line/unreal/people.zip' })
+    if ((Run "$q sparse-checkout set --no-cone $what" (Join-Path $script:Temp 'files.log')) -ne 0) { throw 'the files of the game could not be fetched' }
+    if (-not $new) {
+        $own = Join-Path $script:Temp 'status.log'; $c = Run "$q status --porcelain --untracked-files=no" $own { $false }
+        if ($c -eq 0 -and (Test-Path -LiteralPath $own) -and (Get-Item -LiteralPath $own).Length -gt 0) { Say '    Files of the game were changed on this PC (temp\status.log). They stay as they are, nothing new is fetched.' 'Yellow' }
+        elseif ((Run "$q pull --ff-only --depth 50 origin $Branch" (Join-Path $script:Temp 'pull.log')) -ne 0) { Say '    Nothing new could be fetched. It goes on with the files that are here.' 'Yellow' }
     }
     if (-not (Test-Path -LiteralPath $script:Project)) { throw "$script:Project is missing" }
     $e = Find-Engine; if ($e) { $v = Engine-Version $e; $s = Get-Content -LiteralPath $script:Project -Raw; $n = $s -replace '("EngineAssociation":\s*")[^"]*(")', "`${1}$v`${2}"; if ($n -ne $s) { Set-Content -LiteralPath $script:Project -Value $n -Encoding ASCII -NoNewline } }          # an older engine that was allowed (-AnyEngine) must not ask whether it may open the project
-    Say "    there: $to" 'Green'; Note-State 'game' 'ready'; return $true
+    Say "    there: $to$(if ($some) { ' (only the source, the disk is too small for the rest)' })" 'Green'; Note-State 'game' $(if ($some) { 'source only' } else { 'ready' }); return $true
 }
 
 # ------------------------------------------------------------------ build: the C++ part
 function Step-Build {
     Title 'Building the C++ part'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'build.log'
-    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Intermediate\Build'))) { Need-Space 6 'building' }
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Intermediate\Build'))) { Need-Space 4 'building' }
     # the numbers for friends (README.md) came, changed or went: the build rules only look at them again when they are newer themselves
     $a = Join-Path (Split-Path $script:Project) 'Content\Data\friends.json'; $b = Join-Path (Split-Path $script:Project) 'Source\GlacierLine\GlacierLine.Build.cs'; $now = 'none'; if (Test-Path -LiteralPath $a) { $now = 'from ' + (Get-Item -LiteralPath $a).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') }
     if ("$($script:Done['friends'])" -ne $now) { if (($script:Done['friends'] -or $now -ne 'none') -and (Test-Path -LiteralPath $b)) { (Get-Item -LiteralPath $b).LastWriteTime = Get-Date; Say '    the numbers for friends have changed, the game is built with them' }; Note-State 'friends' $now }
-    $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK)' }
+    $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex -NoUBA -MaxParallelActions=$([Environment]::ProcessorCount)" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK|toolchain)' }          # the build tool counts only whole cores (2 on a small rented PC), and its accelerator keeps a store of its own on the disk
     if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude.' 'Red'; return $false }
     Say '    built' 'Green'; Note-State 'build' 'ready'; return $true
 }
@@ -190,7 +210,8 @@ function Step-Build {
 function Step-Make {
     Title 'Making pictures, materials, models, sounds and the map (the long part)'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'make.log'; $before = $null
-    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'))) { Need-Space 30 'making everything' }
+    if ($script:Done['game'] -eq 'source only') { Need-Space 60 'making everything'; throw 'only the source of the game is here, because the disk was small. It is bigger now: start the same line again, then the rest is fetched' }
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'))) { Need-Space 60 'making everything' }
     for ($n = 1; $n -le 12; $n++) {
         $script:Last = ''; Say "    start $n"
         $x = Run "`"$e\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`" `"$script:Project`" -run=pythonscript -script=`"gl_setup.py all`" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput" $f { param($l) if ($l -cmatch 'GLACIER LINE (READY|NOT READY)') { $script:Last = $l }; $l -cmatch 'Glacier Line:|GLACIER LINE|LogGl(Import|acierLine)|LogPython: Error|Fatal error|Unhandled Exception' }

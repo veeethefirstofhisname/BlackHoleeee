@@ -9,7 +9,7 @@ import unreal
 from gl_base import *
 from gl_pictures import STAND_IN
 
-VERSION = 2                                               # a new number makes all materials again
+VERSION = 3                                               # a new number makes all materials again
 SCALARS = dict(Time=0., Wet=0., Wind=.2, WindHeading=0., Snow=0., Dark=0.)                  # of MPC_Valley, with their values in the editor
 VECTORS = {**{f'Wave{k}': (0., 0., 1., 0.) for k in range(8)}, 'LakeEye': (0., 0., 0., 0.), **{f'HullA{k}': (0., 0., 0., -1.) for k in range(10)}, **{f'HullB{k}': (0., 1., 0., 0.) for k in range(10)}}
 MPC = LOOKS + '/MPC_Valley'
@@ -40,13 +40,6 @@ WIDE = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterial
 # rain: wet ground is darker and smoother. Only what looks up gets wet, and only where the instance says that it can rain there
 WET = 'float w=saturate(Wet)*Outdoors*saturate(N.z*1.6-0.2);RoughWet=lerp(Rough,0.12+0.35*Rough,w);return Base*lerp(1.0,0.62,w);'
 MEL = unreal.MaterialEditingLibrary
-SAID = {}                                                 # material -> what the compiler says about it (newer versions tell it at once)
-
-
-def told(answer):
-    """the errors that newer versions give back after compiling, as one text. Older ones give nothing"""
-    if answer is None or isinstance(answer, bool): return ''
-    return ' | '.join([answer] if isinstance(answer, str) else [str(x) for x in answer])[:600]
 
 
 def words(text): return set(re.findall(r'[A-Za-z_]\w*', re.sub(r'//[^\n]*|/\*.*?\*/', ' ', text, flags=re.S)))
@@ -202,8 +195,8 @@ def master(M, mpc, get):
         if M.get('nanite'): put(m, max_world_position_offset_displacement=100.)             # without a limit Nanite throws away pieces that sway out of their box
     bones = M['kind'].startswith('person_')
     if M.get('profile'): put(m, subsurface_profile=load(M['profile'], unreal.SubsurfaceProfile))
-    put(m, blend_mode=blend, two_sided=bool(M.get('two_sided')) if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=not bones, used_with_nanite=bool(M.get('nanite')), **(dict(used_with_skeletal_mesh=True) if bones else {}), **more)
-    tell(m, shading_model=shade); SAID[M['name']] = told(MEL.recompile_material(m)); save(m, asset)
+    put(m, blend_mode=blend, two_sided=bool(M.get('two_sided')) if sides is None else sides, tangent_space_normal='NormalWS' not in have, used_with_instanced_static_meshes=not bones, used_with_nanite=bool(M.get('nanite')) or M['kind'] == 'soft', **(dict(used_with_skeletal_mesh=True) if bones else {}), **more)
+    tell(m, shading_model=shade); save(m, asset)          # the message compiles it. Not recompile_material: in 5.8 that ends the whole program when the text of a material is wrong
 
 
 def instance(I, M, parent, get):
@@ -274,9 +267,11 @@ def failed(names, log):
             with care(f'look {n}'): m = load(look_asset(n), unreal.Material); N[n] = MEL.get_statistics(m).get_editor_property('num_pixel_shader_instructions')
             m = None; bar.step(n)
             if bar.done % 20 == 0: tidy()
+    with care('waiting for the compiler'):
+        c = own_class('GlImport')
+        if c: c.import_models([], [])                    # nothing to import: it only waits until everything that is being compiled is finished, so that the log is complete
     bad = {}
     with care('reading the log'): bad = log.bad_looks(names)
-    bad = {**{n: SAID[n] for n in names if SAID.get(n)}, **bad}
     sure = any(N.values()) or bool(bad)                   # nothing at all: this start has no graphics, so nothing was compiled
     for n, k in N.items():
         if sure and not k and n not in bad: note(f'{n} shows no instructions, but the log says nothing about it: look at it in the editor')

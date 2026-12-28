@@ -279,14 +279,21 @@ def switch_importer(new):
     unreal.SystemLibrary.execute_console_command(None, f'Interchange.FeatureFlags.Import.FBX {int(new)}')
 
 
+def options(o, values):
+    """sets the options that this version knows, and says which one it does not know: one name that was changed must not cost all people"""
+    for k, v in values.items():
+        try: o.set_editor_property(k, v)
+        except Exception as e: note(f'the importer of this version does not know the option {k}, so it keeps its own value ({e})')
+
+
 def old_importer(file, asset):
     """fixed options, so that nothing depends on what somebody chose last in a window: mesh with bones, nothing else; our own materials; normals from the file, tangents made for the picture as Blender makes them"""
     if not hasattr(unreal, 'FbxFactory'): raise RuntimeError('this version does not have it')
     switch_importer(False); o = unreal.FbxImportUI(); u = unreal
-    for k, v in dict(automated_import_should_detect_type=False, import_mesh=True, import_as_skeletal=True, original_import_type=u.FBXImportType.FBXIT_SKELETAL_MESH, mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH, import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False, override_full_name=True).items(): o.set_editor_property(k, v)
+    options(o, dict(automated_import_should_detect_type=False, import_mesh=True, import_as_skeletal=True, original_import_type=u.FBXImportType.FBXIT_SKELETAL_MESH, mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH, import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False, override_full_name=True))
     d = o.get_editor_property('skeletal_mesh_import_data')
-    for k, v in dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True, import_uniform_scale=1., import_translation=u.Vector(0., 0., 0.), import_rotation=u.Rotator(0., 0., 0.), import_morph_targets=True, import_mesh_lods=False, import_meshes_in_bone_hierarchy=True, update_skeleton_reference_pose=False, use_t0_as_ref_pose=False,
-                     preserve_smoothing_groups=True, normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, normal_generation_method=u.FBXNormalGenerationMethod.MIKK_T_SPACE, vertex_color_import_option=u.VertexColorImportOption.REPLACE).items(): d.set_editor_property(k, v)
+    options(d, dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True, import_uniform_scale=1., import_translation=u.Vector(0., 0., 0.), import_rotation=u.Rotator(0., 0., 0.), import_morph_targets=True, import_mesh_lods=False, import_meshes_in_bone_hierarchy=True, update_skeleton_reference_pose=False, use_t0_as_ref_pose=False,
+                     preserve_smoothing_groups=True, normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, normal_generation_method=u.FBXNormalGenerationMethod.MIKK_T_SPACE, vertex_color_import_option=u.VertexColorImportOption.REPLACE))
     t = import_task(file, asset, unreal.FbxFactory()); t.set_editor_property('options', o); return t
 
 
@@ -295,7 +302,7 @@ def new_importer(file, asset):
     switch_importer(True); t = import_task(file, asset); p = unreal.InterchangeGenericAssetsPipeline(); o = unreal.InterchangePipelineStackOverride()
     for part, values in dict(common_meshes_properties=dict(recompute_normals=False, recompute_tangents=True, use_mikk_t_space=True), mesh_pipeline=dict(import_static_meshes=False, import_skeletal_meshes=True, combine_skeletal_meshes=True, create_physics_asset=False, import_morph_targets=True, build_nanite=False),
                              material_pipeline=dict(import_materials=False), animation_pipeline=dict(import_animations=False)).items():
-        for k, v in values.items(): p.get_editor_property(part).set_editor_property(k, v)
+        options(p.get_editor_property(part), values)
     o.add_pipeline(p); t.set_editor_property('options', o); return t
 
 
@@ -317,12 +324,12 @@ def compare(mesh, who, known):
 
 
 def fewer_triangles(mesh, who):
-    """three simpler copies for the distance: from about 6, 14 and 30 metres"""
+    """three simpler copies for the distance: from about 7, 16 and 35 metres. The engine compares with the size of the whole box on the screen, and ours is wide (below, *_bounds_extension): 3.49 / distance"""
     try:
         if not unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).regenerate_lod(mesh, 4): raise RuntimeError('the engine says no')
         L = list(mesh.get_editor_property('lod_info'))
         if not all(isinstance(l, unreal.SkeletalMeshLODInfo) for l in L): raise RuntimeError('the list of its copies looks different in this version')
-        for l, s in zip(L, (1., .22, .09, .04)): x = unreal.PerPlatformFloat(); x.set_editor_property('default', s); l.set_editor_property('screen_size', x)
+        for l, s in zip(L, (1., .5, .22, .1)): x = unreal.PerPlatformFloat(); x.set_editor_property('default', s); l.set_editor_property('screen_size', x)
         tell(mesh, lod_info=L)
     except Exception as e: note(f'person {who} has no simpler copies for the distance ({e}): it works, but costs more')
 

@@ -19,6 +19,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 $Repo = 'https://github.com/veeethefirstofhisname/BlackHoleeee'
 $AllSteps = 'look', 'git', 'compiler', 'engine', 'game', 'build', 'make', 'open'
 $script:Done = [ordered]@{}
+$script:AnyEngineAsked = [bool]$AnyEngine
 
 # ------------------------------------------------------------------ small helpers
 function Say([string]$Text, [string]$Colour = 'Gray') { Write-Host $Text -ForegroundColor $Colour; if ($script:Log) { Add-Content -LiteralPath $script:Log -Value ((Get-Date -Format 'HH:mm:ss ') + $Text) -Encoding UTF8 } }
@@ -43,6 +44,12 @@ function Fetch([string]$Url, [string]$To, [string]$Signer = '') {
         if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch $Signer) { Remove-Item -LiteralPath $To -Force; throw "the file from $Url is not signed by $Signer ($($s.Status)). It was thrown away" }
     }
 }
+# How much room a step needs at least. A disk that runs full in the middle of an installer or of a build leaves half things behind, so it is said before
+function Free-Space { return [math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB) }
+function Need-Space([int]$Least, [string]$What) {
+    $free = Free-Space; if ($free -ge $Least) { return }
+    throw "only $free GB are free, and about $Least GB are needed for $What. Make the disk bigger (Vagon: switch the PC off, then Storage, Increase) or delete something, then start the same line again"
+}
 function First-Path([string[]]$List) { foreach ($p in $List) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } } return '' }
 
 # ------------------------------------------------------------------ look: what kind of PC is this
@@ -63,7 +70,7 @@ function Step-Look {
     elseif ($video -and $video -lt 8) { Say "    !! The graphics card has only $video GB. It will run, but with lower settings." 'Yellow' }
     if ($memory -lt 30) { Say "    !! Only $memory GB of memory. 32 GB or more are better: making the project can stop in between and has to go on several times." 'Yellow' }
     $free = [math]::Round((Get-Item -LiteralPath $script:Where).PSDrive.Free / 1GB); Say "    $free GB are free on the disk of $script:Where"
-    if (-not (Find-Engine) -and $free -lt 150) { Say '    !! That is little. Unreal, the build tools and the game together need about 150 GB.' 'Yellow' }
+    if (-not (Find-Engine -Any) -and $free -lt 150) { Say '    !! That is little. Unreal, the build tools and the game together need about 150 GB.' 'Yellow' }
     if (Is-Admin) { try { New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWord -Force | Out-Null } catch { } }
     Add-Media ([int]$o.ProductType)
     Note-State 'look' "$($o.Caption) | $memory GB | $threads threads | $card $video GB | $free GB free"; return $good
@@ -95,6 +102,7 @@ function Find-Sdk { $d = "${env:ProgramFiles(x86)}\Windows Kits\10\Include"; $v 
 function Step-Compiler {
     Title 'Build tools of Microsoft (Visual Studio 2022, only the parts that are needed)'
     if (-not (Find-Compiler) -or -not (Find-Sdk)) {
+        Need-Space 8 'the build tools'
         Say '    This takes 5 to 20 minutes. If Windows asks whether the installer may change something: Yes.'
         $f = Join-Path $script:Temp 'vs_BuildTools.exe'; Fetch 'https://aka.ms/vs/17/release/vs_BuildTools.exe' $f 'Microsoft Corporation'
         $parts = 'Microsoft.VisualStudio.Workload.VCTools', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', 'Microsoft.VisualStudio.Component.Windows11SDK.26100', 'Microsoft.Net.Component.4.8.1.SDK', 'Microsoft.Net.Component.4.8.1.TargetingPack', 'Microsoft.Net.Component.4.6.2.TargetingPack'
@@ -127,6 +135,7 @@ function Step-Engine {
     Title "Unreal Engine $Want"
     if (-not (Find-Engine)) {
         $other = Find-Engine -Any; if ($other) { Say "    Unreal $(Engine-Version $other) is here ($other), but the game is made for $Want." 'Yellow' }
+        Need-Space 70 "Unreal $Want$(if ($other) { ' beside it' })"
         if (-not (Find-Launcher)) {
             $f = Join-Path $script:Temp 'EpicInstaller.msi'; Fetch 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi' $f 'Epic Games'
             $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$f`" /qb /norestart" -Wait -PassThru; if (-not (Find-Launcher)) { throw "the installer of the Epic Games Launcher ended with $($p.ExitCode)" }
@@ -147,6 +156,7 @@ function Step-Game {
     Title 'The game itself (about 1.5 GB)'
     $g = Find-Git; if (-not $g) { throw 'Git is missing: run the step git first' }; $to = $script:Game
     if (-not (Test-Path -LiteralPath (Join-Path $to '.git'))) {
+        Need-Space 4 'the game'
         if ((Run "`"$g`" clone --depth 1 --filter=blob:none --sparse -b $Branch $Repo `"$to`"" (Join-Path $script:Temp 'clone.log')) -ne 0) { throw 'the game could not be fetched' }
         if ((Run "`"$g`" -C `"$to`" config core.longpaths true") -ne 0) { throw 'Git does not take its settings' }
         if ((Run "`"$g`" -C `"$to`" sparse-checkout set --no-cone /glacier-line/game/ /glacier-line/unreal/people.zip" (Join-Path $script:Temp 'files.log')) -ne 0) { throw 'the files of the game could not be fetched' }
@@ -164,6 +174,7 @@ function Step-Game {
 function Step-Build {
     Title 'Building the C++ part'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'build.log'
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Intermediate\Build'))) { Need-Space 6 'building' }
     $n = Run "`"$e\Engine\Build\BatchFiles\Build.bat`" GlacierLineEditor Win64 Development -Project=`"$script:Project`" -WaitMutex" $f { param($l) $l -match '^\[\d+/\d+\]|error|Result|Total execution|warning C4|Using .*(compiler|SDK)' }
     if ($n -ne 0) { Note-State 'build' "failed ($n), see build.log"; Say '    The C++ part could not be built. The lines with "error" above say why, the whole text stands in build.log.' 'Red'; Say '    This is work for Claude.' 'Red'; return $false }
     Say '    built' 'Green'; Note-State 'build' 'ready'; return $true
@@ -173,6 +184,7 @@ function Step-Build {
 function Step-Make {
     Title 'Making pictures, materials, models, sounds and the map (the long part)'
     $e = Find-Engine; if (-not $e) { throw "Unreal $Want is missing: run the step engine first" }; $f = Join-Path $script:Where 'make.log'; $before = $null
+    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Saved\gl_stamps.json'))) { Need-Space 30 'making everything' }
     for ($n = 1; $n -le 12; $n++) {
         $script:Last = ''; Say "    start $n"
         $x = Run "`"$e\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`" `"$script:Project`" -run=pythonscript -script=`"gl_setup.py all`" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput" $f { param($l) if ($l -cmatch 'GLACIER LINE (READY|NOT READY)') { $script:Last = $l }; $l -cmatch 'Glacier Line:|GLACIER LINE|LogGl(Import|acierLine)|LogPython: Error|Fatal error|Unhandled Exception' }
@@ -223,6 +235,10 @@ function Start-All {
     if (Test-Path -LiteralPath $script:State) { try { $o = Get-Content -LiteralPath $script:State -Raw | ConvertFrom-Json; foreach ($q in $o.PSObject.Properties) { $script:Done[$q.Name] = $q.Value } } catch { } }
     $words = @($Steps | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ }); $strange = @($words | Where-Object { $_ -ne 'all' -and $_ -notin $AllSteps }); if ($strange.Count) { Say "There is no step $($strange -join ', '). The steps are: $($AllSteps -join ' ')" 'Red'; return $false }
     $todo = @($AllSteps | Where-Object { $_ -in $words -or 'all' -in $words }); Say "Glacier Line, folder $script:Where, steps: $($todo -join ' ')" 'White'
+    $script:AnyEngine = [bool]$script:AnyEngineAsked
+    if (-not $script:AnyEngine -and -not (Find-Engine) -and (Free-Space) -lt 70) {                                  # a rented PC often brings an Unreal along and has no room for a second one. An older one is good enough to find mistakes with
+        $o = Find-Engine -Any; if ($o -and [version](Engine-Version $o) -ge [version]'5.6') { $script:AnyEngine = $true; Say "There is no room for Unreal $Want, but Unreal $(Engine-Version $o) is here already, so that one is used for now." 'Yellow' }
+    }
     if ('all' -in $words) { Say 'On a rented PC: choose Always On (Run in Background) while this works, otherwise it may switch itself off. And switch the PC off yourself when you are finished.' 'White' }
     foreach ($s in $todo) {
         $ok = $false; try { $ok = [bool]@(& ('Step-' + $s.Substring(0, 1).ToUpper() + $s.Substring(1)))[-1] } catch { Say "    stopped: $($_.Exception.Message)" 'Red'; Note-State $s "stopped: $($_.Exception.Message)" }

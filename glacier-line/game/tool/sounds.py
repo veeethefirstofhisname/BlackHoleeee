@@ -471,6 +471,103 @@ def chain_falls(g):
     n=sec(1.7); y=np.zeros(n); S=[modes([(f,1.,.05),(f*1.59,.8,.045),(f*2.42,.5,.03),(f*3.6,.3,.02)]) for f in np.geomspace(1300,3400,9)]
     for t in np.sort(g.beta(1.5,2.2,70))*1.0: put(y,S[g.integers(9)],.01+t,g.uniform(.12,.6)*(1-.5*t))
     put(y,modes([(180,1.,.06),(390,.9,.06),(820,.9,.07),(1470,.8,.08),(2650,.5,.05)]),.62,.9); put(y,modes([(200,1.,.05),(840,.8,.06),(1500,.6,.06)]),.74,.35); return y
+# ---------------------------------------------------------------- the watch, rooms and people
+def watch_tick(g):
+    """a wrist watch of 1974 close to the ear, 18000 blows an hour: every tick is three small blows within 9 ms (the pallet lets go, the impulse, the drop), tick and tock differ, and the case rings with them"""
+    n=sec(10); y=np.zeros(n); k=50; a=1+.07*g.normal(size=k); s=.0006*np.sin(np.arange(k)*TAU/50*3)
+    A,B=([modes([(f*q,w,d) for f,w,d in((3350,.7,.008),(4900,1.,.006),(6700,.8,.004),(9200,.35,.003))],soft=.00001) for q in Q] for Q in((1.,1.07,1.02),(.93,1.01,.97))); case=modes([(1480,1.,.012),(2350,.7,.009)],soft=.0001)
+    for i in range(k):
+        t=i*.2+.05+(.0035 if i%2 else 0)+s[i]; H=B if i%2 else A
+        for h,d,v in zip(H,(0.,.0036,.0088+.0004*(i%2)),(.32,.42,1.)): put(y,h,t+d,v*a[i],True)
+        put(y,case,t+.0088,.30*a[i],True)
+    return y
+def wall_clock(g):
+    """a clock with a pendulum in a wooden case on the wall, one blow a second, tick higher than tock; the room answers softly"""
+    n=sec(12); y=np.zeros(n); M=lambda q:modes([(f*q,w,d) for f,w,d in((205,.8,.045),(390,.9,.040),(760,1.,.030),(1430,.9,.018),(2500,.6,.010),(4100,.3,.006))],soft=.00008); T=[M(1.08),M(.94)]; wheel=modes([(2900,1.,.006),(4700,.6,.004)])
+    for i in range(12): t=i*1.+.1+(.030 if i%2 else 0.); a=1+.06*g.normal(); put(y,wheel,t-.026,.14*a,True); put(y,T[i%2],t,a,True); put(y,T[i%2],t+.011,.16*a,True)
+    return room(g,y,.45,.10,.005,2600)
+def fountain(g):
+    """the village fountain: a jet as thick as a finger falls out of an iron pipe 40 cm down into a full trough of granite"""
+    n=sec(14); e=swell(g,n,1.1,.9)*swell(g,n,6,.7); return mixed((drops(g,n,900,.0011,.0065,1.25,.18,e,.8),0),(filt(hiss(g,n,300,5200,-3)*e,bank((640,2.5,.8),(1350,2.,.6),dry=.5)),-6),(drops(g,n,26,.005,.013,.7,.20,e,.6),-7),(hiss(g,n,110,420,-2)*swell(g,n,2,1.5),-14))
+def stove(g):
+    """a fire behind the iron door of a tiled stove: soft draught, small cracks, now and then a loud one"""
+    n=sec(19); e=swell(g,n,.35,2.4); K=[modes([(f,1.,.010),(f*1.9,.6,.006),(f*.42,.5,.018)],soft=.00004) for f in(1250,1750,2300,3100)]; P=[both(modes([(f,1.,.035),(f*2.3,.6,.018),(f*4.1,.3,.010)],soft=.0001),puff(g,.006,900,6000,-2)*.5) for f in(420,560,690)]
+    y=mixed((filt(hiss(g,n,60,900,-4)*e*swell(g,n,7,1.4),bank((130,2.,1.),(310,2.5,.6),dry=.4)),-4),(grains(g,n,5.5,K,.95,e**2),0),(grains(g,n,.55,P,.5,e),2.5)); return room(g,y,.35,.10,.005,2200)
+def moorings(g):
+    """boats at their ropes beside a landing stage on a quiet lake: hemp that creaks, wood against wood, water that gurgles under the floors"""
+    n=sec(21); y=np.zeros(n)
+    for t in(1.2,6.1,8.7,13.4,17.6): d=g.uniform(.5,1.1); r=g.uniform(24,46); put(y,filt(creak(g,d,lambda u,r=r:r*(1+.5*np.sin(np.pi*u)),[(f,q,a) for f,q,a in((310,6,1.),(560,8,.8),(1050,10,.5),(1900,12,.2))]),lp(2600)),t,g.uniform(.10,.22),True)
+    k=[thump(f,.09,.0018)+0 for f in(118,141,166)]; y=ear(y)*dB(-5); z=np.zeros(n)
+    for t in(2.9,4.6,9.9,11.2,15.3,19.4): put(z,room(g,np.pad(k[g.integers(3)],(0,sec(.2))),.18,.12,.003,1200),t,g.uniform(.4,1.),True)
+    b=np.clip(wander(g,n,.45),0,None)+.12; return y+mixed((z,-7),(drops(g,n,34,.0022,.0095,.9,.16,b,.8),0),(hiss(g,n,240,1300,-4)*b,-9))
+VOICE=lambda who:sorted(e['file'] for e in json.load(open(os.path.join(OUT,'sounds.json')))['sounds'] if e['name'].startswith('voice_') and e['about']==who)
+def talker(g,n,who,busy,pitch):
+    """somebody talks far off and nobody can understand a word: our own recorded voices (voices.py), cut between the syllables, mixed up and joined again with the pauses of a talk. The noise and the melody of speech stay, the words are gone"""
+    from scipy.signal import resample_poly
+    F=VOICE(who); S=[]
+    for f in g.choice(F,min(len(F),7),replace=False):
+        w=wave.open(os.path.join(OUT,f),'rb'); x=np.frombuffer(w.readframes(w.getnframes()),'<i2')/32768.; x=resample_poly(x,int(200/pitch),100); e=np.sqrt(uniform_filter1d(x*x,sec(.03))); loud_=e.max()*.10; m=sec(.09); a=0
+        cut=[i for i in range(m,len(e)-m,sec(.01)) if e[i]<=e[i-m//2:i+m//2].min()+1e-9]+[len(e)-1]
+        for c in cut:
+            if c-a>sec(.10):
+                p=x[a:c].copy()
+                if e[a:c].max()>loud_: h=min(sec(.018),len(p)//3); p[:h]*=np.linspace(0,1,h); p[-h:]*=np.linspace(1,0,h); S.append((p/np.sqrt((p**2).mean()+1e-9),float(np.mean(e[a:c]))))
+                a=c
+    y=np.zeros(n); t=g.uniform(0,2.); T=n/SR; top=np.median([a for _,a in S]); order=[]
+    while t<T-1.2:
+        m=int(g.integers(4,15))
+        for i in range(m):
+            if not order: order=list(g.permutation(len(S)))
+            p,a=S[order.pop()]; p=p[:sec(.34)]; put(y,p*np.r_[np.ones(len(p)-sec(.02)),np.linspace(1,0,sec(.02))],t,np.clip(a/top,.4,1.6)*(1.12-.35*i/m),True); t+=len(p)/SR-.018
+            if t>T-.6: break
+        t+=g.exponential(1.)*(1-busy)*4.+.35
+    return np.roll(ear(y),int(g.integers(n)))          # everybody pauses somewhere else, not all of them where the loop closes
+def crowd_murmur(g):
+    """fifty people wait beside a railway in the open and talk with their neighbours, 5 to 25 m away"""
+    n=sec(26); y=0; W='klara ruedi gina frei vreni bieri lauber hess marta rosa aldo demir ueli vogt amsler rosmarie luca sepp'.split()
+    for i in range(30): d=g.uniform(4,24); x=talker(g,n,W[i%len(W)],.42,g.uniform(.90,1.12)); y=y+filt(x,far(d*14),lp(6500/(1+d/16),1))*dB(-20*np.log10(d/5)*.85)
+    h=[puff(g,.03,300,2500,-3) for _ in range(4)]; y=ear(room(g,ear(y),.5,.22,.02,1500))+ear(grains(g,n,3.,h,.7))*dB(-19); return y
+def cafe_room(g):
+    """a small café in the afternoon: three tables talk quietly, a cup is put down, somebody stirs, a drawer, a chair"""
+    n=sec(27); v=0; z=np.zeros(n); C=[modes([(f,1.,.16),(f*1.47,.7,.11),(f*2.33,.5,.07),(f*3.4,.25,.04)],soft=.00004) for f in(2350,2720,3180)]; S=[modes([(f,1.,.05),(f*1.62,.6,.035),(f*2.6,.35,.02)],soft=.00003) for f in(3900,4400,5100)]; D=thump(190,.05,.0008)
+    for i,(w,b) in enumerate((('vreni',.35),('lauber',.25),('rosmarie',.45),('hess',.2),('marta',.3),('bieri',.2))): v=v+filt(talker(g,n,w,b,g.uniform(.93,1.08)),lp(1900+300*i,1),hp(140,1))*dB((0,-2,-4,-3,-5,-6)[i])
+    for t in(.9,4.8,7.7,12.1,16.4,18.2,22.6): a=g.uniform(.35,1.); put(z,C[g.integers(3)],t,a,True); put(z,C[g.integers(3)],t+g.uniform(.03,.08),.35*a,True); put(z,D/np.abs(D).max(),t,.5*a,True)
+    for t0,m in((2.4,9),(13.5,12),(20.1,7)):
+        for i in range(m): put(z,S[(i+m)%3],t0+i*.215+g.uniform(-.025,.025),g.uniform(.12,.30),True)
+    c=filt(creak(g,.35,lambda u:90+30*u,[(260,5,1.),(520,7,.7),(980,8,.4)]),lp(1800)); put(z,c/np.abs(c).max(),10.2,.35,True); return room(g,mixed((v,0),(z,-7),(hiss(g,n,90,500,-4),-22)),.55,.24,.006,2400)
+def crowd_hush(g):
+    """many people draw their breath in at once, and then nobody says a word"""
+    n=sec(2.6); t=clock(n); y=np.zeros(n)
+    for i in range(26): s=.05+abs(g.normal())*.16; d=g.uniform(.42,.8); f=g.uniform(.85,1.2); u=np.clip((t-s)/d,0,1); y+=filt(g.normal(size=n)*np.sin(np.pi*u**.75)**1.3*(u<1),bank((900*f,3,.8),(1750*f,3.5,1.),(2900*f,4,.7),(4300*f,3,.35)),hp(350),lp(6500))*g.uniform(.3,1.)
+    for i in range(5): put(y,ear(filt(talker(g,sec(1.6),('gina','frei','vreni','ueli','marta')[i],.9,1.)[:sec(.45)]*np.linspace(1,0,sec(.45))**2,lp(1700)))*np.abs(y).max()*.05,.0+.03*i)
+    return room(g,y,.5,.12,.015,1800)
+def hands(g):
+    """two hands meet: the air between them is pushed out, a short hollow blow between 700 and 2000 Hz. Every pair of hands has its own colour"""
+    f=g.uniform(760,1250); return lambda:both(filt(np.pad(puff(g,.0045,350,6500,-1.5),(0,sec(.05))),bank((f*g.uniform(.95,1.05),2.6,1.),(f*2.1,3.5,.55),(f*3.6,4,.25),dry=.18)),modes([(f*.36,.12,.02),(f,.10,.012)],soft=.0002))
+def clap(g): n=sec(.55); y=np.zeros(n); h=hands(g)(); put(y,h/np.abs(h).max(),.003); return room(g,y,.4,.045,.012,1800,4,.03)
+def clap_all(g):
+    """forty people clap, each at his own pace: nobody keeps time with his neighbour"""
+    n=sec(13); y=np.zeros(n)
+    for i in range(40):
+        H=hands(g); h=[H() for _ in range(4)]; d=g.uniform(3,20); k=int(round(13*g.uniform(2.9,4.6))); t=(np.arange(k)+.12*wander(g,k*8,SR/8/6.)[::8][:k]+.05*g.normal(size=k)+g.random())*13/k; x=grains(g,n,0,[q/np.abs(q).max() for q in h],.16,t=t%13); y+=filt(x,lp(9000/(1+d/12),1))*(5/d)**.8
+    return room(g,y,.6,.06,.02,1600)
+def engine_stop(g):
+    """the ignition is switched off: the last turns get slower, the motor shakes once on its rubber and stands"""
+    n=sec(1.3); t=clock(n); s=np.clip(t-.10,0,None); turns=np.maximum(850*np.exp(-s/.34)-170,1.); w=np.clip(turns/680,0,1)
+    y=ear(motor(g,n,np.maximum(turns,30.),4,loop=False,swing=w**.7*(1-.55*np.clip(s/.05,0,1)),soft=140,muffler=400,knock=-6,gas=-14,valves=-11,air=-8,uneven=.12,scatter=.16,late=.012))*np.clip(1.25*w,0,1); q=np.abs(y).max(); put(y,modes([(1900,1.,.012),(3300,.6,.008)]),.03,.25*q); put(y,thump(46,.16,.004),.62,.9*q); put(y,thump(61,.12,.004),.75,.45*q); put(y,modes([(310,1.,.05),(640,.7,.04),(1180,.4,.03)],soft=.0005),.63,.22*q); return y
+def hand_brake(g):
+    """the lever between the seats is pulled: a pawl jumps over six teeth, the cable comes tight"""
+    n=sec(.75); y=np.zeros(n); t=.02
+    for i in range(6): put(y,modes([(1650*g.uniform(.97,1.03),1.,.012),(2700,.8,.009),(4300,.45,.006),(620,.5,.02)],soft=.00004),t,.55+.09*i); t+=.052+.005*i
+    put(y,thump(150,.05,.0012),t,.5); put(y,creak(g,.12,lambda u:140-40*u,[(540,7,1.),(980,9,.6)]),t-.10,.05); return room(g,y,.12,.10,.002,3000,4,.006)
+def gear_shift(g):
+    """a gear lever goes out of one gate and into the next"""
+    n=sec(.5); y=np.zeros(n)
+    for t,a,f in((.012,.55,210.),(.155,1.,175.)): put(y,modes([(f,1.,.040),(f*2.2,.8,.030),(f*4.3,.55,.020),(f*8.1,.30,.010),(f*14,.15,.006)],soft=.0003),t,a); put(y,puff(g,.006,500,4500,-3),t,.12*a)
+    put(y,hiss(g,sec(.14),250,2200,-4)*np.hanning(sec(.14)),.02,.035); return room(g,y,.12,.08,.002,2600,4,.006)
+def loco_horn_tunnel(g):
+    """the same two horns deep in the mountain: no valley answers, the bare tube sings after them for four seconds and loses its high tones first"""
+    n=sec(5.6); return room(g,horn(g,n,1.1,((370,1.),(660,.75)),2100.),4.2,.36,.010,1300,10,.09)
 # ================================================================ the list: maker, loudness wanted in the game (dB below full, K weighted, loudest quarter of a second), what it is, and what a listener would notice.
 # mid: middle of the spectrum as the ear weighs it (Hz); oct: width of it in octaves (between 10 and 90 percent); tone: strongest line between the two numbers of the search range; line: by how many dB it stands out;
 # rate: strongest rhythm of the loudness (per second); fade: seconds until 20 dB less; wave: how much the loudness wanders (dB); again: how alike the two most alike pieces of two seconds are (0 to 1), slow gusts taken away; near: tones of the two ears alike (0 to 1)
@@ -546,8 +643,22 @@ LIST=dict(
  lamp_on=(lamp_on,-38,'switch of a hand lamp',T('mid',1100,4000),*TICK),
  cup_breaks=(cup_breaks,-26,'story: a cup falls on a stone floor and breaks',T('mid',2200,6500,'thin pottery rings above 2 kHz'),T('fade',.03,.8)),
  chain_falls=(chain_falls,-26,'story: chain and lock fall from the gate',T('mid',1000,3800),T('fade',.05,1.2)),
- motor_starts=(motor_starts,-24,'story: outboard motor is started, runs up and falls to idling; then boat_motor with pitch 0.3',T('mid',350,1900),T('len',2.5,3.4)))
-LOOPS='rail_roll rail_joints rail_squeal loco_hum loco_motor loco_brake_air brake_squeal coach_inside tunnel_rumble car_idle car_engine car_roll tyre_skid gravel_roll bus_engine jeep_engine boat_motor boat_wash water_lap stream waterfall wind_trees wind_open wind_head rain rain_roof storm_wind birds_day birds_evening cowbells crickets swim phone_ring concrete_pump telegraph_hum'.split()
+ motor_starts=(motor_starts,-24,'story: outboard motor is started, runs up and falls to idling; then boat_motor with pitch 0.3',T('mid',350,1900),T('len',2.5,3.4)),
+ watch_tick=(watch_tick,-37,'loop, story: the watch of Jakob Steiner, 18000 blows an hour. Soft in the pocket, louder near a trace (gl_ears.h)',T('mid',3800,8500,'steel and jewels of a few milligrams'),T('beat',.195,.205,'five ticks a second'),T('wave',0,1.9,'regular')),
+ wall_clock=(wall_clock,-41,'loop: clock with a pendulum in a wooden case, one blow a second; with pitch .6 the works of the church clock',T('mid',600,2400),T('beat',.95,1.05,'one blow a second')),
+ fountain=(fountain,-35,'loop: the village fountain, a jet falls from an iron pipe into a full trough',T('mid',800,2600,'bubbles of 1 to 6 mm'),T('wave',.2,2.5,'nearly even'),T('again',0,.6)),
+ stove=(stove,-43,'loop: fire in a tiled stove',T('mid',400,2400),T('crest',12,45,'cracks'),T('wave',1.,9)),
+ moorings=(moorings,-41,'loop: boats at their ropes beside the landing stage: hemp, wood, water below them',T('mid',300,1500),T('wave',2,14,'comes and goes'),T('again',0,.8)),
+ cafe_room=(cafe_room,-41,'loop: cups, spoons and low voices without words in a small café',T('mid',500,2400,'voices, porcelain'),T('wave',.8,6),T('again',0,.8)),
+ crowd_murmur=(crowd_murmur,-33,'loop, story: many people wait and talk with their neighbours, no word can be understood',T('mid',500,1600,'far voices'),T('wave',.3,2.6,'nearly even'),T('again',0,.7)),
+ crowd_hush=(crowd_hush,-34,'story: the whole crowd draws its breath in, then silence',T('mid',900,3200,'breath'),T('fade',.3,1.6)),
+ **{f'clap_{i}':(clap,-30,f'one pair of hands, version {i} of 3',T('mid',900,2800,'air between two hands'),T('fade',.004,.12)) for i in(1,2,3)},
+ clap_all=(clap_all,-27,'loop, story: forty people clap, each at his own pace. Volume brings it in and takes it out',T('mid',900,3000),T('wave',.05,1.2,'many hands'),T('again',0,.6)),
+ engine_stop=(engine_stop,-33,'the motor of a car is switched off and shakes once',T('mid',150,1500),T('fade',.05,.9)),
+ hand_brake=(hand_brake,-35,'the hand brake of a car is pulled: six teeth',T('mid',1200,3600),T('fade',.02,.6)),
+ gear_shift=(gear_shift,-38,'a gear lever goes into its gate',T('mid',250,1700),T('fade',.01,.3)),
+ loco_horn_tunnel=(loco_horn_tunnel,-14,'both horns of the engine deep in a tunnel, without the echo of the valley',T('tone',360,380,'370 and 660 Hz',300,450),T('mid',500,2000),T('fade',.6,3.6,'the tube sings after it')))
+LOOPS='rail_roll rail_joints rail_squeal loco_hum loco_motor loco_brake_air brake_squeal coach_inside tunnel_rumble car_idle car_engine car_roll tyre_skid gravel_roll bus_engine jeep_engine boat_motor boat_wash water_lap stream waterfall wind_trees wind_open wind_head rain rain_roof storm_wind birds_day birds_evening cowbells crickets swim phone_ring concrete_pump telegraph_hum watch_tick wall_clock fountain stove moorings cafe_room crowd_murmur clap_all'.split()
 # ================================================================ files
 def finish(name,y):
     """nothing below 22 Hz, rare points are rounded off, peak -3 dB; what is played once ends in silence"""

@@ -1,6 +1,6 @@
 """puts one moment of the game (written down by core/test/moment.cpp) into a picture of shot.py: vehicles and moving things where the rules want them, every person with the bones of that moment and with
 the very files that Unreal gets (people/<who>.fbx and its pictures), the lamps that burn, the sun of that hour. Not run by itself: shot.py runs it when its job says so:
-  "extra": ".../tool/moment_cy.py", "moment": "FILE.json"       further words of the job: "me":1 draws oneself as well (without the head, for the own eyes), "me":2 with the head, for a camera that stands beside, "things":metres (400), "only":[names of people], "noon":1 keeps the light of the job
+  "extra": ".../tool/moment_cy.py", "moment": "FILE.json"       further words of the job: "me":1 draws oneself as well (without the head, for the own eyes), "me":2 with the head, for a camera that stands beside, "things":metres (400), "only":[names of people], "noon":1 keeps the light of the job, "panes":0 to 1 how much of the reflection in the panes of a car the camera itself sees (0)
 A job for a moment:  python3 moment_cy.py FILE.json JOB.json OUT.exr [word=value ...]        (value as json; eye=[x,y,z] yaw= pitch= for a camera beside the player)"""
 import sys,os,json,math
 if __name__=='__main__' and 'bpy' not in sys.modules and len(sys.argv)>3 and sys.argv[1].endswith('.json'):
@@ -161,4 +161,17 @@ def moment(J):
         g=float(np.clip((el+7)/22,.004,1))**1.3*(1-.6*S['storm'])
         for b in [b for b in bpy.context.scene.world.node_tree.nodes if b.type=='BACKGROUND']: b.inputs[1].default_value*=g
     print('moment: %d kinds of things, %d people, %d lamps, %.2f o\'clock'%(len(A),k,len(S['lights']),S['clock']),flush=True)
-moment(J)
+def panes(J,names=('glass_c','glass_v')):
+    """whoever looks out through a car's window: the few rays that the pane throws back at random spoil the guide pictures of the noise filter, and all fine grain behind the glass (rock, asphalt) is smeared as if painted. For the camera's own rays the pane only tints; mirrors, other people's windows seen in them and shadows keep the whole glass"""
+    k=float(J.get('panes',0)); done=[]
+    for m in bpy.data.materials:
+        if m.name.split('.')[0] not in names or not m.node_tree or 'camera sees' in m.node_tree.nodes: continue
+        t=m.node_tree; lp=t.nodes.new('ShaderNodeLightPath'); lp.name='camera sees'; a=t.nodes.new('ShaderNodeMath'); a.operation='MULTIPLY_ADD'; a.inputs[1].default_value=k-1.; a.inputs[2].default_value=1.; t.links.new(lp.outputs['Is Camera Ray'],a.inputs[0])
+        for x in [x for x in t.nodes if x.type=='MIX_SHADER']:
+            b=t.nodes.new('ShaderNodeMath'); b.operation='MULTIPLY'; f=x.inputs[0]
+            if f.is_linked: t.links.new(f.links[0].from_socket,b.inputs[0])
+            else: b.inputs[0].default_value=f.default_value
+            t.links.new(a.outputs[0],b.inputs[1]); t.links.new(b.outputs[0],f)
+        done.append(m.name)
+    print('panes that only tint for the camera:',done,flush=True)
+moment(J); panes(J)

@@ -15,9 +15,11 @@
 #include "Engine/StaticMesh.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "Sound/ReverbEffect.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 #include "UObject/UObjectGlobals.h"
@@ -135,6 +137,7 @@ struct AGlTheatre::FStage
 	TArray<UAudioComponent*> Spare;
 	gl::View Eye; std::shared_ptr<const gl::Valley> Ground;      // of this picture, for the people
 	uint64 Picture = 0;
+	int32 RoomKind = -1; float RoomWet = 0; bool bOther = false;      // the reverberation that the engine has been told, and which of its two objects
 	double Clock = 0, Time = -1, Stands = 0, Open = 1;      // real seconds; clock of the rules; for how long that has been standing still; 0 the loops are closed, 1 open
 	bool bWarm = false;
 
@@ -594,6 +597,34 @@ struct AGlTheatre::FStage
 		V.Part = nullptr;
 	}
 
+	/// the reverberation of the place: the rules say which of the rooms it is and how much of it is mixed in; the engine blends from one to the next within a second
+	void Ring(const gl::Room& Room)
+	{
+		const auto& List = gl::rooms::echoes();
+		if (Me.Echoes.Num() == 0)
+			for (const gl::rooms::Echo& E : List)
+				for (int32 Twice = 0; Twice < 2; ++Twice)
+				{
+					UReverbEffect* Effect = NewObject<UReverbEffect>(&Me, NAME_None, RF_Transient);
+					Effect->Gain = static_cast<float>(E.gain);
+					Effect->GainHF = static_cast<float>(E.hf);
+					Effect->ReflectionsGain = static_cast<float>(E.reflect);
+					Effect->ReflectionsDelay = static_cast<float>(E.reflect_delay);
+					Effect->LateGain = static_cast<float>(E.late);
+					Effect->LateDelay = static_cast<float>(E.late_delay);
+					Effect->DecayTime = static_cast<float>(E.decay);
+					Effect->DecayHFRatio = static_cast<float>(E.decay_hf);
+					Effect->Density = static_cast<float>(E.density);
+					Effect->Diffusion = static_cast<float>(E.diffusion);
+					Me.Echoes.Add(Effect);
+				}
+		const int32 Kind = FMath::Clamp(static_cast<int32>(Room.kind), 0, static_cast<int32>(List.size()) - 1);
+		const float Wet = Kind == 0 ? 0.f : static_cast<float>(FMath::Clamp(Room.wet, 0., 1.));
+		if (Kind == RoomKind && FMath::Abs(Wet - RoomWet) < .1f) return;
+		RoomKind = Kind; RoomWet = Wet; bOther = !bOther;
+		UGameplayStatics::ActivateReverbEffect(&Me, Me.Echoes[Kind * 2 + (bOther ? 1 : 0)].Get(), TEXT("GlacierLineRoom"), 10.f, Wet, 1.f);
+	}
+
 	void Sing(const gl::Show& Now, double Seconds)
 	{
 		const UGlPlay* Play = UGlPlay::Get(&Me);
@@ -631,6 +662,8 @@ struct AGlTheatre::FStage
 			V.WantPitch = H.pitch * SpeedOfSound / (SpeedOfSound + V.Slide);
 			// the air swallows the high notes first: 10 kHz are left at 180 m, 3 kHz at 1 km
 			V.WantCut = V.bMusic ? 20000. : FMath::Min(H.head ? 20000. : 20000 / (1 + Way / 180), bWater ? 600. : 20000.);
+			// behind a wall only the low notes are left (gl_room.h has already made it quieter)
+			if (H.behind > 0 && !H.head) V.WantCut = FMath::Min(V.WantCut, 20000. * std::pow(.065, H.behind));
 			if (!V.Note->Wave) continue;
 			if (V.bLoop && V.bMusic) { V.From = H.from; if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(1e3, &V); }
 			else if (V.bLoop) { if (V.Want > (V.Part ? .5 * Silent : Silent)) Order.emplace_back(V.Part ? V.Want * 1.3 : V.Want, &V); }      // who sings already has a small advantage, otherwise two equal ones would take turns
@@ -706,6 +739,10 @@ void AGlTheatre::Show(const gl::Show& Now, float Seconds)
 		// nearer than an arm a sound is all around: otherwise the own engine would jump from ear to ear with every turn of the head
 		S.NonSpatializedRadiusStart = 250.f;
 		S.NonSpatializedRadiusEnd = 60.f;
+		// everything that has a place sounds back from the walls; music and what is in the head has no settings and stays dry. How much: Ring()
+		S.bEnableReverbSend = true;
+		S.ReverbSendMethod = EReverbSendMethod::Manual;
+		S.ManualReverbSendLevel = 1.f;
 	}
 	FStage& S = *Stage;
 	if (!S.bWarm) S.Warm();
@@ -721,6 +758,7 @@ void AGlTheatre::Show(const gl::Show& Now, float Seconds)
 	S.Move(Now.things, Step);
 	S.Shine(Now.lights, Step);
 	S.Sing(Now, Step);
+	S.Ring(Now.room);
 }
 
 void AGlTheatre::Clear()
@@ -737,6 +775,8 @@ void AGlTheatre::Clear()
 		S.Things.clear();
 		S.Lights.clear();
 		S.Time = -1; S.Stands = 0; S.Open = 1;
+		if (S.RoomKind >= 0) UGameplayStatics::DeactivateReverbEffect(this, TEXT("GlacierLineRoom"));
+		S.RoomKind = -1;
 	}
 	for (UActorComponent* Part : TArray<TObjectPtr<UActorComponent>>(Parts)) if (IsValid(Part)) Part->DestroyComponent();
 	Parts.Reset();

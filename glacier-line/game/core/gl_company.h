@@ -2,6 +2,7 @@
 // Every computer moves them by itself from what it knows of the first player. So nothing of this goes through the network, and nothing of it changes the game.
 // They do not push and are not pushed: they walk where the player has walked, so they never get stuck, and stand where there is room.
 #pragma once
+#include "gl_crowd.h"
 #include "gl_play.h"
 #include "gl_village.h"
 
@@ -76,6 +77,7 @@ struct Extra {
 struct Company {
     struct Crumb { int ride = -1; V3 at; double m = 0; bool air = false; };
     std::deque<Crumb> path; std::vector<Extra> people; std::vector<Plot::Voice> voices; std::map<int, std::pair<std::string, double>> since; std::map<std::string, std::pair<int, double>> faces; std::map<int, std::pair<V3, V3>> flow;            // since: when a line of a conversation began; flow: speed of a vehicle and how it changes, for the push
+    Crowd crowd;                                                                                                        // the village at the end of the bridge
     double rest = 0, now = 0, out_at = -1; int round = 0, followers = 0; bool settled = false, dark = true, known = false; Stand was; Crumb rest_at; std::string talk, chapter; View eye; const Second* post = nullptr;
 
     // ------------------------------------------------------------------ where things are
@@ -124,12 +126,13 @@ struct Company {
         eye = view; now = p.clock; const Person& h = p.people[0]; if (!h.here) return; listen(p); reach(p); dark = p.black > .95 || !known;
         if (!known || (was.ride == h.s.ride ? length(h.s.at - was.at) > 2.5 + 30 * dt : length(p.world(h.s) - p.world(was)) > 6)) { path.clear(); settled = false; ++round; } known = true; was = h.s; trail(p, h.s, dt);
         int n = 0; for (Extra& e : people) { const Station* const before = e.job; e.job = job(p, e.who); if (!e.job && before && e.here && p.plot.chapter() == "letters" && std::strncmp(before->where, "at band_", 8) == 0 && seen(p, feet_of(p, e))) e.job = before; if (e.job && std::strcmp(e.job->where, "with") == 0) ++n; } if (n != followers) { followers = n; ++round; }
+        { V3 her; const bool speaks = std::any_of(voices.begin(), voices.end(), [](const Plot::Voice& v) { return !v.waits && !v.aside; }), she = std::any_of(voices.begin(), voices.end(), [](const Plot::Voice& v) { return v.who == "nelly"; }) && head(p, "nelly", her); crowd.move(p, speaks, she, her, dt); }
         chapter = p.plot.chapter(); post = nullptr; for (const Second& q : seconds()) { if (!open(p, q.step)) continue; const Spot *a = p.v->places.find(q.here), *b = p.v->places.find(q.there); if (!a || !b || a->planned || b->planned) continue; const V3 w = p.world(h.s), x = valley(p, ride_number(a->in), a->at), y = valley(p, ride_number(b->in), b->at); if (length(w - x) < 7 && length(w - x) <= length(w - y) + .01) { post = &q; break; } }
         int k = 0; for (Extra& e : people) {
             e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; if (std::strncmp(e.job->where, "walk:", 5) != 0) e.rove = village::Rover(); } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
             const std::vector<std::string> w = village::job(e.job->where); if (e.dodge > 0) { e.dodge -= dt; if (e.here && !e.sits && e.s.ride < 0) { k += w[0] == "with"; halt(p, e, dt); continue; } }
             if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else if (w[0] == "walk") village::step(*this, p, e, w, dt); else stand_at(p, e, w[1], dt);
-            const char* act = std::strchr(e.job->act, ' '); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1; if (asked(e.who)) e.doing = "";
+            const char* act = std::strchr(e.job->act, ' '); if (e.here && e.v < .1 && !*e.doing) e.doing = crowd.does(e.who); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1; if (asked(e.who)) e.doing = "";
         }
         for (Extra& e : people) if (e.here && e.job && !e.sits && e.v < (e.rove.active && asked(e.who) ? .5 : .1) && !e.drives) face(p, e, dt);
         p.folk.clear(); for (const Extra& e : people) if (e.job) { Facts::Folk f; f.who = e.who; if (e.s.ride >= 0) f.in = Play::sheet(e.s.ride).name; f.at = e.s.at + V3(0, 0, head_height(e)); f.here = e.here; f.free = e.here && idle(e); p.folk.push_back(f); }
@@ -328,6 +331,7 @@ struct Company {
             if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
             hears = true; if (there && length(s - my_head) < 40) { w = s; return true; } if (v.waits && who != "you" && head(p, "you", w)) return true;
         }
+        if (crowd.looks(who, my_head, w)) return true;
         for (const Extra& o : people) if (o.who == who && o.here && !o.rove.active && signs::near_by(p, my_head, o.job && std::strcmp(o.job->where, "with") == 0, w)) return true;          // somebody near makes a sign
         for (const Extra& o : people) if (o.who == who && o.here && o.rove.active && o.rove.looks) { w = o.rove.look; return true; }
         const Person& h = p.people[0]; if (!h.here || who == "you") return false; const V3 e = h.s.ride >= 0 || p.me != 0 ? p.world(h.s, Play::above(h.s)) : p.eye(), d = my_head - e, l = p.look(h.s); const double n = length(d); if (n < 5 && n > .2 && dot(d, l) > n * .94) { w = e; return true; } return false;

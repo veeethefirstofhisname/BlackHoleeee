@@ -149,6 +149,20 @@ Hands, to be judged with a real gamepad and a real mouse:
 - **The blows of the wheels come late or in heaps**: they are single sounds, two per bogie every 15 m. In section 3 of the log no "too many voices" may stand; if they are too loud or thin in the coach change `gain` of `joint_1` to `joint_5` in sounds/sounds.json.
 - **The last pull (chapter 7)**: try it once with a full lever and no sand: the wheels must scream loose, Beat calls, she rolls back, and after 15 m he stops her. If it is too hard, raise `Train::kSlide`; if too easy, lower it (core/gl_train.h).
 
+### To listen to on the real computer (rooms, watch, village)
+
+| What | Where |
+|---|---|
+| no reverberation at all | `ActivateReverbEffect` needs the audio mixer and a reverb submix (Project Settings, Audio, default since 4.25). Try `au.Debug.Sounds 1` and an Audio Volume with the same numbers; `FStage::Ring` in `GlTheatre.cpp` gives priority 10 |
+| rooms ring too much or too little | `rooms::echoes()` in `core/gl_room.h`: `wet` first, then `decay`. Compare church, cafe, tunnel, gallery, coach, one after the other |
+| the reverberation jumps instead of blending | the last number (1 s) in `Ring()`; the engine blends the numbers, not two rooms |
+| the compiler does not know `ManualReverbSendLevel`, `ReverbSendMethod` or a field of `UReverbEffect` | names from the API pages of `FSoundAttenuationSettings` and `UReverbEffect` (`Sound/ReverbEffect.h`); look into the header of the engine |
+| the watch is heard too much, or nobody notices it | `ears::Tick::kBase` (.15) and `gain` of `watch_tick`; it must be lost in wind and motor and clear in a quiet room |
+| the steps of friends sound like the own ones, or too many | loudness in `ears::Feet::move`, `kMost`, `kFar` |
+| sounds behind walls are too dull, or flicker at a door | `rooms::Walls` (.55 volume, .3 s) and `.065` in `FStage::Sing` |
+| the clapping at the bridge comes too early, too long, too loud | the numbers at the top of `Crowd`; `gain` of `clap_all` |
+| hands go through each other when they clap; the hand misses the mouth | `made::frame` in `core/gl_body.h`, names `clap` and `hand_to_mouth` |
+
 ## 4. Numbers to try when it is too slow
 
 `stat unit`, `stat gpu` and `ProfileGPU` tell where the time goes. In this order: `sg.GlobalIlluminationQuality 2`,

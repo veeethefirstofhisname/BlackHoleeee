@@ -248,6 +248,16 @@ Whoever stands within 2.2 m of somebody of the village and looks at him (30 degr
 - Several players: a guest asks the host (`Wish::Use` with the place `hello:gina`), everybody near reads and hears it, and the others can talk to other people meanwhile. Mira, Tomas and Aylin say hello with their own voices (`voice_hello_you_1_001_mira`); strangers who play along borrow one of the three.
 - Test: `core/test/run.sh hello`.
 
+### What the ear finds (`core/gl_ears.h`, `core/gl_room.h`, `core/gl_crowd.h`, `core/gl_tread.h`)
+
+- Nothing of all this goes over the net: every computer finds it from what it draws anyway. `Stage::around` moves it, `Stage::sounds` puts the loops into the list.
+- `ears::Tick`: the watch (`watch_tick`) ticks at the chest of whoever carries the item `watch`; from 12 m (`kFrom`) to 1.5 m (`kFull`) before an open extra that does `add traces 1` it grows from `kBase` to 1. A new paper band in a `.story` file needs no line of code.
+- `ears::Feet`: steps, splash and car door of everybody else, 25 m far, the six nearest. `ears::Motors`: starter, running motor, gear change, hand brake. The table of the grounds is `tread::ground`, also for the own feet.
+- `rooms::Rooms`: 24 rays twice a second say how closed the place is. `closed` near 1 needs a roof and walls. All numbers of the reverberation stand in `rooms::echoes()`; `Show.room.kind` chooses one, `Room.wet` says how much; `FStage::Ring` hands them to the engine.
+- `rooms::Walls`: `Heard.behind` 1 = a wall is between the sound and the ear. The volume is already lowered in the rules, AGlTheatre only takes the high notes away.
+- `Crowd`: the village at the bridge, a machine that follows the steps of chapter 7 and the metre of the train; its table `ones()` says who claps when and how fast, `Life.beat` lets the hands meet when `clap_*` is heard. Whoever loads a saved game does not hear it again.
+- Loops of places: `data/things.txt`, block `sound` (from `place/st_sound.things`). `Stage::hours` makes the cafe quiet at night.
+
 ### Friends in one car, and friends beside the driver (`core/gl_mates.h`)
 
 - **Seats.** Every car and boat has real seats for all its places (`gl_rides.h`): coupe 4, jeep 5, boats 4. Friends of the computer use the same ones (`berths` in `gl_company.h`) and move, or get out, when a player wants their place. `Seat::feet_from/feet_to` tells the body where the ankles have room; it goes through `Life` and `body::Ask` (`GlPerson.cpp` copies it).

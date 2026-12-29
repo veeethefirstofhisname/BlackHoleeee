@@ -86,6 +86,14 @@ What was learned:
 - **Skin under a collar, a button strip or the edge of a sleeve lies at least 3.5 mm below the cloth** (`skin_under()` in `figure.py`), fading out within 3 to 11 mm of open skin. The simple meshes of skin and cloth cross each other otherwise, and flecks of skin come through beside the collar.
 - **The inner side of a garment gets less of the picture** (`weight()` in `figure_dump.py`: .45 of the fineness of the outer side), so the threads of what one sees are twice as sharp for the same size of picture.
 - A zip is a dark nylon coil. Bright metal teeth drawn into the picture of a jacket look like coarse black and white blocks from close by.
+- **Good cloth is even.** The colour of a cloth had a fine grain of its own; at 2 mm per point of the picture that grain turned into stains, and the dark suit of the hotel owner looked like washed felt.
+  `fg_worn.py` `even()` takes everything between the threads and 22 mm out of the colour (suiting and shirts nearly all of it, linen and canvas a third), but leaves seams, edges, patterns, worn places and folds.
+- **Shoes shine calmly.** The grain of leather is finer than the picture can hold; what is left of it makes a shoe glitter like fur. `leather()` keeps little of it and leaves seams and creases.
+  `fg_even.py WHO ...` does both for figures that were made before (each figure is marked in its json, so nothing is done twice).
+- **A shaved head has no hair mesh.** Below 5 mm the hairs are drawn into the picture of the skin (one by one, with the grey shade of the roots); as cards they look like fur.
+- **Socks follow the foot and go into the shoe** (`gp_sew.py` `socks()`, `into_shoes()`): the shape of the foot is measured with rays, the shoe leaves 1.8 mm more room when a sock is worn, and what lies below its edge is laid inside the lining. In the list of clothes the socks stand BEFORE the shoes: the other way round the edge of the shoe counted as hidden below the sock and was cut away in splinters. The sole of a child's shoe is thinner too.
+- **Seams that a real garment has** (`yoke=`, `spine=` in `gp_tailor.py`): shirts have a yoke across the back that reaches over the shoulder to the front, with one row of stitches; work jackets the same with two rows; suit jackets a seam down the middle of the back. Without them a back is one smooth surface and looks like rubber.
+- **Cloth pictures of 2048 points** for whomever one stands beside in the story (list `BIG` in the worker script; `figure.sh WHO cloth=2048`), 1024 for everybody else: about 8 MB more per person.
 - `figure.sh` reads a person anew when the .blend OR `figure_dump.py` is newer than its raw data. Before, a repair in the reading half did nothing for people whose raw data was there.
 
 How the clothes stay in order (`fg_order.py`, called by `figure.py`):

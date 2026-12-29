@@ -81,7 +81,7 @@ def place(b,q,S,A,HS,tr,done):
     BO=borders(A['lane'],.5,12.); H0=[M[:2,3] for _,M,_ in HS]
     fx,fy=min(((x,y) for x in np.arange(-179,-166,.5) for y in np.arange(2718,2731,.5) if not inhouse(x,y,HS,2.2) and pick(A['lane'],x+2.*np.cos(np.arange(8)*.785),y+2.*np.sin(np.arange(8)*.785)).max()<.2 and segs(x,y,CARS)>3.2 and min(math.hypot(x-a,y-c)-k for a,c,k in KF)>2.2),key=lambda c:math.hypot(c[0]+172.5,c[1]-2724),default=(None,None))
     if fx:
-        T=min(BO,key=lambda T:T.near(fx,fy)[1]); s=T.near(fx,fy)[0]; nn=T.at(s)[2]; stand('fountain',(fx,fy),-nn,1.35,must=True,sink=.03); used.append((fx,fy,1.5)); c=np.array([fx,fy]); F=at(fx,fy,float(gz(fx,fy)),yaw(-nn)); b.loop('quay_fountain','fountain' if 'fountain' in SND else 'stream_small',F@[-.62,0,.6,1],.5,14.) if SND&{'fountain','stream_small'} else None
+        T=min(BO,key=lambda T:T.near(fx,fy)[1]); s=T.near(fx,fy)[0]; nn=T.at(s)[2]; stand('fountain',(fx,fy),-nn,1.35,must=True,sink=.03); used.append((fx,fy,1.5)); c=np.array([fx,fy]); F=at(fx,fy,float(gz(fx,fy)),yaw(-nn))
         for i in range(-3,4):                                                             # paving round it
             for j in range(-3,4):
                 w=F@[i*1.0+.0,j*.5,0,1]; 

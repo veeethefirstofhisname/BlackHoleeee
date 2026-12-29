@@ -7,6 +7,7 @@
 #include "GlTheatre.generated.h"
 
 class UActorComponent;
+class UReverbEffect;
 class USoundAttenuation;
 namespace gl { struct Show; }
 
@@ -40,4 +41,8 @@ private:
 	/// how sounds with a place are heard
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Hearing;
+
+	/// how the place around the ear sounds: two of every kind of gl::Room, because the engine only looks at the numbers again when the object is another one
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UReverbEffect>> Echoes;
 };

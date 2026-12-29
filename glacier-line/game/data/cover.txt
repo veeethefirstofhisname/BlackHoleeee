@@ -6,6 +6,7 @@ factor bare 0.02 0.22 - 1
 factor path 0.12 0.5 - 1
 factor gravel 0.12 0.6 - 1
 factor rock 0.25 0.75 - 1
+factor mown 0.2 0.6 - 0.88
 factor shade 0.1 1 - 0.8
 factor n5:401 -0.3 0.3 + 0.4
 size n7:402 -0.3 0.4 + 0.45
@@ -17,6 +18,7 @@ factor bare 0.02 0.22 - 1
 factor path 0.12 0.5 - 1
 factor gravel 0.12 0.6 - 1
 factor rock 0.25 0.75 - 1
+factor mown 0.2 0.6 - 0.75
 factor shade 0.1 1 - 0.8
 factor n5:401 -0.3 0.3 + 0.4
 size n7:402 -0.3 0.4 + 0.45
@@ -48,7 +50,7 @@ layer verge 0.33 0 34 0.75 0.35 0.75 0.03 1 0.06
 kinds plants_gr0 plants_gr1 plants_gr2 plants_gr3 plants_gr4
 factor bare 0.02 0.1 - 1
 factor path 0.12 0.42 + 1
-factor path 0.55 0.92 - 1
+factor path 0.55 0.78 - 1
 factor gravel 0.5 0.95 - 1
 factor n3:433 -0.25 0.25 + 0.8
 layer ledge 0.62 0 90 0.8 0.55 1.1 0.03 0.5 0.06
@@ -93,6 +95,7 @@ factor gravel 0.12 0.6 - 1
 factor rock 0.25 0.75 - 1
 factor n4.5:405 -0.1 0.32 + 0.9
 factor shade 0.2 1 - 0.6
+factor mown 0.2 0.6 - 0.7
 layer flowers 0.52 0 34 0.34 0.8 1.4 0 0.6 0.12
 kinds plants_periwinkle_plant_01_LOD0 plants_periwinkle_plant_02_LOD0 plants_periwinkle_plant_03_LOD0 plants_periwinkle_plant_04_LOD0 plants_periwinkle_plant_05_LOD0 plants_periwinkle_plant_06_LOD0
 factor bare 0.02 0.22 - 1
@@ -101,7 +104,7 @@ factor gravel 0.12 0.6 - 1
 factor rock 0.25 0.75 - 1
 factor n4.5:406 0 0.36 + 0.95
 factor shade 0.2 1 - 0.5
-factor mown 0.2 0.8 - 0.6
+factor mown 0.2 0.8 - 0.9
 layer tall 0.58 0 46 0.32 1.1 2.3 0 0.4 0.12
 kinds plants_shrub_01_a_LOD0 plants_shrub_01_b_LOD0 plants_shrub_01_c_LOD0 plants_shrub_01_d_LOD0 plants_shrub_03_a_LOD0 plants_shrub_03_b_LOD0 plants_shrub_03_c_LOD0 plants_shrub_03_d_LOD0 plants_shrub_04_a_LOD0 plants_shrub_04_b_LOD0 plants_shrub_04_c_LOD0 plants_shrub_04_d_LOD0
 factor bare 0.02 0.22 - 1
@@ -110,7 +113,7 @@ factor gravel 0.12 0.6 - 1
 factor rock 0.25 0.75 - 1
 factor n4.5:407 -0.02 0.36 + 0.95
 factor shade 0.3 1 - 0.55
-factor mown 0.1 0.6 - 0.9
+factor mown 0.1 0.6 - 1
 layer stones 1.3 0 110 0.1 0.05 0.24 0.25 0.5 0.3
 kinds plants_rock_moss_set_01_rock01 plants_rock_moss_set_01_rock02 plants_rock_moss_set_01_rock03 plants_rock_moss_set_01_rock04 plants_rock_moss_set_01_rock05 plants_rock_moss_set_01_rock06 plants_rock_moss_set_02_rock07 plants_rock_moss_set_02_rock08 plants_rock_moss_set_02_rock09 plants_rock_moss_set_02_rock10 plants_rock_moss_set_02_rock11 plants_rock_moss_set_02_rock12 plants_rock_moss_set_02_rock13 plants_namaqualand_boulder_02_LOD1 plants_namaqualand_boulder_03_LOD1 plants_namaqualand_boulder_04_LOD1 plants_namaqualand_boulder_05_LOD1 plants_namaqualand_boulder_06_LOD1
 factor bare 0.02 0.22 - 1
@@ -122,3 +125,81 @@ kinds plants_rock_moss_set_01_rock01 plants_rock_moss_set_01_rock02 plants_rock_
 factor bare 0.02 0.12 - 1
 factor gravel 0.2 0.7 + 1
 factor n3:410 -0.2 0.3 + 0.6
+layer lawn 0.28 0 9.8 1 0.85 1.18 0.002 1 0.015
+kinds plants_lawn_0 plants_lawn_1 plants_lawn_2 plants_lawn_3 plants_lawn_4
+factor bare 0.34 0.6 - 1
+factor path 0.16 0.5 - 1
+factor gravel 0.25 0.65 - 1
+factor rock 0.25 0.75 - 1
+factor mown 0.25 0.6 + 1
+factor shade 0.35 1 - 0.45
+factor n2:451 -0.44 -0.24 + 0.5
+size path 0.02 0.3 - 0.45
+size n9:455 -0.35 0.35 + 0.22
+layer lawn_far 0.68 9.8 46 1 0.88 1.2 0.002 1 0.01
+kinds plants_lawn_far_0 plants_lawn_far_1 plants_lawn_far_2
+factor bare 0.34 0.6 - 1
+factor path 0.16 0.5 - 1
+factor gravel 0.25 0.65 - 1
+factor rock 0.25 0.75 - 1
+factor mown 0.25 0.6 + 1
+factor shade 0.35 1 - 0.45
+size path 0.02 0.3 - 0.45
+size n9:455 -0.35 0.35 + 0.22
+layer lawn_clover 0.46 0 16 0.62 0.85 1.2 0.002 1 0.015
+kinds plants_lawn_clover_0 plants_lawn_clover_1
+factor bare 0.34 0.6 - 1
+factor path 0.16 0.5 - 1
+factor gravel 0.25 0.65 - 1
+factor rock 0.25 0.75 - 1
+factor mown 0.25 0.6 + 1
+factor n4:452 0.06 0.26 + 1
+factor shade 0.2 0.9 - 0.5
+size path 0.02 0.3 - 0.45
+size n9:455 -0.35 0.35 + 0.22
+layer lawn_daisy 0.52 0 20 0.6 0.85 1.2 0.002 1 0.015
+kinds plants_lawn_daisy_0 plants_lawn_daisy_1
+factor bare 0.34 0.6 - 1
+factor path 0.16 0.5 - 1
+factor gravel 0.25 0.65 - 1
+factor rock 0.25 0.75 - 1
+factor mown 0.25 0.6 + 1
+factor n5:453 0.05 0.28 + 0.97
+factor shade 0.2 0.8 - 0.85
+size path 0.02 0.3 - 0.45
+size n9:455 -0.35 0.35 + 0.22
+layer lawn_worn 0.3 0 14 0.85 0.75 1.15 0.002 1 0.015
+kinds plants_lawn_worn_0 plants_lawn_worn_1
+factor bare 0.34 0.6 - 1
+factor path 0.1 0.3 + 1
+factor path 0.45 0.8 - 1
+factor gravel 0.15 0.6 - 1
+factor rock 0.25 0.75 - 1
+factor mead -0.2 0.4 + 1
+factor n1.5:454 -0.25 0.1 + 0.85
+layer sward 0.34 0 14 1 0.8 1.45 0.002 1 0.03
+kinds plants_sward_0 plants_sward_1 plants_sward_2
+factor bare 0.02 0.22 - 1
+factor path 0.12 0.5 - 1
+factor gravel 0.12 0.6 - 1
+factor rock 0.25 0.75 - 1
+factor mead -0.15 0.35 + 1
+factor mown 0.2 0.6 - 1
+factor shade 0.3 1 - 0.55
+size n7:402 -0.3 0.4 + 0.3
+layer litter 0.31 0 12 1 0.8 1.25 0 1 0.008
+kinds plants_litter_0 plants_litter_1 plants_litter_2 plants_litter_3 plants_litter_4 plants_litter_5
+factor bare 0.02 0.22 - 1
+factor path 0.25 0.75 - 1
+factor gravel 0.12 0.6 - 1
+factor rock 0.3 0.8 - 1
+factor shade 0.12 0.5 + 1
+factor mead -0.1 0.4 - 1
+layer needles 0.17 0 7 1 0.85 1.2 0 1 0.008
+kinds plants_litter_needles_0 plants_litter_needles_1
+factor bare 0.02 0.22 - 1
+factor path 0.25 0.75 - 0.88
+factor gravel 0.12 0.6 - 1
+factor rock 0.3 0.8 - 1
+factor shade 0.12 0.5 + 1
+factor mead -0.1 0.4 - 1

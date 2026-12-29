@@ -2,7 +2,7 @@
 
 ## Scans from Poly Haven
 
-481 pictures of 147 assets, licence CC0 1.0: Poly Haven gives all its assets to the public domain (https://polyhaven.com/license).
+488 pictures of 150 assets, licence CC0 1.0: Poly Haven gives all its assets to the public domain (https://polyhaven.com/license).
 They are not in this folder. The PC loads the 4k versions from Poly Haven, `pictures.json` holds the addresses.
 
 | asset | maps |
@@ -13,6 +13,7 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | adjustable_wrench | Diffuse, Metal, Rough, nor_gl |
 | aerial_rocks_04 | Diffuse |
 | ammo_box | Diffuse, Metal, Rough, nor_gl |
+| ash_veneer | Diffuse |
 | asphalt_02 | Diffuse, Displacement, Rough |
 | asphalt_04 | Diffuse, Displacement |
 | barrel_stove | Diffuse, Metal, Rough, nor_gl |
@@ -35,9 +36,11 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | crowbar_01 | Diffuse, Metal, Rough, nor_gl |
 | dandelion_01 | Alpha, Diffuse, Mask, Rough, nor_gl |
 | dirty_carpet | Diffuse, Displacement |
+| dirty_football | Rough, nor_gl |
 | dry_branches_medium_01 | Diffuse, Rough, nor_gl |
 | fabric_leather_02 | Displacement |
 | fern_02 | Alpha, Diffuse, Rough, nor_gl |
+| fine_grained_wood | Diffuse, nor_gl |
 | fir_tree_01 | bark_diff, bark_nor_gl, twig_alpha, twig_diff, twig_nor_gl |
 | folding_wooden_stool | Diffuse, Metal, Rough, nor_gl |
 | forest_ground_04 | Diffuse |
@@ -133,12 +136,12 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | watering_can_metal_01 | Diffuse, Metal, Rough, nor_gl |
 | weathered_planks | Diffuse, Rough, nor_gl |
 | weed_plant_02 | Alpha, Diffuse, Rough, nor_gl |
-| white_oak_veneer | Diffuse |
+| white_oak_veneer | Diffuse, nor_gl |
 | wicker_basket_01 | Diffuse, Rough, nor_gl |
 | wicker_basket_02 | Diffuse, Rough, nor_gl |
 | wine_barrel_01 | Diffuse, Metal, Rough, nor_gl |
 | wood_floor_worn | Diffuse, nor_gl |
-| wood_peeling_paint_weathered | Diffuse, Rough, nor_gl |
+| wood_peeling_paint_weathered | Diffuse, Displacement, Rough, nor_gl |
 | wood_table_001 | Diffuse |
 | wood_textured_concrete | Diffuse, Displacement |
 | wooden_axe | Diffuse, Metal, Rough, nor_gl |
@@ -159,14 +162,21 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 
 | file | what it shows |
 | --- | --- |
+| dirty_football_diff.jpg | a used football, scan of Poly Haven (CC0), painted black and white |
 | marble_cliff_03_height.png | heights of the scan marble_cliff_03 of Poly Haven, stretched to the full range |
 | moquette.png | cloth of the seats, drawn by a program |
 | moquette_h.png | the same cloth as heights |
+| page_book.jpg | an open notebook with squared paper, computed (tool/notebook.py) |
+| page_map.jpg | the folded hiking map of the valley, drawn from the heights, waters, roads and houses of the game itself (tool/map.py); its printing in Inter and Liberation Serif (both SIL Open Font License) |
+| page_pencil.png | a pencil, computed (tool/notebook.py) |
+| page_sketch.jpg | five things drawn with a pen, computed; the few words in Caveat (SIL Open Font License, data/LICENSE_hand.txt) |
 | sky_cloud.png | billows of the clouds in three sizes, a volume in 128 layers, calculated |
 | sky_milky.png | light of the Milky Way, from the outlines of d3-celestial |
 | sky_stars.png | places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial |
 | sky_weather.png | where the clouds stand over 48 km of land and how high they grow, calculated |
 | st_along_boots.png | prints of rubber boots in clay, drawn for the game |
+| st_band_notes.png | the march Six One Four, our own tune, written out by our own program |
+| st_band_notes_back.png | the empty back of that sheet |
 | st_boathouse_blur.png | how much of the space between hub and rim the turning spokes cover, computed for the game |
 | st_boathouse_papers.png | receipts with a paper band, labels of paint tins, a calendar of March 1974 and the back of a folded map, drawn for the game |
 | st_boathouse_plates.png | dials, plates and small enamel signs of the generator, drawn for the game |
@@ -182,12 +192,24 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | st_cars_jeep_lit.png | instruments of the farm jeep, drawn for the game, as they look when the lamps are on |
 | st_cars_paper.png | newspaper, delivery slip and line map, drawn for the game |
 | st_cars_paper_lit.png | newspaper, delivery slip and line map, drawn for the game, as they look when the lamps are on |
+| st_cars_show.png | digits of the clocks and display of the post bus, drawn for the game |
+| st_cars_show_lit.png | digits of the clocks and display of the post bus, drawn for the game, as they look when the lamps are on |
 | st_coach_book.png | two pages of an old timetable with notes in pencil and ink, the paper band of a bank, drawn for the game |
 | st_coach_note.png | three lines in pencil on a leaf from a pad, drawn for the game |
 | st_coach_watch.png | colours of the scanned pocket watch of Poly Haven (CC0), made over as silver, without a word on the dial |
 | st_coach_watch_n.png | relief of the scanned pocket watch of Poly Haven (CC0): two names of others taken out, the letters J. S. 1961. engraved |
 | st_coach_watch_r.png | roughness of the same scan, made over in the same way |
 | st_gallery_rope.png | the mantle of a climbing rope, drawn for the game |
+| st_hand_back.png | its last page: weather, small notices, a crossword |
+| st_hand_cover.png | cover of an invented novel, A Lamp at Elm Pass, a print made from our own picture of the village |
+| st_hand_cover_back.png | the back of that book |
+| st_hand_front.png | front page of the invented newspaper Valley Post, written and set for this game, with our own pictures of the valley |
+| st_hand_inside_l.png | its inner pages |
+| st_hand_inside_r.png | its inner pages |
+| st_hand_page_0.png | printed lines without letters |
+| st_hand_page_1.png | printed lines without letters |
+| st_hand_page_edge.png | cut edges of pages |
+| st_hand_screen.png | what the camera of the telephone shows: our own picture of the lake, nothing written |
 | st_houses_dial.png | dial of the clock, drawn for the game |
 | st_houses_papers.png | envelope, paper of thanks, calendar, labels of the letter boxes, price cards, board and hours of the bakery, menu, newspaper, drawn for the game |
 | st_houses_photos.png | six photographs of the railway without people, drawn for the game, with captions in pencil |
@@ -222,6 +244,10 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | st_station_sheet_7.png | sheet 7 of the plan of the tunnel, ink and water colour, drawn for the game from the real numbers of the line |
 | st_station_sheet_8.png | sheet 8 of the plan of the tunnel, ink and water colour, drawn for the game from the real numbers of the line |
 | st_station_sheet_9.png | sheet 9 of the plan of the tunnel, ink and water colour, drawn for the game from the real numbers of the line |
+| st_terrace_board.png | black board of the café, drawn for the game |
+| st_terrace_gingham.png | cloth of the tables, drawn thread by thread |
+| st_terrace_sheet.png | newspaper, menu, card and tag of the café, drawn for the game |
+| st_terrace_weave_nor.png | relief of the same cloth |
 | st_things_docs.png | certificate of the bells, contract of the house, paper bands, sign of the jetty, plates of telephone, signal and motor, bank note: all drawn for this game, no real bank, no real money |
 | st_things_envelopes_1.png | 24 envelopes with addresses, stamps and postmarks of our own drawing |
 | st_things_envelopes_2.png | 24 envelopes with addresses, stamps and postmarks of our own drawing |

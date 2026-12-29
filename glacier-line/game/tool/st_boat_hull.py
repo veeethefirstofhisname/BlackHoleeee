@@ -30,7 +30,7 @@ def loops(H,k,ys,lap=.021):
     """the two faces of plank k with their round edges at every station: outer strip and inner strip, points (stations, m, 2) as x,z with directions"""
     r=.0028; O,In=[],[]
     for y in ys:
-        tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=t*float(ss(tip,.03,.45)); d=H.sec(y)[0][-1]; a0,a1=H.cut[k]*d,H.cut[k+1]*d; lp=lap*min(1,(a1-a0)/.075) if k else 0.; lo,hi=a0-lp,a1
+        tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=max(t*float(ss(tip,.03,.45)),.0016); d=H.sec(y)[0][-1]; a0,a1=H.cut[k]*d,H.cut[k+1]*d; lp=lap*min(1,(a1-a0)/.075) if k else 0.; lo,hi=a0-lp,a1
         din=lambda a:np.zeros_like(a) if k==0 else st*(1-np.clip((a-a0)/max(a1-a0-lp,1e-3),0,1))
         rr=min(r,t*.42); A=np.r_[lo+rr*(1-np.sin(np.radians([90,60,30]))),np.linspace(lo+rr,hi-rr,5),hi-rr*(1-np.sin(np.radians([30,60,90])))]; e=np.r_[rr*(1-np.cos(np.radians([90,60,30]))),np.zeros(5),rr*(1-np.cos(np.radians([30,60,90])))]
         lean=np.r_[np.radians([-90,-60,-30]),np.zeros(5),np.radians([30,60,90])]
@@ -63,7 +63,7 @@ def ribs(K,H,ys,m,copper,out,w=.024,h=.012,floor=None):
     allys=np.sort(np.r_[ys,(ys[1:]*2+ys[:-1])/3,(ys[1:]+2*ys[:-1])/3,[ys[-1]+.09,ys[-1]+.18]] if H.L>4.5 else np.r_[ys,(ys[1:]+ys[:-1])/2,[ys[-1]+.135]])
     for y in allys:
         if y>H.L/2-.06: continue
-        at=np.min(np.abs(ys-y))<1e-6; d=H.sec(y)[0][-1]; tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=t*float(ss(tip,.03,.45))
+        at=np.min(np.abs(ys-y))<1e-6; d=H.sec(y)[0][-1]; tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=max(t*float(ss(tip,.03,.45)),.0016)
         for k in range(1,H.N):
             w_=(H.cut[k+1]-H.cut[k])*d; lp=.021*min(1,w_/.075); a=(H.cut[k]*d-lp*.5)/d; jit=K.g.normal(0,.0025)
             P,N,_,_=H.pt(y,np.array([a]),np.array([t+st+.0002])); Q,M,_,_=H.pt(y,np.array([a]),np.array([-h-.0005 if at else .0]))
@@ -163,7 +163,7 @@ def orient(K):
 def side(H,k,sd,y0,z0=.5,fwd=1):
     """a place to write on plank k: F(x,y) for lettering. y0: where the text begins; it runs so that one can read it from outside; z0: which part of the plank's width is the foot of the letters"""
     def one(y,b):
-        d=H.sec(y)[0][-1]; a0,a1=H.cut[k]*d,H.cut[k+1]*d; lp=.021*min(1,(a1-a0)/.075); a=a0+(a1-a0)*z0+b; tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=t*float(ss(tip,.03,.45)); o=st*(1-np.clip((a-a0)/(a1-a0-lp),0,1))+t; P,_,_,_=H.pt(y,np.array([a/d]),np.array([o])); return np.array([sd*P[0,0],y,P[0,1]])
+        d=H.sec(y)[0][-1]; a0,a1=H.cut[k]*d,H.cut[k+1]*d; lp=.021*min(1,(a1-a0)/.075); a=a0+(a1-a0)*z0+b; tip=H.L/2-y; t=H.t*(.40+.60*float(ss(tip,0,.22))); st=max(t*float(ss(tip,.03,.45)),.0016); o=st*(1-np.clip((a-a0)/(a1-a0-lp),0,1))+t; P,_,_,_=H.pt(y,np.array([a/d]),np.array([o])); return np.array([sd*P[0,0],y,P[0,1]])
     def F(p):
         y=y0+sd*p[:,0]; P=np.array([one(a,b) for a,b in zip(y,p[:,1])]); e=.004; T=np.array([one(a+e,b)-one(a-e,b) for a,b in zip(y,p[:,1])]); U=np.array([one(a,b+e)-one(a,b-e) for a,b in zip(y,p[:,1])]); N=unit(np.cross(T,U)); return P,N*np.sign(N[:,:1]*sd)
     return F

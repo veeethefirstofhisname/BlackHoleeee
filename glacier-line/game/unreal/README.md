@@ -107,7 +107,7 @@ bottom right). Until that is finished, things can look grey or jerky.
 | data | copies the lines of railway and roads, the valley and the story | `Content\Data` |
 | pictures | fetches the photographs, checks each one, makes textures of them | `Content\World\Pictures` |
 | looks | makes the materials: rock, varnish, leaves, water | `Content\World\Looks` |
-| models | makes about 3600 meshes: land, forest, houses, bridges, trains, cars | `Content\World\Models` |
+| models | makes about 4100 meshes: land, forest, houses, bridges, trains, cars | `Content\World\Models` |
 | people | makes the driver and the passengers | `Content\World\Models\people` |
 | sounds | takes the sounds in | `Content\World\Sounds` |
 | level | makes the map of the valley | `Content\Maps` |

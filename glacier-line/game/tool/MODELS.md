@@ -313,3 +313,4 @@ mouths and kilometre boards along the line), two bus stops with shelter, bench a
 
 `st.sh <h>` runs from start to end without a word of complaint, `st_walk.sh` reaches every place, you have looked at every model from 40 cm, 2 m and 10 m, and again after the last change. Your report (it goes to the one who puts everything together, not to the player), at most 60 lines: what exists (models,
 triangles, MB, materials new/borrowed), pictures that show it (paths), new or changed lines for places.txt, table of moving parts with places, axes, ways, what the rules have to do, what other packages must know, what was tested and how, what is not good yet. Never call something tested that was not.
+Mirrors: `mirrors.py` gives the glass of the outside mirrors (cars, bus, engine) a slot of its own, `mirror_glass`, turned towards the driver's eyes; `same.py` says which material such split slots share.

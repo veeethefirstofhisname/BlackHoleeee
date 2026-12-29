@@ -506,12 +506,12 @@ private:
         if (leave.step != q.id) {
             leave = {}; leave.step = q.id; leave.ride = ride; leave.left = facts.people.size() > 1 ? together::kLeave : 0; ++version_; const std::string f = "asked_" + state.chapter;
             if (!state.flag(f) && band_open() && !who.empty() && call(who[0], "call_seen_" + state.chapter, true)) { state.flags[f] = 1; leave.least = together::kAsk; }
-        } else { leave.left -= dt; leave.least -= dt; }
+        } else { const double was = std::ceil(leave.left / 10); leave.left -= dt; leave.least -= dt; if (std::ceil(leave.left / 10) != was) ++version_; }          // the seconds on the screen change in steps of ten, for the guests too
         if (leave.least > 0 || (leave.left > 0 && !late().empty())) return false; leave = {}; return true;
     }
     /// who is neither in the vehicle that leaves nor near it
     std::vector<int> late() const { std::vector<int> o; const auto r = facts.rides.find(leave.ride); if (leave.step.empty() || r == facts.rides.end()) return o; for (const auto& p : facts.people) { V3 w; if (p.in != leave.ride && (!world(p, w) || length(w - r->second.at.at) > together::kNear)) o.push_back(p.number); } return o; }
-    std::string ready_to_leave() const { std::vector<std::string> n; for (const int i : late()) n.push_back(called_by(i, -1)); return n.empty() ? "Ready to leave." : "Ready to leave. " + together::list(n) + (n.size() > 1 ? " are" : " is") + together::still(state.chapter); }
+    std::string ready_to_leave() const { std::vector<std::string> n; for (const int i : late()) n.push_back(called_by(i, -1)); return n.empty() ? "Ready to leave." : "Ready to leave. " + together::list(n) + (n.size() > 1 ? " are" : " is") + together::still(state.chapter) + (leave.left > 0 ? " We leave in " + std::to_string(static_cast<int>(std::ceil(leave.left / 10)) * 10) + " seconds." : ""); }
 
     // ------------------------------------------------------------------ steps that need two
     void pair(const Step& q, const Facts::Person& p, const std::string& place) {

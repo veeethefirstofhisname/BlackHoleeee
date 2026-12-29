@@ -1092,5 +1092,21 @@
   {"name": "voice_letter_l23_001", "file": "voices/voice_letter_l23_001.wav", "loop": false, "gain": 1.0, "about": "mother"},
   {"name": "voice_letter_l23_002", "file": "voices/voice_letter_l23_002.wav", "loop": false, "gain": 1.0, "about": "egli"},
   {"name": "voice_letter_l24_001", "file": "voices/voice_letter_l24_001.wav", "loop": false, "gain": 1.0, "about": "bride"},
-  {"name": "voice_letter_l24_002", "file": "voices/voice_letter_l24_002.wav", "loop": false, "gain": 1.0, "about": "rosmarie"}
+  {"name": "voice_letter_l24_002", "file": "voices/voice_letter_l24_002.wav", "loop": false, "gain": 1.0, "about": "rosmarie"},
+  {"name": "watch_tick", "file": "watch_tick.wav", "loop": true, "gain": 0.245, "about": "loop, story: the watch of Jakob Steiner, 18000 blows an hour. Soft in the pocket, louder near a trace (gl_ears.h)"},
+  {"name": "wall_clock", "file": "wall_clock.wav", "loop": true, "gain": 0.159, "about": "loop: clock with a pendulum in a wooden case, one blow a second; with pitch .6 the works of the church clock"},
+  {"name": "fountain", "file": "fountain.wav", "loop": true, "gain": 0.099, "about": "loop: the village fountain, a jet falls from an iron pipe into a full trough"},
+  {"name": "stove", "file": "stove.wav", "loop": true, "gain": 0.136, "about": "loop: fire in a tiled stove"},
+  {"name": "moorings", "file": "moorings.wav", "loop": true, "gain": 0.086, "about": "loop: boats at their ropes beside the landing stage: hemp, wood, water below them"},
+  {"name": "cafe_room", "file": "cafe_room.wav", "loop": true, "gain": 0.067, "about": "loop: cups, spoons and low voices without words in a small caf\u00e9"},
+  {"name": "crowd_murmur", "file": "crowd_murmur.wav", "loop": true, "gain": 0.108, "about": "loop, story: many people wait and talk with their neighbours, no word can be understood"},
+  {"name": "crowd_hush", "file": "crowd_hush.wav", "loop": false, "gain": 0.078, "about": "story: the whole crowd draws its breath in, then silence"},
+  {"name": "clap_1", "file": "clap_1.wav", "loop": false, "gain": 0.572, "about": "one pair of hands, version 1 of 3"},
+  {"name": "clap_2", "file": "clap_2.wav", "loop": false, "gain": 0.644, "about": "one pair of hands, version 2 of 3"},
+  {"name": "clap_3", "file": "clap_3.wav", "loop": false, "gain": 0.482, "about": "one pair of hands, version 3 of 3"},
+  {"name": "clap_all", "file": "clap_all.wav", "loop": true, "gain": 0.374, "about": "loop, story: forty people clap, each at his own pace. Volume brings it in and takes it out"},
+  {"name": "engine_stop", "file": "engine_stop.wav", "loop": false, "gain": 0.192, "about": "the motor of a car is switched off and shakes once"},
+  {"name": "hand_brake", "file": "hand_brake.wav", "loop": false, "gain": 0.216, "about": "the hand brake of a car is pulled: six teeth"},
+  {"name": "gear_shift", "file": "gear_shift.wav", "loop": false, "gain": 0.17, "about": "a gear lever goes into its gate"},
+  {"name": "loco_horn_tunnel", "file": "loco_horn_tunnel.wav", "loop": false, "gain": 0.69, "about": "both horns of the engine deep in a tunnel, without the echo of the valley"}
 ] }

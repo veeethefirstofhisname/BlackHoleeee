@@ -17,6 +17,7 @@
 #include "gl_sign.h"
 #include "gl_saved.h"
 #include "gl_traffic.h"
+#include "gl_tread.h"
 #include "gl_trail.h"
 #include "gl_weather.h"
 
@@ -279,7 +280,7 @@ struct Play {
         }
     }
     /// metres of one step
-    double stride() const { const Act a = own().s.act; return a == Act::Run ? 1.12 : a == Act::Crouch ? .55 : .74; }
+    double stride() const { const Act a = own().s.act; return tread::stride(a); }
     /// both feet come down after a jump or from a ledge. Whoever only walks down a step hears his steps
     void touch_down(double fell) { if (fell < .12 || fell > 8) return; gait.land(fell); own().legs = walk.walked; foot(clamp(.35 + .3 * fell, 0, .9)); bang(fell > 1.1 ? "land_2" : "land_1", eye() - V3(0, 0, 1.4), clamp(.2 + .45 * fell, 0, 1), .96 + .08 * ((dice >> 8) & 255) / 255., 1.5, 40); }
     /// The head of a driver. Looks back as long as the key is held; and whoever has turned his head at the wheel of a car or a boat and then leaves the mouse alone looks at the road again, a little into the bend. Never for a passenger, never in the train, never when standing or going backward
@@ -294,7 +295,7 @@ struct Play {
     /// one foot comes down on what is there
     void foot(double loud) {
         const Stand& s = own().s;
-        static const char* const kind[] = {"stone", "grass", "gravel", "asphalt", "stone", "wood", "metal", "snow", "forest", "mud"}; Ground g = s.ride >= 0 ? Ground::Wood : v->surface(walk.at, walk.kind); const std::string n = walk.depth > .06 ? "water" : kind[std::min<std::size_t>(static_cast<std::size_t>(g), 9)]; dice = dice * 1664525u + 1013904223u; bang("step_" + n + "_" + std::to_string(1 + (dice >> 16) % 5), eye() - V3(0, 0, 1.4), loud, .96 + .08 * ((dice >> 8) & 255) / 255., 1.5, 30);
+        Ground g = s.ride >= 0 ? Ground::Wood : v->surface(walk.at, walk.kind); dice = dice * 1664525u + 1013904223u; bang(tread::step(g, walk.depth, dice >> 16), eye() - V3(0, 0, 1.4), loud, .96 + .08 * ((dice >> 8) & 255) / 255., 1.5, 30);
     }
     /// the last place where nothing can happen to anybody
     void remember(double dt) {
@@ -438,7 +439,7 @@ struct Play {
         else if (c.what == "boat") mach(ride_number("motor_boat")).dead = a == "motor_dies"; else if (c.what == "phone" || c.what == "concrete" || c.what == "other_light") on.insert(c.what); else if (c.what == "water") { double since = clock; const auto i = on.lower_bound("flood "); if (i != on.end() && i->compare(0, 6, "flood ") == 0) { since = std::atof(i->c_str() + 6); on.erase(i); } else if (a == "slow") since -= 120; on.erase("water rise"); on.erase("water slow"); on.insert("water " + a); char b2[60]; std::snprintf(b2, sizeof b2, a == "slow" ? "flood %.2f %.2f" : "flood %.2f", since, clock); on.insert(b2); }
         else if (c.what == "credits") { char b2[40]; std::snprintf(b2, sizeof b2, "credits %.2f", clock); on.insert(b2); } else if (c.what == "open" || c.what == "light") on.insert(c.what + " " + a); else if (c.what == "band") on.insert("band stops"); else if (c.what == "beat") on.insert("beat " + b);
         else if (c.what == "used") { if (a == "boathouse_phone") on.erase("phone"); last_used = a; }
-        else if (c.what == "sound") { static const std::map<std::string, std::string> name{{"chain_falls", "chain_falls"}, {"motor_starts", "car_start"}, {"coupling", "coupling"}}; const auto n = name.find(a); const Spot* s = v->places.find(last_used); V3 at = world(own().s); Pose p; if (a == "coupling" && pose(0, p)) at = from_ride(p, {0, -6.6, .8}); else if (s && s->in.empty()) at = s->at; Bang q; q.key = (std::uint64_t{99} << 40) + ++count; q.sound = n == name.end() ? a : n->second; q.at = at; q.until = clock + .6; q.far = 250; bangs.push_back(q); if (shout) shout(q); }
+        else if (c.what == "sound") { static const std::map<std::string, std::string> name{{"chain_falls", "chain_falls"}, {"motor_starts", "motor_starts"}, {"coupling", "coupling"}}; const auto n = name.find(a); const Spot* s = v->places.find(last_used); V3 at = world(own().s); Pose p; if (a == "coupling" && pose(0, p)) at = from_ride(p, {0, -6.6, .8}); else if (s && s->in.empty()) at = s->at; Bang q; q.key = (std::uint64_t{99} << 40) + ++count; q.sound = n == name.end() ? a : n->second; q.at = at; q.until = clock + .6; q.far = 250; bangs.push_back(q); if (shout) shout(q); }
     }
     std::string last_used;
     void find_facts() {

@@ -55,7 +55,7 @@ namespace
 	/// shadows of the low and thin plants cost much and are not seen; the far grass has none either
 	bool HasShadow(const std::string& Layer)
 	{
-		for (const char* Name : {"grass_1", "ledge", "fern_wood", "fern_open", "berry", "tall", "stones"}) if (Layer == Name) return true;
+		for (const char* Name : {"grass_1", "ledge", "fern_wood", "fern_open", "berry", "tall", "stones", "lawn", "lawn_clover", "lawn_daisy", "litter"}) if (Layer == Name) return true;
 		return false;
 	}
 }

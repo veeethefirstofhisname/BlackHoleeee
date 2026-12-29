@@ -43,7 +43,7 @@ struct Drawn {
 struct Shining { std::uint64_t key = 0; V3 at, to{0, 0, -1}; double r = 1, g = 1, b = 1; double lumen = 800, reach = 20, inner = 0, outer = 0, size = .03; bool shadow = false; };     // outer 0: shines everywhere, otherwise half the angle of the cone
 
 /// a sound. loop: goes on as long as it is in the list; otherwise it is played once when its key appears for the first time
-struct Heard { std::uint64_t key = 0; std::string sound; V3 at; double volume = 1, pitch = 1, near = 3, far = 120; bool loop = true, head = false, stops = false; double from = 0; };                                     // near: full volume inside, far: silent outside. head: in the ears, without a place. stops: a voice, which ends when it leaves the list and waits while the clock stands still; from: seconds of it that are over already, for whoever comes later
+struct Heard { std::uint64_t key = 0; std::string sound; V3 at; double volume = 1, pitch = 1, near = 3, far = 120; bool loop = true, head = false, stops = false; double from = 0; double behind = 0; };                                     // behind: 1 when a wall is between it and the ear: it sounds dull (gl_room.h). near: full volume inside, far: silent outside. head: in the ears, without a place. stops: a voice, which ends when it leaves the list and waits while the clock stands still; from: seconds of it that are over already, for whoever comes later
 
 /// the eye
 struct View { V3 at; double yaw = 0, pitch = 0, roll = 0, fov = 78; double shake = 0; bool inside = false, under_water = false; };                                                            // yaw: 0 looks to +y, grows towards +x; roll grows when the head leans to the right. fov: across, degrees. inside: in a room or vehicle
@@ -76,7 +76,10 @@ struct Feel { double low = 0, high = 0; };
 /// what the player has chosen in the settings, as far as the rules have to know it. follow: the view of a driver turns back to the road; shaking: how much the head moves when walking, 0 to 1
 struct Likes { bool follow = true; double shaking = 1; };
 
-struct Show { double time = 0; unsigned saves = 0; std::vector<Drawn> things; std::vector<Shining> lights; std::vector<Heard> sounds; View view; Air air; Words words; LakeNow lake; Feel feel; };      // saves: grows when the host should write Session::save() to the disk
+/// the place around the ear (gl_room.h). closed: 0 under the sky, 1 in a room; size: mean way to the walls, metres; hard: 0 cloth and grass, 1 stone; wet: how much of the reverberation rooms::echoes()[kind] is mixed in
+struct Room { enum Kind { Open, Coach, Chamber, Church, Tunnel, Gallery }; Kind kind = Open; double closed = 0, size = 40, hard = 0, wet = 0; };
+
+struct Show { Room room; double time = 0; unsigned saves = 0; std::vector<Drawn> things; std::vector<Shining> lights; std::vector<Heard> sounds; View view; Air air; Words words; LakeNow lake; Feel feel; };      // saves: grows when the host should write Session::save() to the disk
 
 /// what the hands of one player do. Every device (keys, mouse, gamepad) is turned into this by the engine
 struct Hands {

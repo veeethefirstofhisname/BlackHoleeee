@@ -658,6 +658,37 @@ loop signs_trough
   at -202.1986 444.3383 260.8978
   play water_lap 0.3500 16.0000 1.3500
 
+# --- sound
+loop cafe_talk
+  on world
+  at -181.6000 2741.9000 3.3000
+  play cafe_room 0.7500 17.0000 1.0000
+
+loop church_clock
+  on world
+  at -134.6000 2703.6000 9.4000
+  play wall_clock 0.9000 16.0000 0.6200
+
+loop quay_fountain
+  on world
+  at -172.6600 2724.6000 2.9500
+  play fountain 0.8000 22.0000 1.0000
+
+loop quay_moorings
+  on world
+  at -157.6000 2767.5000 0.4000
+  play moorings 0.8000 20.0000 1.0000
+
+loop ruedi_clock
+  on world
+  at 1560.5400 1862.2200 5.6000
+  play wall_clock 0.8000 8.0000 1.0000
+
+loop ruedi_stove
+  on world
+  at 1562.4500 1863.1900 4.4000
+  play stove 0.8000 9.0000 1.0000
+
 # --- station
 thing clock_hour_west
   model story/station_clock_hour

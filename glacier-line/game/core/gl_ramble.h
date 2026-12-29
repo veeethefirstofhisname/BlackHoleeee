@@ -19,6 +19,7 @@ struct Ramble {
     int id = 0; std::string name, in; Conversation c; double left = 0;                   // the one that is going on: its ride, the vehicle, the seconds that are left of the line
     struct Motion { V3 at, v; double along = 0, slow = 0, hard = 0, side = 0, still = 0; bool known = false; };
     std::map<std::string, Motion> how;                                                   // felt by whoever sits inside. Not saved: it is there again after a second
+    std::string chapter;                                                                 // a car that has stood still since the chapter before begins to count again
 
     const Line_* now() const { return c.over ? nullptr : c.now(); }
     bool speaks(const std::string& who) const { if (now()) for (const auto& q : c.talk->parts) for (const Line_& l : q.second.lines) if (l.who == who) return true; return false; }
@@ -29,7 +30,7 @@ struct Ramble {
     /// everybody who has a line in it sits in this vehicle. Who tells us nothing about the people of the computer (tests) has them all there
     template <class F> static bool all_in(const F& f, const Talk& t, const std::string& ride) {
         for (const auto& q : t.parts) for (const Line_& l : q.second.lines) {
-            bool there = f.folk.empty() && l.who != "you"; for (const auto& p : f.people) there = there || (p.in == ride && (l.who == "you" ? p.number == 0 : p.role == l.who)); for (const auto& o : f.folk) there = there || (o.who == l.who && o.here && o.in == ride); if (!there) return false;
+            bool there = f.folk.empty() && l.who != "you"; for (const auto& p : f.people) there = there || (p.in == ride && (l.who == "you" ? (p.part < 0 ? p.number == 0 : p.part == 0) : p.role == l.who)); for (const auto& o : f.folk) there = there || (o.who == l.who && o.here && o.in == ride); if (!there) return false;
         }
         return true;
     }
@@ -51,7 +52,7 @@ struct Ramble {
     }
     /// once per step on the computer of the host. engaged: somebody speaks to this player already, or the chapter is just ending; takes: the seconds of a line. true: something has changed
     template <class F, class Engaged, class Takes> bool step(const Story& st, StoryState& s, const F& f, const PlaceBook& book, std::map<std::string, double>& since, double dt, int& count, const Engaged& engaged, const Takes& takes) {
-        feel(f, dt); const Chapter* const h = st.chapter(s.chapter); if (!h || h->rides.empty()) { const bool was = !c.over; stop(); return was; }
+        feel(f, dt); if (chapter != s.chapter) { chapter = s.chapter; for (auto& q : how) q.second.still = 0; } const Chapter* const h = st.chapter(s.chapter); if (!h || h->rides.empty()) { const bool was = !c.over; stop(); return was; }
         const auto free = [&](const std::string& ride) { bool any = false; for (const auto& p : f.people) if (p.in == ride) { any = true; if (engaged(p.number)) return false; } return any; };
         if (!c.over) { const Step* r = nullptr; for (const Step& q : h->rides) if (q.id == name) r = &q; if (!r || !Story::all(s, r->need) || !free(in) || !all_in(f, *c.talk, in)) { stop(); since["ride quiet"] = 0; return true; } if ((left -= dt) > 0) return false; next(s); left = now() ? takes(*now()) : 0; since["ride quiet"] = 0; return true; }
         bool busy = false; for (const auto& p : f.people) busy = busy || (!p.in.empty() && engaged(p.number)); double &quiet = since["ride quiet"], &remark = since["ride remark"]; quiet = busy ? 0 : std::min(quiet + dt, 60.); remark = std::max(remark - dt, 0.);

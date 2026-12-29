@@ -104,13 +104,20 @@ def icons():
         for j in range(2):
             for i in range(4): u=.196+i*.044; v=.030-j*.062; p=CC+CR[:,2]*v; p=p+A((s*u,-(u-.15)*.36,0)); o.append((p,R))
     return o
+SHOW=A((.42,3.7195,2.4715)),frame(nrm((0,-.985,-.17)))                                      # the display under the ceiling, where the passengers read the next stop
+def digits():
+    """what changes while one drives: the digits of the clocks (o: instruments of the coupe, b: its radio, g: the display of the bus; 10 is the colon) and the names of the stops. Zero point: the middle, they look to -y; gl_cabin.h puts them in front of the prints"""
+    import st_cars_art as Q; F=frame(A((0,-1.,0)))
+    for row,(c,h) in enumerate((('o',.0070),('b',.0044),('g',.0300))):
+        for i in range(11): M=Model('car_digit_%s_%d'%(c,i)); x,y=Q.cell(row,i); w=.85 if i<10 else .37; M.pic((0,0,0),F,w*h,1.36*h,((x-w/2*Q.HI)/2048,(y-.68*Q.HI)/1024,(x+w/2*Q.HI)/2048,(y+.68*Q.HI)/1024),'print_show',off=0); M.save()
+    for i in range(len(Q.STOPS)): M=Model('car_bus_next_%d'%i); x,y=Q.stop_at(i); M.pic((0,0,0),F,.500,.028,((x-500)/2048,(y-28)/1024,(x+500)/2048,(y+28)/1024),'print_show',off=0); M.save()
 def dials():
     M=Model('car_bus_dials'); p='print_bus'; k=7.2
     for s,c in((-1,430),(1,1618)): M.disc(CC+CR[:,0]*s*.0825,CR,.0560,(c/2048,430/1536),(56*k/2048,56*k/1536),p,off=.0006,n=96)
     for s in(-1,1): M.disc(CC+CR[:,2]*s*.029,CR,.0250,(1024/2048,(430-s*29*k)/1536),(25*k/2048,25*k/1536),p,off=.0008)
     for i,(c,R) in enumerate(icons()): u,v=120+(i%8)*240,980+(i//8)*180; M.pic(c+R[:,2]*.008-R[:,1]*.0092,R@A([[1,0,0],[0,math.cos(.10),-math.sin(.10)],[0,math.sin(.10),math.cos(.10)]]),.018,.018,((u-68)/2048,(v-68)/1536,(u+68)/2048,(v+68)/1536),p,off=.0002)
     F=frame(nrm((-.35,-.80,.42))); M.pic(A((-.055,3.665,1.355))+F[:,2]*.022,F,.160,.074,((1240-450)/2048,(1370-150)/1536,(1240+450)/2048,(1370+150)/1536),p,off=.0035)
-    M.pic((.42,3.7195,2.4715),frame(nrm((0,-.985,-.17))),.62,.130,((420-350)/2048,(1370-150)/1536,(420+350)/2048,(1370+150)/1536),p,off=.004); M.save(); a=dict(np.load(B+'geo/cars_car_bus_dials.npz')); a['mats']=np.array(['print_bus_lit']); np.savez(B+'geo/cars_car_bus_dials_lit.npz',**a)
+    M.pic(*SHOW,.62,.130,(32/2048,6/1024,2016/2048,422/1024),'print_show',off=.004); M.save(); a=dict(np.load(B+'geo/cars_car_bus_dials.npz')); a['mats']=np.array([str(m)+'_lit' for m in a['mats']]); np.savez(B+'geo/cars_car_bus_dials_lit.npz',**a)
 def lamps():
     for l in('','_lit'):
         M=Model('car_bus_lamps'+l); K=M.K
@@ -119,13 +126,13 @@ def lamps():
         M.save()
 def car():
     M=Model('car_bus'); K=M.K; al,st,po,bl,ru,sc=[M.m(q) for q in('alu','steel','pole','hard','rubber','steel')]; W=1.19
-    for s in(-1,1): M.body(upper,(min(s*.86,s*W),-4.36,1.12),(max(s*.86,s*W),4.36,2.51),.0066,'wall',used(upper,.35,7.),.0003,.02,keep=lambda c:inside(c)>.028,say='windows'); M.body(lower2,(min(s*.86,s*W),-4.36,.42),(max(s*.86,s*W),4.36,1.13),.0066,'grey',lambda P,n:np.clip(used(lower,.6,7.)(P,n)+.7*np.exp(-((P[:,2]-.56)/.09)**2)*np.clip(rnd(P*[1,9,3],3),0,1),0,1),.0003,.02,keep=lambda c:inside(c)>.028,say='walls')
-    for y0,y1 in((-4.37,-4.05),(3.75,4.36)): M.body(upper,(-.875,y0,1.12),(.875,y1,2.51),.0066,'wall',None,.0003,.02,keep=lambda c:inside(c)>.028,say='ends')
+    for s in(-1,1): M.body(upper,(min(s*.86,s*W),-4.36,1.12),(max(s*.86,s*W),4.36,2.51),.0066,'wall',used(upper,.35,7.),.0003,.02,keep=(inside,.020),say='windows'); M.body(lower2,(min(s*.86,s*W),-4.36,.42),(max(s*.86,s*W),4.36,1.13),.0066,'grey',lambda P,n:np.clip(used(lower,.6,7.)(P,n)+.7*np.exp(-((P[:,2]-.56)/.09)**2)*np.clip(rnd(P*[1,9,3],3),0,1),0,1),.0003,.02,keep=(inside,.020),say='walls')
+    for y0,y1 in((-4.37,-4.05),(3.75,4.36)): M.body(upper,(-.875,y0,1.12),(.875,y1,2.51),.0066,'wall',None,.0003,.02,keep=(inside,.020),say='ends')
     M.body(floor,(-1.17,-4.34,.46),(1.17,4.34,1.0),.0058,'busfloor',lambda P,n:np.clip((.75*np.exp(-((P[:,0]-.2)/.25)**2)+.25*rnd(P*5,3)-.15)*(n[:,2]>.6)+.8*edge(podium,P,n,.006)*(P[:,2]>.6)*(np.abs(P[:,0])<1),0,1),.00025,.02,say='floor'); M.body(drv,(-1.18,2.58,.45),(-.04,4.33,.65),.0050,'busfloor',lambda P,n:np.clip(np.exp(-(((P[:,0]+.5)/.2)**2+((P[:,1]-3.5)/.2)**2)),0,1),.0002,.015,say='driver floor')
     M.body(desk,(-1.17,3.85,.45),(1.0,4.34,1.05),.0052,'dark',used(desk,.7),.0002,.015,say='desk'); M.body(binnacle,(-.93,3.76,1.0),(-.17,4.29,1.51),.0040,'dark',used(binnacle,.7),.00016,.012,say='binnacle'); M.body(gauge,CC-(.15,.06,.07),CC+(.15,.06,.07),.0017,'gloss',None,.00008,.004,say='gauges'); M.body(console,(-1.16,2.99,.60),(-.92,3.91,1.0),.0044,'dark',used(console,.8),.0002,.014,say='console'); M.body(counter,(-.16,3.29,.50),(.12,3.93,1.25),.0040,'grey',used(counter,1.2),.00018,.012,say='counter'); M.body(machine,(-.20,3.55,1.19),(.09,3.78,1.47),.0026,'black',None,.00012,.006,say='machine'); M.body(halfdoor,(-.075,2.65,.55),(-.015,3.28,1.26),.0036,'grey',used(halfdoor,1.3),.00015,.01,say='half door'); M.body(partition,(-1.13,2.58,.5),(-.02,2.63,1.84),.0044,'grey',used(partition,.8),.0002,.012,say='partition')
     M.body(board,(-.98,3.69,2.29),(.98,4.05,2.61),.0052,'wall',None,.0002,.015,say='board'); M.body(engine,(-1.15,-4.34,.48),(1.15,-3.96,1.40),.0062,'grey',used(engine,.8),.0003,.02,say='engine'); [M.body(ceiling,(-1.13 if s<0 else 0,-4.3,2.42),(0 if s<0 else 1.13,4.1,2.60),.0064,'white',None,.0003,.025,keep=lambda c:(c[:,2]<2.6135)&(inside(c)>.013),say='ceiling') for s in(-1,1)]
     # column and pedals' floor plate, stalks
-    ax=-WA; o=WC; K.cyl(o+ax*.055,o+ax*.93,.030,32,m=st); K.lathe(o+ax*.060,ax,[(0,.040),(.01,.052),(.16,.054),(.20,.046),(.21,.032)],40,bl); K.lathe(o+ax*.80,ax,[(0,.032),(.01,.055),(.03,.050),(.05,.068),(.07,.062),(.09,.084),(.115,.080),(.14,.11)],40,ru)
+    ax=-WA; o=WC; K.cyl(o+ax*.055,o+ax*.93,.030,32,m=st); K.lathe(o+ax*.060,ax,[(0,.029),(0,.040),(.01,.052),(.16,.054),(.20,.046),(.21,.032)],40,bl); K.lathe(o+ax*.80,ax,[(0,.032),(.01,.055),(.03,.050),(.05,.068),(.07,.062),(.09,.084),(.115,.080),(.14,.11)],40,ru)
     for s in(-1,1): d=nrm(A((s*1.,.02,.10))); K.tube([o+ax*.105+d*.045,o+ax*.105+d*.10,o+ax*.10+d*.165],[.0062,.0055,.0065],14,bl); K.lathe(o+ax*.10+d*.160,d,[(0,.0065),(.004,.0095),(.034,.0100),(.040,.006),(.041,0)],24,bl)
     # switches
     for i,(c,R) in enumerate(icons()): K.box(c-R[:,1]*.0015,(.030,.012,.040),R@A([[1,0,0],[0,math.cos(.10),-math.sin(.10)],[0,math.sin(.10),math.cos(.10)]]),bev=.0022,m=M.m('black')); K.box(c-R[:,1]*.0002,(.034,.005,.044),R,bev=.0015,m=M.m('satin'))
@@ -175,5 +182,5 @@ def bend(P,r=.05,n=7):
     return np.array(o+[P[-1]])
 def needles():
     from st_cars_coupe import needle; needle('car_bus_needle',.0450,.011,.0012,.0085,'needlew'); needle('car_bus_needle_small',.0175,.0045,.0008,.0040,'needlew')
-def all_(): needles(); seat(); driver(); wheel(); pedals(); dials(); lamps(); car()
+def all_(): needles(); digits(); seat(); driver(); wheel(); pedals(); dials(); lamps(); car()
 if __name__=='__main__': [globals()[n]() for n in sys.argv[1:]] if len(sys.argv)>1 else all_()

@@ -122,8 +122,12 @@ if RIG and cloth: X=lifts(); [src[k].__setitem__('up',np.concatenate([q[0] for q
 for k in cloth:                                                                          # faces with holes in the picture, and faces that nobody can ever see (inside of cloth)
     M=src[k]; al=picture(k+'_a') if I['slots'][k].get('alpha') else None; f=M['f']; n0=len(f)
     if al is not None: u=M['uv'][f].mean(1); f=f[al[np.clip(((1-u[:,1])*al.shape[0]).astype(int),0,al.shape[0]-1),np.clip((u[:,0]*al.shape[1]).astype(int),0,al.shape[1]-1)]>70]
-    lit=shade(M['v'],M['n'],[(q['v'],q['f'],1.) for q in src.values()]+[(T['skin']['v'],T['skin']['f'],1.)],rounds=42,reach=30.,px=1000); LIT[k]=np.zeros(int(M['at'].max())+1); LIT[k][M['at']]=lit; seen=(lit[f]>.004).any(1); part=D[k+'|part'][M['at']]; out_=~(D[k+'|a_inside'][M['at']][f].min(1)>.5) if k+'|a_inside' in D.files else np.ones(len(f),bool); seen|=np.isin(part[f[:,0]],UNDER)|(out_&(M['v'][f][...,2].min(1)<HIP)); seen&=~hidden_buttons(k,dict(M,f=f),lit); seen&=~under_patches(k,dict(M,f=f),lit)
+    lit=shade(M['v'],M['n'],[(q['v'],q['f'],1.) for q in src.values()]+[(T['skin']['v'],T['skin']['f'],1.)],rounds=42,reach=30.,px=1000); LIT[k]=np.zeros(int(M['at'].max())+1); LIT[k][M['at']]=lit; seen=(lit[f]>.004).any(1); part=D[k+'|part'][M['at']]; out_=~(D[k+'|a_inside'][M['at']][f].min(1)>.5) if k+'|a_inside' in D.files else np.ones(len(f),bool); seen|=np.isin(part[f[:,0]],UNDER)|(out_&(M['v'][f][...,2].min(1)<HIP)); gone=hidden_buttons(k,dict(M,f=f),lit)|under_patches(k,dict(M,f=f),lit); seen&=~gone
     if RIG: seen|=under_arms(k,dict(M,f=f),lit)
+    c_=M['v'][f].mean(1); p_=part[f[:,0]]
+    for p in np.unique(p_):          # the edge of what stays lies a thumb's width deeper in the dark than what light reaches: in the opening of a shirt one saw its ragged line
+        i,j=np.nonzero(~seen&~gone&(p_==p))[0],np.nonzero(seen&(p_==p))[0]
+        if len(i) and len(j): seen[i[np.isfinite(cKDTree(c_[j]).query(c_[i],distance_upper_bound=.014)[0])]]=True
     f=f[seen];          # what is worn underneath stays whole, and around the hips everything stays: whoever sits down shows what the shirt covered
     src[k]=only(M,f); say(k,I['slots'][k].get('names',''),n0,'faces, open or never seen',n0-len(f))
 FOLD=None
@@ -144,6 +148,22 @@ if cloth:                                                                       
         o=T[c]['v'][D[c+'|part'][T[c]['at']]==d]; turn_=lambda v:np.arctan2(v[:,0],v[:,1]-mid_)
         mid_=float(np.median(o[o[:,2]>np.quantile(o[:,2],.93)][:,1])); e_=np.linspace(-np.pi,np.pi,49); i=np.clip(np.digitize(turn_(o),e_)-1,0,47); top_=np.array([o[i==j,2].max() if (i==j).any() else -9. for j in range(48)]); v=T[a]['v']; low=(v[:,2]<top_[np.clip(np.digitize(turn_(v),e_)-1,0,47)]-.05)&(LIT[a][np.minimum(T[a]['at'],len(LIT[a])-1)]<.004)&(D[a+'|part'][T[a]['at']]==b); f=T[a]['f']; g=low[f].all(1)
         if g.any(): T[a]=only(T[a],f[~g]); say('   ',I['parts'][str(b)],'is tucked in: its tail goes,',int(g.sum()),'faces')
+def skin_under(deep=.0035):
+    """skin that goes on under a collar, a strip of buttons or a sleeve lies at least 3.5 mm below the cloth: with a tenth of a millimetre between them it came through as soon as a fold or a bone moved. Beside the edge of an opening, where it is seen, it stays as it is"""
+    M=T['skin']; u,first,inv=np.unique(M['at'],return_index=True,return_inverse=True); inv=inv.reshape(-1); v=M['v'][first]; n=unit(Ns[u].astype(float)); push=np.zeros(len(v)); cov=np.zeros(len(v),bool)
+    for k in cloth:
+        G=T[k]; f=G['f']; p_=D[k+'|part'][G['at']][f[:,0]]; ok=~np.isin(p_,UNDER)
+        if k+'|a_inside' in D.files: ok&=~(D[k+'|a_inside'][G['at']][f].min(1)>.5)
+        for p in np.unique(p_[ok]):
+            q=ok&(p_==p)
+            if q.sum()<60: continue
+            h,m,on,_=fg_order.Skin(G['v'],f[q],.004).above(v,.032); on&=((m*n).sum(1)>.3)&(h<.003); cov|=on; push=np.maximum(push,np.where(on,h+deep,0))
+    low=v[:,2]<(P['head'][2]+.01 if RIG else 9.); op=np.nonzero(~cov&low)[0]; w=low*cov.astype(float)
+    if len(op): w*=smooth(.003,.011,np.minimum(cKDTree(v[op]).query(v)[0],.02))
+    push=np.clip(push*w,0,.007); e=inv[M['f']]; e=np.unique(np.sort(np.r_[e[:,[0,1]],e[:,[1,2]],e[:,[2,0]]],1),axis=0)
+    for _ in range(2): q=push.copy(); np.maximum.at(q,e[:,0],.7*push[e[:,1]]); np.maximum.at(q,e[:,1],.7*push[e[:,0]]); push=np.maximum(push,q*w)
+    M['v']=M['v']-(n*push[:,None])[inv]; say('    skin lies deeper under the cloth:',int((push>.0002).sum()),'of',int(cov.sum()),'points, most',round(1000*float(push.max()),1),'mm')
+if cloth and opt.get('deeper','1')!='0': skin_under()
 for k,n in(('things',12000),('glasses',5000),('mouth',5200)):
     if k in keys: T[k]=thin(source(k,sharp=k!='mouth'),n*DETAIL,wn=.03)
 # ------------------------------------------------------------------ weights

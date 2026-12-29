@@ -59,7 +59,7 @@ def look(eye,yaw,pitch,fov,W,H,near=.05,far=6000.):
     y,p=np.radians(yaw),np.radians(pitch); f=np.array([np.sin(y)*np.cos(p),np.cos(y)*np.cos(p),np.sin(p)]); r=np.array([np.cos(y),-np.sin(y),0.]); u=np.cross(r,f); s=1/np.tan(np.radians(fov)/2); return np.array([[*r*s,0],[*u*s*W/H,0],[*f*(-near/(far-near)),near*far/(far-near)],[*f,0]],np.float32)         # nearest = 1, far away = 0
 class Scene:
     FMT=F.rgba16_float
-    def __init__(s): s.items=[]; s.mesh={}; s.ids={}; L,_=hl_gen.build(); s.G={(l,m):(g,k) for g in L for k,(l,m,_) in enumerate(g.m)}; s.G.update({('water_game',n):(g,0) for n,g in water_hl.ALL.items()}); s.pipe={}
+    def __init__(s): s.items=[]; s.mesh={}; s.ids={}; L,_=hl_gen.build(); s.G={(l,m):(g,k) for g in L for k,(l,m,_) in enumerate(g.m)}; s.G.update({('water_game',n):(g,0) for n,g in water_hl.ALL.items()}); s.G['water_game','lake_still']=s.G['water_game','lake_game']; s.pipe={}
     def add(s,name,places=None):
         """places: list of 3x4 matrices"""
         if name not in s.mesh:

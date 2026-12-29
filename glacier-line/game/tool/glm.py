@@ -1,6 +1,6 @@
 """small files for models with every detail: whole numbers, differences, xz. Reading needs only numpy.
 A model: v (n,3) metres, n (n,3) directions, c (n,k) channels (texture coordinates and layers), f (t,3) corners, parts [(material, first triangle, triangles)]"""
-import json,lzma,struct,numpy as np
+import os,json,lzma,struct,numpy as np
 zz=lambda a:((a<<1)^(a>>31)).astype(np.uint32)
 uz=lambda a:(a>>1).astype(np.int32)^-(a&1).astype(np.int32)
 def planes(a):
@@ -19,7 +19,8 @@ def write(path,v,n,c,f,parts,step=.0005,nbit=12,cstep=None,**info):
     for a in(q,oc,ci): S.append(planes(zz(np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),np.int32)))) if a.shape[1] else (0,b''))
     F=[dict(id=lzma.FILTER_LZMA2,preset=6,dict_size=1<<26,lc=0,lp=0,pb=0)]; X=[lzma.compress(b,format=lzma.FORMAT_XZ,filters=F) for _,b in S]
     H=dict(nv=len(o),nt=len(f),lo=lo.tolist(),step=step,m=m,cl=cl.tolist(),cs=cs.tolist(),parts=parts,size=[len(x) for x in X],bytes=[nb for nb,_ in S],**info); h=json.dumps(H,separators=(',',':')).encode()
-    with open(path,'wb') as w: w.write(b'GLM1'+struct.pack('<I',len(h))+h+b''.join(X))
+    with open(path+'.part','wb') as w: w.write(b'GLM1'+struct.pack('<I',len(h))+h+b''.join(X))
+    os.replace(path+'.part',path)          # whoever reads it meanwhile gets the old one, never half a file
     return sum(H['size'])+len(h)+8
 def read(path):
     b=open(path,'rb').read() if not isinstance(path,bytes) else path; assert b[:4]==b'GLM1'; k,=struct.unpack('<I',b[4:8]); H=json.loads(b[8:8+k]); p=8+k; X=[]

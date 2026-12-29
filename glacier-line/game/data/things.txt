@@ -790,16 +790,6 @@ thing jetty_sign
   turn 1.0000 0.0000 0.0000 88.0000 0.5500
   when used jetty_chain
 
-thing boat_motor
-  model story/boat_motor
-  on motor_boat
-  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
-
-thing boat_motor_cover
-  model story/boat_motor_cover
-  on motor_boat
-  at 0.0000 0.0000 0.0000 0.0000 0.0000 -0.0000
-
 thing boat_motor_cord
   model story/boat_motor_cord
   on motor_boat

@@ -12,7 +12,7 @@ def shapes():
       mast_telephone=lambda K:(ra.phone_box(K),ra.cord(K)),mast_telephone_door=ra.phone_door,mast_handset=ra.handset,
       photo_wall=wa.photo_wall,photo_frame_night=lambda K:wa.night_frame(K,False),photo_frame_empty=lambda K:wa.night_frame(K,True),bell_frame=wa.bell_frame,house_deed=wa.house_deed,barn_strip=wa.barn_nail,
       jetty_posts=wa.posts,jetty_chain=wa.chain_closed,jetty_chain_open=wa.chain_fallen,jetty_sign=wa.sign,
-      boat_motor=bo.motor,boat_motor_cover=bo.cover,boat_motor_cord=bo.pull,
+      boat_motor_cord=bo.pull,
       bee_box=it.bee_box,car_key=it.car_key,jeep_key=it.jeep_key,siding_key=it.siding_key,map_sheet=it.map_sheet,photo_1974=it.photo_1974,pay_list=it.pay_list,paper_band=it.paper_band,money_bundle=it.bundle,hand_lamp=it.hand_lamp,hand_lamp_glow=it.hand_lamp_glow)
     for i,(p,yaw,e,g) in enumerate(BOATS): S['jetty_boat_chain_%d'%(i+1)]=lambda K,e=e,g=g,i=i:wa.boat_chain(K,e,g,31+i)
     for i in range(1,25): S['letter_%02d'%i]=lambda K,i=i:it.letter(K,i); S['envelope_%02d'%i]=lambda K,i=i:it.envelope(K,i)
@@ -49,7 +49,7 @@ def place(b):
     b.thing('jetty_sign','jetty_sign',both(j,at(0,0,.834)),slide=(0,.02,-.814,.45),turn=(1,0,0,88.,.55),when='used jetty_chain')
     for i,(q,yaw,e,g) in enumerate(BOATS): b.model('jetty_boat_chain_%d'%(i+1),'thing',[at(*q,yaw)])
     # the motor hangs on the motor boat and goes with it
-    b.thing('boat_motor','boat_motor',at(0,0,0),on='motor_boat'); b.thing('boat_motor_cover','boat_motor_cover',at(0,0,0),on='motor_boat'); b.thing('boat_motor_cord','boat_motor_cord',at(0,-2.312,.800),on='motor_boat')
+    b.thing('boat_motor_cord','boat_motor_cord',at(0,-2.312,.800),on='motor_boat')
     # what one is given: models without a place
     for n in ['letter_%02d'%i for i in range(1,25)]+['envelope_%02d'%i for i in range(1,25)]+['bee_box','car_key','jeep_key','siding_key','map_sheet','photo_1974','pay_list','paper_band','money_bundle','hand_lamp','hand_lamp_glow']: b.model(n,'thing',[])
     b.slots(dry=['th_'+n for n in DRY],lamp=['th_glow_red','th_glow_green','th_glow_lamp']); b.J['pictures'].update(PICT)

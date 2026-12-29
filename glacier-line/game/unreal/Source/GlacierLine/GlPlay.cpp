@@ -17,6 +17,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -37,6 +38,7 @@
 #include "GlHud.h"
 #include "GlMeadow.h"
 #include "GlPlayer.h"
+#include "GlSaves.h"
 #include "GlSky.h"
 #include "GlTheatre.h"
 #include "GlWorld.h"
@@ -107,7 +109,7 @@ namespace
 	/// where a game is looked for: the newest file, the one that was being moved when the computer went out, the older ones
 	const TCHAR* const GameEnds[] = {TEXT(".txt"), TEXT(".new"), TEXT(".1.txt"), TEXT(".2.txt"), TEXT(".3.txt")};
 
-	FString GamesFolder() { return FPaths::ProjectSavedDir() / TEXT("Games"); }
+	FString GamesFolder() { return GlSaves::Folder(); }
 
 	std::string ReadGame(const FString& Slot, FDateTime* When = nullptr)
 	{
@@ -118,7 +120,7 @@ namespace
 			TArray<uint8> Bytes;
 			if (!Disk.FileExists(*File) || Disk.FileSize(*File) > 4000000 || !FFileHelper::LoadFileToArray(Bytes, *File, FILEREAD_Silent) || Bytes.Num() == 0) continue;
 			std::string Text(reinterpret_cast<const char*>(Bytes.GetData()), static_cast<std::size_t>(Bytes.Num()));
-			if (Text.compare(0, 10, "glacier 1\n") != 0 || Text.find("\nplot\n") == std::string::npos || Text.find('\0') != std::string::npos) { UE_LOG(LogGlacierLine, Warning, TEXT("saved games: %s is broken, an older one is taken"), *File); continue; }
+			if (!gl::read_saved(Text).ok) { UE_LOG(LogGlacierLine, Warning, TEXT("saved games: %s is broken, an older one is taken"), *File); continue; }
 			if (When) *When = Disk.GetTimeStamp(*File) + (FDateTime::Now() - FDateTime::UtcNow());
 			return Text;
 		}
@@ -140,15 +142,6 @@ namespace
 		const bool bDone = Disk.Move(*Newest, *Fresh);
 		if (!bDone) UE_LOG(LogGlacierLine, Error, TEXT("saved games: cannot move %s"), *Fresh);
 		return bDone;
-	}
-
-	/// "The village, 9:20". The menu finds out by the beginning which chapters have been reached
-	FString TitleOf(const std::string& Game, const gl::Valley* Valley)
-	{
-		const auto After = [&Game](const char* Key) { const std::string Start = std::string("\n") + Key + " "; const std::size_t P = Game.find(Start); return P == std::string::npos ? std::string() : Game.substr(P + Start.size(), Game.find('\n', P + 1) - P - Start.size()); };
-		const gl::Chapter* Chapter = Valley ? Valley->story.chapter(After("stage")) : nullptr;
-		const int32 Minutes = FMath::Clamp(static_cast<int32>(std::atof(After("hour").c_str()) * 60), 0, 24 * 60 - 1);
-		return FString::Printf(TEXT("%s, %d:%02d"), Chapter && Chapter->id != "letters" ? *GlCore::Text(Chapter->title) : TEXT("Open valley"), Minutes / 60, Minutes % 60);
 	}
 
 	// ------------------------------------------------------------------ other computers
@@ -233,6 +226,11 @@ struct UGlPlay::FInside
 	FString Slot;
 	unsigned SavesSeen = 0;
 	bool bSaved = false;
+	double SavedReal = -1;                            // the same moment on the clock of the computer; -1 = no file yet
+	FGlLost Lost;                                     // a host who has gone
+	FString Joined;                                   // the code or the address that brought us into this game
+	gl::Away Leave;                                   // is the player at his keys?
+	gl::Away::Why Stopped = gl::Away::Why::None;      // why the pause has come by itself
 	double Played = 0, SavedAt = 0;                   // seconds of this game; moment of the last file on the clock of the rules
 	TFuture<bool> Writing;
 
@@ -400,16 +398,22 @@ struct UGlPlay::FInside
 			if (!Wish.Address.IsEmpty()) Say(NoHost);         // another map came instead of the one of the host
 			else
 			{
-				if (!Wish.Slot.IsEmpty()) How.saved = ReadGame(Wish.Slot);
+				FDateTime FileTime = FDateTime::Now();
+				if (!Wish.Slot.IsEmpty()) How.saved = ReadGame(Wish.Slot, &FileTime);
 				if (Wish.Slot.IsEmpty() || !How.saved.empty())
 				{
 					const bool bCode = Wish.bFriends && Net == NM_Standalone && FGlFriends::IsSetUp();
 					if (Wish.bFriends && Net != NM_ListenServer && !bCode) Say(TEXT("Friends cannot join this time: the connection for them could not be opened."));
 					How.chapter = GlCore::Text(Wish.Chapter);
-					Slot = Wish.Slot.IsEmpty() ? FDateTime::Now().ToString(TEXT("%Y-%m-%d_%H-%M-%S")) : Wish.Slot;
+					How.friends = bCode || Net == NM_ListenServer;               // then they meet in the train first (core/gl_cast.h)
+					// the copy of a friend's game stays as it is: from here on it is another game
+					const bool bSame = !Wish.Slot.IsEmpty() && !Wish.Slot.StartsWith(TEXT("friend_"));
+					Slot = bSame ? Wish.Slot : FDateTime::Now().ToString(TEXT("%Y-%m-%d_%H-%M-%S"));
 					Start(EKind::Host, How);
-					bSaved = !Wish.Slot.IsEmpty();
+					bSaved = bSame;
+					if (!Wish.Slot.IsEmpty() && !Session->loaded) { bSaved = false; Slot += TEXT("_new"); Failure = TEXT("This saved game cannot be read any more."); }      // back to the menu, and the file stays as it is
 					SavedAt = Session->play.clock;
+					if (bSaved) SavedReal = FPlatformTime::Seconds() - FMath::Max(0., (FDateTime::Now() - FileTime).GetTotalSeconds());      // the pause page says how old the file is
 					if (bCode) { bByCode = true; Friends.Host(); }
 					return;
 				}
@@ -437,6 +441,8 @@ struct UGlPlay::FInside
 		SavesSeen = Now.saves;
 		bSaved = false;
 		SavedAt = 0;
+		SavedReal = -1;
+		Stopped = gl::Away::Why::None;
 		Close(bStands ? LaterGrowth : FirstGrowth);
 		State = Kind == EKind::Guest ? EGlState::Joining : !bStands ? EGlState::Reading : Kind == EKind::Menu ? EGlState::Menu : EGlState::Playing;
 	}
@@ -469,8 +475,18 @@ struct UGlPlay::FInside
 		Guests.Reset();
 	}
 
+	/// a guest whose host has gone keeps what he needs to go on. Has to be asked before the game is thrown away
+	void NoteLost()
+	{
+		if (Kind != EKind::Guest || !Session || !Session->ready()) return;
+		Lost.Host = GlCore::Text(Session->play.people[0].name);
+		Lost.Slot = bSaved ? Slot : FString();
+		Lost.Address = Joined;
+	}
+
 	void Call(UWorld& W)
 	{
+		Joined = Plan.Address;
 		if (const FString Code = FGlFriends::ReadCode(Plan.Address); FGlFriends::IsSetUp() && (!Code.IsEmpty() || TidyAddress(Plan.Address).IsEmpty()))
 		{
 			if (Code.IsEmpty()) { Say(TEXT("This is no code. It has eight signs, for example K7QF-2MXA. The letters I, L and O and the numbers 0 and 1 are never in it.")); Back(W); return; }
@@ -512,6 +528,7 @@ struct UGlPlay::FInside
 		const bool bOpening = What == ENetworkFailure::NetDriverAlreadyExists || What == ENetworkFailure::NetDriverCreateFailure || What == ENetworkFailure::NetDriverListenFailure;
 		// a host only loses a guest, and the game mode tells that; and whoever leaves on purpose does not complain
 		if (!bOpening && State != EGlState::Joining && (Net != NM_Client || bLeaves)) return;
+		NoteLost();                                       // the engine opens its own map at once, and with it this game is gone
 		if (Failure.IsEmpty()) Failure = Why;
 	}
 	void TravelFailed(UWorld* W, ETravelFailure::Type What, const FString& Error)
@@ -542,17 +559,39 @@ struct UGlPlay::FInside
 	/// bWanted: by the player or the story, otherwise a game that was only looked into for a moment leaves no file. bHere: at once and not by a helper, because at the end of the program these may be gone
 	void Save(bool bWanted, bool bHere = false)
 	{
-		if (Kind != EKind::Host || !Session || (!bWanted && !bSaved && Played < 20)) return;
+		const bool bCopy = Kind == EKind::Guest;          // the copy of the host's game: only when he has sent a new one
+		if ((bCopy ? !bWanted : Kind != EKind::Host) || !Session || (!bWanted && !bSaved && Played < 20)) return;
 		if (bSaved && Session->play.clock - SavedAt < 1) return;       // nothing has happened since the last file, and the older ones shall stay
 		const std::string Text = Session->save();
 		if (Text.empty()) return;
+		if (bCopy) Slot = GlCore::Text(gl::friends_file(gl::read_saved(Text)));
 		bSaved = true;
 		SavedAt = Session->play.clock;
+		SavedReal = FPlatformTime::Seconds();
 		Written();
 		const FString File = GamesFolder() / Slot;
 		TArray<uint8> Bytes(reinterpret_cast<const uint8*>(Text.data()), static_cast<int32>(Text.size()));
 		if (bHere) WriteGame(File, Bytes); else Writing = Async(EAsyncExecution::ThreadPool, [File, Bytes = MoveTemp(Bytes)] { return WriteGame(File, Bytes); });
 	}
+	/// is he still there? A lone player finds the world as he left it; with friends it goes on, and what he drives comes to a stop
+	void Watch(double Seconds)
+	{
+		const bool bAlone = Kind == EKind::Host && Guests.Num() == 0;
+		gl::Away::Look L;
+		L.front = FPlatformApplicationMisc::IsThisApplicationForeground();
+		L.pad_used = GlHud::Gamepad();
+		L.pad_there = HasGamepad(FSlateApplication::Get());
+		L.utc = static_cast<double>(FDateTime::UtcNow().GetTicks()) / ETimespan::TicksPerSecond;
+		L.plays = State == EGlState::Playing && !bClosed && Kind != EKind::Menu;
+		L.paused = bPaused;
+		L.alone = bAlone;
+		L.asks = FGlChoices::Get().bStop;
+		if (const gl::Away::Why Why = Leave.look(L, Seconds); Why != gl::Away::Why::None) { bPaused = true; Stopped = Why; }
+		Session->away(Leave.gone() && !(bPaused && bAlone));
+	}
+	/// not every version of the engine may know this question: then a gamepad is always there
+	template <class T> static bool HasGamepad(const T& App) { if constexpr (requires { App.IsGamepadAttached(); }) return App.IsGamepadAttached(); else return true; }
+
 	/// waits until the last file is on the disk
 	void Written()
 	{
@@ -568,13 +607,20 @@ struct UGlPlay::FInside
 		IFileManager::Get().FindFiles(Found, *(GamesFolder() / TEXT("*.*")), true, false);
 		for (const FString& File : Found) { int32 Dot = INDEX_NONE; if (File.FindChar(TEXT('.'), Dot) && Dot > 0) Names.AddUnique(File.Left(Dot)); }
 		TArray<FGlSaved> All;
+		int32 Letters = 0;
+		if (Valley) for (std::size_t P = Valley->letters.find("\nletter "); P != std::string::npos; P = Valley->letters.find("\nletter ", P + 1)) ++Letters;
 		for (const FString& Name : Names)
 		{
 			FGlSaved One;
 			const std::string Text = ReadGame(Name, &One.When);
 			if (Text.empty()) continue;
+			const gl::Saved About = gl::read_saved(Text, Valley ? &Valley->story : nullptr);
+			if (!About.ok) continue;                      // of a story that this game does not know
 			One.Slot = Name;
-			One.Title = TitleOf(Text, Valley.get());
+			One.With = GlCore::Text(About.with);
+			One.Title = GlCore::Text(About.title) + (One.With.IsEmpty() ? FString() : TEXT(", with ") + One.With);
+			One.Facts = GlCore::Text(About.facts(Letters));
+			One.Chapter = About.number;
 			All.Add(MoveTemp(One));
 		}
 		All.Sort([](const FGlSaved& A, const FGlSaved& B) { return A.When != B.When ? A.When > B.When : A.Slot > B.Slot; });
@@ -659,7 +705,7 @@ struct UGlPlay::FInside
 		if (!bFurnished && W->HasBegunPlay()) Furnish(*W);        // on a guest only when the host has told about its game
 		if (!Valley && !Fetch()) return;
 		if (Writing.IsValid() && Writing.IsReady()) Written();
-		if (!Failure.IsEmpty()) { Say(*Failure); Failure.Reset(); Back(*W); }
+		if (!Failure.IsEmpty()) { NoteLost(); Say(*Failure); Failure.Reset(); Back(*W); }
 		if (bLeaves)
 		{
 			Waited += Seconds;
@@ -670,6 +716,7 @@ struct UGlPlay::FInside
 		if (!Session) Decide(*W, Seconds);
 		if (!Session) return;
 
+		Watch(Seconds);
 		// a lone player stops the world. Whoever is in the menu, looks at another window or waits for the valley has no hands, but keeps the direction of view
 		const bool bAlone = Kind == EKind::Host && Guests.Num() == 0, bRests = bPaused || bClosed || Kind == EKind::Menu || !FPlatformApplicationMisc::IsThisApplicationForeground();
 		Teach();
@@ -679,7 +726,8 @@ struct UGlPlay::FInside
 		if (Kind != EKind::Menu) Post(*W);
 		Session->show(Now);
 		if (Kind == EKind::Menu) Film(Seconds);
-		if (Kind == EKind::Host && Now.saves != SavesSeen) { SavesSeen = Now.saves; Save(true); }
+		if (Kind == EKind::Host && bByCode && Now.words.cast.size() > 0) Now.words.code = GlCore::Text(Friends.Code());
+		if ((Kind == EKind::Host || Kind == EKind::Guest) && Now.saves != SavesSeen) { SavesSeen = Now.saves; Save(true); }
 		if (Kind == EKind::Guest && !Session->ready())
 		{
 			const std::string& Answer = Now.words.title;
@@ -749,6 +797,7 @@ void UGlPlay::Begin(const FGlStart& How)
 	I.HangUp();
 	I.Drop();
 	I.Plan = How;
+	if (How.Address.IsEmpty() || How.Address != I.Lost.Address) I.Lost = FGlLost();
 	I.bPlan = true;
 	I.bAsked = I.bPaused = false;
 	// Decide() does it in the next step, but the menu closes at once
@@ -759,17 +808,34 @@ void UGlPlay::ToMenu()
 {
 	if (!In.IsValid() || !In->Valley) return;
 	In->Save(false);
+	if (In->State == EGlState::Playing) In->Lost = FGlLost();
 	if (UWorld* W = In->Map.Get()) In->Back(*W);
 }
 
 void UGlPlay::Continue() { Pause(false); }
 bool UGlPlay::IsPaused() const { return In.IsValid() && In->bPaused; }
-void UGlPlay::Pause(bool bOn) { if (In.IsValid()) In->bPaused = bOn && In->State == EGlState::Playing; }
+void UGlPlay::Pause(bool bOn) { if (!In.IsValid()) return; In->bPaused = bOn && In->State == EGlState::Playing; In->Stopped = gl::Away::Why::None; }
 TArray<FGlSaved> UGlPlay::Saves() const { return In.IsValid() ? In->List() : TArray<FGlSaved>(); }
-void UGlPlay::SaveNow() { if (In.IsValid()) In->Save(true); }
+void UGlPlay::SaveNow() { if (!In.IsValid()) return; In->Save(true); if (In->Kind == FInside::EKind::Host) In->Session->share(); }
+void UGlPlay::Erase(const FString& Slot)
+{
+	if (!In.IsValid() || Slot.IsEmpty()) return;
+	In->Written();
+	for (const TCHAR* End : GameEnds) if (const FString File = GamesFolder() / Slot + End; IFileManager::Get().FileExists(*File)) IFileManager::Get().Delete(*File);
+	if (In->Lost.Slot == Slot) In->Lost.Slot.Reset();
+}
+double UGlPlay::SavedAgo() const { return In.IsValid() && In->SavedReal >= 0 ? FPlatformTime::Seconds() - In->SavedReal : -1; }
+const FGlLost& UGlPlay::Lost() const { static const FGlLost None; return In.IsValid() ? In->Lost : None; }
+FString UGlPlay::StoppedBecause() const { return In.IsValid() && In->bPaused ? GlCore::Text(std::string(gl::Away::say(In->Stopped))) : FString(); }
+FString UGlPlay::Edition() const
+{
+	if (!In.IsValid() || !In->Valley) return FString();
+	const gl::Edition& E = In->Valley->edition;
+	return GlCore::Text(E.date.empty() ? E.sign() : gl::Edition::say(E.date, true) + ", " + E.sign());
+}
 bool UGlPlay::IsHost() const { return In.IsValid() && In->Kind != FInside::EKind::Guest && In->State != EGlState::Joining; }
 int32 UGlPlay::Round() const { return In.IsValid() ? In->Games : 0; }
-void UGlPlay::GiveUp(const FString& Why) { if (In.IsValid() && In->Failure.IsEmpty()) In->Failure = Why; }
+void UGlPlay::GiveUp(const FString& Why) { if (!In.IsValid()) return; In->NoteLost(); if (In->Failure.IsEmpty()) In->Failure = Why; }
 void UGlPlay::Hands(const gl::Hands& H) { if (In.IsValid()) In->Hands = H; }
 
 TArray<FString> UGlPlay::Friends() const
@@ -836,7 +902,7 @@ TStatId UGlPlay::GetStatId() const { RETURN_QUICK_DECLARE_CYCLE_STAT(UGlPlay, ST
 // ================================================================== the settings
 namespace
 {
-	const TCHAR* const ChoicesSection = TEXT("GlacierLine");       // of GameUserSettings.ini
+	const TCHAR* const ChoicesSection = TEXT("GlacierLine");       // of choices.txt (GlSaves.h); only what belongs to the picture of this computer stays in GameUserSettings.ini
 }
 
 FGlChoices& FGlChoices::Get()
@@ -844,23 +910,23 @@ FGlChoices& FGlChoices::Get()
 	static FGlChoices One = []
 	{
 		FGlChoices C;
-		if (!GConfig) return C;
-		const FString& File = GGameUserSettingsIni;
-		const auto Read = [](const TCHAR* Key, double& Value, double Least, double Most) { float V = 0; if (GConfig->GetFloat(ChoicesSection, Key, V, GGameUserSettingsIni) && FMath::IsFinite(V)) Value = FMath::Clamp(static_cast<double>(V), Least, Most); };
-		GConfig->GetString(ChoicesSection, TEXT("Name"), C.Name, File);
+		const auto Read = [](const TCHAR* Key, double& Value, double Least, double Most) { GlSaves::Get(ChoicesSection, Key, Value, Least, Most); };
+		GlSaves::Get(ChoicesSection, TEXT("Name"), C.Name);
 		Read(TEXT("Mouse"), C.Mouse, .05, 10);
 		Read(TEXT("Volume"), C.Volume, 0, 1);
 		Read(TEXT("Music"), C.Music, 0, 1);
 		Read(TEXT("Fov"), C.Fov, 50, 110);
 		Read(TEXT("Shake"), C.Shake, 0, 1);
 		Read(TEXT("Vibration"), C.Vibration, 0, 1);
-		GConfig->GetBool(ChoicesSection, TEXT("Follow"), C.bFollow, File);
-		GConfig->GetString(ChoicesSection, TEXT("Learned"), C.Learned, File);
-		GConfig->GetBool(ChoicesSection, TEXT("Invert"), C.bInvert, File);
-		GConfig->GetBool(ChoicesSection, TEXT("Subtitles"), C.bSubtitles, File);
-		GConfig->GetBool(ChoicesSection, TEXT("Instruments"), C.bInstruments, File);
-		GConfig->GetInt(ChoicesSection, TEXT("Quality"), C.Quality, File);
-		C.Quality = FMath::Clamp(C.Quality, 0, 3);
+		GlSaves::Get(ChoicesSection, TEXT("Follow"), C.bFollow);
+		GlSaves::Get(ChoicesSection, TEXT("Stop"), C.bStop);
+		GlSaves::Get(ChoicesSection, TEXT("Learned"), C.Learned);
+		GlSaves::Get(ChoicesSection, TEXT("Invert"), C.bInvert);
+		GlSaves::Get(ChoicesSection, TEXT("Subtitles"), C.bSubtitles);
+		GlSaves::Get(ChoicesSection, TEXT("Instruments"), C.bInstruments);
+		double Quality = C.Quality;
+		Read(TEXT("Quality"), Quality, 0, 3);
+		C.Quality = FMath::RoundToInt32(Quality);
 		return C;
 	}();
 	return One;
@@ -868,23 +934,22 @@ FGlChoices& FGlChoices::Get()
 
 void FGlChoices::Save()
 {
-	if (!GConfig) return;
-	const FString& File = GGameUserSettingsIni;
-	const auto Write = [](const TCHAR* Key, double Value) { GConfig->SetFloat(ChoicesSection, Key, static_cast<float>(Value), GGameUserSettingsIni); };
-	GConfig->SetString(ChoicesSection, TEXT("Name"), *Name, File);
+	const auto Write = [](const TCHAR* Key, double Value) { GlSaves::Set(ChoicesSection, Key, Value); };
+	GlSaves::Set(ChoicesSection, TEXT("Name"), Name);
 	Write(TEXT("Mouse"), Mouse);
 	Write(TEXT("Volume"), Volume);
 	Write(TEXT("Music"), Music);
 	Write(TEXT("Fov"), Fov);
 	Write(TEXT("Shake"), Shake);
 	Write(TEXT("Vibration"), Vibration);
-	GConfig->SetBool(ChoicesSection, TEXT("Follow"), bFollow, File);
-	GConfig->SetString(ChoicesSection, TEXT("Learned"), *Learned, File);
-	GConfig->SetBool(ChoicesSection, TEXT("Invert"), bInvert, File);
-	GConfig->SetBool(ChoicesSection, TEXT("Subtitles"), bSubtitles, File);
-	GConfig->SetBool(ChoicesSection, TEXT("Instruments"), bInstruments, File);
-	GConfig->SetInt(ChoicesSection, TEXT("Quality"), Quality, File);
-	GConfig->Flush(false, File);
+	GlSaves::Set(ChoicesSection, TEXT("Follow"), bFollow);
+	GlSaves::Set(ChoicesSection, TEXT("Stop"), bStop);
+	GlSaves::Set(ChoicesSection, TEXT("Learned"), Learned);
+	GlSaves::Set(ChoicesSection, TEXT("Invert"), bInvert);
+	GlSaves::Set(ChoicesSection, TEXT("Subtitles"), bSubtitles);
+	GlSaves::Set(ChoicesSection, TEXT("Instruments"), bInstruments);
+	Write(TEXT("Quality"), Quality);
+	GlSaves::Flush();
 }
 
 void FGlChoices::Apply()

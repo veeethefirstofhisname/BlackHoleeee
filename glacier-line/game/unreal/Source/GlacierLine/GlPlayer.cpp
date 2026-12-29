@@ -115,10 +115,10 @@ void AGlPlayerController::ReadHands(UGlPlay& Play, float DeltaTime)
 		const double Highest = FMath::DegreesToRadians(HighestLook);
 		Pitch = FMath::Clamp(Pitch, -Highest, Highest);
 
-		const bool bTrain = Now.words.ride == "train", bWheels = !bTrain && !Now.words.ride.empty(), bCross = Now.words.answers.empty() && Now.words.page.empty();      // otherwise the screen needs the cross itself
+		const bool bTrain = Now.words.ride == "train", bWheels = !bTrain && !Now.words.ride.empty(), bList = !Now.words.cast.empty() && Now.words.answers.empty() && Now.words.page.empty(), bCross = Now.words.answers.empty() && Now.words.page.empty() && !bList;      // otherwise the screen needs the cross itself
 		const double Side = Stick(EKeys::Gamepad_LeftX), Ahead = Stick(EKeys::Gamepad_LeftY);
 		// the stick alone steers, gas and brake are the triggers: a thumb that is not quite level shall not drive off
-		H.ahead = FMath::Clamp(FMath::Clamp(Way(EKeys::S, EKeys::W) + Way(EKeys::Down, EKeys::Up), -1., 1.) + (bTrain || bWheels ? 0 : Ahead), -1., 1.);
+		H.ahead = FMath::Clamp(FMath::Clamp(Way(EKeys::S, EKeys::W) + (bList ? 0. : Way(EKeys::Down, EKeys::Up)), -1., 1.) + (bTrain || bWheels ? 0 : Ahead), -1., 1.);
 		H.side = FMath::Clamp(Way(EKeys::A, EKeys::D) + Way(EKeys::Left, EKeys::Right) + Side, -1., 1.);
 		H.gas = FMath::Max(0., Stick(EKeys::Gamepad_RightTriggerAxis));
 		H.brake = FMath::Max(0., Stick(EKeys::Gamepad_LeftTriggerAxis));
@@ -146,11 +146,14 @@ void AGlPlayerController::ReadHands(UGlPlay& Play, float DeltaTime)
 		H.emergency = Down(EKeys::B) || (bLeft && bRight);
 		// comma lets the air brake go, full stop puts it on, as the lever stands in a real cab: down is on
 		H.air = FMath::Clamp(Way(EKeys::Comma, EKeys::Period) - (bTrain && FMath::Abs(Ahead) > .4 && FMath::Abs(Ahead) > FMath::Abs(Side) ? Ahead : 0.), -1., 1.);
+		// the list of who one can be, and signs to the others (core/gl_cast.h, core/gl_sign.h)
+		H.pick = bList ? static_cast<int>(FMath::Clamp(Way(EKeys::Up, EKeys::Down) + Way(EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down), -1., 1.)) : 0;
+		H.sign = Down(EKeys::T) || (Now.words.ride.empty() && Now.words.answers.empty() && Now.words.page.empty() && Down(EKeys::Gamepad_DPad_Right));
 		H.behind = Down(EKeys::MiddleMouseButton) || Down(EKeys::Gamepad_RightThumbstick);
 
 		static const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
 		H.answer = GlHud::Answer();
-		if (!Now.words.answers.empty()) for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Numbers)); ++I) if (Down(Numbers[I])) H.answer = I % 9 + 1;
+		if (!Now.words.answers.empty() || !Now.words.signs.empty()) for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Numbers)); ++I) if (Down(Numbers[I])) H.answer = I % 9 + 1;
 	}
 	H.yaw = Yaw;
 	H.pitch = Pitch;

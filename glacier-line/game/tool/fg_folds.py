@@ -209,9 +209,22 @@ def garments(D,I,raw,P,wear,who):
     for q in G.values():
         if pa: q['belt']=float(np.quantile(pa[0]['v'][:,2],.99))
     return G
+TOPS=('shirt','tee','knit','fleece')          # jackets are lined and come out smooth
+def calm_where(P,q,k=1.):
+    """where the sewing leaves a nest of small round hills: the shoulders, from the armpits upwards, and the first hand's width of the sleeves; not the collar, not the front edge with its buttons or its zip"""
+    from fg_rig import IX; v=q['v']; sh=(P['upperarm_l'][2]+P['upperarm_r'][2])/2; pit=sh-.115*k; neck=np.array(P['neck_01'],float); arm=q['W'][:,[IX[x] for x in IX if any(x.startswith(y) for y in('upperarm','lowerarm','hand','elbow'))]].sum(1); far=np.minimum(*[np.linalg.norm(v-np.array(P['upperarm'+s],float),axis=1) for s in('_l','_r')])
+    at=np.where(arm>.5,1-ease(.10*k,.16*k,far),ease(pit-.035*k,pit-.003*k,v[:,2])); at=at*np.maximum(ease(.080*k,.115*k,np.hypot(v[:,0]-neck[0],v[:,1]-neck[1])),ease(sh-.02*k,sh-.075*k,v[:,2])); return at*np.where(v[:,1]>neck[1],ease(.026,.046,np.abs(v[:,0])),1.) if q['kind']!='tee' else at
+def calm(F,D,say=print):
+    """works out for every garment of the trunk how far each point has to move so that the round hills go (fg_calm.py)"""
+    import fg_calm
+    for n,q in F.G.items():
+        q['calm']=np.zeros(len(q['at']))
+        if q['kind'] not in TOPS: continue
+        pos=np.full(len(D[q['slot']+'|part']),-1); pos[q['at']]=np.arange(len(q['at'])); f=pos[D[q['slot']+'|lv'][D[q['slot']+'|tl']]]; f=f[(f>=0).all(1)]; out=D[q['slot']+'|a_inside'][q['at']]<.5 if q['slot']+'|a_inside' in D.files else q['out']; f=f[out[f].all(1)]
+        if len(f)>200: q['calm']=fg_calm.calm(q['v'],f,calm_where(F.P,q,F.k),say,n)[0]
 def lay(F,src,LIT,D,say=print,shoes=()):
     """the folds are not only light: the points of the outermost layer move with them, so that the outline of a sleeve shows them too. What something else lies on (a strap, an apron, the jacket) stays where it is, and beside it the cloth rises slowly"""
-    foot=[src[k]['v'][np.isin(D[k+'|part'][src[k]['at']],list(shoes))] for k in src]; foot=np.concatenate(foot) if foot else np.zeros((0,3)); foot=cKDTree(foot) if len(foot) else None
+    calm(F,D,say); foot=[src[k]['v'][np.isin(D[k+'|part'][src[k]['at']],list(shoes))] for k in src]; foot=np.concatenate(foot) if foot else np.zeros((0,3)); foot=cKDTree(foot) if len(foot) else None
     for n,q in F.G.items():
         k=q['slot']
         if k not in src: continue
@@ -223,8 +236,10 @@ def lay(F,src,LIT,D,say=print,shoes=()):
         if len(hid): d,_=cKDTree(v[hid]).query(v,distance_upper_bound=.05); w=ease(.005,.030,np.where(np.isfinite(d),d,.05))
         w[~ins]*=ease(.010,.045,np.maximum(lit[~ins],0)+.04*(w[~ins]>.99))
         if foot is not None and q['kind']=='pants': d,_=foot.query(v,distance_upper_bound=.07); w*=ease(.015,.055,np.where(np.isfinite(d),d,.07))          # a hem that lies on the shoe stays as it was sewn
-        if ins.any(): _,j=cKDTree(v[o]).query(v[ins]); w[ins]=w[o][j]
-        h,_,_=F.at(n,v,np.where(ins[:,None],-no,no)); h=np.maximum(h,-.0012)*w; M['v'][mine]=v+np.where(ins[:,None],-no,no)*h[:,None]; say('   folds of',n,len(F.S[n]),'lines,','height mm',(np.quantile(h[~ins],[.5,.9,.99])*1000).round(1).tolist())
+        pos=np.full(len(D[k+'|part']),-1); pos[q['at']]=np.arange(len(q['at'])); still=q['calm'][pos[at[mine]]]*w; q['still']=np.zeros(len(q['at'])); q['still'][pos[at[mine][o]]]=still[o]
+        h=np.zeros(len(mine)); h[o]=np.maximum(F.at(n,v[o],no[o])[0],-.0012)*w[o]+still[o]
+        if ins.any(): d,j=cKDTree(v[o]).query(v[ins],k=24,distance_upper_bound=.018); j=np.where(np.isfinite(d),j,len(o)); h[ins]=np.minimum(np.r_[h[o],9.][j].min(1),h[o].max()); h[ins]=np.where(h[ins]<1,h[ins],0)-.0002          # the inner side has large flat triangles: it follows the lowest place of the outer side near it, else it looks through the hollows between two folds
+        M['v'][mine]=v+np.where(ins[:,None],-no,no)*h[:,None]; say('   folds of',n,len(F.S[n]),'lines,','height mm',(np.quantile(h[~ins],[.5,.9,.99])*1000).round(1).tolist())
 def paint(F,k,x,M,D,flip,spread):
     """the slope of the folds goes into the picture of the normals (16 bit, in space); gives back how much every pixel lies in a hollow"""
     S=x.shape[0]; dark=np.zeros((S,S),np.float32); part=D[k+'|part'][M['at']]; ins=(D[k+'|a_inside'][M['at']]>.5).astype(float) if k+'|a_inside' in D.files else np.zeros(len(part))
@@ -232,9 +247,11 @@ def paint(F,k,x,M,D,flip,spread):
         if q['slot']!=k: continue
         f=M['f'][(part[M['f']]==q['part']).all(1)]
         if not len(f): continue
-        A,m=spread(M['uv'],f,np.c_[M['v'],M['n'],ins],S); yy,xx=np.nonzero(m); A=A[yy,xx].astype(float)
+        import fg_calm; pos=np.full(len(D[k+'|part']),-1); pos[q['at']]=np.arange(len(q['at'])); fr=pos[D[k+'|lv'][D[k+'|tl']]]; fr=fr[(fr>=0).all(1)]; out_=D[k+'|a_inside'][q['at']]<.5 if k+'|a_inside' in D.files else q['out']; fr=fr[out_[fr].all(1)]; sl=np.zeros((len(M['v']),3)); my=np.nonzero(part==q['part'])[0]
+        if np.abs(q.get('still',np.zeros(1))).max()>1e-5: sl[my]=fg_calm.slope(q['v'],fr,q['still'])[pos[M['at'][my]]]
+        A,m=spread(M['uv'],f,np.c_[M['v'],M['n'],ins,sl],S); yy,xx=np.nonzero(m); A=A[yy,xx].astype(float)
         for c in range(0,len(yy),400000):
-            a=A[c:c+400000]; y_,x_=yy[c:c+400000],xx[c:c+400000]; sg=np.where(a[:,6]>.5,-1.,1.)[:,None]; N=unit(a[:,3:6]); h,g,d=F.at(n,a[:,:3],N*sg); b=x[y_,x_].astype(float)/32767.5-1; b=unit(b)*flip; g=g*sg; b=unit(b-(g-b*(g*b).sum(1)[:,None])); x[y_,x_]=np.clip((b*flip+1)*32767.5+.5,0,65535).astype(x.dtype); dark[y_,x_]=np.where(sg[:,0]>0,d,0)
+            a=A[c:c+400000]; y_,x_=yy[c:c+400000],xx[c:c+400000]; sg=np.where(a[:,6]>.5,-1.,1.)[:,None]; N=unit(a[:,3:6]); h,g,d=F.at(n,a[:,:3],N*sg); g=g+a[:,7:10]; b=x[y_,x_].astype(float)/32767.5-1; b=unit(b)*flip; g=g*sg; b=unit(b-(g-b*(g*b).sum(1)[:,None])); x[y_,x_]=np.clip((b*flip+1)*32767.5+.5,0,65535).astype(x.dtype); dark[y_,x_]=np.where(sg[:,0]>0,d,0)
     return dark
 def wardrobe(who):
     import importlib.util; B=os.environ.get('GL_B','/tmp/claude-0/s/952884577171/scratchpad/b3d'); os.environ['GP_WEAR']='all'; q=importlib.util.spec_from_file_location('gp_wear',next(p for p in(B+'/py/gp_wear.py',os.path.dirname(os.path.abspath(__file__))+'/gp/gp_wear.py') if os.path.exists(p))); m=importlib.util.module_from_spec(q); q.loader.exec_module(m); return m.WEAR[who]['wear']

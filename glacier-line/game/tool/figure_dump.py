@@ -13,6 +13,12 @@ reset(); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s
 with bpy.data.libraries.load(path,link=False) as (src,dst):
     dst.collections=[c for c in(who+'f',who) if c in src.collections] or list(src.collections)[:1]
     if not dst.collections: dst.objects=list(src.objects)
+for m_ in bpy.data.materials:                                                            # zips sewn before their teeth became a dark coil (gp_tailor.zip_mat)
+    if m_.name.split('.')[0]!='zip' or not m_.node_tree: continue
+    for nd_ in m_.node_tree.nodes:
+        if nd_.type=='BSDF_PRINCIPLED': i_=nd_.inputs['Metallic']; [m_.node_tree.links.remove(l_) for l_ in list(i_.links)]; i_.default_value=0.
+        for i_ in nd_.inputs:
+            if i_.type=='RGBA' and not i_.is_linked and abs(i_.default_value[0]-.46)<.005 and abs(i_.default_value[1]-.43)<.005: i_.default_value=(.040,.040,.044,1.)
 if dst.collections:                                                                     # people of the film: the finished person is <who>f, and <who> holds the finest strands
     s.collection.children.link(dst.collections[0]); objs=list(dst.collections[0].all_objects)
     if len(dst.collections)>1:
@@ -163,7 +169,7 @@ def pack(o,size,weight=None):
     """every island gets room after its real size (times weight), nothing lies on top of anything else. Gives back texels per millimetre"""
     me=o.data; new=unfold(me); new and say('   laid out flat:',new,'buttons, rivets and caps of',o.name); uv=get_uv(me); lb,lv,st,lt=islands(me,uv); A,U,C=areas(me,uv,lb,lv,st,lt); k=np.sqrt(np.maximum(A,1e-10)/np.maximum(U,1e-12)); k=np.minimum(k,np.percentile(k[A>A.max()*.02],98)*4) if (A>A.max()*.02).any() else k
     v=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); j=np.arange(len(lv))+1; j[st+lt-1]=st; k=np.minimum(k,1.2*np.bincount(lb,np.linalg.norm(v[lv[j]]-v[lv],axis=1),len(k))/np.maximum(np.bincount(lb,np.linalg.norm(uv[j]-uv,axis=1),len(k)),1e-12))      # a strip without breadth in the old picture must not become miles long
-    if weight is not None: k=k*weight(A,C,lb,lv)
+    w_=weight(A,C,lb,lv) if weight is not None else np.ones(len(A)); k=k*w_
     c=np.zeros((len(k),2)); n=np.bincount(lb,minlength=len(k)); [np.add.at(c[:,i],lb,uv[:,i]) for i in(0,1)]; c/=n[:,None]; q=(uv-c[lb])*k[lb][:,None]; f=np.sqrt(np.abs(k*k*U).sum()); q=q/max(f,1e-9)*.5+.5; set_uv(me,q); ok=False
     try:
         alone(o); me.uv_layers.active=me.uv_layers['fg']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True,rotate_method='ANY',scale=True,margin_method='FRACTION',margin=6./size,shape_method='CONCAVE' if len(k)<400 else 'AABB'); bpy.ops.object.mode_set(mode='OBJECT'); u=get_uv(me); ok=u.min()>-1e-3 and u.max()<1.001 and np.ptp(u,0).max()>.9
@@ -172,7 +178,8 @@ def pack(o,size,weight=None):
     _,U2,_=areas(me,u,*[x for x in(lb,lv,st,lt)]); mi=np.empty(len(me.polygons),np.int32); me.polygons.foreach_get('material_index',mi); lp=lb[st]          # every material must have its own place in the picture, otherwise it gets the colour of whatever lies there
     for j,m in enumerate(me.materials):
         q=np.unique(lp[mi==j]); a_,t_=float(A[q].sum()),float(U2[q].sum())*size*size; assert not(a_>2e-5 and t_<4),f'{o.name}: no place in the picture for {m.name if m else j} ({a_*1e4:.1f} square centimetres)'
-    me.uv_layers['UV'].active_render=True; d=np.sqrt(U2.sum()/max(A.sum(),1e-9))*size/1000; say('   packed',o.name,'islands',len(k),'filled %.2f'%U2.sum(),'texels per mm %.2f'%d,'' if ok else '(plan B)'); return d
+    me.uv_layers['UV'].active_render=True; q=(w_>.9)&(w_<1.1); q=q if A[q].sum()>.2*A.sum() else np.ones(len(A),bool); d=np.sqrt(U2[q].sum()/max(A[q].sum(),1e-9))*size/1000;          # how fine the cloth is that one sees, not the lining
+    say('   packed',o.name,'islands',len(k),'filled %.2f'%U2.sum(),'texels per mm %.2f'%d,'' if ok else '(plan B)'); return d
 D={}; I=dict(who=who,slots={},parts={},carry={},joints=J,hairs={},props={k:(v if isinstance(v,(int,float,str,bool)) else str(v)) for c in dst.collections for k,v in c.items()}); part=0
 def dump(key,o,uvs=('fg',)):
     me=o.data; n=len(me.vertices); v=np.empty(n*3,np.float32); me.vertices.foreach_get('co',v); me.calc_loop_triangles(); m=len(me.loop_triangles); tl=np.empty(m*3,np.int32); me.loop_triangles.foreach_get('loops',tl); lv=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',lv); tm=np.empty(m,np.int32); me.loop_triangles.foreach_get('material_index',tm); cn=np.empty(len(me.loops)*3,np.float32); me.corner_normals.foreach_get('vector',cn); pt=np.zeros(n,np.int32); me.attributes['part'].data.foreach_get('value',pt)
@@ -226,7 +233,10 @@ under=[u for u in under if u]; assert under or not any('underlayer' in (m.name i
 if under and G: G[0][1]+=under
 for i,(ar,qs,n) in enumerate(G):
     o=joined(qs); k='cloth_%d'%(i+1); up={p for p,x in I['parts'].items() if x.endswith('|under')}; pa=np.empty(len(o.data.vertices),np.int32); o.data.attributes['part'].data.foreach_get('value',pa)
-    def weight(A,C,lb,lv): f=np.where(A<6e-4,2.2,1.); u=np.bincount(lb,np.isin(pa[lv],list(up)),minlength=len(A))/np.maximum(np.bincount(lb,minlength=len(A)),1); f[u>.5]=.12; return f          # buttons twice as fine, what nobody sees coarse
+    ins=np.zeros(len(o.data.vertices)); q=o.data.attributes.get('inside'); q is not None and q.domain=='POINT' and q.data.foreach_get('value',ins)
+    def weight(A,C,lb,lv):
+        """buttons twice as fine, the inner side of the cloth less than half as fine (it took as much of the picture as the outer one), what nobody sees coarse"""
+        m=lambda x:np.bincount(lb,x,minlength=len(A))/np.maximum(np.bincount(lb,minlength=len(A)),1); f=np.where(A<6e-4,2.2,1.); q=(m(ins[lv])>.8)&(A>=6e-4); f[q]=.45; f[m(np.isin(pa[lv],list(up)).astype(float))>.5]=.12; say('   inner sides',int(q.sum()),'islands, %.0f %% of the cloth'%(100*A[q].sum()/A.sum())); return f
     sz=CLOTH if ar>.25 or 'shoe' in n.lower() else CLOTH//2; tx=pack(o,sz,weight); dump(k,o); quiet(o,tx); I['slots'][k]['names']=n; I['slots'][k]['area']=round(ar,3); I['slots'][k]['metres']=round(sz/tx/1000,3); I['slots'][k]['fuzz']=max([float(q.get('fuzz',.45)) for q in o.data.materials if q] or [.45]); maps(k,o,sz,2)
 def bare_(o,part):
     """without the clear layers of the new eyes (cornea, tears): the figure gets its own wet front, and baked they would be black"""

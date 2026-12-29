@@ -68,7 +68,7 @@ RAW=dict(WP=3,WR=3,LP=3,WN=3,LN=3,TW=3,BW=3,MX=3,MY=3,MZ=3,OP=3,Side=1,PixelAngl
 OUTS=dict(metal=('Metallic',1),rough=('Roughness',1),spec=('Specular',1),nrm=('NormalWS',3),emis=('Emissive',3),alpha=('Opacity',1),trans=('Through',3),coat=('Coat',1),coatr=('CoatRoughness',1),coatn=('CoatNormalWS',3))
 PIVOT=dict(via=(32.,96.,256.),cliff=(32.,96.,256.),lakeside=(-128.,2240.,0.))          # the middle point that all parts of one place share: small numbers stay exact
 WORLD=set('ground_game far_game road bed_game crag crag_cut ashlar_game coping_game mortar_game lining_stone lining_game tunnel_rock concrete'.split())      # of the library game: patterns that run on from one model into the next, and walls made of many copies of a few pieces
-def runs_on(l,m): return l in('x_land','water','water_game') or l=='game' and m in WORLD or l=='cliff' and m.startswith('limestone') or (l,m)==('plants','blade')          # the old cliff goes on in the new crags; the meadow has patches of colour some metres wide. Never for a thing that moves: the pattern would swim over it
+def runs_on(l,m): return l in('x_land','water','water_game') or l=='game' and m in WORLD or l=='cliff' and m.startswith('limestone') or l=='plants' and m in('blade','lawn_blade')          # the old cliff goes on in the new crags; the meadow has patches of colour some metres wide. Never for a thing that moves: the pattern would swim over it
 def ch(k): return '(1.0-UV0.y)' if k==1 else 'UV%d.%s'%(k//2,'xy'[k%2])          # the first set lies upside down in the file, as Unreal wants it
 def node(g,sampler='Material.Wrap_WorldGroupSettings'):
     """(text, raw inputs, parameters, textures, outputs). The first value the text returns is the colour"""

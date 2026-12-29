@@ -1,6 +1,6 @@
 // Writes down one moment of the game: every thing the rules want to have drawn, every person bone by bone (moved as the engine moves them, see FGlPerson::Show), the lamps, the hour and the eye.
 // tool/moment_cy.py puts that moment into a picture with the game's own models, so one sees what Unreal is given: do people sit on their seats, are the hands at the wheel, does a door stand open.
-//   moment OUT.json [chapter=c1] [near=PLACE[:metres]] [at=x,y,z:yaw] [ride=VEHICLE:seat] [drive=VEHICLE:road,from,to,km/h] [face=who or PLACE or x,y,z] [turn=degrees,degrees] [use] [lines=2] [lamp] [hour=8.5] [sec=5]
+//   moment OUT.json [chapter=c1] [near=PLACE[:metres]] [at=x,y,z:yaw] [ride=VEHICLE:seat] [drive=VEHICLE:road,from,to,km/h] [face=who or PLACE or x,y,z] [turn=degrees,degrees] [use] [lines=2] [lamp] [ahead] [bail] [side=1] [hour=8.5] [sec=5]
 // Words are carried out in the order in which they stand.
 #include "actor.h"
 #include "gl_body.h"
@@ -21,7 +21,7 @@ struct Cast {
         a.act = body::act_named(d.act); a.doing = l.doing.c_str(); a.looks = l.looks; a.look = point(l.look); a.says = l.says.c_str(); a.said_for = l.said_for; a.say_takes = l.say_takes; a.sounds = l.sounds.c_str(); a.listens = l.listens; a.mood = static_cast<body::Mood>(std::max(0, std::min(l.mood, 6)));
         for (std::size_t s = 0; s < 2; ++s) a.hold[s] = hands::hold(l.hold[s], d, q.pose);                                     // a place at the ear or under the arm rides on the head or the chest
         if (l.wheel) body::hold_wheel(a, point(l.hub), way(l.axis), l.rim / k, l.turned);
-        a.seat = l.seat / k; a.feet_from = l.feet_from / k; a.feet_to = l.feet_to / k; a.feet_side = l.feet_side / k; a.push = l.push; a.free = l.free;
+        a.seat = l.seat / k; a.feet_from = l.feet_from / k; a.feet_to = l.feet_to / k; a.feet_side = l.feet_side / k; a.push = l.push; a.free = l.free; a.beat = l.beat;
         if (l.uneven && d.on == 0) { V3 slope; for (std::size_t s = 0; s < 2; ++s) { V3 p = q.probe[s] * k; if (std::abs(p.x - d.at.at.x) + std::abs(p.y - d.at.at.y) > 1.5) p = d.at.at; const Touch t = v.world.down(V3(p.x, p.y, d.at.at.z + .6), 1.2); const bool firm = t.ok && t.n.z > .6; a.floor[s] = (firm ? d.at.at.z + .6 - t.t : d.at.at.z) / k; slope = slope + (firm ? t.n : V3(0, 0, 1)); } a.floor_up = unit(slope); a.uneven = true; }
     }
     void move(const Show& s, const Valley& v, double dt) { for (const Drawn& d : s.things) { const std::string n = who(d); if (n.empty()) continue; std::unique_ptr<body::Person>& q = living[d.key]; if (!q) q = std::make_unique<body::Person>(rig(n), static_cast<std::uint32_t>(d.key)); body::Ask a; ask(d, v, *q, a); q->step(moves, a, dt); } }
@@ -52,13 +52,17 @@ int main(int argc, char** argv) {
             const int r = ride_number(x0); const auto q = numbers(x1); if (r < 0 || q.size() < 4 || q[0] < 0 || q[0] > 1) { std::printf("!! drive=VEHICLE:road,from,to,km/h\n"); continue; }
             const int road = static_cast<int>(q[0]), way = q[2] > q[1] ? 1 : -1; const Line& L = s.play.routes.road[static_cast<std::size_t>(road)]; const auto lane = [&](double m) { const Pose o = L.pose(m); return o.at - o.left * Routes::side(road, m, way); };
             const V3 p0 = lane(q[1]), p1 = lane(q[1] + 4 * way); s.play.put(r, p0, yaw_of(p1 - p0)); Stand t; t.ride = r; t.seat = 0; t.at = Play::sheet(r).seats[0].at; s.play.go(t); s.play.black = 1; a.wait(2.5);
-            alive = true; face.clear(); a.h.yaw = s.play.base; a.h.pitch = -.05; if (!a.drive(lane, q[1], q[2], q[3], 180)) std::printf("!! did not get to metre %.0f\n", q[2]);
+            alive = true; face.clear(); a.h.yaw = s.play.base; a.h.pitch = -.05; if (q.size() > 4 && q[4] != 0) { double m = q[1]; for (int j = 0; j < 900 && (q[2] - m) * way > 0; ++j) { a.drive(lane, m, q[2] + 90 * way, q[3], .2); Pose o; if (s.play.pose(r, o)) m = L.nearest(o.at, m, 20); } std::printf("passes metre %.0f with %.0f km/h\n", m, s.play.speed(r) * 3.6); }          // a fifth number: the picture is taken while the car passes, not when it stands there
+            else if (!a.drive(lane, q[1], q[2], q[3], 180)) std::printf("!! did not get to metre %.0f\n", q[2]);
         }
         else if (k == "face") { face = x; turn(); a.tick(); turn(); }
         else if (k == "turn") { const auto q = numbers(x); a.h.yaw = s.play.base + q[0] * kPi / 180; a.h.pitch = q.size() > 1 ? q[1] * kPi / 180 : 0; face.clear(); }
         else if (k == "use") { for (int j = 0; j < 20; ++j) { turn(); a.tick(); } a.h.use = true; a.tick(); }
         else if (k == "lines") { for (int j = 0; j < std::atoi(x.c_str()); ++j) { a.wait(.5); a.h.next = true; a.tick(); } }
         else if (k == "lamp") { a.h.lamps = true; a.tick(); }
+        else if (k == "ahead") a.h.ahead = true;                        // from now on: gas, bailing, the rudder (+1 right)
+        else if (k == "bail") a.h.hand_brake = true;
+        else if (k == "side") a.h.side = std::atof(x.c_str());
         else if (k == "hour") { s.play.weather.hour = std::atof(x.c_str()); }
         else if (k == "run") { a.wait(std::atof(x.c_str())); }
         else if (k == "sec") { alive = true; const double e = a.t + std::atof(x.c_str()); while (a.t < e) { turn(); a.tick(); } }

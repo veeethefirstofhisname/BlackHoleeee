@@ -84,7 +84,7 @@ for e in(0,1):
         # shield panel on two bars
         l=R(.52,2.41,1.165,3.155,.085); T=Skin(lambda U:S.P(U)+S.N(U)*.105); 
         if True:
-            T.surface('shield_panel',l,[MT[0]],C,h=.1); T.surface('shield_panel',l,[MT[0]],C,h=.1,off=-.028); T.rim(K,l,0,-.028,mi('red')); T.gasket(K,l,[(.006*np.cos(a),-.014+.018*np.sin(a)) for a in np.linspace(0,2*np.pi,8,endpoint=False)],mi('red'))
+            T.surface('shield_panel',l,[MT[0]],C,h=.1); T.surface('shield_panel',l,[MT[mi('chrome')]],C,h=.1,off=-.028); T.rim(K,l,0,-.028,mi('red')); T.gasket(K,l,[(.006*np.cos(a),-.014+.018*np.sin(a)) for a in np.linspace(0,2*np.pi,8,endpoint=False)],mi('red'))
             pa,pb=S.at(q(.49),2.28,.075),S.at(q(.49),3.31,.075); K.cyl(pa,pb,.013,10,m=mi('red'))
             for z in(2.33,2.62,2.95,3.25): K.box(S.at(q(.49),z,.036),(.03,.075,.035),S.frame(q(.49),z)[1],.004,mi('red'))
             for z in(2.50,3.055): K.cyl(S.at(q(.49),z,.105),S.at(q(1.13),z,.122),.014,10,m=mi('red'))

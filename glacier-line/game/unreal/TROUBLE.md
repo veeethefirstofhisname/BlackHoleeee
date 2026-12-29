@@ -23,6 +23,9 @@ fetches the news, builds, and makes only what is missing.
 | `CancelPending` | `GlPlay.cpp` | `GEngine->Exec(&W, TEXT("CANCEL"));`, or `GEngine->SetClientTravel(World, TEXT("?closed"), TRAVEL_Absolute);` |
 | `AsyncThread(…, StackSize)`, `TFuture::Reset` | `GlPlay.cpp` | `Async(EAsyncExecution::Thread, …)`, assign an empty `TFuture` |
 | a name of `ENetworkFailure` or `ETravelFailure` | `GlPlay.cpp` | delete that `case`, `default` stays |
+| `FPlatformProcess::UserSettingsDir` | `Home` in `GlSaves.cpp` | return `FPaths::ProjectSavedDir()`: the games then lie in the project as before |
+| `FFileHelper::LoadFileToString`, `SaveStringToFile`, `EEncodingOptions::ForceUTF8WithoutBOM` | `GlSaves.cpp` (`choices.txt`) | the arguments of `Misc/FileHelper.h` of this version; `SaveStringToFile(Text, *File)` alone is enough |
+| `OnMouseWheel` "does not override" | `SGlMenu` in `GlHud.cpp` | delete the line: the page of the saved games still moves with the arrow keys |
 | `SetGameCameraCutThisFrame` | `GlPlayer.cpp` | `PlayerCameraManager->bGameCameraCutThisFrame = true;` |
 | `Destroy()` of a guest's controller does not end the connection | `GlPlayer.cpp`, `Drop` | `if (UNetConnection* Line = GetNetConnection()) Line->Close(ENetCloseResult::Unknown);` with `Engine/NetConnection.h`, `Net/Core/Connection/NetCloseResult.h` and module `NetCore` |
 | `PlayDynamicForceFeedback`, `EDynamicForceFeedbackAction` | `GlPlayer.cpp`, `Rumble` | the function is only used if the engine knows it in this form (`requires`); is the enum missing, make `Rumble` empty: only the vibration is lost |
@@ -126,6 +129,10 @@ fetches the news, builds, and makes only what is missing.
 - The eyes of somebody in the back of the blue car (`eye` .90 above the seat): does the head of the driver leave enough of the road to see?
 - Four players at the cafe: the white car stands in line behind the blue one and nobody has seen it jump there; the small boat lies at the jetty and does not rub against it in the waves, also with four people in it who wait for the gas.
 - There is no can in the hand of somebody who bails yet, only the water goes down faster.
+- The meeting in the train: does the list cover the window (`GlHud.cpp`, `Cast`)? Do all eight people sit, and does the picture get dark for a moment when the train is put back (every six minutes or so, `cast::roll`)? Does the code stand above the list, and does a friend who comes late see the list as well?
+- Two people press at once in a talk: the small line "Ready: ..." must be readable without drawing the eye. In c7 all vote at the camp fire: 40 seconds, too long or too short: `kVote` in `core/gl_together.h`.
+- The end of chapter 2 with somebody in the village and somebody in the car: goal "Ready to leave", hold E far away. The place where he arrives must not be inside a wall.
+- Signs: hands and fingers of "come here", "wait" and "thumb up" from in front and from the side (`gl_body.h`, `made::frame`, and the finger rules at "thumb_up"): only seen as a figure of capsules so far. The calls are heard up to 60 m (`kHears`); too loud or too often: volume .8 and 1 in `signs::step`.
 
 Hands, to be judged with a real gamepad and a real mouse:
 
@@ -240,5 +247,19 @@ Two games on **one** computer are the same player for the service. The second on
 | complaints about the driving come too often or never | `kBrakes`, `kSlides`, `kHits`, `kAgain` in `core/gl_ramble.h` |
 | over the noise of the engine nobody is understood | look first whether `hush` in `core/gl_stage.h` goes to 1 while a ride talk is on, then at the volume of the engine there |
 | the lamp on the lake cannot be seen from the boat, or is a ball | `l.size` of the lamp of `other` in `core/gl_stage.h`, `kBehind` in `core/gl_lantern.h` |
-| the man in the other boat stands in the planks or in the air | `other.point(-1., -.06)` and `life.seat` in `core/gl_stage.h` |
+| the man in the other boat stands in the planks or in the air | `other.point(-1.63, .04)` and `life.seat` in `core/gl_stage.h` |
+| the hand slides off the tiller, the oars or the can to bail with | `tiller_grip`, `kInside`, `stroke` and `scoop` in `core/gl_boats.h`; the same numbers are GRIP in `tool/st_boat_motor.py` and IN in `tool/st_boat_things.py`. Then `core/test/run.sh boats` |
+| the oars row backwards | the rower looks to the bow and pushes: `stroke` in `core/gl_boats.h` (blade), `back_of` (his back) |
+| water shows outside of the planks of a boat, or stands above the bench | `kFillA`, `kFillB` in `core/gl_boat_water.h`; both and the sheets are made by `tool/st_boat_bilge.py` out of the lines of the hull |
 | the wet rope hangs over the slip or sinks into it | the thing `slip_rope` in `data/things.txt` (third number: height; fourth: 11.3 degrees, the slope of the slip) |
+
+## Saved games and who is away
+
+| What you see | Where to turn |
+|---|---|
+| no saved games although there were some | they lie in `%LOCALAPPDATA%\GlacierLine\Saved\Games`. The log says `saved games: N files taken over from ...` once. To take them over again delete `taken_over.log` in the old folder |
+| the settings are forgotten | `%LOCALAPPDATA%\GlacierLine\Saved\choices.txt`; the log says `choices: cannot write` |
+| the game stops although nobody has looked away (an overlay, a remote desk) | Settings, "Stop when away" off. The moment is `kBehind` in `core/gl_away.h` |
+| the game says that the gamepad is gone while it is there | `HasGamepad` in `GlPlay.cpp` asks `FSlateApplication::IsGamepadAttached()`. If this driver never tells the truth, let it return `true` |
+| "Your game and the one of ... are not the same" with two fresh copies | compare the small sign in the corner of the first page on both computers. A different sign: one file in `Content/Data` differs. Copy the whole folder of the finished game |
+| no date in the corner of the first page | `Content/Data/version.txt` is missing: `gl_setup.py data` writes it |

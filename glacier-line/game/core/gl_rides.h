@@ -44,7 +44,7 @@ inline RideSheet bus() {
 }
 inline RideSheet boat(const std::string& name, const std::string& model, const std::string& title, double longer) {
     RideSheet s; s.name = name; s.model = model; s.title = title; s.kind = RideKind::Boat; s.closed = false; s.turned = true; s.boat = dinghy(); s.boat.model = model; if (longer > 1) { BoatSetup& b = s.boat; b.length = 4.82; b.beam = 1.62; b.side = .81; b.mass = 330; b.centre = {-.70, 0, .37}; b.inertia = {80, 460, 500}; b.thrust = 1150; b.top = 9.0; b.people = 3; }
-    const double L = s.boat.length / 2, B = s.boat.beam / 2; const bool rows = model == "boat_a"; s.seats = {{{0, -L + .78, .16}, 0, 1.10, true, false, {}, rows ? .30 : .10, .30}, {{-.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}, {{0, 1.0, .20}, 0, 1.10, false, false, {}, .02, .30}, {{.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}}; s.half = {B, L, .42}; s.mid = {0, 0, .40};
+    const double L = s.boat.length / 2, B = s.boat.beam / 2; const bool rows = model == "boat_a"; s.seats = {{{rows ? 0. : -.32, -L + .78, .16}, 0, 1.10, true, false, {}, rows ? .30 : .10, .30}, {{-.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}, {{0, 1.0, .20}, 0, 1.10, false, false, {}, .02, .30}, {{.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}}; s.half = {B, L, .42}; s.mid = {0, 0, .40};
     s.balls = {{V3(0, L - .32, .52), .28}}; for (const double k : {-1., 1.}) for (const auto& q : std::initializer_list<std::pair<double, double>>{{.62, .40}, {.22, .66}, {-.30, .68}, {-.80, .60}}) s.balls.push_back({V3(k * q.second * (B - .05), q.first * L, .46), .28}); return s;
 }
 inline RideSheet engine() {

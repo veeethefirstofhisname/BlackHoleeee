@@ -20,7 +20,7 @@ def main():
     for i, (name, parts) in enumerate(PLAYER):
         q = np.concatenate([L[L[:, 0] == p] for p in parts]); q = q[np.argsort(q[:, 1])]; first.append(n0); was = 0; line = []
         for j, (_, t, d, k, v, _) in enumerate(q):
-            nxt = q[j + 1, 1] if j + 1 < len(q) else T; t = max(t, 0.); d = min(d, max(nxt - t, .03)); was = extra(i, int(round(k)), was); line.append('%d,%d,%d,%d,%d' % (round(t * 1000 / 2), round(d * 1000 / 2), int(round(k)), round(v * 100), was))
+            nxt = q[j + 1, 1] if j + 1 < len(q) else T; t = max(t, 0.); d = min(d, max(nxt - t, .03)); was = extra(i, int(round(k)), was); line.append('{%d,%d,%d,%d,%d}' % (round(t * 1000 / 2), round(d * 1000 / 2), int(round(k)), round(v * 100), was))
         rows.append('    // ' + name + '\n    ' + ', '.join(line)); n0 += len(q)
     first.append(n0); h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core', 'gl_march.h')
     s = f'''// The march "Six One Four" as the eight people of the band play it: who, when, which note. Made by tool/march.py from the notes that were set for sounds/music/music_band.flac; do not edit.

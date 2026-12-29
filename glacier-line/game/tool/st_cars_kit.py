@@ -119,7 +119,9 @@ def skin(fn,lo,hi,h,err=.00012,cav=.007,keep=None):
     n=nrm(grad(fn,P,max(h*.12,.00012))+1e-12); i=T.reshape(-1).astype(np.uint32); out=np.zeros(len(i),np.uint32)
     if err: k=thin(out,i,P.astype(np.float32).copy(),n.astype(np.float32).copy(),float(err)); i=out[:k]
     u,r=np.unique(i,return_inverse=True); P,n=P[u],n[u]; T=r.reshape(-1,3); q=np.clip(1-ev(fn,P+n*cav)/cav,0,1); q=np.maximum(q,.8*np.clip(1-ev(fn,P+n*3*cav)/(3*cav),0,1))
-    if keep is not None: k=keep(P[T].mean(1)); T=T[k]; u,r=np.unique(T,return_inverse=True); P,n,q,T=P[u],n[u],q[u],r.reshape(-1,3)
+    if type(keep) is tuple:                                                              # (function, level): only what lies above the level, and the edge exactly on it: whoever drops whole triangles leaves an edge of teeth
+        f,l=keep; d=ev(f,P)-l; T=T[(d[T]>0).any(1)]; b=d<0; g=grad(f,P[b],h*.12); P[b]-=(d[b]/np.maximum((g*g).sum(1),.25))[:,None]*g; u,r=np.unique(T,return_inverse=True); P,n,q,T=P[u],n[u],q[u],r.reshape(-1,3)
+    elif keep is not None: k=keep(P[T].mean(1)); T=T[k]; u,r=np.unique(T,return_inverse=True); P,n,q,T=P[u],n[u],q[u],r.reshape(-1,3)
     return P,n,T,q
 class Model:
     """one model of the game: skins (with their own directions), kits and flat pictures"""

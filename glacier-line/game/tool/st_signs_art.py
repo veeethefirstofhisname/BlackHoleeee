@@ -7,17 +7,17 @@ def old(im,seed,yellow=(246,240,222),fade=.86):
     g=np.random.default_rng(seed); a=np.asarray(im,float)/255; h,w=a.shape[:2]; n=lambda s:np.asarray(Image.fromarray((g.random((h//s+2,w//s+2))*255).astype(np.uint8)).resize((w,h),Image.BICUBIC),float)/255; y,x=np.mgrid[0:h,0:w]; e=np.minimum.reduce([x,w-x,y,h-y])/w; P=np.array(yellow)/255; a=1-(1-a)*fade*(.93+.14*n(40))[...,None]; r=np.clip(1-e/.09,0,1)*(.4+n(90))*.30+np.clip(n(170)-.66,0,1)*.45; a=a*P*(1-r[...,None]*np.array([.18,.30,.52])); d=np.exp(-((y-h*.5-3*np.sin(x/90))/1.6)**2)*.16+np.exp(-((y-h*.5-3)/9)**2)*.05; a=a*(1-d[...,None])*(1-.05*n(5)*n(3))[...,None]; return Image.fromarray((np.clip(a,0,1)*255).astype(np.uint8))
 def timetable():
     W,H=1016,1416; S=Image.new('RGB',(W,H),(255,)*3); d=ImageDraw.Draw(S); K=(20,20,24); Y=(222,160,20)
-    d.rectangle((0,0,W,190),fill=Y); d.text((50,34),'LAKE BUS',font=F(74,True),fill=K); d.text((52,122),'Village  -  Lake road  -  Fishing houses',font=F(34),fill=K); d.text((W-50,60),'1',font=F(110,True),fill=K,anchor='ra')
-    st=[('Village, quay',0),('Canyon turning',4),('Fishing houses',11),('Old signal house',19),('End of the road',31)]; T=[(6,12),(7,12),(9,12),(11,42),(13,12),(16,12),(17,12),(19,42)]
+    d.rectangle((0,0,W,190),fill=Y); d.text((50,34),'LAKE BUS',font=F(74,True),fill=K); d.text((52,122),'Hotel  -  Village  -  Lake road  -  Fishing houses',font=F(34),fill=K); d.text((W-50,60),'12',font=F(110,True),fill=K,anchor='ra')
+    st=[('Grauholz Hotel',0),('Village, quay',2),('Canyon turning',6),('Fishing houses',13),('Old signal house',21),('End of the road',33)]; T=[(6,12),(7,12),(9,12),(11,42),(13,12),(16,12),(17,12),(19,42)]
     def table(y,title,stops,off):
         d.text((50,y),title,font=F(36,True),fill=K); y+=58; cw=(W-100-330)/len(T)
         for i,(n,m) in enumerate(stops):
-            if i%2==0: d.rectangle((50,y,W-50,y+58),fill=(238,234,222))
-            d.text((60,y+13),n,font=F(27,i in(0,len(stops)-1)),fill=K)
-            for j,(h,q) in enumerate(T): t=h*60+q+m+off; d.text((380+cw*(j+.5)+4,y+16),'%d.%02d'%(t//60,t%60),font=F(23),fill=K,anchor='ma')
-            y+=58
+            if i%2==0: d.rectangle((50,y,W-50,y+49),fill=(238,234,222))
+            d.text((60,y+9),n,font=F(27,i in(0,len(stops)-1)),fill=K)
+            for j,(h,q) in enumerate(T): t=h*60+q+m+off; d.text((380+cw*(j+.5)+4,y+12),'%d.%02d'%(t//60,t%60),font=F(23),fill=K,anchor='ma')
+            y+=49
         d.line((50,y,W-50,y),fill=K,width=3); return y
-    y=table(240,'Village to the end of the road',st,0); back=[(n,31-m) for n,m in st[::-1]]; y=table(y+60,'Back to the village',back,38)
+    y=table(240,'Hotel to the end of the road',st,-2); back=[(n,33-m) for n,m in st[::-1]]; y=table(y+60,'Back to the hotel',back,36)
     d.text((50,y+50),'On Sundays the first two buses do not run.',font=F(27),fill=K); d.text((50,y+92),'In snow the bus turns at the fishing houses.',font=F(27),fill=K); d.text((50,y+134),'Please raise your hand. The driver stops where he can.',font=F(27),fill=K); d.rectangle((50,y+200,W-50,y+300),outline=K,width=3); d.text((W/2,y+250),'Tickets from the driver. Have small coins ready.',font=F(30,True),fill=K,anchor='mm'); d.text((50,H-52),'Valid all year',font=F(22),fill=(90,90,90)); return S
 def notice():
     W,H=1016,1416; S=Image.new('RGB',(W,H),(255,)*3); d=ImageDraw.Draw(S); K=(24,20,18); R=(150,28,20); d.rectangle((36,36,W-36,H-36),outline=K,width=6); d.rectangle((50,50,W-50,H-50),outline=K,width=2); m=W/2

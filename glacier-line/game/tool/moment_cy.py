@@ -4,7 +4,7 @@ the very files that Unreal gets (people/<who>.fbx and its pictures), the lamps t
 A job for a moment:  python3 moment_cy.py FILE.json JOB.json OUT.exr [word=value ...]        (value as json; eye=[x,y,z] yaw= pitch= for a camera beside the player)"""
 import sys,os,json,math
 if __name__=='__main__' and 'bpy' not in sys.modules and len(sys.argv)>3 and sys.argv[1].endswith('.json'):
-    m=json.load(open(sys.argv[1])); J=dict(out=sys.argv[3],eye=m['eye'],yaw=m['yaw'],pitch=m['pitch'],fov=m['fov'],W=1280,H=720,spp=48,moment=os.path.abspath(sys.argv[1]),extra=os.path.abspath(__file__))
+    m=json.load(open(sys.argv[1])); J=dict(out=sys.argv[3],eye=m['eye'],yaw=m['yaw'],pitch=m['pitch'],fov=m['fov'],W=1280,H=720,spp=48,bounces=(5,2,3,6,96),moment=os.path.abspath(sys.argv[1]),extra=os.path.abspath(__file__))
     d=240+m['day']; de=math.radians(23.44)*math.sin(2*math.pi*(d-81)/365.25); la=math.radians(46.7); h=math.radians(15*(m['clock']-13.483)); el=math.asin(math.sin(la)*math.sin(de)+math.cos(la)*math.cos(de)*math.cos(h)); az=math.atan2(-math.cos(de)*math.sin(h),math.sin(de)*math.cos(la)-math.cos(de)*math.sin(la)*math.cos(h)); J['sun']=[round(math.degrees(az)%360,2),round(math.degrees(el),2)]; J['dark']=int(math.degrees(el)<3)
     so=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(max((x-a)/(b-a),0),1)); J['dark']=int(so(5.2,7.,m['clock'])*so(20.9,19.4,m['clock'])<.35 or m['storm']>.6)          # when street lamps burn, as in gl_weather.h
     for w in sys.argv[4:]:
@@ -81,7 +81,7 @@ def person(p,names,k):
     who=p['who']; G=figure(who); v,n=bent(G,p['bones'],names,bool(p['own']) and J.get('me')!=2); M=np.array(p['m'],float).reshape(3,4); v=v@M[:,:3].T; n=n@M[:,:3].T; o0=M[:,3].copy()
     if p['own'] and J.get('me')!=2 and p['act'] not in('sit','drive'):                                      # whoever stands or walks: the body hangs below the camera
         a=[names.index('eye_'+s) for s in'lr']; o0+=np.array(J['eye'],float)-(np.array(p['bones'],float)[a,:3].mean(0)@M[:,:3].T+M[:,3])
-    me=bpy.data.meshes.new(f'{who}_{k}'); e=.35*PIX*(np.linalg.norm(v+(o0-np.array(J['eye'],float)),axis=1).min()); all_=v
+    me=bpy.data.meshes.new(f'{who}_{k}'); e=.35*min(PIX,ONE)*(np.linalg.norm(v+(o0-np.array(J['eye'],float)),axis=1).min()); all_=v          # people are never coarser than a pixel, however coarse the landscape behind them may be
     if e>.0008: v,n,U,F,m=lighter(G,v,n,e)
     else: F,m,U=G['F'],G['m'],None
     nt=len(F); TOP['people']=TOP.get('people',0)+nt

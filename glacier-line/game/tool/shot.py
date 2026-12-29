@@ -1,12 +1,13 @@
 """the finished game world in Blender: reads the game files themselves (models with their layers, lists of places) and renders what a camera in the valley sees.
 blender -b -t 4 --disable-autoexec -P shot.py -- job.json      job: out,eye,yaw,pitch,fov,W,H,spp,sun[az,el],what[...],reach, see build()"""
 import sys; sys.path[:0]=['/home/user/BlackHoleeee/glacier-line/game/tool','/tmp/claude-0/s/952884577171/scratchpad/b3d/py']; sys.dont_write_bytecode=True
-from scene import *; import json,glm,water_cy,horizon
+from scene import *; import json,glm,water_cy,horizon; from same import SAME
 T=ROOT+'game/'; PK=T+'pkg/'; PL=T+'place/'; V_=T+'valley/'
 CH=dict(UV=(0,1),lane=(0,),quay=(1,),a=(2,),rock=(2,),c=(2,),la=(2,),tip=(2,),h=(2,),sid=(3,),gravel=(3,),rnd=(3,),tone=(4,),mead=(4,),foam=(4,),cr=(5,),path=(5,),dep=(5,),cav=(6,),edge=(6,),spd=(6,),wet=(7,),lake=(7,),tc=(3,4,5),Attribute=(3,4,5),flow=(2,3),snow=(2,),rib=(3,),bed=(4,),wood=(5,),bare=(6,),green=(7,))
 MAT={}; NEED={}; MESH={}; STAT=dict(tri=0,obj=0,inst=0)
 def materials(lib,names):
     todo=[n for n in names if (lib,n) not in MAT]
+    for n in [n for n in todo if n=='mirror_glass']: q=SAME[lib,n]; materials(q[0],[q[1]]); MAT[lib,n],NEED[lib,n]=MAT[q],NEED[q]; todo.remove(n)
     if not todo: return
     if lib=='water_game':
         for n in todo: MAT[lib,n]=water_cy.make(n)
@@ -48,7 +49,7 @@ def tinted(lib,slot):
         m=MAT[lib,b].copy(); t=m.node_tree; c=t.nodes.new('ShaderNodeRGB'); c.outputs[0].default_value=[int(h[i:i+2],16)/255 for i in(0,2,4)]+[1]; [t.links.new(c.outputs[0],l.to_socket) for q in list(t.nodes) if q.type=='OBJECT_INFO' for l in list(q.outputs['Color'].links)]; MAT[lib,slot]=m
     return MAT[lib,slot]
 import meshoptimizer as mo,ctypes as ct; _f=mo.simplifier.lib.meshopt_simplifyWithAttributes; _u,_p=ct.c_size_t,ct.POINTER; _f.argtypes=[_p(ct.c_uint),_p(ct.c_uint),_u,_p(ct.c_float),_u,_u,_p(ct.c_float),_u,_p(ct.c_float),_u,_p(ct.c_ubyte),_u,ct.c_float,ct.c_uint,_p(ct.c_float)]; _f.restype=_u
-EYE=np.zeros(3); PIX=0.; ONE=0.; BEHIND=1.; HOR=None; TOP={}; BOX=json.load(open(T+'boxes.json')) if os.path.exists(T+'boxes.json') else {}; WHOLE=('arm','mast','railing','hooks','sail','boat_','pr_','rail_guard','coupe','jeep','bus','anchor','trees','broad','plants','panel','woods','lake/','ballast','loco','coach','lamp')
+SWAP={}; EYE=np.zeros(3); PIX=0.; ONE=0.; BEHIND=1.; HOR=None; TOP={}; BOX=json.load(open(T+'boxes.json')) if os.path.exists(T+'boxes.json') else {}; WHOLE=('arm','mast','railing','hooks','sail','boat_','pr_','rail_guard','coupe','jeep','bus','anchor','trees','broad','plants','panel','woods','lake/','ballast','loco','coach','lamp')
 def thinner(v,n,c,f,P,e,far=0.):
     """as few triangles as one can see from here: no point moves more than e metres, light and layers stay (Nanite does this in Unreal). far: 0 near, 1 from 400 m on: there the light may differ more (it alone kept three quarters of all triangles) and the borders of the tiles are free (gaps of less than a pixel, the coarse ground lies below); up to 2 from 4500 m on, where all lies in haze. Loose small parts go when they are smaller than e"""
     b=max(far-1.,0.); far=min(far,1.); L=np.c_[n,c[:,:8]].astype(np.float32); w=np.r_[np.full(3,(1.5-1.*far-.25*b)*e),np.full(L.shape[1]-3,(1-.8*b)*e)].astype(np.float32); o=[]; Q=[]; k=0
@@ -61,7 +62,7 @@ def away(v,at,M):
 def model(name,M=None,keep=None):
     """file -> mesh with its layers, once"""
     if name in MESH: return MESH[name]
-    H,v,n,c,f=glm.read(PK+name+'.glm'); lib=H['lib']; P=[p for p in H['parts'] if p[2] and p[0]]; STAT['all']=STAT.get('all',0)+len(f)
+    H,v,n,c,f=glm.read(SWAP.get(name,PK+name+'.glm')); lib=H['lib']; P=[p for p in H['parts'] if p[2] and p[0]]; STAT['all']=STAT.get('all',0)+len(f)
     if PIX and len(f)>300 and not any(w in name for w in WHOLE):
         d=away(v,np.array(H.get('at',[0,0,0]),float),M); e=.35*PIX*d*BEHIND
         if e>.004: v,n,c,f,P=thinner(v,n,c,f,P,e,min(max((d-100)/300,0.),1.)+min(max((d-1500)/3000,0.),1.))
@@ -210,7 +211,7 @@ def build(J):
     a={}; [a.__setitem__(n.split('/')[0],a.get(n.split('/')[0],0)+t) for n,t in TOP.items()]; print('  most triangles (thousands):',', '.join('%s %d'%(n,t/1000) for n,t in sorted(a.items(),key=lambda q:-q[1])[:14]),flush=True)
     return E
 if __name__=='__main__':
-    J=json.load(open(args()[0])); reset(); W,H=J.get('W',960),J.get('H',540); cycles(W,H,J.get('spp',32),threads=J.get('threads',4),adaptive=J.get('ad',.03),bounces=tuple(J.get('bounces',(4,2,3,5,12)))); s=bpy.context.scene; s.render.use_simplify=True; s.cycles.debug_use_compact_bvh=True; s.cycles.texture_limit_render=str(J.get('tex','2048')); az,el=J.get('sun',(160.,38.)); daylight(az=az,el=el,view=J.get('sky',80.),up=tuple(J.get('up',(6.,1.6)))); water_cy.NOW=J.get('now',3.); E=build(J); y,p=math.radians(J['yaw']),math.radians(J['pitch']); e=J['eye']; camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=J.get('fov',60.),clip=(.05,60000)); s.cycles_curves.shape='RIBBONS'
+    J=json.load(open(args()[0])); SWAP.update(J.get('swap',{})); reset(); W,H=J.get('W',960),J.get('H',540); cycles(W,H,J.get('spp',32),threads=J.get('threads',4),adaptive=J.get('ad',.03),bounces=tuple(J.get('bounces',(4,2,3,5,12)))); s=bpy.context.scene; s.render.use_simplify=True; s.cycles.debug_use_compact_bvh=True; s.cycles.texture_limit_render=str(J.get('tex','2048')); az,el=J.get('sun',(160.,38.)); daylight(az=az,el=el,view=J.get('sky',80.),up=tuple(J.get('up',(6.,1.6)))); water_cy.NOW=J.get('now',3.); E=build(J); y,p=math.radians(J['yaw']),math.radians(J['pitch']); e=J['eye']; camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=J.get('fov',60.),fstop=J.get('fstop'),focus=J.get('focus'),clip=(.05,60000)); s.cycles_curves.shape='RIBBONS'
     if any(J.get(k) for k in('train','cars','walkers')): import life; life.all_(J)
     if J.get('extra'): exec(open(J['extra']).read())
     if J.get('quick'): s.view_settings.exposure=J.get('ev',.5); render(J['out'])

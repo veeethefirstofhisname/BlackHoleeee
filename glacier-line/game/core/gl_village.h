@@ -358,6 +358,7 @@ template <class C, class E> void step(C& company, const Play& p, E& e, const std
     const bool ahead = best && dot(level(head - e.s.at), yaw_forward(e.s.yaw)) > -.15 * least; if (least > 8) r.calm = std::min(r.calm, 0.);
     if (best && least < 4 && least > .5 && ahead && r.calm < 0) { const double x = some(e.who, clock); r.calm = 40; if (x < .62) { r.looks = true; r.look = head; r.look_left = 1.5 + .8 * x; r.nods = x > .12 && x < .40; if (x <= .12 && !m.sits) r.greets = r.look_left = 2.8; } }
     else if (r.looks && r.look_left > 0) { if (best && least < 7) r.look = head; else r.looks = false; }
+    if (V3 sees; signs::near_by(p, e.s.at + V3(0, 0, 1.5), false, sees)) { if (!r.looks || r.look_left < .3) r.look_left = 1.6; r.looks = true; r.nods = false; r.look = sees; if (r.greets <= 0 && !m.sits && company.answers_wave(p, e.who, sees)) r.greets = 2.6; }          // somebody makes a sign to somebody: one looks
     if (r.greets > 0) { r.greets -= dt; e.doing = "wave"; }
     if (r.looks && r.nods) { const double t = r.look_left - .6, y = t > 0 && t < .5 ? std::sin(kPi * t / .5) : 0; r.look.z -= .24 * least * y * y; }
     if (!r.looks && mate && (m.halt >= 0 ? *r.act != 0 || q.halt[static_cast<std::size_t>(m.halt)]->meet : some(q.tour->name, clock / 3.7) < .3)) { r.looks = true; r.look_left = 0; r.look = C::feet_of(p, *mate) + V3(0, 0, C::head_height(*mate)); }

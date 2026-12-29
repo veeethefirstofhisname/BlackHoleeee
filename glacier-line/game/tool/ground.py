@@ -282,6 +282,8 @@ class Ground:
         bc=cu=cw=None
         if s.ro is not None and st<=1. and (A<24.).any():                                    # cuttings and steep slopes beside the ways were blasted out of the mountain: broken rock shows there too, and not only where the mountain itself was steep
             hb=cv2.GaussianBlur(H.astype(np.float32),(0,0),max(.7/st,.6)); gr=np.hypot(np.gradient(hb,axis=1),np.gradient(hb,axis=0)).ravel()/st; r_=max(int(round(2.5/st)),1); k_=np.ones((2*r_+1,2*r_+1),np.uint8); rg=(cv2.dilate(hb,k_)-cv2.erode(hb,k_)).ravel(); e_=ss(24,17,A)*ss(1.,1.38,gr+n1*.22)*ss(1.5,2.9,rg)*s.ro(x,y)*(1-kv); cu=np.where(e_>E+.05,e_,0.); E=np.maximum(E,e_); bc=np.clip(rg/10.,.12,.55)*(e_>.02); cw=ss(24,17,A)*ss(.95,1.35,gr+n1*.22)          # cw: steep right beside a way, whoever made it so
+        if st<=1. and s.ro is not None and (E>.02).any():                                    # the foot of a wall: the rock goes down to the flat ground. Before, a last strip of the steep bank stayed meadow and stood in front of the rock as a row of green teeth
+            r_=max(int(round(1./st)),1); k_=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r_+1,2*r_+1)); hf=H.astype(np.float32); up_=cv2.dilate(hf,k_).ravel()-h; dn=h-cv2.erode(hf,k_).ravel(); E=np.maximum(E,cv2.dilate(E.reshape(X.shape).astype(np.float32),k_).ravel()*ss(.45,1.1,up_)*ss(1.5,.6,dn))
         m=E>0; bg=np.full(len(x),.1); pull=np.zeros(X.shape+(3,))
         if m.any():
             bg[m]=s.rb(x[m],y[m]) if bw is None else np.maximum(s.rb(x[m],y[m]),bw[m]*(K[m]>0))

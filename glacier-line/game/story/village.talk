@@ -1091,6 +1091,61 @@ cafe_2: We are still on the same coffee.
 
 # ---- the last pull (core/gl_pull.h): Tomas at the hook and Beat in the cab call these out when it happens. call_<what>, or two that take turns: _1 _2
 
+# what a player calls out with a sign to the others (gl_sign.h). Said by whoever makes it, with his own voice
+== hello_sign_point_1
+you: Over there!
+-> end
+== hello_sign_point_2
+you: Look, there.
+-> end
+== hello_sign_point_3
+you: Do you see that?
+-> end
+== hello_sign_wave_1
+you: Hello!
+-> end
+== hello_sign_wave_2
+you: Hey!
+-> end
+== hello_sign_wave_3
+you: Here I am!
+-> end
+== hello_sign_come_1
+you: Come here!
+-> end
+== hello_sign_come_2
+you: Come with me.
+-> end
+== hello_sign_come_3
+you: This way!
+-> end
+== hello_sign_wait_1
+you: Wait for me!
+-> end
+== hello_sign_wait_2
+you: Wait a moment.
+-> end
+== hello_sign_wait_3
+you: Stay there!
+-> end
+== hello_sign_good_1
+you: All right!
+-> end
+== hello_sign_good_2
+you: Good.
+-> end
+== hello_sign_good_3
+you: Very good.
+-> end
+
+== call_seen_c2
+mira: Have we seen everything here?
+-> end
+
+== call_seen_c4
+tomas: Have we seen everything here?
+-> end
+
 == call_hook_5
 tomas: Five metres. Slowly now.
 -> end

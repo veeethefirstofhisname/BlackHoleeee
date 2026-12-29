@@ -6,6 +6,7 @@
 #include <thread>
 #include <unordered_map>
 
+#include "gl_edition.h"
 #include "gl_places.h"
 #include "gl_things.h"
 #include "gl_train.h"
@@ -34,7 +35,7 @@ struct Stands {
 struct Valley {
     struct Cover_ { float z = 0; Ground kind = Ground::Asphalt; }; std::unordered_map<std::uint64_t, Cover_> paved; Stands stands;       // paved: lanes and paths, square by square of one metre
     Line rail, up, side, side_up; std::map<std::string, Line> ways; Hull world, coach, loco, mail;                                        // up: the railway seen from the other end; side: the way into the hidden siding, with the same metres as the railway; mail: the carriage of 1974 from inside
-    WaterMap water; Story story; PlaceBook places; Things things; std::string letters;                                                // things: gates, doors, water and lamps of the story
+    WaterMap water; Story story; PlaceBook places; Things things; std::string letters; Edition edition;                                                // things: gates, doors, water and lamps of the story
 
     const Line* line(const std::string& n) const { if (n == "rail") return &rail; if (n == "siding") return side.empty() ? nullptr : &side; const auto i = ways.find(n); return i == ways.end() ? nullptr : &i->second; }
     static std::uint64_t square(double x, double y) { return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(x)))) << 32) | static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(y))); }
@@ -66,7 +67,7 @@ struct Valley {
 /// reads everything; takes some seconds, so it belongs on a thread of its own. progress gets 0 to 1. Nothing comes back if something important is missing
 inline std::shared_ptr<const Valley> read_valley(const Files& files, std::vector<std::string>& errors, const std::function<void(double)>& progress = {}) {
     auto v = std::make_shared<Valley>(); std::vector<std::uint8_t> d; const auto tell = [&](double x) { if (progress) progress(x); };
-    const auto get = [&](const std::string& n) { d.clear(); if (files && files(n, d) && !d.empty()) return true; errors.push_back("missing: " + n); return false; }; const auto text = [&](const std::string& n) { return get(n) ? std::string(d.begin(), d.end()) : std::string(); };
+    const auto get = [&](const std::string& n) { d.clear(); if (files && files(n, d) && !d.empty()) { v->edition.add(n, d); return true; } errors.push_back("missing: " + n); return false; }; const auto text = [&](const std::string& n) { return get(n) ? std::string(d.begin(), d.end()) : std::string(); };
     if (!get("rail.line") || !v->rail.read(d.data(), d.size())) { errors.push_back("rail.line cannot be read"); return nullptr; } v->up = turned_line(v->rail); if (!get("siding.line") || !v->side.read(d.data(), d.size())) errors.push_back("siding.line cannot be read"); v->side_up = turned_line(v->side);
     for (const char* n : {"road_gorge", "road_east", "road_west", "road_forest", "road_ridge", "road_hill", "road_station", "road_quay", "road_corner", "path_trail", "path_view", "path_yard", "path_fort", "path_shore", "path_bay", "path_gallery", "path_ledge", "lane_water", "lane_left", "lane_right", "lane_up", "lane_main"}) { Line l; if (get(std::string(n) + ".line") && l.read(d.data(), d.size())) v->ways[n] = l; else errors.push_back(std::string(n) + " cannot be read"); }
     for (const char* n : {"path_trail", "path_view", "path_yard", "path_fort", "path_shore", "path_bay"}) v->pave(n, 0, 1e9, .5, Ground::Gravel); for (const char* n : {"road_forest", "road_ridge"}) v->pave(n, 0, 1e9, 1.5, Ground::Gravel); v->pave("lane_main", 0, 84, .8, Ground::Gravel); v->pave("lane_main", 84, 1e9, 2, Ground::Asphalt); for (const char* n : {"lane_water", "lane_left", "lane_right", "lane_up"}) v->pave(n, 0, 1e9, 2, Ground::Asphalt);
@@ -78,7 +79,7 @@ inline std::shared_ptr<const Valley> read_valley(const Files& files, std::vector
     // the trees of boxes are made now, by several threads: later many readers use them at once
     { std::vector<const Block*> all; for (const Hull* h : {&v->world, &v->coach, &v->loco, &v->mail}) for (const Block& b : h->blocks) all.push_back(&b); std::size_t next = 0, done = 0; std::mutex lock; const auto work = [&](bool tells) { for (;;) { std::size_t i; { std::lock_guard<std::mutex> g(lock); if (next >= all.size()) return; i = next++; } all[i]->grow(); { std::lock_guard<std::mutex> g(lock); ++done; } if (tells && (i & 15) == 0) tell(.55 + .4 * static_cast<double>(done) / static_cast<double>(all.size())); } }; std::vector<std::thread> w; for (int k = 0; k < 3; ++k) w.emplace_back(work, false); work(true); for (auto& t : w) t.join(); }
     v->story.read_story(text("story.txt")); for (int c = 1; c <= 7; ++c) v->story.read_talk(text("c" + std::to_string(c) + ".talk")); v->story.read_talk(text("village.talk")); v->story.read_moods(text("moods.txt")); v->letters = text("letters.txt"); { Story mail; read_letters(v->letters, mail); v->story.read_voices(text("voices.txt"), &mail); } for (const auto& e : v->story.errors) errors.push_back("story: " + e);
-    if (!v->places.read(text("places.txt"), [&](const std::string& n) { return v->line(n); }, &v->world)) for (const auto& e : v->places.errors) errors.push_back(e); if (!v->things.read(text("things.txt"))) for (const auto& e : v->things.errors) errors.push_back(e); tell(1); return v;
+    if (!v->places.read(text("places.txt"), [&](const std::string& n) { return v->line(n); }, &v->world)) for (const auto& e : v->places.errors) errors.push_back(e); if (!v->things.read(text("things.txt"))) for (const auto& e : v->things.errors) errors.push_back(e); d.clear(); if (files && files("version.txt", d)) v->edition.read(std::string(d.begin(), d.end())); tell(1); return v;
 }
 
 }  // namespace gl

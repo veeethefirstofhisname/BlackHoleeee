@@ -7,25 +7,36 @@ cover.py eye X Y [reach]   place/cover.npz    the plants around one standpoint (
 import sys; sys.dont_write_bytecode=True; sys.path.insert(0,__file__.rsplit('/',1)[0]); from ground import *; import json,os,time,glm; sys.path.insert(0,__file__.rsplit('/',1)[0]); from roads import mesh_of
 W0='/tmp/claude-0/s/952884577171/scratchpad/b3d/'; PK=W0+'game/pkg/'; PL=W0+'game/place/'; CV=PL+'cover/'
 GR=['plants_gr%d'%k for k in range(5)]; GF=['plants_gf%d'%k for k in range(4)]; FE=['plants_fern_02_%s'%k for k in 'abcd']; HE=['plants_celandine_01_%s_LOD0'%k for k in 'abcde']+['plants_dandelion_01_%s_LOD0'%k for k in 'cde']+['plants_weed_plant_02_%s_LOD0'%k for k in 'abcde']; FL=['plants_periwinkle_plant_0%d_LOD0'%k for k in range(1,7)]; TA=['plants_shrub_0%d_%s_LOD0'%(i,k) for i in(1,3,4) for k in 'abcd']; BU=['plants_bu%d'%k for k in range(6)]; ST=['plants_rock_moss_set_01_rock0%d'%k for k in range(1,7)]+['plants_rock_moss_set_02_rock%02d'%k for k in range(7,14)]+['plants_namaqualand_boulder_0%d_LOD1'%k for k in range(2,7)]
+LA=['plants_lawn_%d'%k for k in range(5)]; LF=['plants_lawn_far_%d'%k for k in range(3)]; LC=['plants_lawn_clover_0','plants_lawn_clover_1']; LD=['plants_lawn_daisy_0','plants_lawn_daisy_1']; LW=['plants_lawn_worn_0','plants_lawn_worn_1']; SW=['plants_sward_%d'%k for k in range(3)]; LI=['plants_litter_%d'%k for k in range(6)]       # made by st_lawn.py
 NO=[['bare',.02,.22,'-',1.],['path',.12,.50,'-',1.]]; OPEN=NO+[['gravel',.12,.60,'-',1.],['rock',.25,.75,'-',1.]]
 # factor: [mask, from, to, '-' (less where the mask is high) or '+' (only where it is high), how strongly];  noise is a mask too: 'n<size in m>:<number>'
 def L(n,kinds,cell,ring,p,f,s,sink=.03,lean=1.,tilt=.06,size=()): return dict(name=n,kinds=kinds,cell=cell,ring=ring,p=p,f=f,scale=s,sink=sink,lean=lean,tilt=tilt,size=[list(a) for a in size])
 SZ=[('n7:402',-.3,.4,'+',.45),('mown',.2,.8,'-',.62),('shade',.2,.9,'-',.22)]
+LAWN=[['bare',.34,.60,'-',1.],['path',.16,.50,'-',1.],['gravel',.25,.65,'-',1.],['rock',.25,.75,'-',1.],['mown',.25,.60,'+',1.]]; TROD=[('path',.02,.30,'-',.45),('n9:455',-.35,.35,'+',.22)]
 RULES=[
- L('grass_1',GR,.40,[0,26],1.,OPEN+[['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[.75,1.35],size=SZ),
- L('grass_2',GR,.74,[26,70],1.,OPEN+[['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[.95,1.75],size=SZ),
+ L('grass_1',GR,.40,[0,26],1.,OPEN+[['mown',.2,.6,'-',.88],['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[.75,1.35],size=SZ),
+ L('grass_2',GR,.74,[26,70],1.,OPEN+[['mown',.2,.6,'-',.75],['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[.95,1.75],size=SZ),
  L('grass_3',GF,1.45,[70,170],1.,OPEN+[['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[1.05,1.95],size=SZ),
  L('grass_4',GF,2.9,[170,420],1.,OPEN+[['shade',.1,1.,'-',.80],['n5:401',-.30,.30,'+',.40]],[1.7,2.9],size=SZ),
- L('verge',GR,.33,[0,34],.75,[['bare',.02,.10,'-',1.],['path',.12,.42,'+',1.],['path',.55,.92,'-',1.],['gravel',.5,.95,'-',1.],['n3:433',-.25,.25,'+',.8]],[.35,.75]),                    # short grass creeping into paths and road edges
+ L('verge',GR,.33,[0,34],.75,[['bare',.02,.10,'-',1.],['path',.12,.42,'+',1.],['path',.55,.78,'-',1.],['gravel',.5,.95,'-',1.],['n3:433',-.25,.25,'+',.8]],[.35,.75]),                    # short grass creeping into paths and road edges
  L('ledge',GR,.62,[0,90],.80,NO+[['gravel',.1,.6,'-',1.],['rock',.35,.75,'+',1.],['n3:434',.02,.26,'+',1.],['slope',1.4,2.4,'-',1.]],[.55,1.1],lean=.5),                           # tufts on the ledges of the rock
  L('fern_wood',FE,.80,[0,60],.62,OPEN+[['shade',.15,.75,'+',1.],['n9:403',-.25,.30,'+',.8],['mown',.1,.5,'-',1.]],[.9,2.0],sink=.02,lean=.7,tilt=.12),
  L('fern_open',FE,1.6,[0,50],.16,OPEN+[['n9:404',.05,.35,'+',.9],['mown',.1,.5,'-',1.]],[.8,1.6],sink=.02,lean=.7,tilt=.12),
  L('berry',BU,.95,[0,55],.30,OPEN+[['shade',.2,.8,'+',1.],['n5:441',-.05,.30,'+',1.],['mown',.1,.5,'-',1.]],[.16,.38],sink=.04,lean=.6,tilt=.10),                                    # knee high shrubs of the forest floor
- L('herbs',HE,.50,[0,24],.36,OPEN+[['n4.5:405',-.10,.32,'+',.9],['shade',.2,1.,'-',.6]],[.8,1.7],sink=.0,lean=1.,tilt=.12),
- L('flowers',FL,.52,[0,34],.34,OPEN+[['n4.5:406',.0,.36,'+',.95],['shade',.2,1.,'-',.5],['mown',.2,.8,'-',.6]],[.8,1.4],sink=.0,lean=.6,tilt=.12),
- L('tall',TA,.58,[0,46],.32,OPEN+[['n4.5:407',-.02,.36,'+',.95],['shade',.3,1.,'-',.55],['mown',.1,.6,'-',.9]],[1.1,2.3],sink=.0,lean=.4,tilt=.12),
+ L('herbs',HE,.50,[0,24],.36,OPEN+[['n4.5:405',-.10,.32,'+',.9],['shade',.2,1.,'-',.6],['mown',.2,.6,'-',.7]],[.8,1.7],sink=.0,lean=1.,tilt=.12),
+ L('flowers',FL,.52,[0,34],.34,OPEN+[['n4.5:406',.0,.36,'+',.95],['shade',.2,1.,'-',.5],['mown',.2,.8,'-',.9]],[.8,1.4],sink=.0,lean=.6,tilt=.12),
+ L('tall',TA,.58,[0,46],.32,OPEN+[['n4.5:407',-.02,.36,'+',.95],['shade',.3,1.,'-',.55],['mown',.1,.6,'-',1.]],[1.1,2.3],sink=.0,lean=.4,tilt=.12),
  L('stones',ST,1.3,[0,110],.10,[['bare',.02,.22,'-',1.],['path',.3,.8,'-',.85],['n12:409',.0,.40,'+',.6],['mown',.1,.5,'-',.9]],[.05,.24],sink=.25,lean=.5,tilt=.30),
- L('pebbles',ST,.55,[0,32],.42,[['bare',.02,.12,'-',1.],['gravel',.2,.7,'+',1.],['n3:410',-.2,.3,'+',.6]],[.02,.085],sink=.22,lean=.6,tilt=.40)]
+ L('pebbles',ST,.55,[0,32],.42,[['bare',.02,.12,'-',1.],['gravel',.2,.7,'+',1.],['n3:410',-.2,.3,'+',.6]],[.02,.085],sink=.22,lean=.6,tilt=.40),
+ # --- new layers only here at the end: the number of a layer is a part of the number that every square draws, so all plants above stay where they are
+ L('lawn',LA,.28,[0,9.8],1.,LAWN+[['shade',.35,1.,'-',.45],['n2:451',-.44,-.24,'+',.5]],[.85,1.18],sink=.002,tilt=.015,size=TROD),                                                      # mown grass before the feet: so close that the ground hardly shows
+ L('lawn_far',LF,.68,[9.8,46],1.,LAWN+[['shade',.35,1.,'-',.45]],[.88,1.20],sink=.002,tilt=.01,size=TROD),
+ L('lawn_clover',LC,.46,[0,16],.62,LAWN+[['n4:452',.06,.26,'+',1.],['shade',.2,.9,'-',.5]],[.85,1.2],sink=.002,tilt=.015,size=TROD),
+ L('lawn_daisy',LD,.52,[0,20],.60,LAWN+[['n5:453',.05,.28,'+',.97],['shade',.2,.8,'-',.85]],[.85,1.2],sink=.002,tilt=.015,size=TROD),
+ L('lawn_worn',LW,.30,[0,14],.85,[['bare',.34,.60,'-',1.],['path',.10,.30,'+',1.],['path',.45,.80,'-',1.],['gravel',.15,.60,'-',1.],['rock',.25,.75,'-',1.],['mead',-.2,.4,'+',1.],['n1.5:454',-.25,.10,'+',.85]],[.75,1.15],sink=.002,tilt=.015),       # where people walk beside paths: short and thin, with bare spots
+ L('sward',SW,.34,[0,14],1.,OPEN+[['mead',-.15,.35,'+',1.],['mown',.2,.6,'-',1.],['shade',.3,1.,'-',.55]],[.80,1.45],sink=.002,tilt=.03,size=[('n7:402',-.3,.4,'+',.30)]),              # young shoots and lying leaves below the tall grass of the meadow
+ L('litter',LI,.31,[0,12],1.,[['bare',.02,.22,'-',1.],['path',.25,.75,'-',1.],['gravel',.12,.60,'-',1.],['rock',.30,.80,'-',1.],['shade',.12,.50,'+',1.],['mead',-.10,.40,'-',1.]],[.80,1.25],sink=.0,tilt=.008),   # needles, twigs, cones, leaves, moss, wood sorrel
+ L('needles',['plants_litter_needles_0','plants_litter_needles_1'],.17,[0,7],1.,[['bare',.02,.22,'-',1.],['path',.25,.75,'-',.88],['gravel',.12,.60,'-',1.],['rock',.30,.80,'-',1.],['shade',.12,.50,'+',1.],['mead',-.10,.40,'-',1.]],[.85,1.2],sink=.0,tilt=.008)]
 MASKS=[('rock','gravel','path','bare'),('wet','shade','mown','mead')]
 U32=np.uint32
 def h32(i,j,k):

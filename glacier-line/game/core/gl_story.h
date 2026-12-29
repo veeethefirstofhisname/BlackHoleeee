@@ -20,6 +20,7 @@
 //   * [trust_mira>=2] I do not know. -> unknown
 //   = his                                                    a place to jump to
 //   do set told_mira 1                                       the same effects as in the story
+//   all                                                      several players: everybody chooses the answer, the majority counts
 //   -> end
 #pragma once
 #include <cctype>
@@ -51,7 +52,7 @@ struct Line_ { std::string who, text, id; };                                    
 struct Answer { std::vector<std::string> need; std::string text, to, id; Line_ line; };                              // line: the answer once more, as the line that the player then says. Without a text it is something one does, such as (Hang up.)
 struct Spoken { double takes = 0; std::string sounds; };                                                         // a recorded voice: its seconds and what the mouth does (Speech::play in gl_body.h)
 struct Part { std::vector<Line_> lines; std::vector<std::vector<std::string>> before; std::vector<Answer> answers; std::string next; std::vector<std::string> need; std::string otherwise; };
-struct Talk { std::string id, first; std::map<std::string, Part> parts; std::vector<std::string> order; };
+struct Talk { bool all = false; std::string id, first; std::map<std::string, Part> parts; std::vector<std::string> order; };
 /// somebody who answers when a player says hello (story/village.talk). before: what he is called as long as nobody knows his name; known: one of these conditions is enough to know it; with: these two are together and have the same conversations
 struct Neighbour { std::string before, name, with; std::vector<std::string> known; };
 
@@ -93,6 +94,7 @@ struct Story {
             ++n; const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue;
             if (l.compare(0, 3, "== ") == 0) { const std::string id = trim(l.substr(3)); if (talks.count(id)) errors.push_back("twice: " + id); t = &talks[id]; t->id = id; t->first = "start"; t->order.push_back("start"); p = &t->parts["start"]; count = 0; continue; }
             if (!t) { if (l.compare(0, 7, "person ") != 0 || !read_person(l.substr(7))) wrong("text before the first conversation"); continue; }
+            if (l == "all") { t->all = true; continue; }                                    // when several play, everybody chooses the answers of this conversation
             if (l.compare(0, 2, "= ") == 0) { const std::string id = trim(l.substr(2)); if (t->parts.count(id)) wrong("twice: " + id); t->order.push_back(id); p = &t->parts[id]; continue; }
             if (l.compare(0, 3, "-> ") == 0) { p->next = trim(l.substr(3)); continue; }
             if (l.compare(0, 3, "if ") == 0) { const std::size_t e = l.find(" else "); if (e == std::string::npos) { wrong("if needs else"); continue; } p->need = words(l.substr(3, e - 3)); p->otherwise = trim(l.substr(e + 6)); continue; }          // this part only if ..., else jump

@@ -1,5 +1,7 @@
 """Steps 1 and 6: the plain files of the game (data, story, list of the sounds) and the sounds."""
+import datetime
 import filecmp
+import hashlib
 import os
 import shutil
 
@@ -29,6 +31,22 @@ def data_files():
 def same(a, b): return os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)
 
 
+def edition(files):
+    """version.txt: the day of this game, and a sign of the program text (core/). Friends can only meet with the same game; the sign of data, story and places is reckoned by the game itself while it reads them (core/gl_edition.h).
+    As long as nothing changes the day stays the same, so two people who build the same game on two days have the same one"""
+    def sign(paths):
+        h = hashlib.sha256()
+        for p in sorted(paths, key=os.path.basename):
+            h.update(os.path.basename(p).encode())
+            with open(p, 'rb') as f: h.update(f.read().replace(b'\r\n', b'\n'))
+        return h.hexdigest()[:8]
+    core = os.path.join(GAME, 'core'); rules = sign([os.path.join(core, f) for f in os.listdir(core) if f.endswith('.h')]) if os.path.isdir(core) else '-'; all_ = sign([p for p, _ in files])
+    to = os.path.join(CONTENT, 'Data', 'version.txt'); old = open(to, encoding='utf-8').read().split() if os.path.isfile(to) else []
+    if len(old) == 6 and old[3] == rules and old[5] == all_: page()['ready'] += 1; return
+    with open(to + '.new', 'w', encoding='utf-8', newline='\n') as f: f.write(f'date {datetime.date.today().isoformat()}\nrules {rules}\nfiles {all_}\n')
+    os.replace(to + '.new', to); page()['made'] += 1
+
+
 def data():
     F = data_files(); os.makedirs(os.path.join(CONTENT, 'Data'), exist_ok=True)
     if len(F) < 2: wrong('the folders data and story are empty')
@@ -36,7 +54,8 @@ def data():
         with care(f'file {os.path.basename(a)}'):
             if same(a, b): page()['ready'] += 1; continue
             shutil.copyfile(a, b + '.new'); os.replace(b + '.new', b); page()['made'] += 1
-    old = sorted(set(os.listdir(os.path.join(CONTENT, 'Data'))) - {os.path.basename(b) for _, b in F} - {'friends.json'})      # friends.json: the numbers of the service for friends, which the owner has written there. Never touched
+    with care('file version.txt'): edition(F)
+    old = sorted(set(os.listdir(os.path.join(CONTENT, 'Data'))) - {os.path.basename(b) for _, b in F} - {'friends.json', 'version.txt'})      # friends.json: the numbers of the service for friends, which the owner has written there. Never touched
     if old: note(f"Content/Data holds files that nobody needs any more: {', '.join(old[:8])}")
 
 

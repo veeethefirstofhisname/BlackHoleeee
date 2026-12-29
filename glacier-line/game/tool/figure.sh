@@ -7,7 +7,7 @@ who=$1; shift; [ -z "$who" ] && { sed -n 2,5p "$0"; exit 1; }
 H=$(cd "$(dirname "$0")/.." && pwd); B=/tmp/claude-0/s/952884577171/scratchpad/b3d; T=$B/out/fg_$who; mkdir -p "$T"; film=; [ "$1" = film ] && { film=1; shift; }
 blend=$B/lib/gp/$who.blend; [ -n "$film" ] && { blend=$B/lib/pp/$who.blend; [ -f "$blend" ] || blend=$B/lib/walk/$who.blend; }; [ -f "$blend" ] || { echo "figure.sh: $blend is not there"; exit 1; }
 export PYTHONDONTWRITEBYTECODE=1 NUMBA_CACHE_DIR=$B/out/numba NUMBA_NUM_THREADS=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2; mkdir -p "$NUMBA_CACHE_DIR"
-if [ ! -f "$T/raw.json" ] || [ "$blend" -nt "$T/raw.json" ]; then
+if [ ! -f "$T/raw.json" ] || [ "$blend" -nt "$T/raw.json" ] || [ "$H/tool/figure_dump.py" -nt "$T/raw.json" ]; then          # the person or the program that reads it is newer than what was read
   rm -f "$T"/*; LIMIT=${LIMIT:-3000} T=2 "$H/tool/bl.sh" -P "$H/tool/figure_dump.py" -- "$who" "$blend" "$T" ${film:+film=$who} "$@" > "$T/dump.log" 2>&1
   grep -q "DUMPED $who" "$T/dump.log" || { echo "figure.sh: Blender did not finish $who:"; tail -n 12 "$T/dump.log" | cut -c1-400; exit 2; }
 fi

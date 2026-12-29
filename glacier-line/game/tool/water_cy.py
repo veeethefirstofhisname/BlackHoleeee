@@ -35,4 +35,4 @@ def mist():
     m,t=material('mist_game'); c=Calc(t); q=t('Attribute',attribute_name='al').outputs['Fac']; a=img(t,'water_puff.png',t('UVMap',uv_map='UVMap').outputs[0]); k=t('Attribute',attribute_name='pick').outputs['Fac']; v=a[0]
     for i in(1,2,3): v=c.lerp(v,a[i],c.greater_than(k,i-.5))
     col=(.86,.90,.93,1); t.surf(t('MixShader',{0:c.multiply(v,q),1:t('BsdfTransparent'),2:t('MixShader',{0:.5,1:t('BsdfDiffuse',{'Color':col}),2:t('BsdfTranslucent',{'Color':col})})})); return m
-def make(n): return dict(stream_game=stream,fall_game=fall,lake_game=lake,mist_game=mist)[n]()
+def make(n): return dict(stream_game=stream,fall_game=fall,lake_game=lake,lake_still=lake,mist_game=mist)[n]()

@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        for (const std::string& t : talks) if (t.compare(0, 10, "hello_you_") != 0) CHECK(heard.count(t), "%s never comes up", t.c_str()); CHECK(twice == 0, "%ld greetings twice in a row", twice); std::printf("answers: asked %ld times, %zu different conversations heard, %ld greetings\n", asked, heard.size(), greeted);
+        for (const std::string& t : talks) if (t.compare(0, 10, "hello_you_") != 0 && t.compare(0, 11, "hello_sign_") != 0) CHECK(heard.count(t), "%s never comes up", t.c_str()); CHECK(twice == 0, "%ld greetings twice in a row", twice); std::printf("answers: asked %ld times, %zu different conversations heard, %ld greetings\n", asked, heard.size(), greeted);
     }
     if (part("village")) {
         // in the running game: to everybody in every chapter and at several hours of the open valley. He stops, looks, answers, and goes on

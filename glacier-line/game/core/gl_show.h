@@ -24,6 +24,7 @@ struct Life {
     V3 push;                                          // how the vehicle speeds up, m/s2, x right, y ahead, seen from the person
     bool uneven = false;                              // stands on the ground of the valley: ask how high it is under each foot
     bool free = true;                                 // may turn round by itself towards what one looks at (players: false)
+    double beat = -1;                                 // 0 to 1: where in the movement `doing` he is, for whoever keeps time with a thing (oars); less than 0: the movement runs by itself
 };
 
 /// a model that stands or moves somewhere. The same thing keeps the same key from picture to picture.
@@ -57,6 +58,9 @@ struct Words {
     std::string who, said, line; std::vector<std::string> answers; int chosen = 0;                                           // the conversation; line: number of the spoken line for its voice
     std::string hint; std::vector<std::string> news;                                                                         // "E  Get in"; short messages at the edge
     std::string page_title, page;                                                                                            // a letter or a map that is being read
+    struct Card { std::string name, line, who; bool chosen = false; }; std::vector<Card> cast; int cast_mark = -1; std::string code;            // who one can be (gl_cast.h): who has this part, and whether he has chosen it himself; the marked one, -1: nothing to choose now; the code for the friends (GlPlay.cpp)
+    std::vector<std::string> signs; int sign_mark = -1;                                                                      // the row of signs while its key is held (gl_sign.h)
+    std::string together; std::vector<std::string> sees;                                                                     // several players: who is ready for the next line, who answers; the answers that somebody else chooses now
     std::string ride;                                                                                                        // "train", "car", "boat" or nothing: which instruments
     double kmh = 0, limit = 0, lever = 0, air = 0, gas = 0, rpm = 0; int gear = 0; bool hand_brake = false, slipping = false;
     std::vector<std::pair<std::string, V3>> names;                                                                           // other players and where their heads are
@@ -83,6 +87,7 @@ struct Hands {
     int answer = 0;                                   // 1 to 9: chosen answer in a conversation
     double lever = 0, air = 0;                        // change of the driver's lever and of the air brake: -1, 0, +1 while the key is held
     bool behind = false;                              // held down now: looks back in a seat
+    bool sign = false; int pick = 0;                  // held down now: a sign to the others; pick: up (-1) or down (+1) in the list of the parts, while Words::cast is there
 };
 
 }  // namespace gl

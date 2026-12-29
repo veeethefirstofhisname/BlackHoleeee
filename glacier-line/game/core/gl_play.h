@@ -9,10 +9,13 @@
 #include <memory>
 #include <set>
 
+#include "gl_cast.h"
 #include "gl_drive.h"
 #include "gl_mates.h"
 #include "gl_plot.h"
 #include "gl_rail.h"
+#include "gl_sign.h"
+#include "gl_saved.h"
 #include "gl_traffic.h"
 #include "gl_trail.h"
 #include "gl_weather.h"
@@ -21,27 +24,28 @@ namespace gl {
 
 constexpr int kPlayers = 8;
 
-struct Settings { std::string name = "Player"; bool host = true; std::string chapter; std::string saved; };       // chapter empty: the open valley; saved: text of Session::save()
+struct Settings { std::string name = "Player"; bool host = true; std::string chapter; std::string saved; bool friends = false; };       // friends: others may come: they meet before the story begins (gl_cast.h). chapter empty: the open valley; saved: text of Session::save()
 
 /// a car or a boat that players can drive
 struct Machine {
     bool there = false, moored = false, lamps = false, horn = false, dead = false; int driver = -1; Drive d; Body b; Trail<Body> trail;      // b: where it is seen now. dead: the motor does not run
-    V3 berth; double yaw = 0, ease = 1; Body from; double rpm = 0, gas = 0, steer = 0, roll = 0, sunk = 0, held = 0, jam = 0, hit_until = 0; int hit_by = -1; V3 held_at; bool parked = false;                                      // moored: it only follows the waves at its berth; ease: 0 to 1 on the way from where it was. held: seconds that the driver gives gas and nothing moves. jam: seconds that the train has it between itself and a wall. hit_by, hit_until: this other one reckons the crash of the two
+    V3 berth; double yaw = 0, ease = 1; Body from; double rpm = 0, gas = 0, steer = 0, roll = 0, sunk = 0, held = 0, jam = 0, hit_until = 0, water = 0; int hit_by = -1; V3 held_at; bool parked = false;                                      // moored: it only follows the waves at its berth; ease: 0 to 1 on the way from where it was. held: seconds that the driver gives gas and nothing moves. water: how full a boat is, 0 to 1. jam: seconds that the train has it between itself and a wall. hit_by, hit_until: this other one reckons the crash of the two
 };
-struct Person { bool here = false; std::string name = "Player", role; Stand s; Trail<Stand> trail; double legs = 0; int ride = -1, seat = -1; TrainHands train; bool horn = false; MateHands mate; };      // mate: what he does beside the driver. ride, seat: what the host has given to this person
+struct Person { int part = -1; bool sure = false; bool here = false; std::string name = "Player", role; Stand s; Trail<Stand> trail; double legs = 0; int ride = -1, seat = -1; TrainHands train; bool horn = false; MateHands mate; };      // part: who he is (gl_cast.h); sure: he has chosen that himself. mate: what he does beside the driver. ride, seat: what the host has given to this person
 /// a boat that only lies at the landing stage, or a sailing boat on its round over the lake
 struct Mooring { std::string model; RideSheet s; V3 berth; double yaw = 0, round = 0; Pose at; };                 // round: radius of the circle, + to the right, 0 = it lies still
 /// a sound that is heard once
 struct Bang { std::uint64_t key = 0; std::string sound; V3 at; double loud = 1, pitch = 1, near = 3, far = 160, until = 0; bool head = false; };
 /// a wish that only the host can grant, or something that it has to know for certain
-enum class Wish : std::uint8_t { Sit, Rise, Use, Next, Answer, Push, Halt };
+enum class Wish : std::uint8_t { Sit, Rise, Use, Next, Answer, Push, Halt, Role, Fetch };
 struct Ask { Wish what = Wish::Sit; int ride = -1, seat = -1, number = 0; std::string place; V3 at, impulse; Body b; };
 /// what one of the keys does now
 enum class Do : std::uint8_t { None, Use, Sit, Rise, Off, On, Coach, Halt, Free, Climb };
 struct Offer { Do what = Do::None; std::string hint, place; int ride = -1, seat = -1; V3 at; };
 
 struct Play {
-    using Someone = Person;
+    using Someone = Person; using Wishes = Wish; using Does = Do;
+    cast::Table table; signs::Signs signs; std::map<int, std::string> names; bool friends = false; static Ask asks() { return {}; }                                  // names: who has played which part, also on other evenings; friends: others may come, or this is a guest
     std::shared_ptr<const Valley> v; Routes routes; bool host; int me = 0; double clock = 0;
     Railway rail; Traffic traffic; Weather weather; Lake lake; std::vector<Machine> machine; std::map<int, Pose> fixed; Plot plot; std::array<Person, kPlayers> people; std::set<std::string> on;     // on: what the story has switched on ("phone", "open rock_gate", "light boathouse")
     std::vector<Mooring> moorings; std::vector<int> fixed_ride;                                                                                                   // fixed_ride: the vehicle of every line in Valley::stands.fixed
@@ -52,6 +56,7 @@ struct Play {
 
     // the own player
     Hands now, was; Walker walk; double base = 0, black = 0, shake = 0, fall = 0, tick = 0, rail_at = 1e30, notch = 0; V3 pinned_at; double turned_at = -1e9, bus_way = 0; int turned = 0; bool goes = false, waits = false; Stand to, safe; V3 swing; double swing_yaw = 0, swing_pitch = 0; int camera = 0; Offer use_, back_;
+    Keeper keeper; std::array<bool, kPlayers> absent{};                                                                                                              // absent: whose hands are not at the keys now, for the names (gl_away.h)
     Likes likes; Gait gait; double calm = 0, ease_back = 0, yaw_seen = 0, pitch_seen = 0; bool behind = false;                                                     // likes: from the settings. calm: seconds since the player has turned his head himself; behind: looks back over the shoulder
     // the things of the story, the dark of the mountain, the end
     std::set<std::string> kept; std::vector<double> moved; double deep = 0, deep_goal = 0, deep_wait = 0, under = 0, pinned = 0, hold = 0, hour_seen = -1, shown = -1; unsigned told = ~0u;      // moved: how far every thing of Valley::things is open, 0 to 1. deep: 0 under the sky, 1 deep in the mountain. hold: seconds that the picture stays black
@@ -67,7 +72,7 @@ struct Play {
         plot.host = host; rail.start(*v); traffic.start(routes); kept = v->things.waits_for(); lake.heading = .35; machine.resize(rides());          // the wind blows along the lake: waves that turned round would race over the water
         full.resize(rides()); for (std::size_t r = 0; r < rides(); ++r) { full[r].assign(ride_sheets()[r].seats.size(), 0); if (sheet(static_cast<int>(r)).kind == RideKind::Coach) for (const auto& f : v->stands.fixed) if (f.on == ride_sheets()[r].name && f.model.compare(0, 7, "people/") == 0) for (std::size_t k = 0; k < full[r].size(); ++k) if (length(ride_sheets()[r].seats[k].at - f.at) < .25) full[r][k] = 1; }
         for (const auto& f : v->stands.fixed) fixed_ride.push_back(ride_number(f.on)); for (const auto* list : {&v->stands.boats, &v->stands.sails}) for (const auto& h : *list) { Mooring m; m.model = h.name; m.berth = h.at; m.yaw = h.yaw + kPi; const bool a = h.name == "boat_a", b = h.name == "boat_b"; m.s.kind = RideKind::Boat; m.s.half = a ? V3(.76, 2.16, .40) : b ? V3(.81, 2.41, .42) : h.name == "sail_0" || h.name == "story/quay_sail_0" ? V3(1.23, 3.81, .7) : V3(1.08, 3.21, .6); m.s.mid = {0, 0, m.s.half.z}; if (list == &v->stands.sails) m.round = 105 * ((3500 - h.at.y) * -std::sin(m.yaw) > 0 ? 1 : -1); moorings.push_back(m); }
-        for (const auto& h : v->stands.rides) { const int r = ride_number(h.name); if (r >= 0) home(r); } const char* roles[] = {"", "mira", "tomas", "aylin"}; for (int i = 0; i < 4; ++i) people[static_cast<std::size_t>(i)].role = roles[i];
+        for (const auto& h : v->stands.rides) { const int r = ride_number(h.name); if (r >= 0) home(r); } for (int i = 0; i < kPlayers; ++i) { people[static_cast<std::size_t>(i)].part = i; people[static_cast<std::size_t>(i)].role = cast::part(i).role; }
         rail.place(3750, false); rail.t.speed = 9;                                                                     // the train reaches the station a minute or two after the start
     }
 
@@ -319,7 +324,7 @@ struct Play {
                 m.jam = in || m.d.under ? m.jam + dt : 0; if (m.d.body.at.z < -60 || (m.d.body.speed.z < -8 && !v->world.down(m.d.body.at + V3(0, 0, 1), 2000).ok)) m.jam = 1; if (m.jam > .8) { m.jam = 0; if (own().s.ride == r) { shake = 1; black = 1; } roadside(r); bang("land_1", m.b.at, .6); }
             }
             if (m.d.car) { m.rpm = m.d.car->rpm; m.gas = m.d.hands.gas - m.d.hands.brake; m.steer = m.d.car->steer_now; m.roll += m.d.speed() * dt / s.car.radius; if (m.d.over > 3 || m.d.drowned > 2.5) { if (own().s.ride == r) { shake = 1; black = 1; } roadside(r); bang("land_1", m.b.at, .6); } }
-            else { m.rpm = m.d.boat->rpm; m.gas = m.dead ? 0 : std::abs(m.d.oars.gas); m.steer = m.d.oars.steer; m.sunk = m.d.boat->swamped || m.d.over > 3 ? m.sunk + dt : 0; if (m.sunk > 4) { if (own().s.ride == r) hurt(); else if (host) home(r); if (hands_on) { m.sunk = 0; m.d.put(floating(s, lake, m.b.at.x, m.b.at.y, 0, .145, clock)); } if (!m.there) continue; }
+            else { m.rpm = m.d.boat->rpm; m.gas = m.dead ? 0 : std::abs(m.d.oars.gas); m.steer = m.d.oars.steer; { const BoatSetup& w = m.d.boat->c; m.water = clamp(m.d.boat->water / std::max(1., w.length * w.beam * w.side * 420), 0, 1); } m.sunk = m.d.boat->swamped || m.d.over > 3 ? m.sunk + dt : 0; if (m.sunk > 4) { if (own().s.ride == r) hurt(); else if (host) home(r); if (hands_on) { m.sunk = 0; m.d.put(floating(s, lake, m.b.at.x, m.b.at.y, 0, .145, clock)); } if (!m.there) continue; }
                 if (!hands_on && length(m.d.body.speed) < .35 && m.sunk <= 0) { const Pose p = m.d.pose(); m.moored = true; m.berth = p.at; m.yaw = heading(p); m.from = m.d.body; m.ease = 0; ++news; } }
             m.b = m.d.body;
         }
@@ -437,7 +442,7 @@ struct Play {
     }
     std::string last_used;
     void find_facts() {
-        facts.clock = clock; facts.folk = folk; facts.hour = weather.hour; facts.cloud = weather.cloud; facts.rain = weather.rain; facts.storm = weather.storm; facts.people.clear(); for (int i = 0; i < kPlayers; ++i) { const Person& p = people[static_cast<std::size_t>(i)]; if (!p.here) continue; Facts::Person q; q.number = i; q.name = p.name; q.role = p.role; q.at = p.s.at; if (p.s.ride >= 0) q.in = sheet(p.s.ride).name; q.eye = world(p.s, above(p.s)); q.look = look(p.s); q.doing = p.s.seat < 0 ? Doing::Foot : sheet(p.s.ride).seats[static_cast<std::size_t>(p.s.seat)].drives ? Doing::Driver : Doing::Passenger; facts.people.push_back(q); }
+        facts.clock = clock; facts.folk = folk; facts.hour = weather.hour; facts.cloud = weather.cloud; facts.rain = weather.rain; facts.storm = weather.storm; facts.people.clear(); for (int i = 0; i < kPlayers; ++i) { const Person& p = people[static_cast<std::size_t>(i)]; if (!p.here) continue; Facts::Person q; q.number = i; q.name = p.name; q.role = p.role; q.part = p.part; q.at = p.s.at; if (p.s.ride >= 0) q.in = sheet(p.s.ride).name; q.eye = world(p.s, above(p.s)); q.look = look(p.s); q.doing = p.s.seat < 0 ? Doing::Foot : sheet(p.s.ride).seats[static_cast<std::size_t>(p.s.seat)].drives ? Doing::Driver : Doing::Passenger; facts.people.push_back(q); }
         facts.rides.clear(); for (int r = 0; r < static_cast<int>(rides()); ++r) { Facts::Ride q; if (!pose(r, q.at)) continue; q.speed = speed(r); facts.rides[sheet(r).name] = q; } facts.train.ok = !rail.ride.empty(); const double a = rail.t.x, b = rail.t.x - rail.t.length(); facts.train.front = rail.uphill ? -a : a; facts.train.back = rail.uphill ? -b : b; facts.train.speed = rail.t.speed; facts.train.cars.clear(); for (const int r : rail.ride) facts.train.cars.push_back(sheet(r).name);
         if (!facts.free) { const Hull* h = &v->world; facts.free = [h](const V3& p, const V3& q) { return h->free(p, q); }; }
     }
@@ -489,7 +494,7 @@ struct Play {
         if (rail.turns != turned) { turned = rail.turns; turned_at = clock; if (rail.side && rail.index(own().s.ride) > 0) black = 1; if (own().s.ride == 0) { black = 1; own().train = TrainHands(); if (rail.side) { air = 0; hold = std::max(hold, .9); } } }                 // the engine has gone round to the other end of the train
         { const int c = own().s.ride >= 0 ? traffic.index(own().s.ride) : -1; const double w = c < 0 ? 0 : traffic.car[static_cast<std::size_t>(c)].way; if (w * bus_way < 0) { black = 1; hold = std::max(hold, .8); } bus_way = w; }                 // the bus has turned round at the end of the road
         finale(); if (hold > 0) { now.ahead = now.side = now.gas = now.brake = now.steer = 0; now.run = now.jump = false; if (own().s.ride >= 0 && sheet(own().s.ride).kind == RideKind::Car) now.hand_brake = true; }                     // nobody drives with closed eyes
-        machines(dt); live(dt); look_around(dt); for (int i = 0; i < kPlayers; ++i) { Person& p = people[static_cast<std::size_t>(i)]; if (i == me || !p.here) continue; Stand s; if (p.trail.at(clock, s)) { const double was_ = p.s.speed; p.s = s; p.legs += (was_ + s.speed) / 2 * dt; } } story(); shouts(dt);
+        cast::keys(*this, dt); cast::roll(*this); signs::keys(*this, dt); machines(dt); live(dt); look_around(dt); for (int i = 0; i < kPlayers; ++i) { Person& p = people[static_cast<std::size_t>(i)]; if (i == me || !p.here) continue; Stand s; if (p.trail.at(clock, s)) { const double was_ = p.s.speed; p.s = s; p.legs += (was_ + s.speed) / 2 * dt; } } signs::step(*this); story(); if (host && keeper.look(*this, dt)) ++saves; shouts(dt);
         if (hour_seen >= 0 && std::abs(std::remainder(weather.hour - hour_seen, 24)) > .05 && deep < .9) { black = 1; hold = std::max(hold, 1.2); } hour_seen = weather.hour; was = now;                                                                     // the clock was put forward: a cut, so that nobody sees the sun jump
         for (std::size_t i = bangs.size(); i-- > 0;) if (bangs[i].until < clock) bangs.erase(bangs.begin() + static_cast<std::ptrdiff_t>(i));
     }

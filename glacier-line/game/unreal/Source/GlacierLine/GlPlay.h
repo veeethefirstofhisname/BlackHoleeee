@@ -18,10 +18,13 @@ enum class EGlState : uint8 { Reading, Menu, Joining, Playing };
 /// How to begin. Chapter: "" the open valley, "c1" to "c7". Slot: a saved game (then Chapter does not matter). bFriends: others may join. Address: join somebody there, by a code ("K7QF-2MXA") or an address ("192.168.178.20"), "" = play here
 struct FGlStart { FString Chapter; FString Slot; bool bFriends = false; FString Address; };
 
-/// a saved game. Title: "The village, 9:20"; When: when it was written, local time
-struct FGlSaved { FString Slot, Title; FDateTime When; };
+/// a saved game. Title: "The village", or "The lake road, with Jonas" for the copy of a friend's game; Facts: "3 of 7 paper bands, 11:20"; When: when it was written, local time; Chapter: 1 to 7, 0 = the open valley; With: the friend who led it
+struct FGlSaved { FString Slot, Title, Facts, With; FDateTime When; int32 Chapter = 0; };
 
-/// What the player has chosen in the settings, kept in GameUserSettings.ini. Game thread only.
+/// the game of a host who has gone: his name, our copy of his game (empty: none has come yet), and what brought us to him
+struct FGlLost { FString Host, Slot, Address; };
+
+/// What the player has chosen in the settings, kept in choices.txt (GlSaves.h). Game thread only.
 /// Mouse: 1 = as usual; Volume, Music: 0 to 1; Fov: the usual angle across, degrees (the rules make it wider and narrower in vehicles); Shake: 0 to 1; Quality: 0 low to 3 very high
 struct FGlChoices
 {
@@ -30,6 +33,7 @@ struct FGlChoices
 	bool bInvert = false, bSubtitles = true, bInstruments = true;
 	int32 Quality = 3;
 	double Vibration = 1;                              // of the gamepad
+	bool bStop = true;                                 // a lone player's world stops while he looks at another window
 	bool bFollow = true;                               // the view of a driver turns back to the road
 	FString Learned;                                   // which keys the player knows (gl::Teach::text). Written while he plays
 
@@ -73,6 +77,16 @@ public:
 	/// newest first
 	TArray<FGlSaved> Saves() const;
 	void SaveNow();
+	/// deletes a saved game and its older files
+	void Erase(const FString& Slot);
+	/// seconds since this game was written to the disk, -1: not yet
+	double SavedAgo() const;
+	/// not empty after the host of a game has gone, until something else begins
+	const FGlLost& Lost() const;
+	/// why the game has stopped by itself, one sentence. Empty: the player has opened the pause
+	FString StoppedBecause() const;
+	/// "28 December 2026, 3f9a1c07": the day and the sign of this game. Friends need the same
+	FString Edition() const;
 	/// names of the others in the game
 	TArray<FString> Friends() const;
 	/// this computer decides: only here games are saved

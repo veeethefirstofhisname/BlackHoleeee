@@ -74,6 +74,19 @@ What was learned:
   Each fold is a line laid onto the garment and turned into a row of soft drops (kernel (1-r^2/R^2)^3): the nearest point of a bent line jumps from piece to piece and draws fans of scratches, a sum of drops has no edge anywhere.
   Height moves the points of the outermost layer (up to 9 mm), the slope goes into the normal picture, the hollows darken colour and occlusion. Each cloth has its own numbers (`STUFF`), each person their own folds. A hem that lies on the shoe stays as it was sewn.
   `fg_folds.py WHO OUT.jpg front q back` shows them in half a minute, the word `folds=0` of `figure.py` leaves them out.
+  Two traps: the inner side of a cloth has large flat triangles and must follow the lowest place of the outer side near it, or it looks through the hollows between two folds (dark flecks beside a collar). And the hem of trousers that hangs within 1.5 to 5.5 cm of the shoe is not moved, or the shoe comes through.
+- **Cloth that light never reaches** is taken away, but only from 14 mm behind the last lit face on: with a sharp limit one saw a ragged end inside the opening of a shirt and along the V of a cardigan.
+- **Knits need a lining** (word `pad`), or the shape of the chest shows through them. Since 29 December every knitted garment and every fleece has one of its own accord (`gp_sew.py`: `pad=(.3,.001,.6)`), jackets get `pad=(.85,.0035,.7)` in `gp_wear.py`.
+  `gp/relief.py WHO ...` measures it without any picture: a pair of round hills of 12 mm at the chest above .8 mm can be seen (pocket flaps and braces make numbers too: `MAP=1` prints the heights around the place). Look at the chest of every new person on the sheet all the same.
+- **Cloth forms long folds, never round hills.** The sewing simulation left a nest of small round hills on the shoulders of shirts and knits, on one man
+  as a pair of lumps high on the chest that nobody saw in even light and everybody in the light of the evening. `fg_calm.py` takes them out before the
+  folds are laid: where the surface is bent in both directions at once within one to three centimetres, everything of that size goes (collar, front edge,
+  pockets and seams stay). `gp/bumps.py OUT.jpg WHO ...` shows the chests of finished figures in grey with light from the left and from the right: look at
+  every new person this way, and `WHO:raw` shows how the garment came out of the sewing.
+- **Skin under a collar, a button strip or the edge of a sleeve lies at least 3.5 mm below the cloth** (`skin_under()` in `figure.py`), fading out within 3 to 11 mm of open skin. The simple meshes of skin and cloth cross each other otherwise, and flecks of skin come through beside the collar.
+- **The inner side of a garment gets less of the picture** (`weight()` in `figure_dump.py`: .45 of the fineness of the outer side), so the threads of what one sees are twice as sharp for the same size of picture.
+- A zip is a dark nylon coil. Bright metal teeth drawn into the picture of a jacket look like coarse black and white blocks from close by.
+- `figure.sh` reads a person anew when the .blend OR `figure_dump.py` is newer than its raw data. Before, a repair in the reading half did nothing for people whose raw data was there.
 
 How the clothes stay in order (`fg_order.py`, called by `figure.py`):
 1. `order()`: the simple mesh is compared with the full one point by point; where a flat triangle lets the layer below through, points move by at most 2.5 mm.
@@ -138,7 +151,7 @@ Names of files on the left. Faces of nobody who exists. Swiss mountain village o
 | who | person |
 |---|---|
 | jonas | the player: 19, slim, brown hair, jacket, jeans, hiking shoes, small backpack |
-| mira | Mira Keller, 22, student and reporter: camera on a strap, linen shirt, wide trousers, hair tied up |
+| mira | Mira Keller, 22, student and reporter: camera on a strap, linen shirt, wide trousers, open hair to the chin that ends above the collar |
 | tomas | Tomas Weber, 21, railway mechanic: work trousers with pockets, T-shirt, open work jacket, short dark blond hair |
 | aylin | Aylin Demir, 24, mountain guide: climbing trousers, fleece, rope over the shoulder, black braid |
 | klara | Klara Brunner, 45, owner of the café: blouse, apron, trousers, hair pinned up, warm face |

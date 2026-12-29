@@ -361,6 +361,7 @@ void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley
 	A.feet_to = L.feet_to / Size;
 	A.feet_side = L.feet_side / Size;
 	A.push = L.push;
+	A.beat = L.beat;
 	A.free = L.free;
 
 	// ---------------- the ground under each foot

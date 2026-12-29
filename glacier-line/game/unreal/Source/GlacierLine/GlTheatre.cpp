@@ -453,10 +453,10 @@ struct AGlTheatre::FStage
 		{
 			const auto Item = Things.find(D->key), Who = Things.find(D->whose);
 			if (Item == Things.end() || Who == Things.end() || !Item->second.Main || !Who->second.Person || Item->second.Stood != Picture || Who->second.Stood != Picture) continue;
-			const auto Me = std::find_if(List.begin(), List.end(), [&](const gl::Drawn& P) { return P.key == D->whose; });
-			if (Me == List.end()) continue;
+			const auto Holder = std::find_if(List.begin(), List.end(), [&](const gl::Drawn& P) { return P.key == D->whose; });
+			if (Holder == List.end()) continue;
 			gl::Drawn Moved = *D;
-			Moved.at = Who->second.Person->Held(*D, *Me);
+			Moved.at = Who->second.Person->Held(*D, *Holder);
 			if (D->on == 0) Place(Item->second, Moved); else Hang(Item->second, Moved);
 		}
 		for (auto& One : Late) Face(*One.first, EFace::Gone);      // no carrier: tried again in the next picture

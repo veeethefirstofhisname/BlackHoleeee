@@ -203,7 +203,7 @@ public:
 
 - One computer is the host (`Settings::host`), it decides. A guest sends everything to number 0 and gets everything from number 0. A lone player is a host without guests.
 - Parcels that are not safe have at most 900 bytes. Safe ones can be some kilobytes: the engine cuts them into pieces of at most 900 bytes and joins them again (reliable calls arrive in order).
-- `Show.saves` grows when the host should write `Session::save()` to the disk.
+- `Show.saves` grows when `Session::save()` should be written to the disk, on a guest as well: he gets a copy of the host's game (next section).
 - `Drawn::on` != 0: the thing is fixed to the thing with that key. Then `at` is a place in the model of that thing and never changes: attach once, do not move every frame. The thing it hangs on can come later in the list.
 - `Drawn::model` is the name of a model file: `coach`, `people/p05`. A person has a movement in `act` ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock `act_time`
   (seconds; for walking and running: metres that were walked). See `GlTheatre` in section 8 for the order in which models are looked for.
@@ -215,11 +215,25 @@ public:
 - `Life.sounds` is what the mouth of a speaker does (a row of `voices.txt`); without it the mouth goes by the letters of `Life.says`.
 - `Life.hold`: what the two hands hold (an old letter, the hand lamp). The thing itself is drawn by the rules at its own place (keys from 60900 on, `story/letter_07`, `story/hand_lamp` with its glowing lens), and the hands go to it, never the other way round.
   What villagers hold (`core/gl_hands.h`: telephone, book, newspaper, cup, ball, rod, stick; models `story/hand_*`) has the keys 62000 + 4 x number of the person + 0 to 3 and stands in the list behind its person.
+  Boats (`core/gl_boats.h`, models `story/boat_*` of `tool/st_boat.py`): motor, screw, oars, loose things and the water in the bilge hang on the boat and have the keys 66000 + 32 x number of the vehicle, 67200 + 32 x number
+  of the mooring, 69000 for the boat that follows; the can of whoever bails 69100 + number of the player; who sails a sailing boat 32910 + number of the mooring. `Life::beat` (0 to 1) sets the clock of the movement that somebody
+  makes: the rower keeps time with his oars, and the oars go by the clock of the host. The sheets of water are cut for seven heights and five angles: another height or angle is another model with the same key.
   The brass band (`core/gl_band.h`, notes in `core/gl_march.h`, made by `tool/march.py` from the notes of the recording; models `story/band_*`, `tool/st_band.py`): seven people `band_1` to `band_7` and Ueli stand on the quay beside the landing stage and at the end of the great bridge. What they do follows from the second of the march that is heard (`Score::band_age`). Their instruments have the keys 64000 + 8 x number of the person + 0 to 7 and stand behind the person in the list too; one that is played rides on the middle of the lips (`Follow.bone` 3). A `Grip.along` that is twice as long as a direction says for certain which way round the hand is; the person does not bend after such a thing, and with three times the length stands still like a statue.
   `Grip::with` and `Drawn::with` say that a place rides on the head or the chest of the person `Drawn::whose`: `hands::hold` and `hands::place` bring it to the real bones. Without them a telephone may miss the ear by some centimetres, nothing else is wrong.
 - Macros: windows.h defines `near`, `far`, `small`, `interface`, `min`, `max`, `IN`, `OUT`; the engine defines `check`, `verify`, `PI`, `TEXT`. The headers in `core/` use some of these as names.
   Only `GlCore.h` includes them, with all these macros pushed away before and brought back afterwards. Everybody else includes `GlCore.h`, never a file of `core/` directly.
 - `core/` is C++17 without exceptions of its own; `std::vector` and `std::string` stay on the side of the rules.
+
+### Saved games, friends who keep the game, who is away, which edition (`core/gl_saved.h`, `core/gl_away.h`, `core/gl_edition.h`)
+
+- **When.** In the story at every cue `save`. In the open valley `Keeper` (gl_saved.h) raises `saves` after every delivered letter, when its talk is over, and every five minutes (`kEvery`) when nobody falls, swims or goes faster than 20 km/h; after ten minutes (`kLongest`) the speed does not matter.
+- **What the menu reads.** `read_saved(text, &story)` says what a file is about (chapter, title, paper bands, letters, hour, with whom, which edition) without starting it. New lines in the head of a file: `game` (a number that all files of one game share), `made` (sign and date of the edition), `with NAME` (the copy of a friend's game).
+- **Copies.** When `saves` grows (or `Session::share()` is called) the host sends the text to every guest, one after the other (`kKeep`). `Session::save()` of a guest gives it back with the line `with`; GlPlay writes it to `friend_<game>.txt`, always the same file for one game. Whoever loads such a file is the host of a new game with a number and a file of its own, so nobody overwrites the game of the other.
+- **The host is gone.** `UGlPlay::Lost()` keeps his name, our copy and the code; the first page then shows "Go on as the host" and "Try to go back to ...".
+- **Where.** `GlSaves`: `AppData/Local/GlacierLine/Saved` of the Windows user for every kind of build: `Games/*.txt` and `choices.txt` (settings, chapters that are open, last code). Games that an older build has left in the `Saved` folder of the project are copied once; `taken_over.log` there says that it is done. Only the sharpness that the engine has chosen for this screen stays in GameUserSettings.ini.
+- **Away.** `gl::Away` is asked once for every picture. Alone: another window for half a second (can be switched off), the gamepad in use is gone, or the computer slept: the pause comes with one sentence, and going on is a press of the player. With friends: `Session::away(true)`, then `away::stop` drives instead of the hands (soft brake, nothing else), and the others read "(away)" behind the name (`kAway`, also for whoever sits in the pause menu for longer than 1.5 s).
+- **Edition.** `read_valley` reckons a sign from all files that it reads. `version.txt` (step `data` of gl_setup.py, only in Content/Data) brings the date and the sign of the program text. `Hello` carries both; with another sign nobody comes in, and both read who has the older one. The first page shows them small in the corner.
+- Tests: `core/test/run.sh saved`, `unreal/test/run_game saves` (and `code friend saves`: the host goes away).
 
 ### People answer
 
@@ -241,6 +255,23 @@ Whoever stands within 2.2 m of somebody of the village and looks at him (30 degr
 - **Ropes.** A boat at a jetty, a quay or a slip stays tied up while people get in, also with somebody at the tiller, and rocks on the waves meanwhile (`mates::tied_up`, `Machine::moored`). The first gas of the helmsman unties it (`mates::casts_off`), whether he is the host or a guest. Out on the lake and at a beach there is nothing to tie it to. The saved game has a line `tied NAME`; without it the boat of whoever saved is free. A parked car holds in the same way until its driver gives gas or brakes (`Machine::parked`).
 - **Chases and arrivals** ask only the people in the vehicle that carries the person of the story (`Plot::carrier`, `Plot::delivered`), not somebody who stayed behind.
 - **Hands beside the driver** (`MateHands`): engine seat 1 has sand and horn, seat 2 the emergency brake, in a boat everybody but the helmsman bails with Space. A guest sends one byte in the third form of `Kind::Mine`, only while he sits there; every message without it ends the work. The host adds it to the hands of the driver; the state carries the byte for everybody, because a guest at the tiller reckons his boat himself (`BoatHands::bail` counts people).
+
+### Conversations and chapter ends belong to all (`core/gl_together.h`)
+
+- **A line** ends when everybody who takes part has pressed (`Chat::ready`) or when the voice is over. `Words::together` is the small line below it ("Ready: Mira, you").
+- **An answer** belongs to whoever began; the others read it in `Words::sees` and may answer after `kOthers` (15 s). A talk with the mark `all` (line `all` below its name in a `.talk` file, now only `c7_decide`) is a vote: `kVote` 40 s, the majority; even: whoever carries the watch.
+- **The end of a chapter** (a step on `enter` that leads to `chapter`) waits while somebody is further away than `kNear` (30 m), at most `kLeave` (60 s). Whoever is far away holds E and is fetched (`Wish::Fetch`, `cast::fetch`). When a paper band of the chapter is still open somebody asks once (`call_seen_<chapter>` in `village.talk`, flag `asked_<chapter>`), alone as well.
+- Everything is in the text of the plot (`ready`, `vote`, `leave`), so guests and saved games know it. Older games skip the lines.
+
+### Who is who, and the meeting in the train (`core/gl_cast.h`)
+
+- `Person::part` 0 to 7 (the grandson, Mira, Tomas, Aylin, four guests) decides body, voice, role and items; the number of a player only says who the host is. Never ask `i == 0` for the grandson, ask `part == 0`.
+- `Settings::friends` (GlPlay.cpp: a game with a code or a listening host): a new story stands still (`Plot::meeting`) until the host holds E. The train rolls meanwhile and is put back in the dark before the bridge signal (`cast::roll`). `Words::cast`, `cast_mark` and `code` are what the screen shows; `Hands::pick` moves the mark.
+- A game keeps the names (`cast PART NAME` in the saved game): the same friend is the same person the next evening. An item of somebody who has left goes to another one and back again when his part is back (`lent`).
+
+### Signs (`core/gl_sign.h`)
+
+One byte in `Stand` (3 bits which sign, 5 bits its age). `signs::keys` reads T, `signs::step` finds the spot that is pointed at and plays `hello_sign_*` on every computer by itself, `signs::show` fills `Life::doing` and `Life::look`. Poses `come_here`, `wait_there`, `thumb_up` are made by formula in `gl_body.h`; a clip with that name in `data/moves.bin` would go before them. `Words::signs` is the row.
 
 ### Talks on the rides (`core/gl_ramble.h`)
 `ride <id>` in `story/story.txt`: `need`, `on pass <place> | brake loco | skid blue_car | still loco 75`, `do say <id>`. No goal, no step waits for it, no key is taken. `Ramble::step` starts it on the host when everybody who has a line sits in the vehicle and nobody speaks; any other conversation breaks it off; no chat while an `escape` step is open. A guest gets it in the text of the plot (line `along`, unknown to older games, which skip it). It comes out of `Plot::voices()` like every other voice, so faces, lips and subtitles need nothing new. `core/test/test_along.cpp` drives every ride at three speeds: whoever adds or lengthens a talk runs it.
@@ -327,7 +358,7 @@ namespace GlCore {
 enum class EGlState : uint8 { Reading, Menu, Joining, Playing };                   // Reading: the valley is being read; Menu: the valley lives behind the menu; Joining: waiting for the host
 struct FGlStart { FString Chapter; FString Slot; bool bFriends = false; FString Address; };                    // Slot: a saved game; bFriends: others may join; Address: join somebody ("" = play here)
 struct FGlSaved { FString Slot, Title; FDateTime When; };
-/// what the player has chosen in the settings, kept in GameUserSettings.ini
+/// what the player has chosen in the settings, kept in choices.txt (GlSaves.h)
 struct FGlChoices { FString Name; double Mouse = 1, Volume = 1, Music = .7, Fov = 78, Shake = 1; bool bInvert = false, bSubtitles = true, bInstruments = true; int32 Quality = 3; double Vibration = 1; bool bFollow = true; FString Learned; static FGlChoices& Get(); void Save(); void Apply(); };
 class UGlPlay : public UGameInstanceSubsystem, public FTickableGameObject {
 public:

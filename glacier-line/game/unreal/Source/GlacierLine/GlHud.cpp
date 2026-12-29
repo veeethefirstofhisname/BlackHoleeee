@@ -63,6 +63,7 @@
 
 #include "GlacierLine.h"
 #include "GlPlay.h"
+#include "GlSaves.h"
 #include "GlCore.h"
 
 namespace
@@ -360,6 +361,8 @@ namespace
 				Lessons(Pen, W, bTalk, Seconds);
 				Pen.Up();
 				Talk(Pen, W, Choices.bSubtitles, Seconds);
+				Cast(Pen, W);
+				Signs(Pen, W);
 				Pen.Up();
 				Page(Pen, W, Seconds);
 			}
@@ -384,6 +387,8 @@ namespace
 		mutable double Begun = 0, Shown = 0, Loading = 1, Bar = 0, Dot = 0, Ride = 0, Kmh = 0, Lever = 0, Air = 0, Gas = 0, Rpm = 0, Slip = 0, Open = 0;
 		mutable double SaidFor = 0, Speech = 0, Asked = 0, SaidWide = 0, SaidWhole = 0, Scroll = 0, ScrollTo = 0, Longest = 0;
 		mutable int32 Marked = 0, Last = -1;
+		mutable TArray<FGlTold> Seen;
+		mutable FGlTold Together;
 		mutable FGlSoft Aim, Tip, Head, Lesson;
 		mutable FString Under;
 		/// a line of keys, cut into rows that fit between the instruments
@@ -633,6 +638,18 @@ namespace
 				}
 				Y -= 26;
 			}
+			// what somebody else chooses at the moment, and who has read the line already (core/gl_together.h)
+			if (N == 0 && Asked <= 0 && !W.sees.empty())
+			{
+				Seen.SetNum(static_cast<int32>(W.sees.size()));
+				double High = 0;
+				for (int32 I = 0; I < Seen.Num(); ++I) { Seen[I].Set(W.sees[static_cast<std::size_t>(I)]); High += Seen[I].Cut(Pen, EFont::Regular, 21, Wide - 64).Num() * 28 + 6; }
+				Y -= High;
+				double Row = Y;
+				for (FGlTold& C : Seen) { const TArray<FString>& L = C.Cut(Pen, EFont::Regular, 21, Wide - 64); Pen.Text(Pen.W / 2, Row, L, EFont::Regular, 21, 28, Fade(Quiet, .62), .5); Row += L.Num() * 28 + 6; }
+				Y -= 14;
+			}
+			if (!W.together.empty()) { Together.Set(W.together); Y -= 24; Pen.Text(Pen.W / 2, Y, Together.Text, EFont::Regular, 17, Fade(Quiet, .85), .5); Y -= 8; }
 			// the line that is spoken. Without subtitles it is written only when an answer depends on it
 			const bool bSaid = !W.said.empty() && (bSubtitles || N > 0);
 			if (bSaid && (W.said != Said.From || W.who != Who.From || Speech <= 0)) { if (W.said != Said.From) SaidFor = 0; Said.Set(W.said); Who.Set(W.who); SaidWide = 0; }
@@ -654,6 +671,46 @@ namespace
 				Pen.Text(X, Y + Name, L, EFont::Regular, 29, 39, White, .5);
 			}
 			Pen.Alpha = All;
+		}
+
+		// ------------------------------------------------------------------ who one is, and signs to the others (core/gl_cast.h, core/gl_sign.h)
+		void Cast(FGlPen& Pen, const gl::Words& W) const
+		{
+			if (W.cast.empty()) return;
+			constexpr double Tall = 56;
+			const double Wide = FMath::Min(640.0, Pen.W - 2 * Pen.Edge), X = Pen.Edge, High = Tall * static_cast<double>(W.cast.size()), Y = FMath::Max((Pen.H - High) / 2 - 20, 110.0);
+			Pen.Soft(X - 6, Y - 46, Wide, High + 50, .56);
+			Pen.Text(X + 10, Y - 40, W.cast_mark >= 0 ? TEXT("Who are you?   Up, Down") : TEXT("In the train"), EFont::Regular, 18, Quiet, 0);
+			if (!W.code.empty()) Pen.Text(X + Wide - 22, Y - 42, FString::Printf(TEXT("Code for friends   %s"), *GlCore::Text(W.code)), EFont::Regular, 20, White, 1);
+			for (std::size_t I = 0; I < W.cast.size(); ++I)
+			{
+				const gl::Words::Card& C = W.cast[I];
+				const bool bOn = static_cast<int32>(I) == W.cast_mark, bGone = C.chosen && C.who != "You";
+				const double Row = Y + Tall * static_cast<double>(I);
+				if (bOn) Pen.Box(X - 8, Row + 3, 3, Tall - 12, Bright);
+				Pen.Text(X + 10, Row, GlCore::Text(C.name), EFont::Regular, 23, Fade(White, bOn ? 1 : bGone ? .5 : .78), 0);
+				Pen.Text(X + 10, Row + 28, GlCore::Text(C.line), EFont::Regular, 16, Fade(Quiet, bGone ? .5 : .85), 0);
+				if (!C.who.empty()) Pen.Text(X + Wide - 22, Row + 3, GlCore::Text(C.who), EFont::Regular, 19, Fade(C.chosen ? Bright : Quiet, .9), 1);
+			}
+		}
+		void Signs(FGlPen& Pen, const gl::Words& W) const
+		{
+			if (W.signs.empty()) return;
+			double Wide = 0;
+			for (const std::string& S : W.signs) Wide += Pen.Width(GlCore::Text(S), EFont::Regular, 21) + 74;
+			double X = (Pen.W - Wide) / 2;
+			const double Y = Pen.H - 240;
+			Pen.Soft(X - 10, Y - 8, Wide, 46, .56);
+			for (std::size_t I = 0; I < W.signs.size(); ++I)
+			{
+				const bool bOn = static_cast<int32>(I) == W.sign_mark;
+				const FString Name = GlCore::Text(W.signs[I]);
+				Pen.Frame(X, Y, 28, 28, Fade(bOn ? White : Quiet, bOn ? .9 : .6));
+				Pen.Text(X + 14, Y + 4, FString::FromInt(static_cast<int32>(I) + 1), EFont::Regular, 17, bOn ? White : Quiet, .5);
+				Pen.Text(X + 38, Y + 1, Name, EFont::Regular, 21, Fade(White, bOn ? 1 : .72), 0);
+				if (bOn) Pen.Box(X, Y + 33, Pen.Width(Name, EFont::Regular, 21) + 38, 2, Bright);
+				X += Pen.Width(Name, EFont::Regular, 21) + 74;
+			}
 		}
 
 		// ------------------------------------------------------------------ a letter
@@ -810,8 +867,10 @@ namespace
 	};
 
 	// ------------------------------------------------------------------ the menu
-	enum class EGlPage : uint8 { None, Main, Story, Valley, Chapters, Friends, Settings, Credits, Pause, Joining, Keys };
+	enum class EGlPage : uint8 { None, Main, Story, Valley, Chapters, Friends, Settings, Credits, Pause, Joining, Keys, Saves };
 	enum class EGlRow : uint8 { Go, Pick, Slide, Write, Say, Keys };
+
+	constexpr double LabelWide = 300, FieldWide = 300, RowHigh = 48;
 
 	/// one line of the menu
 	struct FGlRow
@@ -826,6 +885,8 @@ namespace
 		double Part = 0, Step = .05;
 		FString* Text = nullptr;                           // Write
 		int32 Most = 16;
+		FString Slot;                                      // a saved game
+		double Wide = LabelWide;                           // room for the label
 		bool bAddress = false;
 		bool bLarge = false;                               // Say: one short word in large letters
 		TArray<FString> Caps, Pad;                         // Keys: their names on the keyboard and on the gamepad
@@ -834,8 +895,6 @@ namespace
 		TArray<FString> Lines;
 		bool Takes() const { return bOn && Kind != EGlRow::Say && Kind != EGlRow::Keys; }
 	};
-
-	constexpr double LabelWide = 300, FieldWide = 300, RowHigh = 48;
 
 	class SGlMenu : public SLeafWidget
 	{
@@ -884,6 +943,8 @@ namespace
 				if (!bHeld || !Holder.IsValid() || Holder == App.GetGameViewport()) { App.SetAllUserFocus(SharedThis(this), EFocusCause::SetDirectly); }
 			}
 			bHeld = bHeld || HasKeyboardFocus();
+			// the question whether to delete a game belongs to one line: whoever looks at another one has said no
+			if (!Doomed.IsEmpty() && (!Rows.IsValidIndex(Focus) || Rows[Focus].Slot != Doomed)) { Doomed.Reset(); Fill(); }
 			// friends come and go, a trouble appears: these lines are written again twice a second
 			if (Now() - Filled > .5 && (Page() == EGlPage::Pause || Page() == EGlPage::Main)) Fill();
 		}
@@ -897,6 +958,7 @@ namespace
 			if (Now() - Escaped < .15) return true;
 			Escaped = Now();
 			if (Root == EGlPage::None) Play->Pause(true);
+			else if (!Doomed.IsEmpty()) { Doomed.Reset(); Fill(); }
 			else Back();
 			return true;
 		}
@@ -919,6 +981,7 @@ namespace
 			else if (K == EKeys::Right || K == EKeys::Gamepad_DPad_Right || K == EKeys::Gamepad_LeftStick_Right) Change(1);
 			else if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_Special_Right) { if (!Event.IsRepeat()) Escape(); }
 			else if (K == EKeys::Enter || K == EKeys::Gamepad_FaceButton_Bottom || (K == EKeys::SpaceBar && !bWrite)) { if (!Event.IsRepeat()) Take(); }
+			else if (K == EKeys::Delete || K == EKeys::Gamepad_FaceButton_Left) Doom(Focus);
 			else if (K == EKeys::BackSpace && bWrite) { Row->Text->LeftChopInline(1); Written(); }
 			else if (K == EKeys::V && Event.IsControlDown() && bWrite) { FString Paste; FPlatformApplicationMisc::ClipboardPaste(Paste); Row->Text->Reset(); for (const TCHAR C : Paste) Type(Rows[Focus], C); }
 			return FReply::Handled();
@@ -943,9 +1006,10 @@ namespace
 		virtual FReply OnMouseButtonDown(const FGeometry& Area, const FPointerEvent& Event) override
 		{
 			FReply Reply = FReply::Handled().SetUserFocus(SharedThis(this), EFocusCause::Mouse);
-			if (Event.GetEffectingButton() != EKeys::LeftMouseButton) return Reply;
 			const FVector2D At = Point(Area, Event);
 			const int32 I = Under(At);
+			if (Event.GetEffectingButton() == EKeys::RightMouseButton && I != INDEX_NONE) { Focus = I; Doom(I); }
+			if (Event.GetEffectingButton() != EKeys::LeftMouseButton) return Reply;
 			if (I == INDEX_NONE) return Reply;
 			Focus = I;
 			if (Rows[I].Kind == EGlRow::Slide) { bDrag = true; Slide(At.X); return Reply.CaptureMouse(SharedThis(this)); }
@@ -960,6 +1024,7 @@ namespace
 			return FReply::Handled().ReleaseMouseCapture();
 		}
 		virtual FReply OnMouseButtonDoubleClick(const FGeometry& Area, const FPointerEvent& Event) override { return OnMouseButtonDown(Area, Event); }
+		virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& Event) override { if (Page() == EGlPage::Saves && Event.GetWheelDelta() != 0) Move(Event.GetWheelDelta() > 0 ? -1 : 1); return FReply::Handled(); }
 		virtual void OnMouseCaptureLost(const FCaptureLostEvent&) override { bDrag = false; }
 
 		// ------------------------------------------------------------------ the picture
@@ -976,7 +1041,7 @@ namespace
 			if (P == EGlPage::Joining) { Pen.Alpha = Smooth(Seen); Draw(Pen, Pen.H - 150, Seconds); return Pen.Top(); }
 
 			// the world stays visible at the right
-			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends || P == EGlPage::Keys) ? 1500 : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
+			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends || P == EGlPage::Keys || P == EGlPage::Saves) ? 1500 : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
 			Pen.Alpha = Smooth(Seen);
 			if (Root == EGlPage::Pause) Pen.Box(-2, -2, Pen.W + 4, Pen.H + 4, FLinearColor(0, 0, 0, .30f));
 			Pen.Side(FMath::Min(Dim, Pen.W), .86);
@@ -1010,7 +1075,10 @@ namespace
 				Pen.Box(Left - 18, At + 3, 3, High - 4, Red);
 				Pen.Text(Left, At, BadLines, EFont::Regular, 21, 29, White);
 			}
-			const FString Foot = Shared.bGamepad ? TEXT("A  Choose        B  Back") : TEXT("Enter  Choose        Esc  Back");
+			const bool bGame = Rows.IsValidIndex(Focus) && !Rows[Focus].Slot.IsEmpty();
+			const FString Foot = !Doomed.IsEmpty() ? (Shared.bGamepad ? TEXT("A  Delete        B  Keep") : TEXT("Enter  Delete        Esc  Keep")) : bGame ? (Shared.bGamepad ? TEXT("A  Go on        X  Delete        B  Back") : TEXT("Enter  Go on        Del  Delete        Esc  Back")) : Shared.bGamepad ? TEXT("A  Choose        B  Back") : TEXT("Enter  Choose        Esc  Back");
+			// friends can only meet with the same game: what theirs has to say as well
+			if (P == EGlPage::Main && Play.IsValid()) Pen.Text(Pen.W - Pen.Edge - 24, Pen.H - 52, Play->Edition(), EFont::Regular, 15, Fade(Quiet, .55), 1);
 			Pen.Text(Left, Pen.H - 74, Foot, EFont::Regular, 17, Fade(Quiet, .8));
 			return Pen.Top();
 		}
@@ -1025,6 +1093,8 @@ namespace
 		TArray<FGlSaved> Saves;
 		TArray<FGlRow> Rows;
 		FString Address, HostAddress;
+		FString Doomed;                                    // the saved game that waits for a second press before it is deleted
+		mutable int32 First = 0;                           // the page of the saved games can be longer than the window: the first line that is seen
 		bool bFriends = false, bHeld = false, bDrag = false, bChanged = false;
 		int32 Focus = 0, Noted = 0, KeysOf = 0;
 		double Filled = 0, Escaped = -1, SavedAt = -10, CopiedAt = -10;
@@ -1046,8 +1116,8 @@ namespace
 		}
 
 		// ------------------------------------------------------------------ what is remembered between two games
-		static FString Setting(const TCHAR* Key) { FString V; GConfig->GetString(TEXT("GlacierLine.Menu"), Key, V, GGameUserSettingsIni); return V; }
-		static void Remember(const TCHAR* Key, const FString& V) { GConfig->SetString(TEXT("GlacierLine.Menu"), Key, *V, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
+		static FString Setting(const TCHAR* Key) { FString V; GlSaves::Get(TEXT("GlacierLine.Menu"), Key, V); return V; }
+		static void Remember(const TCHAR* Key, const FString& V) { GlSaves::Set(TEXT("GlacierLine.Menu"), Key, V); GlSaves::Flush(); }
 		/// the farthest chapter that somebody at this computer has seen begin
 		void NoteChapter()
 		{
@@ -1063,8 +1133,7 @@ namespace
 		{
 			if (Setting(TEXT("AllChapters")) == TEXT("1")) return All;
 			int32 Most = FMath::Max(FCString::Atoi(*Setting(TEXT("Chapter"))), 1);
-			// a saved game has the title of its chapter
-			if (const std::shared_ptr<const gl::Valley> Valley = Play->Valley()) for (const FGlSaved& S : Saves) for (int32 I = 1; I < All; ++I) if (S.Title.StartsWith(GlCore::Text(Valley->story.chapters[static_cast<std::size_t>(I)].title))) Most = FMath::Max(Most, I + 1);
+			for (const FGlSaved& S : Saves) Most = FMath::Max(Most, S.Chapter);          // also in the copy of a friend's game
 			return FMath::Min(Most, All);
 		}
 		static FString OwnAddress()
@@ -1081,6 +1150,7 @@ namespace
 		// ------------------------------------------------------------------ going through the pages
 		void Enter(EGlPage P)
 		{
+			if (P == EGlPage::Saves && Play.IsValid()) Saves = Play->Saves();
 			if (Way.Num() > 0) Way.Last().Value = Focus;
 			Way.Emplace(P, 0);
 			Focus = 0;
@@ -1091,6 +1161,8 @@ namespace
 			Fresh = 0;
 			bDrag = false;
 			if (Page() == EGlPage::Friends) HostAddress = OwnAddress();
+			Doomed.Reset();
+			First = 0;
 			Fill();
 			if (!Rows.IsValidIndex(Focus) || !Rows[Focus].Takes()) { Focus = -1; Move(1); }
 			Mark = -1;
@@ -1128,9 +1200,24 @@ namespace
 		{
 			if (!Rows.IsValidIndex(Focus) || !Rows[Focus].Takes()) return;
 			if (Rows[Focus].Kind == EGlRow::Write) { Move(1); return; }
+			if (!Doomed.IsEmpty() && Rows[Focus].Slot == Doomed)
+			{
+				if (Play.IsValid()) { Play->Erase(Doomed); Saves = Play->Saves(); }
+				Doomed.Reset();
+				if (Saves.Num() == 0) { Back(); return; }
+				Fill();
+				return;
+			}
 			if (Rows[Focus].Kind == EGlRow::Pick) { Change(1); return; }
 			const TFunction<void()> Do = Rows[Focus].Do;
 			if (Do) Do();
+		}
+		/// asks whether this saved game shall be deleted
+		void Doom(int32 I)
+		{
+			if (!Rows.IsValidIndex(I) || Rows[I].Slot.IsEmpty()) return;
+			Doomed = Rows[I].Slot;
+			Fill();
 		}
 		void Change(int32 Step)
 		{
@@ -1172,9 +1259,17 @@ namespace
 		static constexpr double SlideWide = 220;
 		void Draw(FGlPen& Pen, double Y, double Seconds) const
 		{
-			const double Tall = Page() != EGlPage::Settings ? RowHigh : FMath::Clamp((Pen.H - 176 - 24 - Y) / FMath::Max(Rows.Num(), 1), 36.0, RowHigh);      // the settings have many lines, and the sentence at the bottom needs its place
+			// the settings and the first page can have many lines, and the sentence at the bottom needs its place
+			const bool bBad = Page() == EGlPage::Main && Play.IsValid() && !Play->Trouble().IsEmpty(), bFits = Page() != EGlPage::Settings && Page() != EGlPage::Main;
+			const double Tall = Page() == EGlPage::Saves ? 44 : bFits ? RowHigh : FMath::Clamp((Pen.H - 176 - (bBad ? 110 : 24) - Y) / FMath::Max(Rows.Num(), 1), 36.0, RowHigh);
+			int32 Fit = Rows.Num();
+			if (Page() == EGlPage::Saves) Fit = FMath::Max(static_cast<int32>((Pen.H - 176 - 24 - 58 - Y) / Tall), 3);
+			First = Rows.Num() <= Fit ? 0 : FMath::Clamp(FMath::Clamp(First, Focus - Fit + 1, Focus), 0, Rows.Num() - Fit);
+			for (int32 I = 0; I < Rows.Num(); ++I) if (I < First || I >= First + Fit) const_cast<FGlRow&>(Rows[I]).High = 0;
+			if (First + Fit < Rows.Num()) Pen.Text(Left, Y + 14 + Fit * Tall + 14, FString::Printf(TEXT("%d more below"), Rows.Num() - First - Fit), EFont::Regular, 17, Fade(Quiet, .8));
 			for (int32 I = 0; I < Rows.Num(); ++I)
 			{
+				if (I < First || I >= First + Fit) continue;
 				FGlRow& Row = const_cast<FGlRow&>(Rows[I]);
 				Y += Row.Gap;
 				Row.Top = Y;
@@ -1208,8 +1303,8 @@ namespace
 					Pen.Box(Left - 18, Mark + 9, 3, Tall - 18, Red);
 				}
 				Pen.Text(Left, Y + 6, Row.Label, EFont::Light, 28, Colour);
-				const double X = Left + LabelWide, Middle = Y + Tall / 2;
-				if (Row.Kind == EGlRow::Go) { if (!Row.Value.IsEmpty()) Pen.Text(X, Y + 11, Row.Value, EFont::Regular, 20, Quiet); }
+				const double X = Left + Row.Wide, Middle = Y + Tall / 2;
+				if (Row.Kind == EGlRow::Go) { if (!Row.Value.IsEmpty()) Pen.Text(X, Y + 11, Row.Value, EFont::Regular, 20, !Doomed.IsEmpty() && Row.Slot == Doomed ? White : Quiet); }
 				else if (Row.Kind == EGlRow::Pick)
 				{
 					Pen.Text(X + 26, Y + 8, Row.Value, EFont::Regular, 24, Colour);
@@ -1254,6 +1349,7 @@ namespace
 			case EGlPage::Credits: return TEXT("Credits");
 			case EGlPage::Pause: return TEXT("Pause");
 			case EGlPage::Keys: return TEXT("Keys");
+			case EGlPage::Saves: return TEXT("Saved games");
 			default: return TEXT("Glacier Line");
 			}
 		}
@@ -1291,21 +1387,30 @@ namespace
 			if (Play.IsValid()) Play->Begin(How);
 		}
 		void Start(const TCHAR* Chapter, bool bWith) { FGlStart How; How.Chapter = Chapter; How.bFriends = bWith; Begin(How); }
-		void Load(bool bWith)
+		void Load(const FString& Slot, bool bWith) { FGlStart How; How.Slot = Slot; How.bFriends = bWith; Begin(How); }
+		/// 1: of the story, 2: of the open valley, 0: whatever it is. The copies of friends' games count only if there is nothing else
+		const FGlSaved* Newest(int32 Which) const
 		{
-			const FGlSaved* Newest = nullptr;
-			for (const FGlSaved& S : Saves) if (!Newest || S.When > Newest->When) Newest = &S;
-			if (!Newest) return;
-			FGlStart How;
-			How.Slot = Newest->Slot;
-			How.bFriends = bWith;
-			Begin(How);
+			const FGlSaved *Own = nullptr, *Any = nullptr;
+			for (const FGlSaved& S : Saves)
+			{
+				if (Which != 0 && (S.Chapter > 0) != (Which == 1)) continue;
+				if (!Any || S.When > Any->When) Any = &S;
+				if (S.With.IsEmpty() && (!Own || S.When > Own->When)) Own = &S;
+			}
+			return Own || Which != 0 ? Own : Any;
 		}
-		FString NewestSave() const
+		static FString Day(const FDateTime& When)
 		{
-			const FGlSaved* Newest = nullptr;
-			for (const FGlSaved& S : Saves) if (!Newest || S.When > Newest->When) Newest = &S;
-			return Newest ? FString::Printf(TEXT("%s, saved on %02d.%02d.%d at %02d:%02d."), *Newest->Title, Newest->When.GetDay(), Newest->When.GetMonth(), Newest->When.GetYear(), Newest->When.GetHour(), Newest->When.GetMinute()) : FString();
+			const FString Date = GlCore::Text(gl::Edition::say(TCHAR_TO_UTF8(*When.ToString(TEXT("%Y-%m-%d"))), true));
+			return FString::Printf(TEXT("%s, %02d:%02d"), *Date, When.GetHour(), When.GetMinute());
+		}
+		static FString Tell(const FGlSaved* S) { return S ? FString::Printf(TEXT("%s: %s. Saved on %s."), *S->Title, *S->Facts, *Day(S->When)) : FString(); }
+		void GoOn(const TCHAR* Label, const FGlSaved* S, bool bWith) { if (S) Go(Label, *Tell(S), [this, Slot = S->Slot, bWith] { Load(Slot, bWith); }); }
+		static FString Ago(double Seconds)
+		{
+			const int32 Minutes = FMath::FloorToInt32(Seconds / 60), Hours = Minutes / 60;
+			return Minutes < 1 ? FString(TEXT("less than a minute ago")) : Minutes == 1 ? FString(TEXT("a minute ago")) : Minutes < 90 ? FString::Printf(TEXT("%d minutes ago"), Minutes) : FString::Printf(TEXT("%d hours ago"), FMath::Max(Hours, 2));
 		}
 		void Quit()
 		{
@@ -1364,7 +1469,15 @@ namespace
 			{
 			case EGlPage::Main:
 			{
-				if (Saves.Num() > 0) Go(TEXT("Continue"), *NewestSave(), [this] { Load(false); });
+				if (const FGlLost Lost = Play.IsValid() ? Play->Lost() : FGlLost(); !Lost.Host.IsEmpty())
+				{
+					if (!Lost.Slot.IsEmpty()) Go(TEXT("Go on as the host"), *FString::Printf(TEXT("Your computer has kept the game of %s. From now on it leads the game, and the others can come to you."), *Lost.Host), [this, Slot = Lost.Slot] { Load(Slot, true); });
+					if (!Lost.Address.IsEmpty()) Go(*(TEXT("Try to go back to ") + Lost.Host), TEXT("Perhaps only the line was broken."), [this, To = Lost.Address] { FGlStart How; How.Address = To; Begin(How); });
+				}
+				const FGlSaved *Story = Newest(1), *Open = Newest(2);
+				GoOn(Open ? TEXT("Continue the story") : TEXT("Continue"), Story, false);
+				GoOn(Story ? TEXT("Continue in the valley") : TEXT("Continue"), Open, false);
+				if (Saves.Num() > 0) Go(TEXT("Saved games"), TEXT("Every game that was saved, also those of your friends that you have played in."), [this] { Enter(EGlPage::Saves); });
 				Go(TEXT("New story"), TEXT("Seven chapters, one day, alone or with friends."), [this] { Enter(EGlPage::Story); });
 				Go(TEXT("Chapters"), TEXT("Play a part of the story again."), [this] { Enter(EGlPage::Chapters); });
 				Go(TEXT("Open valley"), TEXT("Every place and every vehicle, without a goal. Play the story first: the letters in the mail bag tell how it ends."), [this] { Enter(EGlPage::Valley); });
@@ -1410,7 +1523,7 @@ namespace
 				NameRow(C);
 				Say(TEXT("They come to you"), 14);
 				Go(TEXT("New story together"), TEXT("Your computer leads the game. Up to three friends play Mira, Tomas and Aylin."), [this] { Start(TEXT("c1"), true); });
-				if (Saves.Num() > 0) Go(TEXT("Go on together"), *NewestSave(), [this] { Load(true); });
+				GoOn(TEXT("Go on together"), Newest(0), true);
 				Go(TEXT("Open valley together"), TEXT("Your computer leads the game."), [this] { Start(TEXT(""), true); });
 				if (bCodes) Say(TEXT("When the game has begun, press Esc: there stands a code. Your friends type it below on their computers, wherever they are."), 6);
 				else Say(HostAddress.IsEmpty() ? FString(TEXT("This computer has no network at the moment.")) : FString::Printf(TEXT("Your address in this house is %s. Friends in the same network type it below on their computer. Friends outside need your address in the internet, and in your router the port 7777 (UDP) must be open and lead to this computer."), *HostAddress), 6);
@@ -1436,6 +1549,7 @@ namespace
 				Slider(TEXT("Shaking"), TEXT("How much the picture shakes in trains, cars and boats, and with every step. Zero is easier for the stomach."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Shake * 100)), C.Shake, 0, 1, .1);
 				Slider(TEXT("Vibration"), TEXT("How strongly the gamepad shakes in the hands."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Vibration * 100)), C.Vibration, 0, 1, .1);
 				Switch(TEXT("View follows the road"), TEXT("At the wheel of a car or a boat you look ahead again when you leave the view alone."), C.bFollow);
+				Switch(TEXT("Stop when away"), TEXT("On: when you look at another window, the world waits for you. With friends it always goes on."), C.bStop);
 				Switch(TEXT("Subtitles"), TEXT("What people say, written at the bottom of the picture."), C.bSubtitles);
 				Switch(TEXT("Instruments"), TEXT("Speed and levers while you drive."), C.bInstruments);
 				Pick(TEXT("Quality"), About[Q], Steps[Q], [this](int32 Step) { FGlChoices& S = FGlChoices::Get(); S.Quality = (FMath::Clamp(S.Quality, 0, 3) + Step + 4) % 4; Changed(); });
@@ -1445,6 +1559,19 @@ namespace
 				break;
 			}
 			case EGlPage::Keys: FillKeys(C); break;
+			case EGlPage::Saves:
+				FriendsRow();
+				for (int32 I = 0; I < Saves.Num(); ++I)
+				{
+					const FGlSaved& S = Saves[I];
+					const bool bAsk = S.Slot == Doomed;
+					FGlRow& R = Go(*S.Title, bAsk ? TEXT("Deleted games cannot be brought back.") : S.With.IsEmpty() ? TEXT("Go on where this game was saved. Del or the right mouse button deletes it.") : *FString::Printf(TEXT("You played this in the game of %s. If you go on here, it is your own game. Del or the right mouse button deletes it."), *S.With), [this, Slot = S.Slot] { Load(Slot, bFriends); }, I == 0 ? 14 : 0);
+					R.Slot = S.Slot;
+					R.Wide = 480;
+					R.Value = bAsk ? FString(TEXT("Delete this game?")) : S.Facts + TEXT("      ") + Day(S.When);
+				}
+				BackRow(0);
+				break;
 			case EGlPage::Credits:
 				Say(TEXT("Glacier Line: The Lost Carriage. The valley, the railway and the story are invented. All persons are invented too."));
 				Say(TEXT("Stone, wood, metal, bark and plants are scans from Poly Haven (polyhaven.com), given to everybody under the licence CC0 1.0. Thank you."), 16);
@@ -1462,13 +1589,15 @@ namespace
 				break;
 			case EGlPage::Pause:
 			{
-				Go(TEXT("Go on"), TEXT(""), [this] { if (Play.IsValid()) Play->Continue(); });
+				if (const FString Why = Play.IsValid() ? Play->StoppedBecause() : FString(); !Why.IsEmpty()) Say(Why);
+				Go(TEXT("Go on"), TEXT(""), [this] { if (Play.IsValid()) Play->Continue(); }, Play.IsValid() && !Play->StoppedBecause().IsEmpty() ? 14 : 0);
 				Go(TEXT("Settings"), TEXT("Mouse, sound, picture."), [this] { Enter(EGlPage::Settings); });
 				KeysRow();
 				const bool bFresh = Now() - SavedAt < 2.5, bGuest = Play.IsValid() && !Play->IsHost();
-				FGlRow& S = Go(TEXT("Save"), bGuest ? TEXT("Only the computer that leads the game can save.") : TEXT("The game also saves by itself at every safe place."), [this] { if (Play.IsValid()) { Play->SaveNow(); SavedAt = Now(); Fill(); } });
+				FGlRow& S = Go(TEXT("Save"), bGuest ? TEXT("Only the computer that leads the game can save.") : TEXT("The game also saves by itself: in the story at every safe place, in the open valley after every letter and every five minutes."), [this] { if (Play.IsValid()) { Play->SaveNow(); SavedAt = Now(); Fill(); } });
 				S.bOn = !bGuest;
-				S.Value = bFresh ? TEXT("Saved") : TEXT("");
+				const double Since = Play.IsValid() ? Play->SavedAgo() : -1;
+				S.Value = bFresh ? FString(TEXT("Saved")) : bGuest ? (Since < 0 ? FString(TEXT("Your friend's computer saves")) : TEXT("You have a copy, saved ") + Ago(Since)) : Since < 0 ? FString(TEXT("Not saved yet")) : TEXT("Last saved ") + Ago(Since);
 				Go(TEXT("Back to the menu"), bGuest ? TEXT("The others go on without you.") : TEXT("The game is saved first."), [this] { Leave(); if (!Play.IsValid()) return; Play->ToMenu(); });
 				Go(TEXT("Quit"), bGuest ? TEXT("The others go on without you.") : TEXT("The game is saved first."), [this] { if (Play.IsValid() && Play->IsHost()) Play->SaveNow(); Quit(); });
 				if (Play.IsValid())

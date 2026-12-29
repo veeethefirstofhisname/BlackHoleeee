@@ -97,7 +97,7 @@ struct Company {
     }
     /// the head of somebody, in the valley. who: a name of the story, "you" is the first player
     bool head(const Play& p, const std::string& who, V3& w) const {
-        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && i == 0) || (!q.role.empty() && q.role == who) || (who.size() == 8 && who.compare(0, 7, "player_") == 0 && who[7] - '0' == i))) { w = i == p.me ? p.eye() : p.world(q.s, Play::above(q.s)); return true; } }
+        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && (q.part < 0 ? i : q.part) == 0) || (!q.role.empty() && q.role == who) || (who.size() == 8 && who.compare(0, 7, "player_") == 0 && who[7] - '0' == i))) { w = i == p.me ? p.eye() : p.world(q.s, Play::above(q.s)); return true; } }
         if (who == "bus_driver") { const int r = ride_number("post_bus"); Pose c; if (!p.pose(r, c)) return false; const Seat& k = Play::sheet(r).seats[0]; w = from_ride(c, k.at + V3(0, k.ahead, k.eye)); return true; }          // he belongs to the traffic, not to these people
         for (const Extra& e : people) if (e.here && e.who == who) { w = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); return true; } return false;
     }
@@ -114,7 +114,7 @@ struct Company {
     /// who comes into the story with a conversation is there as soon as it begins
     const Station* job(const Play& p, const std::string& who) const { const Station* j = job(p, who, reached); return j || telling.empty() || std::none_of(voices.begin(), voices.end(), [&](const Plot::Voice& v) { return v.others.count(who) > 0; }) ? j : job(p, who, p.plot.now()); }
     static const Station* job(const Play& p, const std::string& who, const StoryState& s) {
-        for (const Person& q : p.people) if (q.here && q.role == who) return nullptr; const auto played = [&](const char* m) { return std::strncmp(m, "guest_", 6) == 0 && p.people[static_cast<std::size_t>(m[6] - '1' + 4)].here; }; const std::string c = p.plot.chapter().empty() ? "letters" : p.plot.chapter();
+        for (const Person& q : p.people) if (q.here && q.role == who) return nullptr; const auto played = [&](const char* m) { return std::strncmp(m, "guest_", 6) == 0 && cast::holder(p, m[6] - '1' + 4) >= 0; }; const std::string c = p.plot.chapter().empty() ? "letters" : p.plot.chapter();
         for (const Station& f : stations()) if (who == f.who && fits(f.chapters, c) && (std::strncmp(f.where, "at band_", 8) != 0 || c != "letters" || village::rehearses(p)) && (!*f.from || holds(s, f.from)) && !(*f.until && holds(s, f.until))) return played(f.model) ? nullptr : &f; return nullptr;
     }
 
@@ -328,9 +328,12 @@ struct Company {
             if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
             hears = true; if (there && length(s - my_head) < 40) { w = s; return true; } if (v.waits && who != "you" && head(p, "you", w)) return true;
         }
+        for (const Extra& o : people) if (o.who == who && o.here && !o.rove.active && signs::near_by(p, my_head, o.job && std::strcmp(o.job->where, "with") == 0, w)) return true;          // somebody near makes a sign
         for (const Extra& o : people) if (o.who == who && o.here && o.rove.active && o.rove.looks) { w = o.rove.look; return true; }
         const Person& h = p.people[0]; if (!h.here || who == "you") return false; const V3 e = h.s.ride >= 0 || p.me != 0 ? p.world(h.s, Play::above(h.s)) : p.eye(), d = my_head - e, l = p.look(h.s); const double n = length(d); if (n < 5 && n > .2 && dot(d, l) > n * .94) { w = e; return true; } return false;
     }
+    /// somebody waves: only one of the village waves back, the nearest one who walks or stands
+    bool answers_wave(const Play& p, const std::string& who, const V3& w) const { int by = -1; V3 q; if (!signs::near_by(p, w + V3(.3, 0, 0), false, q, &by) || by < 0 || p.signs.now[static_cast<std::size_t>(by)] != signs::Wave) return false; const Extra* best = nullptr; double least = signs::kSees; for (const Extra& e : people) if (e.here && e.rove.active && !e.sits) { const double d = length(e.s.at + V3(0, 0, 1.5) - w); if (d < least) { least = d; best = &e; } } return best && best->who == who; }
     /// somebody who has no part in the story looks back now and then when a player looks at him from near by
     bool glance(const Play& p, const V3& my_head, std::uint64_t key, V3& w) const { if (std::fmod(now * .13 + static_cast<double>(key % 97) * .377, 1) > .55) return false; for (const Person& h : p.people) { if (!h.here) continue; const V3 e = p.world(h.s, Play::above(h.s)), d = my_head - e; const double n = length(d); if (n > .3 && n < 4.5 && dot(d, p.look(h.s)) > n * .965) { w = e; return true; } } return false; }
     void face(const Play& p, Extra& e, double dt) const {

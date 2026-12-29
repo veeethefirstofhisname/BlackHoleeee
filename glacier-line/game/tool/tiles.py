@@ -42,7 +42,7 @@ if __name__=='__main__':
     if sys.argv[1]=='plan': print({s:sum(1 for p in PLAN if p[2]==s) for s in(1024.,512.,256.,128.)},len(PLAN))
     if sys.argv[1]=='make':
         wa=sys.argv[2:3]==['water']; wy=sys.argv[3:] if sys.argv[2:3]==['way'] else []; cu=sys.argv[2:3]==['cuts']; rp=reach() if cu else None; w=[] if wa or wy or cu else [float(a) for a in sys.argv[2:6]]; w=w or [-1e9,-1e9,1e9,1e9]; todo=[p for p in PLAN if p[0]<w[2] and p[0]+p[2]>w[0] and p[1]<w[3] and p[1]+p[2]>w[1] and (not wa or watery(*p))]; todo=[p for p in todo if not wy or beside(wy,*p)]; todo=[p for p in todo if not cu or ((rp[:,0]>p[0]-34)&(rp[:,0]<p[0]+p[2]+34)&(rp[:,1]>p[1]-34)&(rp[:,1]<p[1]+p[2]+34)).any()]; cv2.setNumThreads(1); G=Ground(); t=time.time(); R=[]
-        with mp.get_context('fork').Pool(4) as p:
+        with mp.get_context('fork').Pool(int(os.environ.get('N','4'))) as p:
             for r in p.imap_unordered(tile,sorted(todo,key=lambda q:q[2]),chunksize=2):
                 R.append(r)
                 if len(R)%60==0: print(len(R),'of',len(todo),'%.1f M triangles %.1f MB'%(sum(a[6] for a in R)/1e6,sum(a[7] for a in R)/1e6),round(time.time()-t),'s',flush=True)

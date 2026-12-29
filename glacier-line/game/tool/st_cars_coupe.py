@@ -29,6 +29,16 @@ def loops(v,t):
         while l[-1] in n: l.append(n.pop(l[-1]))
         O.append(v[l[:-1]])
     return O
+@nb.njit(cache=True)
+def foot2(P,V):
+    """the nearest place of a line in the map"""
+    o=np.empty((len(P),2))
+    for i in range(len(P)):
+        d=1e18
+        for k in range(len(V)-1):
+            ex,ey=V[k+1,0]-V[k,0],V[k+1,1]-V[k,1]; wx,wy=P[i,0]-V[k,0],P[i,1]-V[k,1]; t=min(max((wx*ex+wy*ey)/(ex*ex+ey*ey+1e-18),0.),1.); e=(wx-t*ex)**2+(wy-t*ey)**2
+            if e<d: d=e; o[i,0]=V[k,0]+t*ex; o[i,1]=V[k,1]+t*ey
+    return o
 class Hull:
     """how far a point is inside of the body and its panes, and how far from the edge of the nearest pane"""
     def __init__(s):
@@ -36,14 +46,16 @@ class Hull:
         for n in('carShell','Window'): v,t=O[n]; t=t[v[t][:,:,2].min(1)>.50]; t=t[np.abs(v[t][:,:,1]+.35).max(1)<1.75]; raster(*tomap(v),t,G,NG,RG)
         bad=~np.isfinite(G)|(G>1.9); i=distance_transform_edt(bad,return_distances=False,return_indices=True); G=G[tuple(i)]; s.G=gaussian_filter(G,2.2); s.loops=[np.concatenate([l,l[:1]]) for l in loops(*O['Window'])]; s.maps=[]
         for l in s.loops: x,y,_=tomap(l); s.maps.append(np.stack([x,y],1)[:-1])
-        g=s.G; a,b=np.gradient(g,2*RG/(NG-1)); s.gx,s.gy=a,b
+        g=s.G; s.gx,s.gy=np.gradient(g,2*RG/(NG-1)); s.even=gaussian_filter(G,6.)          # the step between pane and sheet metal crosses the grid at a slant and leaves waves of a centimetre in the map; under the cloth that covers it they showed in every light from the side
+        s.ex,s.ey=np.gradient(s.even,2*RG/(NG-1))
     def look(s,F,x,y): from scipy.ndimage import map_coordinates; return map_coordinates(F,[(x+RG)/(2*RG)*(NG-1),(y+RG)/(2*RG)*(NG-1)],order=1,mode='nearest')
-    def depth(s,P):
-        x,y,t=tomap(P); T=s.look(s.G,x,y); d=(T-t); q=(P-C0); l=np.linalg.norm(q,axis=1)/np.maximum(t,1e-6); g=np.hypot(s.look(s.gx,x,y),s.look(s.gy,x,y))/np.maximum(T,.2); return d*l/np.sqrt(1+(g*1.1)**2)
+    def depth(s,P,even=False):
+        G,a,b=(s.even,s.ex,s.ey) if even else (s.G,s.gx,s.gy); x,y,t=tomap(P); T=s.look(G,x,y); d=(T-t); q=(P-C0); l=np.linalg.norm(q,axis=1)/np.maximum(t,1e-6); g=np.hypot(s.look(a,x,y),s.look(b,x,y))/np.maximum(T,.2); return d*l/np.sqrt(1+(g*1.1)**2)
+    def on(s,x,y): f=np.sinc(np.hypot(x,y)/math.pi); r=np.hypot(x,y); return C0+SC*(np.stack([x*f,y*f,np.cos(r)],1)*s.look(s.G,x,y)[:,None])          # the point of the sheet that belongs to a place of the map
     def panes(s,P):
-        """negative inside of a pane"""
-        x,y,_=tomap(P); o=np.full(len(P),9.)
-        for l,m in zip(s.loops,s.maps): d=line(P,l)[0]; k=poly(x,y,m)<0; o=np.minimum(o,np.where(k,-d,d))
+        """negative inside of a pane. Measured along the sheet, between the feet of the points and not between the points themselves: a point 2 cm below the edge is 2 cm away from it on both sides, and the sign would jump there (teeth of one cell along every edge)"""
+        x,y,_=tomap(P); F=s.on(x,y); o=np.full(len(P),9.)
+        for m in s.maps: M=np.concatenate([m,m[:1]]); q=foot2(np.stack([x,y],1),M); e=np.linalg.norm(F-s.on(q[:,0],q[:,1]),axis=1); o=np.minimum(o,np.where(poly(x,y,m)<0,-e,e))
         return o
 HU=None
 def hull():
@@ -115,7 +127,7 @@ def quarter(P):
     x,y,z=P.T; a=np.abs(x); xi=QX(y)+.030*ss(z,.80,.96)-.0*z; d=(xi-a)*.92; e=ext(rr2(y+.80,z-.655,.215,.020,.016),a-.655,.050,.014); d=smin(d,e,.03); d=groove(d,z-.815,.0013,.005,.003); d=smax(d,z-.985+.03*ss(y,-1.1,-.6),.014); d=smax(d,y+.4335,.006); d=smax(d,-(y+1.42),.004); d=np.maximum(d,-(mapdepth(P)-.004)); d=smax(d,-np.maximum(np.hypot(y+RAX,z-.335)-.400,.615-a),.004); return np.maximum(np.maximum(d,a-.80),np.where(y<-.62,.36,.20)-z)
 def ceiling(P,which):
     """0: cloth of the roof, 1: covers of the front pillars, 2: rear pillars"""
-    x,y,z=P.T; s=mapdepth(P); h=hull().panes(P); off=.0225+.004*rnd(P*3,2)*0; d=np.maximum(s-off,-(s-.0035)); d=np.maximum(d*1.,.905-z); d=smax(d,-(h+.0105),.011)
+    x,y,z=P.T; s=hull().depth(P,True); h=hull().panes(P); off=.0225+.004*rnd(P*3,2)*0; d=np.maximum(s-off,-(s-.0035)); d=np.maximum(d*1.,.905-z); d=smax(d,-(h+.0105),.011)
     a=(z-1.262)*.8+(y-.33)*.6 if which==1 else None; fr=.80*(y-.300)-.60*(z-1.290); re=-.75*(y+1.075)-.66*(z-1.235); g=np.maximum(fr,re)
     if which==0: d=smax(d,g+.0007,.0025); q=L(P,(0,.165,1.372)); return smax(d,-ext(rr2(q[:,0],q[:,1],.0805,.0405,.012),z-1.36,.03,.001),.003)
     d=smax(d,np.minimum(.992-z,.61-y) if which==1 else np.minimum(.992-z,y+1.235),.004); return smax(d,-(fr if which==1 else re)+.0007,.0025)
@@ -230,7 +242,7 @@ def car():
         c=A(c); q=lambda x,y,z:c+R@A((x,y,z)); O=[]
         for X,Z,r in((a+.0016,b+.0016,.0085),): 
             for cx,cz,a0 in((X-r,Z-r,0),(-X+r,Z-r,90),(-X+r,-Z+r,180),(X-r,-Z+r,270)): O+=[(cx+r*math.cos(math.radians(t)),cz+r*math.sin(math.radians(t))) for t in np.linspace(a0,a0+90,9)]
-        O=A(O); n=len(O); rings=[(1.0,.030),(1.0,.0000),(1.0,-.0022),(.985,-.0032),(.955,-.0030),(.945,-.0005),(.94,.030)]; V=np.concatenate([[q(x*(1 if i<3 else f),y,z*(1 if i<3 else 1-(1-f)*a/b)) for x,z in O] for i,(f,y) in enumerate(rings)]); i=np.arange(n); Q=np.concatenate([np.stack([j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i],1) for j in range(len(rings)-1)]); K.add(V,Q[:,::-1],sa)
+        O=A(O); n=len(O); rings=[(1.0,.030),(1.0,.0000),(1.0,-.0022),(.985,-.0032),(.955,-.0030),(.945,-.0005),(.94,.030)]; V=np.concatenate([[q(x*(1 if i<3 else f),y,z*(1 if i<3 else 1-(1-f)*a/b)) for x,z in O] for i,(f,y) in enumerate(rings)]); i=np.arange(n); Q=np.concatenate([np.stack([j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i],1) for j in range(len(rings)-1)]); K.add(V,Q,sa)
         for j in range(4): z=(j-1.5)*b*.47; T=np.stack([R[:,0],R[:,1]*math.cos(.30)-R[:,2]*math.sin(.30),R[:,2]*math.cos(.30)+R[:,1]*math.sin(.30)],1); slat(K,q(0,.0085,z),T,a*1.88,.0135,.0021,bl)
         for j in range(7): slat(K,q((j-3)*a*.265,.0225,0),np.stack([R[:,2],R[:,1],-R[:,0]],1),b*1.95,.012,.0016,bl)
         K.box(q(0,.0040,-.5*b*.47),(.011,.011,.0068),R,bev=.0018,m=bl); K.box(q(0,.034,0),(a*2.05,.002,b*2.05),R,m=bl)
@@ -275,7 +287,7 @@ def car():
     M.body(quarter,(.49,-1.43,.21),(.80,-.43,1.0),.0036,'hard',None,.0002,both=True,say='quarter'); M.body(bench,(-.60,-1.15,.23),(.60,-.60,.50),.0034,'seat',lambda P,n:np.clip(.3*rnd(P*12,2),0,1),.0002,.012,say='bench'); M.body(benchback,(-.60,-1.31,.33),(.60,-.98,1.09),.0036,'seat',None,.0002,.012,say='bench back'); M.body(shelf,(-.78,-1.75,.94),(.78,-1.15,1.03),.0032,'felt',None,.0002,say='shelf')
     for s in(-1,1): t=np.linspace(0,TAU,65); K.add(np.concatenate([[[s*.36,-1.40,1.0005]],np.stack([s*.36+.087*np.cos(t[:-1]),-1.40+.058*np.sin(t[:-1]),np.full(64,1.0005)],1)]),np.stack([np.zeros(64,int),1+np.arange(64),1+(np.arange(64)+1)%64,1+(np.arange(64)+1)%64],1),M.m('holes'))
     # ---- roof
-    for w_,n_,a,b in((0,'headliner',(-.76,-1.22,1.10),(.76,.42,1.43)),(1,'pillar',(.45,.15,.90),(.80,.78,1.36)),(2,'pillar',(.45,-1.80,.90),(.80,-.98,1.33))): M.body(lambda P:ceiling(P,w_),a,b,.0032,n_,None,.00018,.012,both=w_>0,say='roof %d'%w_)
+    for w_,n_,a,b in((0,'headliner',(-.76,-1.22,1.10),(.76,.42,1.43)),(1,'pillar',(.45,.15,.90),(.80,.78,1.36)),(2,'pillar',(.45,-1.80,.90),(.80,-.98,1.33))): M.body(lambda P:ceiling(P,w_),a,b,.0024 if w_ else .0032,n_,None,.00012 if w_ else .00018,.012,both=w_>0,say='roof %d'%w_)
     zr=lambda x,y:float(brent_z(x,y)); lamp=A((0,.165,zr(0,.165)-.0235)); rn=nrm((0,.13*0-.10,-1)); K.box(lamp+(0,0,.0125),(.170,.004,.088),frame(rn,(0,1,0)),m=M.m('pillar')); K.box(lamp+(0,0,.004),(.158,.014,.078),frame(rn,(0,1,0)),bev=.004,m=M.m('pillar')); K.box(lamp+(0,.006,-.003),(.074,.008,.050),frame(rn,(0,1,0)),bev=.003,m=M.m('lens')); [K.box(lamp+(x,.004,-.003),(.022,.007,.030),frame(rn,(0,1,0)),bev=.002,m=bl) for x in(-.058,.058)]
     for s in(-1,1):                                                                        # sun visors, folded up
         z0,z1=zr(s*.36,.265),zr(s*.36,.115); c=A((s*.36,.19,(z0+z1)/2-.036)); e=nrm((0,.15,z0-z1)); n=np.cross([1.,0,0],e); R=np.stack([[1.,0,0],e,n],1); M.body(lambda P:(lambda q:soft(ext(rr2(q[:,0],q[:,1],.172,.074,.022),q[:,2]+.25*q[:,0]**2,.0085,.0065),rr2(q[:,0],q[:,1],.164,.066,.018),.0015,.0014))(L(P,c,R)),c-(.18,.085,.035),c+(.18,.085,.035),.0022,'headliner',lambda P,n:.25*np.clip(rnd(P*14,2),0,1),.00012,both=False,say='visor'); K.tube(spl([c+R@A((s*.150,.066,.0)),c+R@A((s*.185,.070,.004)),c+R@A((s*.200,.070,.026))],14),.0045,12,bl); K.lathe(c+R@A((-s*.150,.066,.022)),-R[:,2],[(0,.011),(.012,.009),(.020,.007),(.020,0)],20,bl)

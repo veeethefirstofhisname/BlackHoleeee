@@ -13,10 +13,16 @@ namespace cabin {
 
 /// what a dashboard shows. steer: turns of the steering wheel, + to the right; gas and brake 0 to 1; lamps: the driving lamps burn, so scales and switches glow; dark: it is dark outside (the lamps in the saloon of the bus burn)
 struct Panel { double speed_kmh = 0, rpm = 0, steer = 0, gas = 0, brake = 0; bool lamps = false, dark = false; /// fuel, heat: 0 to 1; wiper: 0 rests, 1 is up
-    double fuel = .62, heat = .5, wiper = 0; };
+    double fuel = .62, heat = .5, wiper = 0; /// hour: of the day, for the clocks; next: the stop that the display of the bus announces (Routes::next_stop), 6: not in service
+    double hour = 12; int next = 6; };
 
 /// the scale of one instrument: where the needle is at zero, how many degrees it turns for one unit, and where it stops
 struct Dial { const char* needle; V3 at; double pitch, zero, per, most; double angle(double v) const { return zero + per * clamp(v, 0, most); } Gear shows(double v) const { return {needle, parts::put(at.x, at.y, at.z, 0, pitch, angle(v))}; } };
+/// a clock. Its digits are models of their own that stand in front of the print. set: o the instruments of the coupe, b its radio, g the display of the bus; at: the colon; high: a digit, metres
+struct Clock { char set = 'o'; Pose at; double high = .007; };
+/// the models of the digits (10: the colon) and of the names of the stops
+inline const char* digit(char set, int n) { static const std::vector<std::string> all = [] { std::vector<std::string> o; for (const char* s : {"o", "b", "g"}) for (int i = 0; i <= 10; ++i) o.push_back("story/car_digit_" + std::string(s) + "_" + std::to_string(i)); return o; }(); return all[static_cast<std::size_t>((set == 'o' ? 0 : set == 'b' ? 11 : 22) + std::max(0, std::min(n, 10)))].c_str(); }
+inline const char* stop_name(int n) { static const std::vector<std::string> all = [] { std::vector<std::string> o; for (int i = 0; i <= 6; ++i) o.push_back("story/car_bus_next_" + std::to_string(i)); return o; }(); return all[static_cast<std::size_t>(std::max(0, std::min(n, 6)))].c_str(); }
 /// somebody's place: the floor under the hips, the seat above it, the eye above it and ahead of it as the rules have it
 struct Place { V3 at; double seat, eye, ahead; };
 
@@ -29,6 +35,7 @@ struct Cabin {
     std::vector<Gear> loose;                                // what somebody has left behind
     std::vector<Gear> wipers = {};                          // only if the car has none outside; they rest, and p.wiper turns them up
     const char *saloon = "", *saloon_lit = "";              // lamps at the ceiling
+    std::vector<Clock> clocks = {}; bool names_stops = false; Pose stop_at = {};   // the display of the bus: where the name of the next stop stands
 };
 
 namespace make {
@@ -39,6 +46,7 @@ inline Cabin coupe(bool klara) {
         {"story/car_coupe_clutch", put(-.545, .750, .590)}, {"story/car_coupe_brake", put(-.400, .750, .590)}, {"story/car_coupe_gas", put(-.285, .756, .582)}, 11, {}};
     c.fixed = {{"story/car_coupe", put(0, 0, 0)}, {"story/car_coupe_seat", put(-.42, -.14, .215)}, {"story/car_coupe_seat", put(.42, -.14, .215)}, {"story/car_coupe_lever", put(0, .285, .470)}, {"story/car_mirror", put(0, .360, 1.235, 22.3, 9)}, {"story/car_mirror_glass", put(0, .360, 1.235, 22.3, 9)}};
     c.wipers = {{"story/car_coupe_wiper_left", put(-.50, 1.018, .972, 0, 64.4624)}, {"story/car_coupe_wiper_right", put(.06, 1.045, .998, 0, 64.4624)}};
+    c.clocks = {{'o', put(-.42, .62455, .91104, 0, kN), .0070}, {'b', put(.0386, .53735, .84389, 0, -9.0948), .0044}};
     if (klara) c.loose = {{"story/car_klara", put(0, 0, 0)}};
     return c;
 }
@@ -55,7 +63,7 @@ inline Cabin bus() {
     constexpr double kN = -25.8486, y = 3.9850, z = 1.3550; Cabin c{{}, "story/car_bus_dials", "story/car_bus_dials_lit", put(0, 0, 0), {"story/car_bus_wheel", put(-.55, 3.62, 1.45, 0, -57.0347)}, -57.0347,
         {"story/car_bus_needle", {-.6325, y, z}, kN, -125, 2.5, 102}, {"story/car_bus_needle", {-.4675, y, z}, kN, -125, 250. / 3000, 3050}, {"story/car_bus_needle_small", {-.55, y + .01264, z + .02610}, kN, -60, 120, 1.02}, {"story/car_bus_needle_small", {-.55, y - .01264, z - .02610}, kN, -60, 120, 1.02},
         {"", {}}, {"story/car_bus_brake", put(-.485, 3.665, .660)}, {"story/car_bus_gas", put(-.330, 3.665, .660)}, -12, {}};
-    c.fixed = {{"story/car_bus", put(0, 0, 0)}, {"story/car_bus_driver", put(-.55, 3.10, .64)}}; for (const V3& p : bus_seats()) c.fixed.push_back({"story/car_bus_seat", put(p.x, p.y, p.z)}); c.saloon = "story/car_bus_lamps"; c.saloon_lit = "story/car_bus_lamps_lit"; return c;
+    c.fixed = {{"story/car_bus", put(0, 0, 0)}, {"story/car_bus_driver", put(-.55, 3.10, .64)}}; for (const V3& p : bus_seats()) c.fixed.push_back({"story/car_bus_seat", put(p.x, p.y, p.z)}); c.saloon = "story/car_bus_lamps"; c.saloon_lit = "story/car_bus_lamps_lit"; c.clocks = {{'g', put(.6568, 3.7085, 2.50816, 0, 9.7921), .030}}; c.names_stops = true; c.stop_at = put(.492, 3.71599, 2.46481, 0, 9.7921); return c;
 }
 }  // namespace make
 
@@ -68,6 +76,9 @@ inline const Cabin* of(const std::string& model) {
 inline void show(std::vector<Gear>& o, const std::string& model, const Panel& p) {
     const Cabin* c = of(model); if (!c) return; for (const Gear& g : c->fixed) o.push_back(g); for (const Gear& g : c->loose) o.push_back(g);
     o.push_back({p.lamps ? c->lit : c->dials, c->dials_at}); if (*c->saloon) o.push_back({p.dark ? c->saloon_lit : c->saloon, parts::put(0, 0, 0)});
+    const int minute = ((static_cast<int>(std::floor(p.hour * 60 + 1e-6)) % 1440) + 1440) % 1440, shown[5] = {minute / 600, minute / 60 % 10, 10, minute % 60 / 10, minute % 10};
+    for (const Clock& k : c->clocks) for (int i = 0; i < 5; ++i) { static constexpr double kFrom[5] = {-1.479, -.623, 0, .623, 1.479}; Pose q = k.at; q.at = q.at - q.left * (k.high * kFrom[i]); o.push_back({digit(k.set, shown[i]), q}); }
+    if (c->names_stops) o.push_back({stop_name(p.next), c->stop_at});
     const V3& w = c->wheel.at.at; o.push_back({c->wheel.model, parts::put(w.x, w.y, w.z, 0, c->wheel_pitch, 360 * p.steer)});
     for (const auto& d : std::initializer_list<std::pair<const Dial*, double>>{{&c->speed, std::abs(p.speed_kmh)}, {&c->rpm, p.rpm}, {&c->fuel, p.fuel}, {&c->heat, p.heat}}) if (*d.first->needle) o.push_back(d.first->shows(d.second));
     for (const Gear& g : c->wipers) o.push_back({g.model, parts::put(g.at.at.x, g.at.at.y, g.at.at.z, 0, 64.4624, -95 * clamp(p.wiper, 0, 1))});

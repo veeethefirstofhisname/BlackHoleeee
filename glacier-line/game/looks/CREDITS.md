@@ -166,6 +166,7 @@ They are not in this folder. The PC loads the 4k versions from Poly Haven, `pict
 | sky_milky.png | light of the Milky Way, from the outlines of d3-celestial |
 | sky_stars.png | places, brightness and colours of 13 166 stars, from the Hipparcos catalogue (ESA 1997) as prepared by d3-celestial |
 | sky_weather.png | where the clouds stand over 48 km of land and how high they grow, calculated |
+| st_along_boots.png | prints of rubber boots in clay, drawn for the game |
 | st_boathouse_blur.png | how much of the space between hub and rim the turning spokes cover, computed for the game |
 | st_boathouse_papers.png | receipts with a paper band, labels of paint tins, a calendar of March 1974 and the back of a folded map, drawn for the game |
 | st_boathouse_plates.png | dials, plates and small enamel signs of the generator, drawn for the game |

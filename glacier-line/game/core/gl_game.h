@@ -33,8 +33,9 @@ public:
     void likes(const Likes& l) { play.likes = l; }
     void learned(const std::string& t) { stage.teach.read(t); }
     std::string learned() const { return stage.teach.text(); }
+    /// a long picture is cut into parts. The rules take keys out of the hands (gl_cast.h, gl_sign.h), so every part gets the same hands again: otherwise a key that is held counts as let go as soon as a picture takes longer than .05 s
     void step(double seconds) {
-        const double all = clamp(seconds, 0, .5); const int n = std::max(1, static_cast<int>(std::ceil(all / .05 - 1e-9))); for (int i = 0; i < n; ++i) { const double dt = all / n; here += dt; if (!in) { play.black = 1; if ((again -= dt) < 0) hello(); continue; } if (!play.host) keep_time(dt); play.step(dt); }
+        const double all = clamp(seconds, 0, .5); const int n = std::max(1, static_cast<int>(std::ceil(all / .05 - 1e-9))); const Hands held = play.now; for (int i = 0; i < n; ++i) { const double dt = all / n; here += dt; play.now = held; if (!in) { play.black = 1; if ((again -= dt) < 0) hello(); continue; } if (!play.host) keep_time(dt); play.step(dt); }
         stage.move(play, all); if (!in) return; if ((next -= all) <= 0) { next = std::max(next + .05, -.05); if (play.host) for (int i = 1; i < kPlayers; ++i) { if (guest[index(i)].in) state(i); } else mine(); ++sent; } if (play.host) news(all); extras(all);
     }
     void show(Show& s) const { stage.fill(play, s); if (!in) { s.words = Words(); s.words.black = 1; s.words.title = refused.empty() ? "Connecting" : refused; s.words.title_left = 1; } else if (note_left > 0) s.words.news.push_back(note); }
@@ -88,7 +89,7 @@ private:
         if (w.moored) { w.berth = u.place(); w.yaw = u.angle(); return w; } w.b = read_body(u, w.moves); if (w.moves) { w.gas = u.part(1.5); w.steer = u.part(1.5); w.rpm = clamp(u.f32(), -1e5, 1e5); w.water = u.u8() / 255.; } return w;
     }
     void take_over(Machine& m, const Word& w, double when) {
-        if (w.moored) { if (!m.moored) { m.from = m.b; m.ease = 0; m.moored = true; } m.berth = w.berth; m.yaw = w.yaw; m.trail.clear(); return; } m.moored = false; m.gas = w.gas; m.steer = w.steer; m.rpm = w.rpm; m.water = w.water; m.trail.add(when, w.b, play.clock); if (!w.moves) m.b.speed = m.b.spin = V3();
+        if (w.moored) { if (!m.moored) { m.from = m.b; m.ease = 0; m.moored = true; } m.berth = w.berth; m.yaw = w.yaw; m.trail.clear(); return; } m.moored = false; m.gas = w.gas; m.steer = w.steer; m.rpm = w.rpm; if (w.moves) { m.water = w.water; if (m.d.boat) { const BoatSetup& c = m.d.boat->c; m.d.boat->water = w.water * c.length * c.beam * c.side * 420; } } m.trail.add(when, w.b, play.clock); if (!w.moves) m.b.speed = m.b.spin = V3();
     }
 
     // ------------------------------------------------------------------ host

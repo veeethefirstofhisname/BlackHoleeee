@@ -100,7 +100,7 @@ template <class P> void lend(P& p, Lender& l, double dt) {
             l.later = 0; l.lent.insert(r); p.put(r, s.at, s.yaw * kPi / 180); ++p.news; continue;
         }
         if (now || !is || seen(p, at.at) || p.nearest_player(at.at) < 60) continue;       // its time is over: it goes back when nobody looks
-        if (home == "road") { if (t >= 0) continue; Traffic usual; usual.start(p.routes); for (const Cruise& c : usual.car) if (c.ride == r) { p.mach(r) = typename std::remove_reference<decltype(p.mach(r))>::type(); p.traffic.car.push_back(c); ++p.news; } } else if (l.lent.erase(r)) { p.home(r); ++p.news; }
+        if (home == "road") { if (t >= 0) continue; Traffic usual; usual.start(p.routes); for (const Cruise& c : usual.car) if (c.ride == r) { p.mach(r) = typename std::remove_reference<decltype(p.mach(r))>::type(); p.traffic.car.push_back(c); ++p.news; } } else if (l.lent.erase(r) || length(at.at - s.at) < 3) { p.home(r); ++p.news; }          // after loading nobody knows that it was lent, but there it still stands
     }
 }
 

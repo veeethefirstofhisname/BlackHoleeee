@@ -1,7 +1,7 @@
 """a heavy program waits here for its turn: at most n of one kind at the same time, and only while there is memory for it (megabytes).   python gate.py free   prints how much a new program may take;   python gate.py room 2000 [600]   waits until so much is free, at most so many seconds"""
 import os,re,sys,time,random
 L='/tmp/claude-0/s/952884577171/scratchpad/b3d/out/slots/'
-GROWS=(('/shot.py',5000),('blender',1700),('/figure.py',1800),('voices.py',850),('crag.py',1550),('cells.py',1500),('tiles.py',1400),('cc1plus',700),('clang',450),('/test_',660))          # what the programs of this project need in the end, megabytes
+GROWS=(('/shot.py',5000),('blender',1700),('/figure.py',1800),('voices.py',850),('crag.py',2100),('cells.py',1500),('tiles.py',1400),('cc1plus',700),('clang',450),('/test_',660))          # what the programs of this project need in the end, megabytes
 SMALL=re.compile(r'/tool/st_[a-z_]+\.py|/q_(inv|dump)\.py|py/q_')
 def owed():
     """megabytes that programs which have only just begun will still take"""
@@ -11,12 +11,12 @@ def owed():
         try:
             with open(f'/proc/{p}/cmdline','rb') as f: c=f.read().split(b'\0')
             if len(c)<2: continue
-            a=c[0].decode(errors='replace'); q=' '.join(x.decode(errors='replace') for x in c[:6]); k=next((m for w,m in GROWS if (w in a if w[0]!='/' or w=='/test_' else w in q) or (w=='voices.py' and w in q)),0) if 'shot.py' not in ' '.join(x.decode(errors='replace') for x in c[:12]) or 'blender' not in a else 3600
+            a=c[0].decode(errors='replace'); q=' '.join(x.decode(errors='replace') for x in c[:6]); k=next((m for w,m in GROWS if (w in a if w[0]!='/' or w=='/test_' else w in q) or (w=='voices.py' and w in q)),0) if 'shot.py' not in ' '.join(x.decode(errors='replace') for x in c[:12]) or 'blender' not in a else 4200
             if k==1700 and SMALL.search(w9:=' '.join(x.decode(errors='replace') for x in c[:9])) and 'st_look' not in w9: k=950                       # the steps of a small library
             if not k or 'bash' in a or a.endswith(('timeout','flock','nice','setsid')): continue
             with open(f'/proc/{p}/statm') as f: r=int(f.read().split()[1])*4096/1048576
             with open(f'/proc/{p}/stat') as f: q=f.read().rsplit(')',1)[1].split()
-            cpu=(int(q[11])+int(q[12]))/hz; k*=(cpu<9) if k==660 else 1-.5*min(1.,cpu/300.); s+=max(0.,k-r)                     # whoever has worked for some minutes has taken nearly all that it needs
+            cpu=(int(q[11])+int(q[12]))/hz; k*=(cpu<9) if k==660 else 1-.5*min(1.,max(0.,cpu-400.)/500.) if k==4200 else 1-.5*min(1.,cpu/300.); s+=max(0.,k-r)                     # whoever has worked for some minutes has taken nearly all that it needs; a picture takes its last gigabyte late
         except (OSError,IndexError,ValueError): pass
     return s
 def kept():

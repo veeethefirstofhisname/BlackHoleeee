@@ -54,6 +54,14 @@ struct Facts {
 #include "gl_ramble.h"
 namespace gl {
 
+/// what a present of a letter is called in a message; the short name is for the game itself
+inline std::string present_name(const std::string& a) {
+    static const std::map<std::string, std::string> as{{"drawing_in_the_cab", "the drawing of the three wagons"}, {"signal_box_key", "the key of the signal box"}, {"green_jeep", "the green car"}, {"ridge_path_map", "a map of the ridge path"}, {"warm_bread", "a loaf of warm bread"}, {"siding_tour", "a visit to the secret siding"}, {"boat_vreni", "the blue boat VRENI"},
+        {"dance_on_the_pier", "a dance on the pier"}, {"chess_on_the_pier", "a game of chess on the pier"}, {"football", "a football"}, {"climbing_rope", "a climbing rope"}, {"station_clock", "the station clock, four minutes fast"}, {"post_bus", "the post bus"}, {"onion_soup", "a plate of onion soup"}, {"yellow_umbrella", "the yellow umbrella"},
+        {"honey", "a jar of honey"}, {"band_plays_614", "the march Six One Four"}, {"silver_coupe", "the silver car"}, {"fishing_rod", "a fishing rod"}, {"mira_last_photo", "the last photograph by Mira"}};
+    const auto i = as.find(a); if (i != as.end()) return i->second; std::string t = a; std::replace(t.begin(), t.end(), '_', ' '); return t;
+}
+
 class Plot {
 public:
     struct Usable { std::string place, hint; double far = 0; };                          // hint: "Turn the wheel"
@@ -115,7 +123,7 @@ public:
     /// what the game has to do now, in this order
     std::vector<Cue> take() { std::vector<Cue> o; o.swap(out); early = false; return o; }
     /// the others are ready to leave and this one is still far away: he can let himself be fetched
-    bool can_be_fetched(int person) const { const auto l = late(); return !busy(person) && std::count(l.begin(), l.end(), person) > 0; }
+    bool can_be_fetched(int person) const { const auto l = late(); return leave.out <= 0 && !busy(person) && std::count(l.begin(), l.end(), person) > 0; }
     const std::string& leaves_with() const { return leave.ride; }
     /// for testers: does what the story waits for, without anybody going there
     void skip() {
@@ -174,7 +182,7 @@ public:
             if (may_answer(*k, person)) for (const Answer* a : k->c.answers(state)) w.answers.push_back(named(a->text));
             who_waits(*k, person, w);
         } else if (state.chapter == "letters") { if (p) letters_near(*p, w); }
-        else if (!pending() && !meeting) for (const Step* q : story->open(state)) { if (held(*q) || (q->extra && stuck(*q))) continue; if (!q->extra && w.goal.empty()) w.goal = named(q->goal); else w.extras.push_back(named(q->goal)); if (!q->extra && leave.step == q->id && facts.people.size() > 1) w.goal = ready_to_leave(); }                       // no extras that nobody can reach
+        else if (!pending() && !meeting) for (const Step* q : story->open(state)) { if (held(*q) || (q->extra && stuck(*q))) continue; if (!q->extra && w.goal.empty()) w.goal = named(q->goal); else w.extras.push_back(named(q->goal)); if (!q->extra && leave.step == q->id && leave.out <= 0 && facts.people.size() > 1) w.goal = ready_to_leave(); }                       // no extras that nobody can reach
         if (const Aside* const q = k ? nullptr : overheard(person)) { const Line_* l = q->c.now(); if (!l) { const auto& s = q->c.talk->parts.at(q->c.part).lines; if (!s.empty()) l = &s.back(); } if (l) { w.who = l->who == "you" ? (q->who == person ? "You" : named_player(q->who)) : called(l->who); w.said = named(l->text); w.line = l->id; } if (q->who == person) for (const Answer* a : q->c.answers(state)) w.answers.push_back(named(a->text)); }
         if (const Line_* const l = !k && w.said.empty() ? riding(person) : nullptr) { w.who = speaker(l->who, person); w.said = named(l->text); w.line = l->id; }
         if (!p || busy(person)) return;
@@ -188,7 +196,7 @@ public:
         o << (story == tale ? "plot 1\n" : "plot 1 letters\n"); { std::istringstream f(state.text()); std::string l; while (std::getline(f, l)) o << "s " << l << "\n"; } o << "stage " << some(stage) << "\nplace " << some(place_) << "\nending " << some(ending_) << "\nover " << over_ << "\ntitle " << num(title_left) << "\nbands " << bands << "\ncount " << count << "\n"; if (meeting) o << "meeting 1\n"; if (host) { for (const auto& p : parts_) o << "cast " << p.first << ' ' << p.second << "\n"; for (const auto& l : lent) o << "lent " << l.first << ' ' << l.second << "\n"; }
         for (const Run& r : runs) { o << "run " << r.all << ' ' << r.chat << ' ' << num(r.wait) << ' ' << num(r.still) << ' ' << num(r.pause) << ' ' << some(r.stop) << ' ' << some(r.place) << ' ' << list_(r.who) << "\n"; for (const std::string& s : r.steps) o << "step " << s << "\n"; for (const Cue& c : r.rest) o << "cue " << c.raw << "\n"; }
         for (const Chat& k : chats) o << "chat " << k.id << ' ' << k.all << ' ' << num(k.left) << ' ' << num(k.asked) << ' ' << k.c.talk->id << ' ' << k.c.part << ' ' << place_in(k.c) << ' ' << some(k.place) << ' ' << list_(k.who) << "\n" << together_text(k);
-        if (!leave.step.empty()) o << "leave " << leave.step << ' ' << leave.ride << ' ' << num(std::max(0., leave.left)) << ' ' << num(std::max(0., leave.least)) << "\n";
+        if (!leave.step.empty()) o << "leave " << leave.step << ' ' << leave.ride << ' ' << num(std::max(0., leave.left)) << ' ' << num(std::max(0., leave.least)) << ' ' << num(leave.out) << ' ' << leave.again << "\n";
         for (const Aside& k : asides) o << "aside " << k.id << ' ' << k.who << ' ' << k.person << ' ' << num(k.left) << ' ' << num(k.asked) << ' ' << k.c.talk->id << ' ' << k.c.part << ' ' << place_in(k.c) << ' ' << some(k.then) << (k.call ? " 1" : " 0") << "\n";
         if (ramble.now()) o << "along " << ramble.id << ' ' << ramble.name << ' ' << ramble.in << ' ' << num(ramble.left) << ' ' << ramble.c.talk->id << ' ' << ramble.c.part << ' ' << place_in(ramble.c) << "\n";
         for (const auto& t : timers) o << "timer " << num(t.second) << ' ' << t.first << "\n"; for (const std::string& g : gone) o << "gone " << g << "\n"; for (const auto& p : pairs) o << "pair " << p.first << ' ' << p.second.who << ' ' << some(p.second.place) << ' ' << num(p.second.left) << ' ' << p.second.helped << "\n";
@@ -205,7 +213,7 @@ public:
             else if (k == "run") { p.runs.emplace_back(); Run& q = p.runs.back(); q.all = whole(0) != 0; q.chat = whole(1); q.wait = num(2); q.still = num(3); q.pause = num(4); q.stop = at(5); q.place = at(6); q.who = people(7); }
             else if (k == "step" && !p.runs.empty()) p.runs.back().steps.insert(at(0)); else if (k == "cue" && !p.runs.empty() && !w.empty()) p.runs.back().rest.push_back({w[0], {w.begin() + 1, w.end()}, r});
             else if (k == "chat") { Chat q; q.id = whole(0); q.all = whole(1) != 0; q.left = num(2); q.asked = num(3); const auto i = p.story->talks.find(at(4)); if (i == p.story->talks.end()) return false; const auto j = i->second.parts.find(at(5)); if (j == i->second.parts.end()) return false; q.c.story = p.story; q.c.talk = &i->second; q.c.part = at(5); { const std::size_t all = j->second.lines.size(), at_ = static_cast<std::size_t>(std::max(whole(6), 0)); q.c.line = std::min(at_, all); if (at_ > all && at_ - all <= j->second.answers.size() && !j->second.answers[at_ - all - 1].line.text.empty()) q.c.said = &j->second.answers[at_ - all - 1]; } q.c.over = false; q.place = at(7); q.who = people(8); p.chats.push_back(q); }
-            else if (k == "ready" && !p.chats.empty()) { for (const int i : people(0)) p.chats.back().ready.insert(i); } else if (k == "vote" && !p.chats.empty()) { p.chats.back().votes[whole(0)] = at(1); p.chats.back().voted = clamp(num(2), 0, 100); } else if (k == "leave") { p.leave.step = at(0); p.leave.ride = at(1); p.leave.left = clamp(num(2), 0, together::kLeave); p.leave.least = clamp(num(3), 0, 20); }
+            else if (k == "ready" && !p.chats.empty()) { for (const int i : people(0)) p.chats.back().ready.insert(i); } else if (k == "vote" && !p.chats.empty()) { p.chats.back().votes[whole(0)] = at(1); p.chats.back().voted = clamp(num(2), 0, 100); } else if (k == "leave") { p.leave.step = at(0); p.leave.ride = at(1); p.leave.left = clamp(num(2), 0, together::kLeave); p.leave.least = clamp(num(3), 0, 20); p.leave.out = clamp(num(4), 0, 2 * together::kBack); p.leave.again = std::max(0, std::min(whole(5), 1000)); }
             else if (k == "aside") { if (host) continue; Aside q; q.id = whole(0); q.who = whole(1); q.person = at(2); q.left = num(3); q.asked = num(4); q.then = at(8); q.call = whole(9) != 0; if (go_to(q.c, p.tale, at(5), at(6), whole(7))) p.asides.push_back(q); }          // a saved game does not go on in the middle of small talk
             else if (k == "along") { p.ramble.id = whole(0); p.ramble.name = at(1); p.ramble.in = at(2); p.ramble.left = clamp(num(3), 0, 60); if (!go_to(p.ramble.c, p.tale, at(4), at(5), whole(6)) || !p.ramble.c.now()) p.ramble.stop(); }
             else if (k == "timer") p.timers.emplace_back(at(1), num(0)); else if (k == "gone") p.gone.insert(at(0)); else if (k == "pair") p.pairs[at(0)] = {whole(1), at(2), num(3), whole(4) != 0}; else if (k == "missed") p.missed[at(0)] = whole(1); else if (k == "since") p.since[rest(1)] = num(0); else if (k == "news") p.news.push_back({rest(3), num(0), whole(1), whole(2)}); else if (k == "stand" && !w.empty()) p.remember({w[0], {w.begin() + 1, w.end()}, r});
@@ -300,7 +308,7 @@ private:
     }
 
     // ------------------------------------------------------------------ words
-    std::string named(std::string s) const { const Facts::Person* p = hero(); const std::string n = p && !p->name.empty() ? p->name : "Jonas"; for (std::size_t i; (i = s.find("{name}")) != std::string::npos;) s.replace(i, 6, n); return s; }
+    std::string named(std::string s) const { const Facts::Person* p = hero(); const std::string n = p && !p->name.empty() && p->name != "Player" ? p->name : "Jonas"; for (std::size_t i; (i = s.find("{name}")) != std::string::npos;) s.replace(i, 6, n); return s; }
     std::string speaker(const std::string& id, int viewer) const {
         if (id == "you") return is_hero(viewer) ? "You" : named("{name}"); const auto own = story->names.find(id); std::string s = own != story->names.end() ? own->second : id; if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 32);
         for (const auto& p : facts.people) if (p.role == id && !id.empty()) return s + " (" + (p.number == viewer ? "you" : p.name) + ")"; return s;
@@ -318,7 +326,7 @@ private:
     }
     void letters_near(const Facts::Person& p, Words& w) const {
         std::vector<std::pair<double, const Step*>> o; for (const Step* q : story->open(state)) { const Spot* s = book->find(gl::words(q->on[0]).back()); V3 d; o.emplace_back(s && way(p, *s, d) ? std::hypot(d.x, d.y) : 1e9, q); } std::sort(o.begin(), o.end()); if (o.empty()) return;
-        w.goal = std::to_string(o.size()) + (o.size() == 1 ? " old letter is" : " old letters are") + " still in the mail bag."; for (std::size_t i = 0; i < o.size() && i < 3; ++i) w.extras.push_back(o[i].second->goal + (o[i].first < 1e8 ? ", " + std::to_string(static_cast<int>(o[i].first / 10 + .5) * 10) + " m" : ""));
+        w.goal = std::to_string(o.size()) + (o.size() == 1 ? " old letter is" : " old letters are") + " still in the mail bag."; for (std::size_t i = 0; i < o.size() && i < 3; ++i) { const Spot* const s = book->find(gl::words(o[i].second->on[0]).back()); const int by = o[i].first > 300 ? 100 : 10; w.extras.push_back(o[i].second->goal + (s && !s->text.empty() ? ": " + s->text : std::string()) + (o[i].first < 1e8 ? ", " + std::to_string(static_cast<int>(o[i].first / by + .5) * by) + " m" : std::string())); }
     }
 
     // ------------------------------------------------------------------ what follows an event
@@ -344,7 +352,7 @@ private:
             const Cue c = r.rest.front(); const std::string a = c.args.empty() ? "" : c.args[0];
             if (c.what == "say") { if (occupied(r)) return false; r.rest.pop_front(); start(r, a); if (r.chat) return false; continue; }
             if (c.what == "chapter") {                                                   // the last words of everybody first; then a moment for the game to put people and things to their places
-                if (runs.size() > 1 || !chats.empty()) return false; r.rest.pop_front(); const Chapter* h = story->chapter(a); if (!h) continue; stage = a; place_ = real(h->at); title_left = 6; since.clear(); gone.clear(); timers.clear(); missed.clear(); pairs.clear(); for (auto i = standing.begin(); i != standing.end();) { if (lasts(i->second.what)) ++i; else i = standing.erase(i); }
+                if (runs.size() > 1 || !chats.empty()) return false; r.rest.pop_front(); const Chapter* h = story->chapter(a); if (!h) continue; stage = a; place_ = real(h->at); title_left = 6; since.clear(); gone.clear(); timers.clear(); missed.clear(); pairs.clear(); leave = {}; for (auto i = standing.begin(); i != standing.end();) { if (lasts(i->second.what)) ++i; else i = standing.erase(i); }
                 out.push_back(page(*h, place_)); ++version_; r.pause = 2; return false;
             }
             r.rest.pop_front(); if (c.what == "wait") { if (c.args.size() > 1) timers.emplace_back(c.args[1], std::atof(a.c_str())); continue; }
@@ -364,7 +372,7 @@ private:
     void give(const Run& r, const Cue& c0) {
         Cue c = c0; const std::string a = c.args.empty() ? "" : c.args[0]; const Spot* s = book->find(a);
         if (c.what == "give") { const std::string n = name(r.who, r.all); c.args = {a, n}; std::string t = s ? s->text : a; if (!t.empty() && t.back() == '.') t.pop_back(); if (n == "all") tell("You have " + t + "."); else { const int i = std::atoi(n.c_str()); const Facts::Person* p = somebody(i); tell("You have " + t + ".", i); if (facts.people.size() > 1 && p) tell(p->name + " has " + t + ".", -1, i); } }
-        else if (c.what == "save") { place_ = real(a); c.args = {place_}; tell("Saved."); } else if (c.what == "ending") ending_ = a; else if (c.what == "credits") over_ = true; else if (c.what == "gift") { std::string t = a; std::replace(t.begin(), t.end(), '_', ' '); tell("You got a present: " + t + "."); }
+        else if (c.what == "save") { place_ = real(a); c.args = {place_}; tell("Saved."); } else if (c.what == "ending") ending_ = a; else if (c.what == "credits") over_ = true; else if (c.what == "gift") tell("You got a present: " + present_name(a) + ".");
         remember(c); out.push_back(c); ++version_;
     }
 
@@ -384,7 +392,8 @@ private:
     /// who has left the game is waited for no longer, and somebody else carries what they carried, until whoever has the same part is back
     void who_left() {
         const auto tidy = [&](std::vector<int>& w, bool& all) { w.erase(std::remove_if(w.begin(), w.end(), [&](int i) { return !somebody(i); }), w.end()); if (w.empty()) all = true; }; for (Chat& k : chats) { for (auto i = k.ready.begin(); i != k.ready.end();) { if (somebody(*i)) ++i; else i = k.ready.erase(i); } for (auto i = k.votes.begin(); i != k.votes.end();) { if (somebody(i->first)) ++i; else i = k.votes.erase(i); } } for (Run& r : runs) tidy(r.who, r.all); for (Chat& k : chats) tidy(k.who, k.all);
-        for (auto i = pairs.begin(); i != pairs.end();) { if (somebody(i->second.who)) ++i; else i = pairs.erase(i); } int first = facts.people[0].number; for (const auto& p : facts.people) first = std::min(first, p.number); for (auto& i : state.items) if (i.second != "all" && !somebody(std::atoi(i.second.c_str()))) { if (const auto q = parts_.find(std::atoi(i.second.c_str())); q != parts_.end() && !lent.count(i.first)) lent[i.first] = q->second; i.second = std::to_string(first); ++version_; }
+        for (auto i = pairs.begin(); i != pairs.end();) { if (somebody(i->second.who)) ++i; else i = pairs.erase(i); } int first = facts.people[0].number; for (const auto& p : facts.people) first = std::min(first, p.number); for (const auto& i : state.items) if (i.second != "all" && !lent.count(i.first)) { const int n = std::atoi(i.second.c_str()); const auto q = parts_.find(n); if (q != parts_.end()) for (const auto& p : facts.people) if (p.number == n && p.part >= 0 && p.part != q->second) lent[i.first] = q->second; }          // the number belongs to somebody else now: the thing belongs to the part
+        for (auto& i : state.items) if (i.second != "all" && !somebody(std::atoi(i.second.c_str()))) { if (const auto q = parts_.find(std::atoi(i.second.c_str())); q != parts_.end() && !lent.count(i.first)) lent[i.first] = q->second; i.second = std::to_string(first); ++version_; }
         for (auto i = lent.begin(); i != lent.end();) { const Facts::Person* p = nullptr; for (const auto& q : facts.people) if (q.part >= 0 && q.part == i->second) p = &q; const auto t = state.items.find(i->first); if (t != state.items.end() && !p) { ++i; continue; } if (p && t != state.items.end() && t->second != "all") { t->second = std::to_string(p->number); ++version_; } i = lent.erase(i); }
         for (const auto& p : facts.people) if (p.part >= 0) parts_[p.number] = p.part;
     }
@@ -518,7 +527,11 @@ private:
 
     // ------------------------------------------------------------------ looking for what happens by itself
     void watch(double dt) {
-        if (!leave.step.empty() && (state.done.count(leave.step) || !sits_in(leave.ride))) { leave = {}; ++version_; }          // whoever was ready to leave has got out again
+        if (!leave.step.empty()) {          // whoever was ready to leave has got out again: the time runs on for a while. Whoever comes back later gives the others a moment again, every time a shorter one
+            const bool in = sits_in(leave.ride); if (in != (leave.out <= 0)) ++version_; if (in) { if (leave.out > together::kBack) leave.left = std::max(leave.left, together::kBack / ++leave.again); leave.out = 0; }
+            else { if (leave.out <= together::kBack) leave.left -= dt; leave.out = std::min(leave.out + dt, 2 * together::kBack); leave.least = 0; }
+            if (state.done.count(leave.step)) { leave = {}; ++version_; }
+        }
         const std::string at = state.chapter; for (const Step* q : story->open(state)) {
             if (state.chapter != at || pending()) return; if (state.done.count(q->id) || !Story::all(state, q->need) || held(*q)) continue; since["open " + q->id] += dt;
             for (const std::string& e : q->on) { std::vector<int> who; bool all = false; if (!happens(*q, e, dt, who, all)) continue; if (goes_on(*q, e) && !all_leave(*q, gl::words(e).back(), who, dt)) break; fire(*q, who, all, gl::words(e).back()); break; }

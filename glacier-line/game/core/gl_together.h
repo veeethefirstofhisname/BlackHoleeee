@@ -1,7 +1,7 @@
 // Several players in one story: nobody drags the others along (used by gl_plot.h).
 //   lines       a line is over when everybody who takes part has pressed the key, or when the voice is over
 //   answers     whoever began the conversation answers; the others see the answers and may choose after kOthers seconds. A conversation with the mark `all`: everybody chooses, the majority counts, and if it is even, whoever carries the watch
-//   leaving     a chapter that ends when somebody gets into a car or a boat waits until everybody is there, but not longer than kLeave seconds
+//   leaving     a chapter that ends when somebody gets into a car or a boat waits until everybody is there, but not longer than kLeave seconds. It is waited only once: the time runs on when somebody gets out for a moment (kBack); whoever comes back later finds what is left of it, but at least kBack seconds, the next time half of that, then a third: so it ends whatever people do
 #pragma once
 #include <map>
 #include <string>
@@ -10,10 +10,10 @@
 namespace gl {
 namespace together {
 
-constexpr double kOthers = 15, kVote = 40, kLast = 10, kLeave = 60, kNear = 30, kAsk = 7;      // seconds, kNear metres. kLast: so long the others still have after the first choice; kAsk: so long somebody can still get out after "Have we seen everything here?"
+constexpr double kOthers = 15, kVote = 40, kLast = 10, kLeave = 60, kNear = 30, kAsk = 7, kBack = 20;      // seconds, kNear metres. kLast: so long the others still have after the first choice; kAsk: so long somebody can still get out after "Have we seen everything here?"
 
-/// the step that waits, the vehicle, the seconds that are left; least: so long it waits even if everybody is there
-struct Leave { std::string step, ride; double left = 0, least = 0; };
+/// the step that waits, the vehicle, the seconds that are left; least: so long it waits even if everybody is there; out: so long nobody has been sitting in the vehicle; again: how often somebody has come back after more than kBack
+struct Leave { std::string step, ride; double left = 0, least = 0, out = 0; int again = 0; };
 
 /// "Anna, Ben and you"
 inline std::string list(const std::vector<std::string>& n) { std::string o; for (std::size_t i = 0; i < n.size(); ++i) o += (i == 0 ? "" : i + 1 < n.size() ? ", " : " and ") + n[i]; return o; }

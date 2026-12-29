@@ -163,7 +163,20 @@ def skin_under(deep=.0035):
     push=np.clip(push*w,0,.007); e=inv[M['f']]; e=np.unique(np.sort(np.r_[e[:,[0,1]],e[:,[1,2]],e[:,[2,0]]],1),axis=0)
     for _ in range(2): q=push.copy(); np.maximum.at(q,e[:,0],.7*push[e[:,1]]); np.maximum.at(q,e[:,1],.7*push[e[:,0]]); push=np.maximum(push,q*w)
     M['v']=M['v']-(n*push[:,None])[inv]; say('    skin lies deeper under the cloth:',int((push>.0002).sum()),'of',int(cov.sum()),'points, most',round(1000*float(push.max()),1),'mm')
-if cloth and opt.get('deeper','1')!='0': skin_under()
+def inner_under(deep=.0009,most=.0027):
+    """the back of a cloth stays below its own front: the inner side of a garment, and the back of a turned down collar, which no light reaches. Where something worn on top (the strap of an apron over a collar) presses the front down by a millimetre or two, the dark back came through as a ragged fleck. Beside the rims, where both sides meet and are seen, nothing moves"""
+    from collections import Counter; told=Counter()
+    for k in cloth:
+        if k+'|a_inside' not in D.files: continue
+        G=T[k]; f=G['f']; v=np.asarray(G['v'],float).copy(); lit=LIT[k][np.minimum(G['at'],len(LIT[k])-1)] if k in LIT else np.ones(len(v)); ins=(D[k+'|a_inside'][G['at']]>.5)|(lit<.22); part=D[k+'|part'][G['at']]; inner=ins[f].all(1); c=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); same=np.unique(np.round(v*1e5).astype(np.int64),axis=0,return_inverse=True)[1].reshape(-1); n_=np.zeros((same.max()+1,3)); [np.add.at(n_,same[f[inner][:,i]],c[inner]) for i in range(3)]; n_=unit(n_)[same]
+        for p in np.unique(part[f[:,0]]):
+            a=f[(part[f[:,0]]==p)&~inner&(lit[f].mean(1)>.30)]; b=f[(part[f[:,0]]==p)&inner]
+            if len(a)<60 or len(b)<60: continue
+            S=fg_order.Skin(v,a,.003); i=np.unique(b); d,j=S.t.query(v[i],k=12,distance_upper_bound=.008,workers=2); ok=np.isfinite(d); t=S.J[np.where(ok,j,0)]; q=v[i][:,None]-v[S.f[t,0]]; h=(q*S.n[t]).sum(-1); r=v[i][:,None]-S.P[np.where(ok,j,0)]; side=np.linalg.norm(r-S.n[t]*(r*S.n[t]).sum(-1)[...,None],axis=-1); ok&=((S.n[t]*n_[i][:,None]).sum(-1)<-.3)&(side<.004)&(h<most)
+            need=np.where(ok,h+deep,-1.); w=need.argmax(1); push=np.clip(need[np.arange(len(i)),w],0,.0036); rim=np.intersect1d(same[a],same[b]); r_=cKDTree(v[np.isin(same,rim)]).query(v[i])[0] if len(rim) else np.full(len(i),1.); push*=smooth(.0015,.006,np.minimum(r_,.02)); mv=-S.n[t[np.arange(len(i)),w]]*push[:,None]; to=np.zeros((same.max()+1,3)); cnt=np.zeros(same.max()+1); np.add.at(to,same[i],mv); np.add.at(cnt,same[i],1.); v[i]+=(to/np.maximum(cnt,1.)[:,None])[same[i]]; told[I['parts'][str(int(p))]]+=int((push>.0003).sum())
+        G['v']=v
+    say('    inner sides below their outer sides:',dict(told))
+if cloth and opt.get('deeper','1')!='0': skin_under(); inner_under()
 for k,n in(('things',12000),('glasses',5000),('mouth',5200)):
     if k in keys: T[k]=thin(source(k,sharp=k!='mouth'),n*DETAIL,wn=.03)
 # ------------------------------------------------------------------ weights

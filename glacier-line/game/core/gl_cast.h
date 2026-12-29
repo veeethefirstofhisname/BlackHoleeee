@@ -39,7 +39,8 @@ template <class P> void give(P& p, int i, int k) { auto& q = person(p, i); q.par
 template <class P> int first_free(const P& p, int but) { for (int k = 0; k < kParts; ++k) if (holder(p, k, but) < 0) return k; return kParts - 1; }
 /// host: somebody chooses a part. false: somebody else has chosen it already
 template <class P> bool claim(P& p, int i, int k) {
-    if (k < 0 || k >= kParts || !person(p, i).here) return false; const int other = holder(p, k, i); if (other >= 0 && person(p, other).sure) return false; const int mine = person(p, i).part; give(p, i, k); person(p, i).sure = true; p.names[k] = person(p, i).name;
+    if (k < 0 || k >= kParts || !person(p, i).here) return false; const int other = holder(p, k, i); if (other >= 0 && person(p, other).sure) return false; const int mine = person(p, i).part; give(p, i, k); person(p, i).sure = true; for (auto n = p.names.begin(); n != p.names.end();) { if (n->first != k && n->second == person(p, i).name && holder(p, n->first, i) < 0) n = p.names.erase(n); else ++n; } p.names[k] = person(p, i).name;          // one has one part only: the one chosen last
+   
     if (other >= 0) give(p, other, mine >= 0 && holder(p, mine, other) < 0 ? mine : first_free(p, other)); return true;
 }
 /// host: somebody comes into the game. An old friend is who he was
@@ -87,6 +88,7 @@ template <class P> void words(const P& p, Words& w) {
     if (meets || (t.open && !p.plot.talks(p.me))) for (int k = 0; k < kParts; ++k) { const int h = holder(p, k); Words::Card c; c.name = part(k).name; c.line = part(k).line; if (h >= 0) { c.who = h == p.me ? "You" : p.people[static_cast<std::size_t>(h)].name; c.chosen = p.people[static_cast<std::size_t>(h)].sure; } w.cast.push_back(c); }
     if (t.open && !w.cast.empty()) { w.cast_mark = t.mark; w.hint = use + "Be " + (t.mark == 0 ? "the grandson" : part(t.mark).name); return; }
     if (meets && p.host) { if (!complete(p)) w.hint = "Somebody has to be the grandson."; else if (p.use_.what == P::Does::None || p.use_.what == P::Does::Rise) w.hint = "E  Everybody is here (hold)" + std::string(p.own().s.seat >= 0 ? "      Q  Stand up" : ""); }
+    else if (meets && p.own().sure) w.hint += std::string(w.hint.empty() ? "" : "      ") + "The story begins when the host says so";
     else if (!meets && w.hint.empty() && p.plot.can_be_fetched(p.me)) w.hint = "E  Go to the others (hold)";
 }
 

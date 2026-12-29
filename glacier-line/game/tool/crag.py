@@ -25,7 +25,7 @@ def within(x,lo,hi,k):
 LAST=float(os.environ.get('LAST','.4'))
 def used(f,n):
     """triangles that count only the points they use, and which points these are"""
-    m=np.zeros(n,bool); m[f.ravel()]=True; us=np.nonzero(m)[0]; rm=np.zeros(n,np.uint32); rm[us]=np.arange(len(us),dtype=np.uint32); return rm[f],us
+    m=np.zeros(n,bool); m[f]=True; us=np.nonzero(m)[0]; rm=np.zeros(n,np.uint32); rm[us]=np.arange(len(us),dtype=np.uint32); return rm[f],us
 def cell(q):
     x0,y0,k=q; t=time.time(); _,st,err,gs=CLASS[k]; r=max(1,int(round(gs/st))); st=gs/r; m=int(np.ceil(6/gs)); n=int(round(S_/gs)); X,Y,H,_,_=G.patch(x0-m*gs,y0-m*gs,n+1+2*m,n+1+2*m,gs); p=G.parts; E,B,A=p['crag'],p['big'],p['edge']
     if E[m:-m,m:-m].max()<.3: return None
@@ -42,9 +42,12 @@ def cell(q):
         d=mc(D,[(I-m)*r+c_,(J-m)*r+c_],order=1,prefilter=False); rim=ss(.4,.9,u(F['g'])); q=np.maximum(d,0); o=soft*(1-rim)+np.where(d>0,within(ob,np.minimum(-.05-.8*q,road-.02),np.minimum(-.05+q,road),.02+.6*np.minimum(q,.8))+os_*ss(-.05,.55,d),np.maximum(-.05+3*d,-(.45+1.15*b)))*rim
         o=np.minimum(o,np.maximum(a*.70-.10,-.4)); V=P+nn*o[:,None]; zr=mc(ZR,[I,J],order=0,prefilter=False); V[:,2]=np.where(a<4,np.minimum(V[:,2],np.maximum(h0,zr-.25+.2*a)),V[:,2]); dz,iz=G.net.kb.query(P[:,:2]); wet=np.where(dz<14.,ss(3.2,.5,V[:,2]-G.net.B[iz,2]+dz*.15),0.)
         return V,o,np.stack([np.zeros(len(o))]*4+[tone,cr*np.minimum(1,.3+amp),np.zeros(len(o)),wet],1),np.hypot(a,np.maximum(V[:,2]-zr-1.5,0))
-    def many(I,J,most=250000):          # in portions: a high wall has ten million points, and all their noises at once would need four gigabytes
-        got=[surface(I[a:a+most],J[a:a+most]) for a in range(0,len(I),most)]; return [np.concatenate(g) for g in zip(*got)]
-    I,J=np.meshgrid(m+np.arange(N)/r,m+np.arange(N)/r,indexing='ij'); on=mc(F['e'],[I,J],order=1,prefilter=False)>.02; v_,o,l_,w_=many(I[on],J[on]); V=np.zeros((N,N,3)); V[on]=v_; Z=np.zeros((N,N),np.float32); Z[on]=o; soft_=cv2.GaussianBlur(Z,(0,0),max(1.1/st,.8)).astype(float); l_[:,6]=np.clip((soft_[on]-o)/.55,-1,1); L=np.zeros((N,N,8),np.float32); L[on]=l_; way=np.full((N,N),99.); way[on]=w_
+    def many(I,J,out=None,most=250000):          # in portions: a high wall has ten million points, and all their noises at once would need four gigabytes. out: arrays that take the results
+        n=len(I); out=out or [np.empty((n,3)),np.empty(n,np.float32),np.empty((n,8),np.float32),np.empty(n,np.float32)]
+        for a in range(0,n,most):
+            for to,x in zip(out,surface(I[a:a+most],J[a:a+most])): to[a:a+most]=x
+        return out
+    I,J=np.meshgrid(m+np.arange(N)/r,m+np.arange(N)/r,indexing='ij'); on=mc(F['e'],[I,J],order=1,prefilter=False)>.02; v_,o,l_,w_=many(I[on],J[on]); V=np.zeros((N,N,3)); V[on]=v_; Z=np.zeros((N,N),np.float32); Z[on]=o; soft_=cv2.GaussianBlur(Z,(0,0),max(1.1/st,.8)).astype(float); l_[:,6]=np.clip((soft_[on]-o)/.55,-1,1); L=np.zeros((N,N,8),np.float32); L[on]=l_; way=np.full((N,N),99.,np.float32); way[on]=w_; del v_,o,l_,w_
     # triangles where rock is
     idx=np.arange(N*N).reshape(N,N); C4=lambda a:(a[:-1,:-1],a[:-1,1:],a[1:,1:],a[1:,:-1]); ok=np.logical_and.reduce(C4(on)); V=V.reshape(-1,3); L=L.reshape(-1,8); way=way.ravel()
     def two(a,b,c,d,V,most=1000000):
@@ -57,20 +60,20 @@ def cell(q):
     q=np.stack([qa,qb,qc,qd],1); long_,reach_,K=STEEP[k]; e_=np.maximum.reduce([np.linalg.norm(V[q[:,i]]-V[q[:,j]],axis=1) for i,j in((0,1),(1,2),(2,3),(3,0))]); fine=(e_>long_)&(way[q].min(1)<reach_)
     f=[two(qa[~fine],qb[~fine],qc[~fine],qd[~fine],V)] if (~fine).any() else []
     if fine.any():          # a steep wall seen from above is narrow: with the points of the grid alone they lie half a metre apart from top to bottom, and every ledge becomes a curtain. Each of these squares gets K x K of its own
-        R_,C_=np.nonzero(ok); R_,C_=R_[fine],C_[fine]; n1=N*K+1; g=np.arange(K+1); ii=(R_[:,None,None]*K+g[None,:,None]+0*g[None,None,:]); jj=(C_[:,None,None]*K+0*g[None,:,None]+g[None,None,:]); key=ii.astype(np.int64)*n1+jj
+        R_,C_=np.nonzero(ok); R_,C_=R_[fine].astype(np.int32),C_[fine].astype(np.int32); n1=N*K+1; g=np.arange(K+1,dtype=np.int32); ii=lambda s:R_[s][:,None,None]*K+g[None,:,None]+0*g[None,None,:]; jj=lambda s:C_[s][:,None,None]*K+0*g[None,:,None]+g[None,None,:]; key=ii(slice(None))*n1+jj(slice(None))          # at most (768*5+1)^2 places: 32 bits are enough
         isf=np.zeros((N+1,N+1),bool); isf[R_+1,C_+1]=True          # is the square (row, column) one of them (shifted by one)
-        edge=lambda di,dj: ~isf[R_+1+di,C_+1+dj]; ri,rj=np.round(g/K).astype(int)*K,np.round(g/K).astype(int)*K          # beside a coarse square the points in between fall onto the nearest corner, so nothing opens
+        edge=lambda di,dj: ~isf[R_+1+di,C_+1+dj]; ri,rj=np.round(g/K).astype(np.int32)*K,np.round(g/K).astype(np.int32)*K          # beside a coarse square the points in between fall onto the nearest corner, so nothing opens
         for sel,row,col in((edge(-1,0),0,None),(edge(1,0),K,None),(edge(0,-1),None,0),(edge(0,1),None,K)):
-            if row is not None: key[sel,row,:]=ii[sel,row,:].astype(np.int64)*n1+C_[sel][:,None]*K+rj[None,:]
-            else: key[sel,:,col]=(R_[sel][:,None]*K+ri[None,:]).astype(np.int64)*n1+jj[sel,:,col]
-        uk,inv=np.unique(key,return_inverse=True); inv=inv.reshape(key.shape); ui,uj=uk//n1,uk%n1; old=(ui%K==0)&(uj%K==0); num=np.zeros(len(uk),np.int32); num[old]=(ui[old]//K)*N+uj[old]//K; num[~old]=N*N+np.arange((~old).sum())
-        v_,o,l_,w_=many(m+ui[~old]/(K*r),m+uj[~old]/(K*r)); l_[:,6]=np.clip((mc(soft_,[ui[~old]/K,uj[~old]/K],order=1,prefilter=False)-o)/.55,-1,1); V=np.concatenate([V,v_]); L=np.concatenate([L,l_.astype(np.float32)]); way=np.concatenate([way,w_]); num=num[inv]; a=[num[:,:-1,:-1].ravel(),num[:,:-1,1:].ravel(),num[:,1:,1:].ravel(),num[:,1:,:-1].ravel()]; g=two(*a,V); f.append(g[(g[:,0]!=g[:,1])&(g[:,1]!=g[:,2])&(g[:,2]!=g[:,0])])
-    f=np.concatenate(f); f,us=used(f,len(V)); V,L,way=V[us],L[us],way[us]; no=np.zeros((len(V),3))
+            if row is not None: key[sel,row,:]=ii(sel)[:,row,:]*n1+C_[sel][:,None]*K+rj[None,:]
+            else: key[sel,:,col]=(R_[sel][:,None]*K+ri[None,:])*n1+jj(sel)[:,:,col]
+        inv,uk=used(key,n1*n1); ui,uj=uk//n1,uk%n1; old=(ui%K==0)&(uj%K==0); num=np.zeros(len(uk),np.int32); num[old]=(ui[old]//K)*N+uj[old]//K; num[~old]=N*N+np.arange((~old).sum())
+        n_=int((~old).sum()); V,L,way=[np.concatenate([q_,np.empty((n_,)+q_.shape[1:],q_.dtype)]) for q_ in(V,L,way)]; s=slice(N*N,None); o=np.empty(n_,np.float32); many(m+ui[~old]/(K*r),m+uj[~old]/(K*r),(V[s],o,L[s],way[s])); L[s,6]=np.clip((mc(soft_,[ui[~old]/K,uj[~old]/K],order=1,prefilter=False)-o)/.55,-1,1); del key,uk,ui,uj,old,o; num=num[inv]; del inv; a=[num[:,:-1,:-1].ravel(),num[:,:-1,1:].ravel(),num[:,1:,1:].ravel(),num[:,1:,:-1].ravel()]; del num; g=two(*a,V); del a; f.append(g[(g[:,0]!=g[:,1])&(g[:,1]!=g[:,2])&(g[:,2]!=g[:,0])])
+    f=np.concatenate(f); f,us=used(f,len(V)); V=V[us]; L=L[us]; way=way[us]; no=np.zeros((len(V),3))
     for i in range(0,len(f),3000000): g=f[i:i+3000000]; c=np.cross(V[g[:,1]]-V[g[:,0]],V[g[:,2]]-V[g[:,0]]); no+=np.stack([np.bincount(g.ravel(),np.repeat(c[:,j],3),len(V)) for j in range(3)],1)
-    no/=np.linalg.norm(no,axis=1,keepdims=True)+1e-12; at=np.array([x0+S_/2,y0+S_/2,0.]); v=(V-at).astype(np.float32); no=no.astype(np.float32); L=L.astype(np.float32); wv=np.full(8,.02,np.float32); wv[5]=.05; wv[6]=.04
+    no/=np.linalg.norm(no,axis=1,keepdims=True)+1e-12; at=np.array([x0+S_/2,y0+S_/2,0.]); v=(V-at).astype(np.float32); no=no.astype(np.float32); L=L.astype(np.float32,copy=False); del V; wv=np.full(8,.02,np.float32); wv[5]=.05; wv[6]=.04
     def thin(f,e):
         if len(f)<4: return f
-        if len(f)>4000000:          # in two halves, or the simplifier alone would need three gigabytes; their seam goes in the last pass
+        if len(f)>2000000:          # in two halves, or the simplifier alone would need three gigabytes; their seam goes in the last pass
             x=v[f[:,0]]; i=int(np.argmax(np.ptp(x,axis=0))); s=x[:,i]<np.median(x[:,i]); del x; return np.concatenate([thin(f[s],e),thin(f[~s],e)])
         g,us=used(f,len(v)); out=np.empty(f.size,np.uint32); rr=np.zeros(1,np.float32); kk=mo.simplify_with_attributes(out,g.reshape(-1).copy(),v[us],L[us],wv*(e/.03)**.7,target_index_count=0,target_error=e,options=mo.SIMPLIFY_LOCK_BORDER|mo.SIMPLIFY_ERROR_ABSOLUTE,result_error=rr); return us[out[:kk].reshape(-1,3)].astype(np.uint32)
     if k: f=thin(f,err)

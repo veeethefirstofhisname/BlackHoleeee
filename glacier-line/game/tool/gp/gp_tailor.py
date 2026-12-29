@@ -558,7 +558,7 @@ class Sewn:
         Gu,Mu=s.beside_front(sg,np.maximum(u,0),len(g)); w_=(ss(zb+.012,zb-.008,C[:,2])[None]*np.clip((u[:,None]+.001)/.006,0,1))[...,None]; G=G*(1-w_)+(Gu-Mu*(s.t*1.3+.0012))*w_; k=np.nonzero((C[:,2]>low)&(g>.005))[0] if low is not None else np.nonzero(g>.005)[0]; k=k[:np.nonzero(np.diff(np.r_[k,9**6])>1)[0][0]+1]
         if len(k)>3:                                                                       # its upper end is a slanting line that goes on where the lapel of the other front ends: from below the own lapel (left alone it would be a step or a hook in the opening)
             g0,g1=g[k][0],g[k][-1]; gs=np.array([g0+.030*np.clip((x+.028)/(lap+.028),0,1) for x in u]); gg=gs[:,None]+(g[k]-g0)[None]*((g1-gs)/(g1-g0))[:,None]; G=np.stack([np.stack([np.interp(gg[i],g[k],G[i,k,c]) for c in(0,1,2)],1) for i in range(len(u))]); s.slab(G,np.repeat(u[:,None],len(k),1),-gg,np.repeat(W[k][None],len(u),0),.0012,0,np.minimum(np.repeat((lap-u)[:,None],len(k),1),np.minimum(g[k]-g[k][0],g[k][-1]-g[k])[None]+.0005),up=np.repeat(N[k][None],len(u),0))
-    def collar(s,stand=.030,fall=.046,path=(((.42,-1.),.068),),open_=0.,mat=0,body=None,lap=0.,back=0.,over=(),on=None,flat=False):
+    def collar(s,stand=.030,fall=.046,path=(((.42,-1.),.068),),open_=0.,mat=0,body=None,lap=0.,back=0.,over=(),on=None,flat=False,tips=None,reach=.105):
         """a turned down collar along the neckline. stand: its height behind the neck, fall: length of the turned down part behind, path: the way of the two front edges over the cloth, from the fold to the tip: ((outwards, upwards), metres) piece by piece, open_: how much lower the stand is in front;
         lap: how far the stand goes on beyond the edge of the lower front (a shirt with a button strip), back: how far behind the front edge the turned down part begins; over: collars of the layers below, which stay inside; on: what it lies on (the garment itself, or the garment with its lapels), flat: the front ends lie on the cloth like lapels.
         The stand follows the neck. The fall comes over it, hangs down as far as the neckline and then LIES on the cloth: it is laid step by step, as cloth would do it"""
@@ -628,6 +628,25 @@ class Sewn:
                     if b is not None:
                         h=(Vector(G[r,j])-b).dot(n)
                         if h<of and h>-.02: G[r,j]+=np.array(n)*(of-h)
+        if tips is not None:                                                                    # a collar with lapels: its front is laid as the tailor draws it, between four lines: the fold, the way over the gorge seam to the corner of the notch and from there to the tip, the straight outer rim from the tip up to the shoulder, and behind that the collar as it fell
+            jn=int(np.searchsorted(g2-g2[0],reach)); t_=np.linspace(0,1,nf+1)[:,None]
+            for side,(I_,Z_) in zip((1,-1),tips):
+                J=np.arange(jn,-1,-1) if side>0 else np.arange(m-1-jn,m); k=8 if side>0 else -8; A=G[r0-1:,J].copy(); c0,d0,A0,F0=A[0],A[:,0],A[-1,0],A[0,-1]; I_,Z_=np.array(I_,float),np.array(Z_,float); l1,l2=np.linalg.norm(I_-F0),np.linalg.norm(Z_-I_); n1=int(np.clip(round(nf*l1/(l1+l2)),3,nf-3)); d1=np.concatenate([F0+(I_-F0)*np.linspace(0,1,n1+1)[:,None],I_+(Z_-I_)*np.linspace(0,1,nf-n1+1)[1:,None]])
+                sl=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c0,axis=0),axis=1))]; sl/=sl[-1]; D_=np.linalg.norm(Z_-A0); ta=un(A0-G[-1,J[0]+k])*D_*.8; tb=un(Z_-A0)*D_; x=sl[:,None]; c1=(2*x**3-3*x**2+1)*A0+(x**3-2*x**2+x)*ta+(3*x**2-2*x**3)*Z_+(x**3-x**2)*tb
+                Q=(1-t_)[:,None]*c0[None]+t_[:,None]*c1[None]+(1-x)[None]*d0[:,None]+x[None]*d1[:,None]-((1-t_)[:,None]*(1-x)[None]*c0[0]+(1-t_)[:,None]*x[None]*F0+t_[:,None]*(1-x)[None]*A0+t_[:,None]*x[None]*Z_)
+                pull=ss(.10,.55,sl)[None]*ss(.02,.30,t_[:,0])[:,None]
+                for turn in range(2):                                                           # over the cloth and over the lapel: lifted by a soft tent, never by a step
+                    B_=np.zeros_like(Q); N_=np.zeros_like(Q); top=np.zeros(Q.shape[:2])
+                    for i_ in np.ndindex(top.shape):
+                        b,n,_,_=s.tree.find_nearest(Vector(Q[i_]),.06)
+                        if b is None: B_[i_]=Q[i_]; N_[i_]=o[J[i_[1]]]; continue
+                        h_=cloth_.ray_cast(b+n*.030,-n,.045); B_[i_]=b; N_[i_]=n; top[i_]=0. if h_[0] is None else max(0.,(h_[0]-b).dot(n))
+                    N_=un(gaussian_filter(N_,(1,1,0),mode='nearest')); h=((Q-B_)*N_).sum(-1); need=top+of-h; w=np.maximum(need,0); w[0]=0; w[:,0]=0
+                    for _ in range(14): e_=np.pad(w,1,mode='edge'); w=np.maximum(w,.25*(e_[:-2,1:-1]+e_[2:,1:-1]+e_[1:-1,:-2]+e_[1:-1,2:])); w[0]=0; w[:,0]=0
+                    low=np.where(need<0,need*pull,0.); low=gaussian_filter(low,1.,mode='nearest')*(w<1e-6); Q=Q+N_*(w+low)[...,None]
+                    if turn==0: q_=Q.copy(); q_[1:-1,1:-1]=.5*Q[1:-1,1:-1]+.125*(Q[:-2,1:-1]+Q[2:,1:-1]+Q[1:-1,:-2]+Q[1:-1,2:]); Q=q_
+                G[r0-1:,J]=Q; lf[J]=np.linalg.norm(np.diff(Q,axis=0),axis=-1).sum(0)
+            for q in range(1,nf+1): V_[r0-1+q]=.0085+lf*q/nf
         U=np.repeat(g2[None],len(G),0); de=np.minimum(np.repeat(end[None],len(G),0),V_[-1][None]-V_); de[:2]=.3
         s.slab(G,U,V_,np.repeat(W[None],len(G),0),s.t*1.1,mat,de,up=np.where(np.arange(len(G))[:,None,None]>4,o[None],0.)); q=[[i*m+j,i*m+j+1,(i+1)*m+j+1,(i+1)*m+j] for i in range(len(G)-1) for j in range(m-1)]; N=normals(G.reshape(-1,3),q); q=q if (N*np.repeat(o[None],len(G),0).reshape(-1,3)).sum()>0 else [x[::-1] for x in q]; s.neckwear=(G.reshape(-1,3),q); return G
     def build(s,name,mats,C,bind,names,slot):

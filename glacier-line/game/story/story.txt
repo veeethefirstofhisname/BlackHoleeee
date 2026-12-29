@@ -98,7 +98,7 @@ step c2_map
   on     use tunnel_plan
   do     say c2_map
 step c2_photo
-  goal   There is an exhibition in the church. Look at the old photographs.
+  goal   There is an exhibition at the church. Look at the old photographs outside on the tower.
   need   c2_map
   on     use photo_wall
   do     give photo_1974; say c2_photo; save church_door
@@ -154,7 +154,7 @@ step c3_back
   on     reach cafe_door
   do     say c3_anna; chapter c4
 extra c3_envelope
-  goal   Ruedi says there is something in the drawer under his window.
+  goal   There is a drawer under the window of Ruedi's house.
   need   c3_drive !c3_pickup
   on     use ruedi_drawer
   do     say c3_envelope
@@ -282,7 +282,7 @@ step c5_sepp
   on     start
   do     say c5_sepp
 step c5_up
-  goal   The canyon road is blocked. Drive up to the farm on the forest track.
+  goal   The canyon road is blocked. Take the green car through the village and west along the lake. Behind the hotel turn sharp left up the mountain and follow the forest track to the farm.
   need   c5_sepp
   on     reach farm_yard
   do     say c5_farm; save farm_yard
@@ -296,7 +296,7 @@ step c5_stream
   on     reach stream_far
   do     save stream_far
 step c5_rope
-  goal   Fix the rope at the three iron rings and climb along the wall.
+  goal   Climb along the wall, past the iron rings, and fix the rope at the third one.
   need   c5_stream
   on     use rope_ring_3
   do     save rope_ledge

@@ -361,13 +361,18 @@ def figure(who, file, known, looks):
     raise RuntimeError(' | '.join(said))
 
 
+def whole(masters):
+    """are these parents there and made of their present texts? "looks again" forgets them too, and then they have to be made although every person is up to date"""
+    return all(saved(look_asset(m['name'])) and STAMPS.get(look_asset(m['name'])) for m in masters)
+
+
 def living():
     """everybody who has a figure with bones"""
     F = figures(); sizes = os.path.join(GAME, 'data', 'people.json'); known = read_json(sizes) if F and os.path.isfile(sizes) else {}; K, I, P = {}, [], []
     for who, f in F.items():                              # quick: who has not changed since the last time is not even opened
-        near = sorted(x for x in os.listdir(FIGURES) if x == who + '.json' or x.startswith(who + '_')); K[who] = '1 ' + md5([[x, os.path.getsize(os.path.join(FIGURES, x)), int(os.path.getmtime(os.path.join(FIGURES, x)))] for x in [os.path.basename(f)] + near])
+        near = sorted(x for x in os.listdir(FIGURES) if x == who + '.json' or x.startswith(who + '_')); K[who] = '1 ' + md5([gl_looks.VERSION, PERSON, USUAL]) + ' ' + md5([[x, os.path.getsize(os.path.join(FIGURES, x)), int(os.path.getmtime(os.path.join(FIGURES, x)))] for x in [os.path.basename(f)] + near])
     todo = [w for w in F if not STAMPS.fits(figure_asset(w), K[w])]; page()['ready'] += len(F) - len(todo)
-    if not todo: return
+    if not todo and (not F or whole(PERSON)): return
     os.makedirs(FOLDER, exist_ok=True); looks, was = {}, (page()['made'], page()['ready'])
     for key, rgb in (('person_flat', (128, 128, 255, 255)), ('person_even', (255, 153, 0, 255))):          # no picture: smooth, open, rather rough, no metal
         f = os.path.join(FOLDER, key + '.png'); P.append(dict(id=key, srgb=False, path=f, format='png'))
@@ -401,8 +406,8 @@ def look(name, q):
 def run():
     living()
     if not os.path.isfile(PEOPLE_ZIP): raise RuntimeError(f'{PEOPLE_ZIP} is missing')
-    all_, k = people_list(), f'1 {md5(PEOPLE_ZIP)}'; N = [(n, inside) for n, inside in all_ if not STAMPS.fits(model_asset('people/' + n), k)]; page()['ready'] += len(all_) - len(N); os.makedirs(FOLDER, exist_ok=True)
-    if not N: return
+    all_, k = people_list(), f'{gl_models.MAKER} {md5(PEOPLE_ZIP)} {md5([gl_looks.VERSION, PARENTS])[:8]}'; N = [(n, inside) for n, inside in all_ if not STAMPS.fits(model_asset('people/' + n), k)]; page()['ready'] += len(all_) - len(N); os.makedirs(FOLDER, exist_ok=True)
+    if not N and whole(PARENTS): return
     I, F, P, was = [], [], {}, (page()['made'], page()['ready'])
     with zipfile.ZipFile(PEOPLE_ZIP) as z:
         with Progress('unpacking people', len(N)) as bar:

@@ -6,6 +6,7 @@
 # Four more places are kept for what is urgent: calls whose words match a line (grep -E) of out/slots/first.txt
 G=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gate.py; B=/tmp/claude-0/s/952884577171/scratchpad/b3d; L=$B/out/slots; mkdir -p $L; cd $B || exit 1; export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=${T:-2}
 need=$((${HEAVY:-0}+1)); s=$(date +%s); mb=1700; echo "$*" | grep -qE '/tool/st_[a-z_]+\.py|/q_(inv|dump)\.py|py/q_' && ! echo "$*" | grep -q st_look && mb=950      # the steps of a small library need less
+echo "$*" | grep -q '/shot\.py' && [ -z "$HEAVY" ] && mb=3000                                                     # a picture of the valley takes 3 to 5.5 GB: three at once were too many
 while :; do
   n="1 2 3 4"; [ -s $L/first.txt ] && echo "$*" | grep -qE -f $L/first.txt && n="5 6 7 8 1 2 3 4"
   got=(); for i in $n; do exec {fd}>$L/$i; if flock -n $fd; then got+=($fd); [ ${#got[@]} -ge $need ] && break; else exec {fd}>&-; fi; done

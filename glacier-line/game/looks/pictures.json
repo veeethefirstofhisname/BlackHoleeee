@@ -358,6 +358,7 @@
   {"id": "sofa_02_metallic", "srgb": false, "from": "polyhaven", "asset": "sofa_02", "map": "Metal", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/sofa_02/sofa_02_metallic_4k.png", "md5": "b0f303826984180760dd56907d0440e9"},
   {"id": "sofa_02_nor_gl", "srgb": false, "from": "polyhaven", "asset": "sofa_02", "map": "nor_gl", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/sofa_02/sofa_02_nor_gl_4k.png", "md5": "275706b107b46e3a1945971d51d571b3"},
   {"id": "sofa_02_roughness", "srgb": false, "from": "polyhaven", "asset": "sofa_02", "map": "Rough", "size": "4k", "format": "png", "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/sofa_02/sofa_02_roughness_4k.png", "md5": "a4f913ac647999bbb352441b4894a6cf"},
+  {"id": "st_along_boots", "srgb": false, "from": "own", "file": "st_along_boots.png"},
   {"id": "st_boathouse_blur", "srgb": false, "from": "own", "file": "st_boathouse_blur.png"},
   {"id": "st_boathouse_papers", "srgb": true, "from": "own", "file": "st_boathouse_papers.png"},
   {"id": "st_boathouse_plates", "srgb": true, "from": "own", "file": "st_boathouse_plates.png"},

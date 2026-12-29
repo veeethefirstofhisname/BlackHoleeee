@@ -8,6 +8,7 @@ struct Solver : Actor {
     std::string why, pick; std::mt19937 dice{7}; bool watched = true; double dark = 0, empty = 0; std::map<std::string, double> odd;      // why: what he cannot do; pick: part of the answer that he prefers; odd: what was wrong on the screen, and for how long
     explicit Solver(Session& q) : Actor(q) { quiet = !std::getenv("LOUD"); other = [this](double d) { eyes(d); if (after) after(d); }; }
     std::function<void(double)> after;
+    bool calm = false; std::map<std::string, double> took;                                 // calm: sits still while the screen says "Ready to leave"; if not, he gets out and in again all the time, like somebody who cannot wait. took: seconds for every step
     void eyes(double d) {
         if (!watched) return; const Play& q = s.play; const auto worst = [&](const std::string& k, double v) { odd[k] = std::max(odd[k], v); };
         dark = q.black > .9 ? dark + d : 0; if (dark > 6) worst("black " + q.plot.chapter(), dark);
@@ -25,7 +26,7 @@ struct Solver : Actor {
     bool near_to(const V3& w, double most, V3& o) { for (double d = 0; d < most; d += .4) for (int i = 0; i < 12; ++i) { const double a = i * kPi / 6; V3 g; if (p().ground({w.x + d * std::sin(a), w.y + d * std::cos(a), w.z + .3}, 1.6, g) && p().roomy(g) && p().v->world.free(g + V3(0, 0, 1.5), w + V3(0, 0, 1.5))) { o = g; return true; } } return false; }
     /// into the vehicle: only if it stands where a person can walk to it
     bool enter(const std::string& n) {
-        const int r = ride_number(n); if (me().ride == r) { wait(1.8); if (me().ride == r && me().seat >= 0 && id().empty()) return true; h.back = true; tick(); wait(.6); }
+        const int r = ride_number(n); if (me().ride == r) { wait(1.8); look_at(); if (me().ride == r && me().seat >= 0 && (id().empty() || (calm && show.words.goal.compare(0, 14, "Ready to leave") == 0))) return true; h.back = true; tick(); wait(.6); }
         Pose c; if (!p().pose(r, c)) { why = n + " does not exist"; return false; } V3 at; bool ok = false; for (double d = 0; d < 34 && !ok; d += 1.5) for (int i = 0; i < 16 && !ok; ++i) { const double a = i * kPi / 8; V3 g; ok = p().ground(c.at + V3(d * std::sin(a), d * std::cos(a), .6), 3, g) && g.z > p().v->water.at(g, p().lake, p().clock).surface - .6 && p().roomy(g); if (ok) at = g; }
         if (!ok) { char b[160]; std::snprintf(b, sizeof b, "%s lies at (%.0f,%.0f,%.1f), no land within 34 m", n.c_str(), c.at.x, c.at.y, c.at.z); why = b; return false; }
         if (p().beside(r, 0, at)) {} stand(at); for (int i = 0; i < 240 && !(p().use_.what == Do::Sit && p().use_.ride == r); ++i) { turn_to({c.at.x, c.at.y, p().eye().z}); p().pose(r, c); h.ahead = i % 80 < 40 ? .5 : 0; tick(); } h = keep(); if (p().use_.what != Do::Sit || p().use_.ride != r) { char b[200]; std::snprintf(b, sizeof b, "cannot get into %s at (%.0f,%.0f,%.1f), key says '%s'", n.c_str(), c.at.x, c.at.y, c.at.z, p().use_.hint.c_str()); why = b; return false; }
@@ -60,6 +61,6 @@ struct Solver : Actor {
     }
     /// to the end of the chapter. Every step may fail a few times
     bool finish(double most = 1800) {
-        const std::string c = p().plot.chapter(); const double e = t + most; int bad_ = 0; std::string last; double since = t; while (t < e && p().plot.chapter() == c && !p().plot.over()) { const std::string i = id(); if (i != last) { last = i; since = t; } if (!act()) { if (++bad_ > 16) { why = i + ": " + why; return false; } wait(2); } if (t - since > 420) { why = i + " is not done after 420 s. " + why; return false; } } if (p().plot.chapter() == c && !p().plot.over()) { why = "too slow at " + id(); return false; } return true;
+        const std::string c = p().plot.chapter(); const double e = t + most; int bad_ = 0; std::string last; double since = t; while (t < e && p().plot.chapter() == c && !p().plot.over()) { const std::string i = id(); if (i != last) { last = i; since = t; } if (!act()) { if (++bad_ > 16) { why = i + ": " + why; return false; } wait(2); } took[i] = t - since; if (t - since > 420) { why = i + " is not done after 420 s. " + why; return false; } } if (p().plot.chapter() == c && !p().plot.over()) { why = "too slow at " + id(); return false; } return true;
     }
 };

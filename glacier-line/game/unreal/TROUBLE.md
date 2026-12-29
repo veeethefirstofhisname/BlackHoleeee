@@ -95,7 +95,7 @@ fetches the news, builds, and makes only what is missing.
 
 | What one sees | Do |
 |---|---|
-| everything shows its inner side | `GlImport.cpp`: `bTurnCorners = true`, `Version` one higher, then `py gl_setup.py models` |
+| everything shows its inner side | `GlImport.cpp`: `bTurnCorners = true`, `Version` one higher, build the C++ part, then `py gl_setup.py models people` (the higher number makes every mesh again) |
 | the view is too wide or too narrow | `GlPlayer.cpp`, `CalcCamera` (`AspectRatio`) and `[/Script/Engine.LocalPlayer]` in `DefaultEngine.ini` |
 | red text RAY TRACING GEOMETRY OVER BUDGET | `r.RayTracing.ResidentGeometryMemoryPoolSizeInMB` in `DefaultEngine.ini` (2000 now, never above 2047) |
 | ends with a name like `RayTracingGeometry` while the valley loads | `r.RayTracing.PersistentSBT=0` under `[SystemSettings]` |

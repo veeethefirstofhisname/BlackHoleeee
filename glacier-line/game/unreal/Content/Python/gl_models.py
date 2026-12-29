@@ -1,7 +1,12 @@
 """Step 4, models: gives the files below models/ to the importer of the C++ part, many at once (DESIGN, sections 3 and 8)."""
 import os
+import re
 
 from gl_base import *
+
+_C = os.path.join(PROJECT, 'Source', 'GlacierLineEditor', 'GlImport.cpp'); MAKER = '1'      # Version of the importer: a higher number there makes every mesh again
+if os.path.isfile(_C):
+    with open(_C, encoding='utf-8') as _f: MAKER = (re.findall(r'constexpr int32 Version = (\d+)', _f.read()) or ['1'])[0]
 
 
 def importer():
@@ -15,7 +20,7 @@ def bring(F, title='models', most=48, most_size=24e6):
     todo = []
     for name, f in F:
         with care(f'model {name}'):
-            a = model_asset(name); k = f'1 {md5(f)} {sum(saved(look_asset(n)) for n in looks_of(model_head(f)))}'
+            a = model_asset(name); k = f'{MAKER} {md5(f)} {sum(saved(look_asset(n)) for n in looks_of(model_head(f)))}'
             if STAMPS.fits(a, k): page()['ready'] += 1
             elif not left_out(f'model {name}', a, k, 'models'): todo.append((name, f, k))
     if not todo: return

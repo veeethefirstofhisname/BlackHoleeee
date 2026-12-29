@@ -78,8 +78,8 @@ def parasol(c,k,rim,wood=True,mat='canopy'):
         S=np.array([A+(B_-A)*u for u in(0,.25,.5,.8,1.)]); K.sweep(prof,T(S),up=rt(Y_,q['tilt'][0])@n if 'tilt' in q else n,m=RM,size=[1,1,1,.9,.72],cap=.0015)
         mp=A+(B_-A)*f0; sd=np.cross(d,n)                                                  # strut from the runner to the middle of the rib
         rn=np.array([o[0]*.047,o[1]*.047,rz_:=((mp[2]-math.sqrt(max(.735**2-(np.hypot(*mp[:2])-.047)**2,1e-6))) if shut else -.105)]); sp=T(np.array([rn,mp-n*.020])); K.sweep(rect(.012,.018,.003) if wood else rect(.007,.013,.0012),sp,up=np.cross(unit(sp[1]-sp[0]),np.cross(up,sp[1]-sp[0])),m=RM,cap=.0015)
-        for y in(-1,1): c0=mp+sd*y*(w_/2+.0010)-n*.010 if shut else mp+sd*y*(w_/2+.0016)-n*.010; R=np.stack([d,sd,n],1); R=(rt(Y_,q['tilt'][0])@R) if 'tilt' in q else R; K.box(T(c0[None])[0],(.018,.0016,.016) if shut else (.026,.0022,.042),R,.0008,I.steel if wood else I.grey); K.many(T((c0+sd*y*.0012-n*.012)[None]),(R[:,1]*y)[None],rivet(.0042,.0022,6,I.steel)); shut or K.many(T((c0+sd*y*.0012+n*.008)[None]),(R[:,1]*y)[None],rivet(.0036,.0018,6,I.steel))
-        K.cyl(T((mp-sd*(w_/2+.002)-n*.022)[None])[0],T((mp+sd*(w_/2+.002)-n*.022)[None])[0],.0028,8,m=I.steel)
+        for y in(() if shut else(-1,1)): c0=mp+sd*y*(w_/2+.0010)-n*.010 if shut else mp+sd*y*(w_/2+.0016)-n*.010; R=np.stack([d,sd,n],1); R=(rt(Y_,q['tilt'][0])@R) if 'tilt' in q else R; K.box(T(c0[None])[0],(.018,.0016,.016) if shut else (.026,.0022,.042),R,.0008,I.steel if wood else I.grey); K.many(T((c0+sd*y*.0012-n*.012)[None]),(R[:,1]*y)[None],rivet(.0042,.0022,6,I.steel)); shut or K.many(T((c0+sd*y*.0012+n*.008)[None]),(R[:,1]*y)[None],rivet(.0036,.0018,6,I.steel))
+        if not shut: K.cyl(T((mp-sd*(w_/2+.002)-n*.022)[None])[0],T((mp+sd*(w_/2+.002)-n*.022)[None])[0],.0028,8,m=I.steel)
         if i==0: rz=rz_
     lt=lambda z0,pr,m,n=40,**k:K.lathe(ax(z0),up,pr,n,m,**k)
     for z,r_,h_ in((zh-.028,.052,.046),(rz-.022,.054,.050)):                              # crown and runner: turned rings with slots, a wire holds the ribs

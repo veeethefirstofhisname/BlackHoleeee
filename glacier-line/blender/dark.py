@@ -24,10 +24,10 @@ def glow(H,s):
     """wide soft light: the wide ones on a smaller copy, which nobody can tell apart"""
     q=max(int(s/3.),1); h,w=H.shape[:2]
     return cv2.GaussianBlur(H,(0,0),s) if q<2 else cv2.resize(cv2.GaussianBlur(cv2.resize(H,(w//q,h//q),interpolation=cv2.INTER_AREA),(0,0),s*(w//q)/w),(w,h),interpolation=cv2.INTER_LINEAR)
-def compose(S,sky,EV=.7,HZ=1.,wb=(1.055,1.,.93),skysat=1.30,skyk=.86,skytint=(1.,1.,1.),air=(.47,.60,.80),over=(),**kw):
+def compose(S,sky,EV=.7,HZ=1.,wb=(1.055,1.,.93),skysat=1.30,skyk=.86,skytint=(1.,1.,1.),air=(.47,.60,.80),over=(),wsoft=0,lens=0,**kw):
     C=np.stack([S[pick(S,f'Combined.{c}')] for c in 'RGB'],-1); A=np.clip(S[pick(S,'Combined.A')],0,1)[...,None]; M=S[[k for k in S if 'Mist' in k][0]][...,None]
     ix=[k for k in S if 'Object Index' in k or 'IndexOB' in k]
-    if ix: wm=(np.round(S[ix[0]])==8)[...,None]; C=np.where(wm,C/np.maximum(A,.25),C); A=np.where(wm,1.,A)       # looking into deep water is not looking at the sky
+    if ix: wm=(np.round(S[ix[0]])==8)[...,None].astype(np.float32); wm=cv2.GaussianBlur(wm[...,0],(0,0),float(wsoft))[...,None] if wsoft else wm; C=C*(1-wm)+wm*C/np.maximum(A,.25); A=A*(1-wm)+wm       # looking into deep water is not looking at the sky
     if sky is None: sky=np.zeros_like(C)
     l=lum(sky); sky=np.maximum(l+(sky-l)*(1+(skysat-1)*(1-ss(.7,1.6,l))),0)*(skyk+(1-skyk)*ss(.7,1.6,l))*(1+(np.array(skytint)-1)*(1-ss(.9,1.8,l)))
     m=np.clip((M-(1-A))/np.maximum(A,.02),0,1); d=m*60.; d=np.where(A>.03,d,0)                                   # km
@@ -35,7 +35,12 @@ def compose(S,sky,EV=.7,HZ=1.,wb=(1.055,1.,.93),skysat=1.30,skyk=.86,skytint=(1.
     if z:                                                                                                     # glass, spray and leaves: the mist pass looks through them, the plain depth does not
         Z=np.minimum(S[z[0]],6e4)/1000.; far_=cv2.dilate(Z,np.ones((5,5),np.uint8)); d=np.where((far_<1.2)[...,None],Z[...,None],d)
     d=cv2.medianBlur(cv2.medianBlur(d[...,0].astype(np.float32),5),5)[...,None]
-    T=np.exp(-d*np.array([.0150,.0205,.0330])*HZ); X=C*T+A*np.array(air)*.80*(1-T)+(1-A)*sky
+    T=np.exp(-d*np.array([.0150,.0205,.0330])*HZ)
+    if lens and z:                                                                                            # a portrait: behind it all is blurred, and there the plain depth is that of one single ray, so the haze would have frayed borders. Farther than `lens` metres it is the mean of its neighbourhood, without the sharp person in front and without the sky
+        k_=np.array([.0150,.0205,.0330])*HZ; mean=lambda t,w,r:np.stack([cv2.GaussianBlur((t[...,i]*w).astype(np.float32),(0,0),r)/np.maximum(cv2.GaussianBlur(w,(0,0),r),1e-4) for i in range(3)],-1); a_=A[...,0]>.004
+        solid=(Z<55)&a_; back=solid&(Z*1000>lens); T=np.exp(-Z[...,None]*k_); T=np.where(back[...,None],mean(T,back.astype(np.float32),float(wsoft or 14)*.6),T); T=np.where((~solid&a_)[...,None],mean(T,solid.astype(np.float32),2.5),T)          # half hair, half sky: the hair keeps the air of its neighbours
+        n_=(solid&~back).astype(np.uint8); e_=np.ones((5,5),np.uint8); rim=(cv2.dilate(n_,e_)>0)&(cv2.erode(n_,e_)==0); T=np.where(rim[...,None],np.stack([cv2.GaussianBlur(T[...,i].astype(np.float32),(0,0),1.3) for i in range(3)],-1),T)          # along the outline of the sharp person a point is partly near, partly far
+    X=C*T+A*np.array(air)*.80*(1-T)+(1-A)*sky
     for sl,t,c,z in over: t=t[...,None]; u=np.exp(-z[...,None]/1000*np.array([.0150,.0205,.0330])*HZ); X[sl]=X[sl]*t+c*u+(1-t)*np.array(air)*.80*(1-u)          # what moves in front of the far land: the land keeps its own haze, also where a blurred edge or a pane lets it through
     h,w=X.shape[:2]; X=X.astype(np.float32); hot=np.clip(X-1.1,0,12); X=X+sum(glow(hot,w*s)*k for s,k in((.0016,.10),(.006,.045),(.022,.022)))
     yy,xx=np.mgrid[0:h,0:w]; r2=((xx/w-.5)**2+((yy/h-.5)*h/w)**2)/(.25+.25*(h/w)**2); return X*(1-.20*r2[...,None]**1.5)*np.array(wb)*2**EV,d
@@ -62,4 +67,4 @@ if __name__=='__main__':
     if a[1]!='-': K=rd(a[1]); sky=np.stack([K[pick(K,f'Combined.{c}')] for c in 'RGB'],-1)
     if 'w' in kv:                                                                                               # smaller, for look tests
         w=int(kv.pop('w')); h0,w0=next(iter(S.values())).shape; q=(w,round(h0*w/w0)); S={k:cv2.resize(v,q,interpolation=cv2.INTER_NEAREST if 'Index' in k or 'Depth' in k else cv2.INTER_AREA) for k,v in S.items()}; sky=None if sky is None else cv2.resize(sky,q,interpolation=cv2.INTER_AREA)
-    X,d=compose(S,sky,EV,HZ,**{k:v for k,v in kv.items() if k not in GK+DK}); ix_=[k for k in S if 'Object Index' in k or 'IndexOB' in k]; lv_=cv2.GaussianBlur((np.round(S[ix_[0]])==9).astype(np.float32),(0,0),.8) if ix_ else None; Y=develop(X,leaves=lv_,**{k:v for k,v in kv.items() if k in GK+DK}); cv2.imwrite(a[2],(Y[...,::-1]*255+.5).astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,95]); print('developed',a[2],X.shape,'median distance',round(float(np.median(d)),2),'km')
+    X,d=compose(S,sky,EV,HZ,**{k:v for k,v in kv.items() if k not in GK+DK}); ix_=[k for k in S if 'Object Index' in k or 'IndexOB' in k]; lv_=cv2.GaussianBlur((np.round(S[ix_[0]])==9).astype(np.float32),(0,0),max(.8,float(kv.get('wsoft',0) or 0)*.6)) if ix_ else None; Y=develop(X,leaves=lv_,**{k:v for k,v in kv.items() if k in GK+DK}); cv2.imwrite(a[2],(Y[...,::-1]*255+.5).astype(np.uint8),[cv2.IMWRITE_JPEG_QUALITY,95]); print('developed',a[2],X.shape,'median distance',round(float(np.median(d)),2),'km')

@@ -409,6 +409,7 @@ namespace
 		// ------------------------------------------------------------------ goal, hint, news, title
 		void Goal(FGlPen& Pen, const gl::Words& W, double Seconds) const
 		{
+			if (!W.cast.empty()) return;      // the list of who one can be needs this place (Cast)
 			Aim.Follow(W.goal, Seconds, .7, .3);
 			if (W.extras != ExtrasFrom && ExtrasSeen <= 0) { ExtrasFrom = W.extras; Extras.SetNum(FMath::Min(static_cast<int32>(ExtrasFrom.size()), 5)); for (int32 I = 0; I < Extras.Num(); ++I) Extras[I].Set(ExtrasFrom[static_cast<std::size_t>(I)]); }
 			for (FGlTold& E : Extras) { const std::string Same = E.From; E.Set(Same); }
@@ -1041,7 +1042,7 @@ namespace
 			if (P == EGlPage::Joining) { Pen.Alpha = Smooth(Seen); Draw(Pen, Pen.H - 150, Seconds); return Pen.Top(); }
 
 			// the world stays visible at the right
-			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends || P == EGlPage::Keys || P == EGlPage::Saves) ? 1500 : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
+			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends || P == EGlPage::Keys || P == EGlPage::Saves) ? (P == EGlPage::Saves ? 1650 : 1500) : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
 			Pen.Alpha = Smooth(Seen);
 			if (Root == EGlPage::Pause) Pen.Box(-2, -2, Pen.W + 4, Pen.H + 4, FLinearColor(0, 0, 0, .30f));
 			Pen.Side(FMath::Min(Dim, Pen.W), .86);
@@ -1250,8 +1251,9 @@ namespace
 		FVector2D Point(const FGeometry& Area, const FPointerEvent& Event) const { const FVector2D Size(Area.GetLocalSize()), At(Area.AbsoluteToLocal(Event.GetScreenSpacePosition())); return At / FGlPen::UnitOf(Size); }
 		int32 Under(const FVector2D& At) const
 		{
-			if (At.X < Left - 30 || At.X > Left + LabelWide + FieldWide + 60) return INDEX_NONE;
-			for (int32 I = 0; I < Rows.Num(); ++I) if (Rows[I].Takes() && Rows[I].High > 0 && At.Y >= Rows[I].Top && At.Y < Rows[I].Top + Rows[I].High) return I;
+			if (At.X < Left - 30) return INDEX_NONE;
+			// the line of a saved game is longer: facts and date belong to it
+			for (int32 I = 0; I < Rows.Num(); ++I) if (Rows[I].Takes() && Rows[I].High > 0 && At.Y >= Rows[I].Top && At.Y < Rows[I].Top + Rows[I].High && At.X <= Left + (Rows[I].Slot.IsEmpty() ? LabelWide + FieldWide + 60 : 1120.0)) return I;
 			return INDEX_NONE;
 		}
 
@@ -1522,7 +1524,7 @@ namespace
 				const bool bCodes = UGlPlay::HasCodes();
 				NameRow(C);
 				Say(TEXT("They come to you"), 14);
-				Go(TEXT("New story together"), TEXT("Your computer leads the game. Up to three friends play Mira, Tomas and Aylin."), [this] { Start(TEXT("c1"), true); });
+				Go(TEXT("New story together"), TEXT("Your computer leads the game. Up to seven friends come along, as Mira, Tomas, Aylin or somebody from the train."), [this] { Start(TEXT("c1"), true); });
 				GoOn(TEXT("Go on together"), Newest(0), true);
 				Go(TEXT("Open valley together"), TEXT("Your computer leads the game."), [this] { Start(TEXT(""), true); });
 				if (bCodes) Say(TEXT("When the game has begun, press Esc: there stands a code. Your friends type it below on their computers, wherever they are."), 6);
@@ -1567,7 +1569,7 @@ namespace
 					const bool bAsk = S.Slot == Doomed;
 					FGlRow& R = Go(*S.Title, bAsk ? TEXT("Deleted games cannot be brought back.") : S.With.IsEmpty() ? TEXT("Go on where this game was saved. Del or the right mouse button deletes it.") : *FString::Printf(TEXT("You played this in the game of %s. If you go on here, it is your own game. Del or the right mouse button deletes it."), *S.With), [this, Slot = S.Slot] { Load(Slot, bFriends); }, I == 0 ? 14 : 0);
 					R.Slot = S.Slot;
-					R.Wide = 480;
+					R.Wide = 580;
 					R.Value = bAsk ? FString(TEXT("Delete this game?")) : S.Facts + TEXT("      ") + Day(S.When);
 				}
 				BackRow(0);

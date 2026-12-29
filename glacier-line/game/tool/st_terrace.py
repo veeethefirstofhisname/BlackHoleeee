@@ -6,7 +6,7 @@ CH=[(2,-184.972,2741.186,-185.162,2741.124),(2,-184.884,2741.812,-185.049,2741.9
     (0,-179.672,2741.004,-179.863,2740.945),(0,-179.380,2741.820,-179.490,2741.987),(0,-178.674,2740.569,-178.587,2740.389),(0,-178.462,2741.713,-178.316,2741.851),(4,-179.434,2743.692,-179.613,2743.603),(4,-179.086,2744.671,-179.168,2744.853),(4,-178.291,2743.496,-178.152,2743.352),(4,-178.121,2744.282,-177.936,2744.356)]          # table, middle of the seat, middle of the back
 SAT={0,3,16,19}                                                                           # chairs on which people of the story sit
 KIND='1021 0121 1201 2010 1020 0211'.replace(' ',''); CUSH={9,14}; SHAWL=11; BAG=17
-PLANT=[(-186.80,2743.15,90.),(-176.55,2743.95,90.)]; HOUSE=(-182.,2726.5,2.35,-2.); WALL=5.82; ZERO=(-181.5,2742.5,1.40); ZP=(1.368,1.332)       # planters with the posts of the lamps; the house and its plaster; zero of the string, ground under the planters
+PLANT=[(-186.80,2743.15,90.),(-176.55,2743.95,90.)]; HOUSE=(-182.,2726.5,2.35,-2.); WALL=5.900; ZERO=(-181.5,2742.5,1.40); ZP=(1.368,1.332)       # planters with the posts of the lamps; the house and its plaster; zero of the string, ground under the planters
 def wall(x,z,y=0.): return both(at(*HOUSE),at(x,WALL+y,z))
 def strung():
     """where the string of lamps goes, seen from ZERO"""
@@ -63,7 +63,7 @@ def place(b):
     x,y,ya=-186.95,2741.35,90.; S_=stand(x,y,ya,[(.36,.225),(-.36,.225),(.36,-.225),(-.36,-.225)],.6); put('trolley',S_); put('tray',both(S_,at(-.165,.0,.8005,20))); put('napkins',both(S_,at(.205,-.02,.8005,3))); put('jug',both(S_,at(.10,.03,.3255,60))); put('tray',both(S_,at(-.16,.0,.3255,75)))
     put('board',stand(-175.75,2739.45,118.,[(.29,.17),(-.29,.17),(.29,-.17),(-.29,-.17)]))
     W=lambda n,x,z:put(n,wall(x,z)); W('sign',0.,2.68); W('swan',0.,3.24); W('lantern',2.785,2.30); W('lantern',-2.785,2.30); W('menubox',-2.785,1.36); W('hook',-2.785,5.05); W('hook',2.785,5.05); put('lights',at(*ZERO))
-    back=lambda x,z,y=0.:both(at(*HOUSE),at(x,-5.82-y,z,180)); put('sign_door',back(1.39,2.50)); put('swan',back(1.39,2.98)); put('mat',back(1.39,.001,.36))      # the door of the house is on the side of the street
+    back=lambda x,z,y=0.:both(at(*HOUSE),at(x,-5.900-y,z,180)); put('sign_door',back(1.39,2.50)); put('swan',back(1.39,2.98)); put('mat',back(1.39,.001,.36))      # the door of the house is on the side of the street
     warm=(1.,.68,.36); w=lambda x,z,o,f=wall:f(x,z,o)[:,3]
     [b.lamp(q,(0,s*.18,-1),warm,420.,7.,(48.,70.),.03,1) for q,s in((w(0.,3.10,.372),-1),(back(1.39,2.84,.372)[:,3],1))]; [b.lamp(w(x,2.30-.165,.175),(0,0,-1),warm,260.,7.,(0.,0.),.03,1) for x in(2.785,-2.785)]
     for a,c,s in strung(): n=np.linalg.norm(c-a); p=np.array(ZERO)+(a+c)/2-[0,0,s+.10]; b.lamp(p,(0,0,-1),(1.,.62,.29),380.,9.,(0.,0.),.05,1)

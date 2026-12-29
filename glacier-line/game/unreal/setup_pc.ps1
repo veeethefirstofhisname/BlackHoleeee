@@ -186,7 +186,7 @@ function Step-Game {
     if (-not $new) {
         $own = Join-Path $script:Temp 'status.log'; $c = Run "$q status --porcelain --untracked-files=no" $own { $false }
         if ($c -eq 0 -and (Test-Path -LiteralPath $own) -and (Get-Item -LiteralPath $own).Length -gt 0) { Say '    Files of the game were changed on this PC (temp\status.log). They stay as they are, nothing new is fetched.' 'Yellow' }
-        elseif ((Run "$q pull --ff-only --depth 50 origin $Branch" (Join-Path $script:Temp 'pull.log')) -ne 0) { Say '    Nothing new could be fetched. It goes on with the files that are here.' 'Yellow' }
+        elseif ((Run "$q pull --ff-only --depth 100000 origin $Branch" (Join-Path $script:Temp 'pull.log')) -ne 0) { Say '    Nothing new could be fetched. It goes on with the files that are here.' 'Yellow' }
     }
     if (-not (Test-Path -LiteralPath $script:Project)) { throw "$script:Project is missing" }
     $e = Find-Engine; if ($e) { $v = Engine-Version $e; $s = Get-Content -LiteralPath $script:Project -Raw; $n = $s -replace '("EngineAssociation":\s*")[^"]*(")', "`${1}$v`${2}"; if ($n -ne $s) { Set-Content -LiteralPath $script:Project -Value $n -Encoding ASCII -NoNewline } }          # an older engine that was allowed (-AnyEngine) must not ask whether it may open the project
@@ -288,10 +288,12 @@ function Start-All {
         $o = Find-Engine -Any; if ($o -and [version](Engine-Version $o) -ge [version]'5.6') { $script:AnyEngine = $true; Say "There is no room for Unreal $Want, but Unreal $(Engine-Version $o) is here already, so that one is used for now." 'Yellow' }
     }
     if ('all' -in $words) { Say 'On a rented PC: choose Always On (Run in Background) while this works, otherwise it may switch itself off. And switch the PC off yourself when you are finished.' 'White' }
+    $missed = $false
     foreach ($s in $todo) {
         $ok = $false; try { $ok = [bool]@(& ('Step-' + $s.Substring(0, 1).ToUpper() + $s.Substring(1)))[-1] } catch { Say "    stopped: $($_.Exception.Message)" 'Red'; Note-State $s "stopped: $($_.Exception.Message)" }
+        if (-not $ok -and $s -eq 'make' -and 'open' -in $todo -and $script:Last -cmatch 'GLACIER LINE NOT READY: \d' -and $script:Last -cnotmatch '\d (map|parts in C\+\+)' -and (Test-Path -LiteralPath (Join-Path (Split-Path $script:Project) 'Content\Maps\Valley.umap'))) { try { Give-Report $s } catch { }; Say '    The valley is there, so it is opened all the same. What is missing looks grey or is not there. The same line again tries only what is missing.' 'Yellow'; $missed = $true; continue }
         if (-not $ok -and $s -ne 'look') { Say ''; Say "It stopped at the step '$s'. Start the same line again to go on from here." 'Yellow'; try { Give-Report $s } catch { Say "    (no report: $($_.Exception.Message))" }; return $false }
     }
-    Say ''; Say 'Finished.' 'Green'; return $true
+    Say ''; Say 'Finished.' 'Green'; return (-not $missed)
 }
 if ('none' -notin $Steps) { [void](Start-All) }

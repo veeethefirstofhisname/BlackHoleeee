@@ -96,7 +96,7 @@ The first lines come after a minute or more. When it is finished, look for the l
 "%UE%\Engine\Binaries\Win64\UnrealEditor.exe" "%GAME%"
 ```
 
-Press the green Play button at the top, or Alt + P. Esc ends the game. The first start takes long,
+Press the green Play button at the top, or Alt + P. Esc ends the game, P is the pause menu. The first start takes long,
 because Unreal prepares thousands of small programs for your graphics card (a number counts down at the
 bottom right). Until that is finished, things can look grey or jerky.
 
@@ -224,7 +224,7 @@ developer account at Epic Games. You do this once. Your friends need no account 
 saved in Git, and the script leaves it alone. It is a part of the finished game, that is how it is meant: the policy
 only allows what a player may do. If you delete `Content\Data`, keep a copy of it.
 
-Then: *Play with friends*, *New story together*. When the game has begun, press Esc: there stands the code, eight signs,
+Then: *Play with friends*, *New story together*. When the game has begun, press Esc (in the editor P): there stands the code, eight signs,
 and a line that copies it. Your friends type it on the same page under *You go to them* and choose *Join*. Everybody needs the same
 version of the game. If the code makes trouble while you build the game, rename the file and build again:
 everything is then as before.

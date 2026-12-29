@@ -91,15 +91,15 @@ R={}; [R.setdefault(role(o),[]).append(o) for o in objs if o.type in('MESH','CUR
 arm=[o for o in objs if o.type=='ARMATURE']; J={}
 for r in arm[:1]:
     for p in r.pose.bones: J[p.name]=[*(r.matrix_world@p.head),*(r.matrix_world@p.tail)]
-AT=('free','trunk','limb','edge','low')
+AT=('free','trunk','limb','edge','low','inside')
 def copy_(o,part,keep=None):
     """the finished shape of an object with its materials, places in the world, the old picture coordinates called UV and new ones called fg"""
     me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg); me.transform(o.matrix_world)
     if o.matrix_world.determinant()<0: me.flip_normals()
-    ms=[q.material for q in o.material_slots]; me.materials.clear(); [me.materials.append(m or bpy.data.materials.new('none')) for m in ms]
+    ms=[q.material for q in o.material_slots]; mi=np.empty(len(me.polygons),np.int32); me.polygons.foreach_get('material_index',mi); me.materials.clear(); [me.materials.append(m or bpy.data.materials.new('none')) for m in ms]; me.polygons.foreach_set('material_index',np.minimum(mi,max(len(ms)-1,0))); me.update()          # clear() also forgets which face has which material: buttons, soles and what is worn underneath would all get the first one
     q=bpy.data.objects.new('fg_%03d'%part,me); s.collection.objects.link(q); [q.vertex_groups.new(name=g.name) for g in o.vertex_groups if not q.vertex_groups.get(g.name)]
     if keep is not None:
-        mi=np.empty(len(me.polygons),np.int32); me.polygons.foreach_get('material_index',mi); bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.faces[i] for i in np.nonzero(~np.isin(mi,keep))[0]],context='FACES'); bm.to_mesh(me); bm.free()
+        bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.faces[i] for i in np.nonzero(~np.isin(mi,keep))[0]],context='FACES'); bm.to_mesh(me); bm.free()
     if not len(me.polygons): bpy.data.objects.remove(q,do_unlink=True); return None
     u=next((x for x in me.uv_layers if x.active_render),me.uv_layers[0] if len(me.uv_layers) else None)
     if u is None: me.uv_layers.new(name='UV'); alone(q); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15,island_margin=.002); bpy.ops.object.mode_set(mode='OBJECT')
@@ -143,9 +143,25 @@ def shelves(uv,lb,margin):
         z=max(W,y+h)
         if best is None or z<best[0]: best=(z,P)
     return ((uv-lo[lb])+best[1][lb]+margin/2)/best[0]
+def quiet(o,tx):
+    """threads that are finer than the picture are left out of the relief: half caught, they turn into dark blotches (Unreal draws its own threads, see `metres`). tx: texels per millimetre"""
+    for m in o.data.materials:
+        for n in (m.node_tree.nodes if m and m.node_tree else ()):
+            if n.get('period'): q=float(n['period'])*1000*tx; n.outputs[0].default_value=float(np.clip((q-2.)/1.5,0,1)); say('   threads of',m.name,'texels apart %.1f'%q,'shown %.2f'%n.outputs[0].default_value)
+def unfold(me):
+    """buttons, rivets and the caps of cords come without a place in the old picture (all their corners lie on one point): each of them is laid out flat, once as seen from outside and once as seen from the body"""
+    uv=get_uv(me); lb,lv,st,lt=islands(me,uv); A,U,C=areas(me,uv,lb,lv,st,lt); bad=(U<A*1e-4)&(A>0)
+    if not bad.any(): return 0
+    v=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); nf=np.empty(len(me.polygons)*3); me.polygons.foreach_get('normal',nf); nf=nf.reshape(-1,3); own=np.repeat(np.arange(len(st)),lt); far=2*np.ptp(uv,0).max()+2
+    for n,i in enumerate(np.nonzero(bad)[0]):
+        c=np.nonzero(lb==i)[0]; x=v[lv[c]]; m=x.mean(0); a=np.linalg.svd(x-m,full_matrices=False)[2]; near=v[np.abs(v[:,2]-m[2])<.12]; ax=a[2]*(1 if a[2]@((m-near.mean(0))*[1,1,.2])>=0 else -1); e1,e2=a[0],a[1]; up=nf[own[c]]@ax>-.05          # the thin direction is the one to look along; walls go with the outside
+        for side,q in((0,up),(1,~up)):
+            if not q.any(): continue
+            y=x[q]-m; h=y@ax*(1 if side==0 else -1); r=np.stack([y@e1,y@e2],1); l=np.linalg.norm(r,axis=1); p=np.sqrt(l*l+(h.max()-h)**2); uv[c[q]]=r/np.maximum(l,1e-9)[:,None]*p[:,None]+[far+n*.5,far+side*.5]          # the way over the edge counts too, so walls do not vanish
+    set_uv(me,uv); return int(bad.sum())
 def pack(o,size,weight=None):
     """every island gets room after its real size (times weight), nothing lies on top of anything else. Gives back texels per millimetre"""
-    me=o.data; uv=get_uv(me); lb,lv,st,lt=islands(me,uv); A,U,C=areas(me,uv,lb,lv,st,lt); k=np.sqrt(np.maximum(A,1e-10)/np.maximum(U,1e-12)); k=np.minimum(k,np.percentile(k[A>A.max()*.02],98)*4) if (A>A.max()*.02).any() else k
+    me=o.data; new=unfold(me); new and say('   laid out flat:',new,'buttons, rivets and caps of',o.name); uv=get_uv(me); lb,lv,st,lt=islands(me,uv); A,U,C=areas(me,uv,lb,lv,st,lt); k=np.sqrt(np.maximum(A,1e-10)/np.maximum(U,1e-12)); k=np.minimum(k,np.percentile(k[A>A.max()*.02],98)*4) if (A>A.max()*.02).any() else k
     v=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); j=np.arange(len(lv))+1; j[st+lt-1]=st; k=np.minimum(k,1.2*np.bincount(lb,np.linalg.norm(v[lv[j]]-v[lv],axis=1),len(k))/np.maximum(np.bincount(lb,np.linalg.norm(uv[j]-uv,axis=1),len(k)),1e-12))      # a strip without breadth in the old picture must not become miles long
     if weight is not None: k=k*weight(A,C,lb,lv)
     c=np.zeros((len(k),2)); n=np.bincount(lb,minlength=len(k)); [np.add.at(c[:,i],lb,uv[:,i]) for i in(0,1)]; c/=n[:,None]; q=(uv-c[lb])*k[lb][:,None]; f=np.sqrt(np.abs(k*k*U).sum()); q=q/max(f,1e-9)*.5+.5; set_uv(me,q); ok=False
@@ -153,7 +169,10 @@ def pack(o,size,weight=None):
         alone(o); me.uv_layers.active=me.uv_layers['fg']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True,rotate_method='ANY',scale=True,margin_method='FRACTION',margin=6./size,shape_method='CONCAVE' if len(k)<400 else 'AABB'); bpy.ops.object.mode_set(mode='OBJECT'); u=get_uv(me); ok=u.min()>-1e-3 and u.max()<1.001 and np.ptp(u,0).max()>.9
     except Exception as e: say('pack_islands',repr(e)[:200]); bpy.ops.object.mode_set(mode='OBJECT') if o.mode!='OBJECT' else None
     if not ok: lb2=islands(me,q)[0]; u=shelves(q,lb2,8./size); set_uv(me,u)
-    _,U2,_=areas(me,u,*[x for x in(lb,lv,st,lt)]); me.uv_layers['UV'].active_render=True; d=np.sqrt(U2.sum()/max(A.sum(),1e-9))*size/1000; say('   packed',o.name,'islands',len(k),'filled %.2f'%U2.sum(),'texels per mm %.2f'%d,'' if ok else '(plan B)'); return d
+    _,U2,_=areas(me,u,*[x for x in(lb,lv,st,lt)]); mi=np.empty(len(me.polygons),np.int32); me.polygons.foreach_get('material_index',mi); lp=lb[st]          # every material must have its own place in the picture, otherwise it gets the colour of whatever lies there
+    for j,m in enumerate(me.materials):
+        q=np.unique(lp[mi==j]); a_,t_=float(A[q].sum()),float(U2[q].sum())*size*size; assert not(a_>2e-5 and t_<4),f'{o.name}: no place in the picture for {m.name if m else j} ({a_*1e4:.1f} square centimetres)'
+    me.uv_layers['UV'].active_render=True; d=np.sqrt(U2.sum()/max(A.sum(),1e-9))*size/1000; say('   packed',o.name,'islands',len(k),'filled %.2f'%U2.sum(),'texels per mm %.2f'%d,'' if ok else '(plan B)'); return d
 D={}; I=dict(who=who,slots={},parts={},carry={},joints=J,hairs={},props={k:(v if isinstance(v,(int,float,str,bool)) else str(v)) for c in dst.collections for k,v in c.items()}); part=0
 def dump(key,o,uvs=('fg',)):
     me=o.data; n=len(me.vertices); v=np.empty(n*3,np.float32); me.vertices.foreach_get('co',v); me.calc_loop_triangles(); m=len(me.loop_triangles); tl=np.empty(m*3,np.int32); me.loop_triangles.foreach_get('loops',tl); lv=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',lv); tm=np.empty(m,np.int32); me.loop_triangles.foreach_get('material_index',tm); cn=np.empty(len(me.loops)*3,np.float32); me.corner_normals.foreach_get('vector',cn); pt=np.zeros(n,np.int32); me.attributes['part'].data.foreach_get('value',pt)
@@ -203,11 +222,12 @@ for g in tiny:                                                                  
     c=np.mean([v.co[:] for v in g[1][0].data.vertices],0); near=min([h for h in G if h not in tiny],key=lambda h:min(np.linalg.norm(np.array(v.co[:])-c) for v in list(h[1][0].data.vertices)[::7])); near[1]+=g[1]; G.remove(g)
 while len(G)>4: x,y=G[-1],G[-2]; x[2]+='+'+y[2]; x[1]+=y[1]; x[0]+=y[0]; G=G[:-2]+[x]; G.sort(key=lambda g:-g[0])
 G.sort(key=lambda g:(g in shoe,-np.mean([v.co[2] for v in g[1][0].data.vertices][::5])))
-if under and G: G[0][1]+=[u for u in under if u]
+under=[u for u in under if u]; assert under or not any('underlayer' in (m.name if m else '') for o in R.get('skin',[]) for m in o.data.materials),'what is worn underneath got lost'
+if under and G: G[0][1]+=under
 for i,(ar,qs,n) in enumerate(G):
     o=joined(qs); k='cloth_%d'%(i+1); up={p for p,x in I['parts'].items() if x.endswith('|under')}; pa=np.empty(len(o.data.vertices),np.int32); o.data.attributes['part'].data.foreach_get('value',pa)
-    def weight(A,C,lb,lv): f=np.ones(len(A)); u=np.bincount(lb,np.isin(pa[lv],list(up)),minlength=len(A))/np.maximum(np.bincount(lb,minlength=len(A)),1); f[u>.5]=.12; return f
-    sz=CLOTH if ar>.25 or 'shoe' in n.lower() else CLOTH//2; pack(o,sz,weight); dump(k,o); I['slots'][k]['names']=n; I['slots'][k]['area']=round(ar,3); maps(k,o,sz,2)
+    def weight(A,C,lb,lv): f=np.where(A<6e-4,2.2,1.); u=np.bincount(lb,np.isin(pa[lv],list(up)),minlength=len(A))/np.maximum(np.bincount(lb,minlength=len(A)),1); f[u>.5]=.12; return f          # buttons twice as fine, what nobody sees coarse
+    sz=CLOTH if ar>.25 or 'shoe' in n.lower() else CLOTH//2; tx=pack(o,sz,weight); dump(k,o); quiet(o,tx); I['slots'][k]['names']=n; I['slots'][k]['area']=round(ar,3); I['slots'][k]['metres']=round(sz/tx/1000,3); I['slots'][k]['fuzz']=max([float(q.get('fuzz',.45)) for q in o.data.materials if q] or [.45]); maps(k,o,sz,2)
 def bare_(o,part):
     """without the clear layers of the new eyes (cornea, tears): the figure gets its own wet front, and baked they would be black"""
     k=[i for i,q in enumerate(o.material_slots) if not(q.material and q.material.name.startswith('clear_'))]; return copy_(o,part,k if len(k)<len(o.material_slots) else None)
@@ -218,7 +238,10 @@ for key,sz in(('things',2048),('glasses',1024),('mouth',1024)):
 for key,src_,sz in(('eyes','eyes',2048),('lashes','lashes',1024),('browmesh','browmesh',1024)):
     qs=[bare_(o,named(o)) for o in R.get(src_,[])]; o=joined(qs)
     if o:
-        dump(key,o,('UV',)); u=get_uv(o.data,'UV'); set_uv(o.data,u-np.floor(u.min(0)) if u.min()<0 or u.max()>1 else u,'UV'); c=bake(o,sz,'colour','UV')[...,:3]; al=bake(o,sz,'alpha','UV')[...,0]
+        dump(key,o,('UV',)); own=[n.image for m in o.data.materials if m and m.name.startswith('eyeball_') for n in m.node_tree.nodes if n.type=='TEX_IMAGE' and n.image and n.name!='_b']
+        if key=='eyes' and own:                                                         # the new eyes: their picture is the front of the eye, 24.8 mm wide, the side of the nose on the right. The eyeball is wider than that, so a baked picture would miss most of it
+            w_,h_=own[0].size; q=np.empty(w_*h_*4,np.float32); own[0].pixels.foreach_get(q); save8(q.reshape(h_,w_,4)[...,:3],'eyes_own'); I['slots'][key]['own']=dict(wide=24.8,iris=5.85,pupil=1.80); say('   the eyes bring their own picture',w_)
+        u=get_uv(o.data,'UV'); set_uv(o.data,u-np.floor(u.min(0)) if u.min()<0 or u.max()>1 else u,'UV'); c=bake(o,sz,'colour','UV')[...,:3]; al=bake(o,sz,'alpha','UV')[...,0]
         im=[n.image for m in o.data.materials if m for n in m.node_tree.nodes if n.type=='TEX_IMAGE' and n.image and n.name!='_b']; I['slots'][key].update(images=[bpy.path.abspath(i.filepath) for i in im]); save8(np.dstack([al,al,al]),key+'_a'); save8(srgb(np.clip(c,0,1)),key+'_c')
 for o in R.get('cap',[]): q=copy_(o,named(o)); q and dump('cap',q,('UV',))
 # ------------------------------------------------------------------ hairs

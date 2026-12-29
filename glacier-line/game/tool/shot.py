@@ -169,7 +169,7 @@ def build(J):
             if not(f.startswith('st_') and f.endswith('.json')): continue
             if os.path.exists(PL+f[:-5]+'.npz'): listed(f[:-5],E,R)
             for r in json.load(open(PL+f))['lamps']:
-                if math.dist(r[:3],E.p)<J.get('lamps',60.): lamp_(r)
+                if math.dist(r[:3],E.p)<J.get('lamps',60.) and (J.get('dark',1) or len(r)<15 or not r[14]): lamp_(r)          # the last number: burns only in the dark
         say('story')
     if J.get('cover'): listed('cover',E,R,9,J['cover']); say('cover')                                  # made for this standpoint by cover.py eye X Y
     if 'bridge' in W: [add(f[:-4]) for f in sorted(os.listdir(PK)) if f.startswith(('stones_','mortar','edge_','railing','rock_face','rock_cut','rock_plug','portal_stones','portal_mortar','portal_kit'))]; say('bridge')
@@ -184,5 +184,5 @@ if __name__=='__main__':
     J=json.load(open(args()[0])); reset(); W,H=J.get('W',960),J.get('H',540); cycles(W,H,J.get('spp',32),threads=J.get('threads',4),adaptive=J.get('ad',.03),bounces=tuple(J.get('bounces',(4,2,3,5,12)))); s=bpy.context.scene; s.render.use_simplify=True; s.cycles.texture_limit_render=str(J.get('tex','2048')); az,el=J.get('sun',(160.,38.)); daylight(az=az,el=el,view=J.get('sky',80.),up=tuple(J.get('up',(6.,1.6)))); water_cy.NOW=J.get('now',3.); E=build(J); y,p=math.radians(J['yaw']),math.radians(J['pitch']); e=J['eye']; camera(e,(e[0]+math.sin(y)*math.cos(p),e[1]+math.cos(y)*math.cos(p),e[2]+math.sin(p)),fov=J.get('fov',60.),clip=(.05,60000)); s.cycles_curves.shape='RIBBONS'
     if any(J.get(k) for k in('train','cars','walkers')): import life; life.all_(J)
     if J.get('extra'): exec(open(J['extra']).read())
-    if J.get('quick'): s.view_settings.exposure=.5; render(J['out'])
+    if J.get('quick'): s.view_settings.exposure=J.get('ev',.5); render(J['out'])
     else: passes(J['out'],J.get('strips',1)); J.get('nosky') or sky_only(J['out'][:-4]+'_sky.exr')

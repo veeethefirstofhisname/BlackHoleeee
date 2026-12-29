@@ -543,7 +543,7 @@ def finish(name,y):
     if not loop:
         y=y[:n]; e=np.abs(y); last=np.nonzero(e>e.max()*10**(-55/20))[0][-1]+1; y=y[:min(last+200,n)].copy(); m=min(int(len(y)*.18),SR*2); w=.5+.5*np.cos(np.linspace(0,np.pi,m)); y[-m:]*=w; y[:24]*=np.linspace(0,1,24)
     return y*(dB(-3)/np.abs(y).max())
-def save(name,y): q=np.round(y*32767).astype('<i2'); w=wave.open(os.path.join(OUT,name+'.wav'),'wb'); w.setnchannels(1 if y.ndim==1 else 2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(q.tobytes()); w.close()
+def save(name,y): q=np.round(y*32767).astype('<i2'); f=os.path.join(OUT,name+'.wav'); w=wave.open(f+'.new','wb'); w.setnchannels(1 if y.ndim==1 else 2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(q.tobytes()); w.close(); os.replace(f+'.new',f)          # a new file: whoever has a link to the old one keeps it
 def load(name): w=wave.open(os.path.join(OUT,name+'.wav'),'rb'); assert (w.getframerate(),w.getsampwidth())==(SR,2),name; c=w.getnchannels(); y=np.frombuffer(w.readframes(w.getnframes()),'<i2')/32768.; return y if c==1 else y.reshape(-1,2)
 def loud(y):
     """K weighted level in dB, loudest quarter of a second"""

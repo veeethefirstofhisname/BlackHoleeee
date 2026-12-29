@@ -19,7 +19,7 @@ struct Cast {
         const Life& l = d.life; const double k = d.size > 0 ? d.size : 1; a.at = d.at.at / k; a.yaw = std::atan2(d.at.forward.x, d.at.forward.y); const V3 ahead(std::sin(a.yaw), std::cos(a.yaw), 0), right(ahead.y, -ahead.x, 0); const bool level = d.at.up.z > .99999;
         const auto way = [&](const V3& w) { return level ? w : ahead * dot(w, d.at.forward) - right * dot(w, d.at.left) + V3(0, 0, dot(w, d.at.up)); }; const auto point = [&](const V3& w) { return a.at + way(w - d.at.at) / k; };
         a.act = body::act_named(d.act); a.doing = l.doing.c_str(); a.looks = l.looks; a.look = point(l.look); a.says = l.says.c_str(); a.said_for = l.said_for; a.say_takes = l.say_takes; a.sounds = l.sounds.c_str(); a.listens = l.listens; a.mood = static_cast<body::Mood>(std::max(0, std::min(l.mood, 6)));
-        for (std::size_t s = 0; s < 2; ++s) { const Grip& g = l.hold[s]; a.hold[s].on = g.on; a.hold[s].at = point(g.at); a.hold[s].along = way(g.along); a.hold[s].grip = g.tight; }
+        for (std::size_t s = 0; s < 2; ++s) a.hold[s] = hands::hold(l.hold[s], d, q.pose);                                     // a place at the ear or under the arm rides on the head or the chest
         if (l.wheel) body::hold_wheel(a, point(l.hub), way(l.axis), l.rim / k, l.turned);
         a.seat = l.seat / k; a.push = l.push; a.free = l.free;
         if (l.uneven && d.on == 0) { V3 slope; for (std::size_t s = 0; s < 2; ++s) { V3 p = q.probe[s] * k; if (std::abs(p.x - d.at.at.x) + std::abs(p.y - d.at.at.y) > 1.5) p = d.at.at; const Touch t = v.world.down(V3(p.x, p.y, d.at.at.z + .6), 1.2); const bool firm = t.ok && t.n.z > .6; a.floor[s] = (firm ? d.at.at.z + .6 - t.t : d.at.at.z) / k; slope = slope + (firm ? t.n : V3(0, 0, 1)); } a.floor_up = unit(slope); a.uneven = true; }
@@ -27,6 +27,8 @@ struct Cast {
     void move(const Show& s, const Valley& v, double dt) { for (const Drawn& d : s.things) { const std::string n = who(d); if (n.empty()) continue; std::unique_ptr<body::Person>& q = living[d.key]; if (!q) q = std::make_unique<body::Person>(rig(n), static_cast<std::uint32_t>(d.key)); body::Ask a; ask(d, v, *q, a); q->step(moves, a, dt); } }
 };
 
+/// a thing in somebody's hands that rides on his head or his chest
+inline void ride_on(Show& s, const Cast& c) { std::map<std::uint64_t, const Drawn*> who; for (const Drawn& d : s.things) who[d.key] = &d; for (Drawn& d : s.things) if (d.whose) { const auto p = who.find(d.whose); const auto q = c.living.find(d.whose); if (p != who.end() && q != c.living.end()) d.at = hands::place(d, *p->second, q->second->pose); } }
 /// where a thing stands in the valley, whatever carries it
 inline Pose in_valley(const Show& s, const Drawn& d, int deep = 0) { if (d.on == 0 || deep > 4) return d.at; for (const Drawn& c : s.things) if (c.key == d.on) return parts::in(in_valley(s, c, deep + 1), d.at); return d.at; }
 
@@ -61,7 +63,7 @@ int main(int argc, char** argv) {
         else if (k == "sec") { alive = true; const double e = a.t + std::atof(x.c_str()); while (a.t < e) { turn(); a.tick(); } }
     }
     if (!alive) { alive = true; const double e = a.t + 5; while (a.t < e) { turn(); a.tick(); } }
-    s.show(now); cast.move(now, *v, 1 / 60.);
+    s.show(now); cast.move(now, *v, 1 / 60.); ride_on(now, cast);
     FILE* f = std::fopen(argv[1], "w"); if (!f) return 1; const auto frame = [&](const Pose& p, double k) { const V3 r = p.left * -k, q = p.forward * k, u = p.up * k; std::fprintf(f, "[%.7g,%.7g,%.7g,%.8g,%.7g,%.7g,%.7g,%.8g,%.7g,%.7g,%.7g,%.8g]", r.x, q.x, u.x, p.at.x, r.y, q.y, u.y, p.at.y, r.z, q.z, u.z, p.at.z); };
     const View& e = now.view; std::fprintf(f, "{\"eye\":[%.6f,%.6f,%.6f],\"yaw\":%.5f,\"pitch\":%.5f,\"roll\":%.5f,\"fov\":%.3f,\"inside\":%d,\n", e.at.x, e.at.y, e.at.z, e.yaw * 180 / kPi, e.pitch * 180 / kPi, e.roll * 180 / kPi, e.fov, e.inside);
     const Air& w = now.air; std::fprintf(f, "\"clock\":%.4f,\"day\":%d,\"cloud\":%.3f,\"rain\":%.3f,\"fog\":%.3f,\"wind\":%.3f,\"wet\":%.3f,\"storm\":%.3f,\"goal\":\"%s\",\"time\":%.4f,\n\"things\":[", w.clock, w.day, w.cloud, w.rain, w.fog, w.wind, w.wet, w.storm, now.words.goal.c_str(), now.time);

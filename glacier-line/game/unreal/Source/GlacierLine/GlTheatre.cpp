@@ -420,6 +420,8 @@ struct AGlTheatre::FStage
 
 	void Move(const std::vector<gl::Drawn>& List, double Seconds)
 	{
+		std::vector<const gl::Drawn*> Riding;          // a telephone at the ear, a cup at the mouth, the ball under the arm: placed again when the bones have moved
+		for (const gl::Drawn& D : List) if (D.whose != 0) Riding.push_back(&D);
 		// first all that moves by itself, then what hangs on it: a carrier may stand behind its load in the list
 		for (const bool bHanging : {false, true}) for (const gl::Drawn& D : List)
 		{
@@ -446,6 +448,16 @@ struct AGlTheatre::FStage
 				Finish(T, D, Seconds);
 				Late.erase(Late.begin() + static_cast<std::ptrdiff_t>(I));
 			}
+		}
+		for (const gl::Drawn* D : Riding)
+		{
+			const auto Item = Things.find(D->key), Who = Things.find(D->whose);
+			if (Item == Things.end() || Who == Things.end() || !Item->second.Main || !Who->second.Person || Item->second.Stood != Picture || Who->second.Stood != Picture) continue;
+			const auto Me = std::find_if(List.begin(), List.end(), [&](const gl::Drawn& P) { return P.key == D->whose; });
+			if (Me == List.end()) continue;
+			gl::Drawn Moved = *D;
+			Moved.at = Who->second.Person->Held(*D, *Me);
+			if (D->on == 0) Place(Item->second, Moved); else Hang(Item->second, Moved);
 		}
 		for (auto& One : Late) Face(*One.first, EFace::Gone);      // no carrier: tried again in the next picture
 		Late.clear();

@@ -51,11 +51,14 @@ struct Answer { std::vector<std::string> need; std::string text, to, id; Line_ l
 struct Spoken { double takes = 0; std::string sounds; };                                                         // a recorded voice: its seconds and what the mouth does (Speech::play in gl_body.h)
 struct Part { std::vector<Line_> lines; std::vector<std::vector<std::string>> before; std::vector<Answer> answers; std::string next; std::vector<std::string> need; std::string otherwise; };
 struct Talk { std::string id, first; std::map<std::string, Part> parts; std::vector<std::string> order; };
+/// somebody who answers when a player says hello (story/village.talk). before: what he is called as long as nobody knows his name; known: one of these conditions is enough to know it; with: these two are together and have the same conversations
+struct Neighbour { std::string before, name, with; std::vector<std::string> known; };
 
 /// something the game has to show: "weather storm", "train go platform", "say c1_watch" ...
 struct Cue { std::string what; std::vector<std::string> args; std::string raw; };
 
 struct Story {
+    std::map<std::string, Neighbour> folk;
     std::map<std::string, std::string> names;                                           // how a speaker is called on the screen, where it is not his own word
     std::vector<Chapter> chapters; std::map<std::string, Talk> talks; std::vector<std::string> errors; std::map<std::string, int> moods; std::map<std::string, Spoken> voices;          // voices: by the number of the line; moods: number of a line and the face it is said with, 0 calm (as in gl_show.h)
 
@@ -72,12 +75,22 @@ struct Story {
             else { Step& s = chapters.back().steps.back(); if (k == "goal") s.goal = r; else if (k == "need") { for (auto& w : words(r)) s.need.push_back(w); } else if (k == "until") { for (auto& w : words(r)) s.until.push_back(w); } else if (k == "on") { for (auto& w : split(r, '|')) s.on.push_back(w); } else if (k == "do") { for (auto& w : split(r, ';')) if (!w.empty()) s.act.push_back(w); } else if (k == "two") s.two = std::atof(r.c_str()); else errors.push_back("line " + std::to_string(n) + ": what is " + k); }
         }
     }
+    /// NAME [with OTHER] "what one calls him before" ["his name" conditions]
+    bool read_person(const std::string& l) {
+        std::vector<std::size_t> q; for (std::size_t i = 0; i < l.size(); ++i) if (l[i] == '"') q.push_back(i); if (q.size() != 2 && q.size() != 4) return false; const auto w = words(l.substr(0, q[0])); if (w.empty() || (w.size() != 1 && (w.size() != 3 || w[1] != "with"))) return false;
+        Neighbour n; if (w.size() == 3) n.with = w[2]; n.before = l.substr(q[0] + 1, q[1] - q[0] - 1); if (q.size() == 4) { n.name = l.substr(q[2] + 1, q[3] - q[2] - 1); n.known = words(l.substr(q[3] + 1)); } folk[w[0]] = n; return true;
+    }
+    /// small talk (village.talk) has its faces and voices in the same files; who has not read it does not miss it there
+    static bool chatter(const std::string& id) { return id.compare(0, 6, "hello_") == 0; }
+    bool with_village() const { const auto i = talks.lower_bound("hello_"); return i != talks.end() && chatter(i->first); }
+    /// the number of the line without the name behind it: .jonas (with his name in it), .mira .tomas .aylin (said by this friend)
+    static std::string plain(const std::string& id) { const std::size_t e = id.rfind('.'); if (e == std::string::npos || id.find('.') == e) return id; for (const char* k : {".jonas", ".mira", ".tomas", ".aylin"}) if (id.compare(e, std::string::npos, k) == 0) return id.substr(0, e); return id; }
     void read_talk(const std::string& text) {
         std::istringstream f(text); std::string raw; Talk* t = nullptr; Part* p = nullptr; int n = 0, count = 0; const auto wrong = [&](const std::string& m) { errors.push_back((t ? t->id : std::string("talk")) + " line " + std::to_string(n) + ": " + m); };
         while (std::getline(f, raw)) {
             ++n; const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue;
             if (l.compare(0, 3, "== ") == 0) { const std::string id = trim(l.substr(3)); if (talks.count(id)) errors.push_back("twice: " + id); t = &talks[id]; t->id = id; t->first = "start"; t->order.push_back("start"); p = &t->parts["start"]; count = 0; continue; }
-            if (!t) { wrong("text before the first conversation"); continue; }
+            if (!t) { if (l.compare(0, 7, "person ") != 0 || !read_person(l.substr(7))) wrong("text before the first conversation"); continue; }
             if (l.compare(0, 2, "= ") == 0) { const std::string id = trim(l.substr(2)); if (t->parts.count(id)) wrong("twice: " + id); t->order.push_back(id); p = &t->parts[id]; continue; }
             if (l.compare(0, 3, "-> ") == 0) { p->next = trim(l.substr(3)); continue; }
             if (l.compare(0, 3, "if ") == 0) { const std::size_t e = l.find(" else "); if (e == std::string::npos) { wrong("if needs else"); continue; } p->need = words(l.substr(3, e - 3)); p->otherwise = trim(l.substr(e + 6)); continue; }          // this part only if ..., else jump
@@ -92,14 +105,14 @@ struct Story {
         std::set<std::string> ids; for (const auto& t : talks) for (const auto& q : t.second.parts) for (const Line_& l : q.second.lines) ids.insert(l.id);
         std::istringstream f(text); std::string raw; while (std::getline(f, raw)) {
             const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const auto w = words(l); if (w.size() % 2 == 0) { errors.push_back("moods.txt: " + l); continue; }
-            for (std::size_t i = 1; i + 1 < w.size(); i += 2) { const std::string id = w[0] + "." + w[i]; const int m = mood_named(w[i + 1]); if (m < 0 || !ids.count(id)) errors.push_back("moods.txt: " + id + " " + w[i + 1]); else moods[id] = m; }
+            for (std::size_t i = 1; i + 1 < w.size(); i += 2) { const std::string id = w[0] + "." + w[i]; if (chatter(id) && !with_village()) continue; const int m = mood_named(w[i + 1]); if (m < 0 || !ids.count(id)) errors.push_back("moods.txt: " + id + " " + w[i + 1]); else moods[id] = m; }
         }
     }
     /// voices.txt: number of the line, seconds, what the mouth does. A line with the name of the player in it stands there twice: without the name, and as ".jonas" with the one that he has if nobody has changed it
     /// more: another story whose lines may stand there too (the letters)
     void read_voices(const std::string& text, const Story* more = nullptr) {
         std::set<std::string> ids; for (const Story* const from : {static_cast<const Story*>(this), more}) if (from) for (const auto& t : from->talks) for (const auto& q : t.second.parts) { for (const Line_& l : q.second.lines) ids.insert(l.id); for (const Answer& a : q.second.answers) ids.insert(a.id); }
-        std::istringstream f(text); std::string raw; while (std::getline(f, raw)) { const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const auto w = words(l); const double s = w.size() == 3 ? std::atof(w[1].c_str()) : 0; if (!(s > .1 && s < 90) || !ids.count(w[0].size() > 6 && w[0].compare(w[0].size() - 6, 6, ".jonas") == 0 ? w[0].substr(0, w[0].size() - 6) : w[0])) { errors.push_back("voices.txt: " + l.substr(0, 60)); continue; } voices[w[0]] = {s, w[2]}; }
+        std::istringstream f(text); std::string raw; while (std::getline(f, raw)) { const std::string l = trim(raw); if (l.empty() || l[0] == '#' || (chatter(l) && !with_village())) continue; const auto w = words(l); const double s = w.size() == 3 ? std::atof(w[1].c_str()) : 0; if (!(s > .1 && s < 90) || !ids.count(plain(w[0]))) { errors.push_back("voices.txt: " + l.substr(0, 60)); continue; } voices[w[0]] = {s, w[2]}; }
     }
     /// null: nobody has recorded this line
     const Spoken* voice(const std::string& line) const { const auto i = voices.find(line); return i == voices.end() ? nullptr : &i->second; }

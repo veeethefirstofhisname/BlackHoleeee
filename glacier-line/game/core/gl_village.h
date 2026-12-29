@@ -10,7 +10,7 @@ namespace gl {
 namespace village {
 
 /// the pictures and things for hands that telephone, take photographs or read are not drawn by gl_stage.h yet; until they are, such movements would look like a mime
-constexpr bool kThingsInHands = false;
+constexpr bool kThingsInHands = true;
 constexpr double kStart = .9, kLake = 12 * 60;                    // how fast somebody starts and stops (m/s2)
 
 /// hip: where one sits (else the same place), stay: seconds, act: a movement of gl_body.h, meet: number of a meeting of two rounds, first: who of the two begins to speak (1, -1); way: the points to the next stop; cross: the metres of it on which cars drive
@@ -297,18 +297,25 @@ inline bool car_comes(const Play& p, Rover& r, int number, const V3& w, double t
     return false;
 }
 
+/// could he stop here and answer somebody? Not on the road, not while he sits down or gets up, and in the rain only under a roof
+inline bool idle(const Rover& r) {
+    const Moment& m = r.now; if (!r.round) return false; const Halt& h = *r.round->halt[static_cast<std::size_t>(m.from)]; if (m.halt >= 0) return h.sits != 0 ? m.sits && m.left > 2.5 : true; if (r.round->tour->rain) return false;
+    for (int k = 0; k < h.crosses; ++k) { const double* const c = crossings() + 2 * (h.cross + k); if (m.m > c[0] - 1.6 && m.m < c[1] + .4) return false; } return true;
+}
+
 /// the words of a line of the table. A round is written as one word, "walk:ROUND" or "walk:ROUND:side": the second word of a line is always a place or a vehicle
 inline std::vector<std::string> job(std::string where) { if (where.compare(0, 5, "walk:") == 0) for (char& c : where) if (c == ':') c = ' '; return gl::words(where); }
 /// one picture for one of them. company: the whole company (gl_company.h), e: he, w: the words of his line in the table ("walk ROUND [side]", from job())
 template <class C, class E> void step(C& company, const Play& p, E& e, const std::vector<std::string>& w, double dt) {
-    Rover& r = e.rove; const int side = w.size() > 2 ? std::atoi(w[2].c_str()) : 0; const Round* const now = round(w[1], raining(p), p.weather.hour); const double clock = p.clock; const auto level = [](V3 a) { a.z = 0; return a; };
+    Rover& r = e.rove; const int side = w.size() > 2 ? std::atoi(w[2].c_str()) : 0; const Round* const now = round(w[1], raining(p), p.weather.hour); const double clock = p.clock; const bool asked = company.asked(e.who);          // asked: a player talks to him. He stays where he is and is late afterwards, like behind a car
+    const auto level = [](V3 a) { a.z = 0; return a; };
     const auto leave = [&] { e.here = false; r.active = r.waits = r.looks = false; };
     // comes and goes only where nobody looks. In the dark of a new chapter everybody is where he belongs at once
     const bool due = company.dark || (r.again -= dt) <= 0; if (due) r.again = .5 + .3 * some(e.who, clock); const auto stay = [&] { if (e.here && !e.sits) company.halt(p, e, dt); };
     if (!e.here || !r.active) {
         if (!due) { stay(); return; } if (e.here && company.seen(p, C::feet_of(p, e), 420)) { stay(); return; } if (!now) { leave(); return; } const Moment m = now->at(clock, side); if (company.seen(p, m.at, 420)) { stay(); return; }
         company.put(p, e, -1, m.at, m.yaw, m.sits); r = Rover(); r.round = now; r.side = side; r.active = true; r.clock = clock; r.at = e.s.at; r.now = m; r.again = .5; r.calm = 3;
-    } else if (r.round != now && due && !company.seen(p, C::feet_of(p, e), 420)) { leave(); return; }
+    } else if (r.round != now && due && !asked && !company.seen(p, C::feet_of(p, e), 420)) { leave(); return; }
     const Round& q = *r.round; const V3 me = e.s.at; V3 eye = company.eye.at; const double far_ = length(me - eye); const bool close = far_ < 70;
     // he was moved by something else (out of the way of a car): goes on from where he stands now
     const double gone = clock - r.clock; r.clock = clock; if (std::abs(gone - dt) > .04 || length(level(me - r.at)) > .02) { if (gone > dt) r.late += gone - dt; if (std::abs(gone) > 30 && !company.seen(p, me, 420)) r.late = 0; if (gone < 0) r.late = std::max(0., r.late + gone); const Moment m = q.at(clock - r.late, r.side); r.off = level(me - m.at); r.off_v = V3(); if (length(r.off) > 6 && !company.seen(p, me, 420) && !company.seen(p, m.at, 420)) r.off = V3(); }
@@ -330,19 +337,19 @@ template <class C, class E> void step(C& company, const Play& p, E& e, const std
         aside = any ? hold : 0; r.stuck = stop < .5 + n.v * n.v / 3 ? r.stuck + dt : std::max(0., r.stuck - dt); if (stop < .5 + n.v * n.v / 3 && r.stuck < 9) { want = 0; r.looks = true; r.look = who + V3(0, 0, 1.6); r.look_left = std::max(r.look_left, .6); } if (r.stuck > 13) r.stuck = 0; r.aside = aside;
     }
     const E* mate = nullptr; for (const E& o : company.people) if (&o != &e && o.here && o.rove.active) { if (r.side && o.rove.round == r.round) { mate = &o; break; } if (n.halt >= 0 && q.halt[static_cast<std::size_t>(n.halt)]->meet && o.rove.now.halt >= 0 && o.rove.round->halt[static_cast<std::size_t>(o.rove.now.halt)]->meet == q.halt[static_cast<std::size_t>(n.halt)]->meet) { mate = &o; break; } }
-    if (r.side && mate && mate->rove.late > r.late + .25) want = std::min(want, mate->rove.late > r.late + .9 ? 0 : .6);
+    if (r.side && mate && mate->rove.late > r.late + .25) want = std::min(want, mate->rove.late > r.late + .9 ? 0 : .6); if (asked) { want = 0; r.greets = 0; }
 
     // his own time: stands still, or goes a little faster until he is where the clock wants him
-    r.pace = towards(r.pace, want, dt * 1.9 / std::max(q.tour->pace, .8)); double go = r.pace; const bool may = !(r.side && mate && mate->rove.late > r.late + .1); if (r.late > 0 && want > .99 && may) go += n.halt < 0 ? std::min(.12, .3 * r.late) : n.left > 4 && n.since > 3 ? std::min(3., r.late) : 0; r.late = std::max(0., r.late + dt * (1 - go));
-    r.now = q.at(clock - r.late, r.side); const Moment& m = r.now; const V3 l = right_of(m.yaw), goal = m.sits ? V3() : l * aside; { const double k = 1.7; const V3 d = r.off - goal; r.off_v += (d * (-k * k) - r.off_v * (2 * k)) * dt; r.off += r.off_v * dt; if (length(r.off - goal) < 2e-4 && length(r.off_v) < 1e-3) { r.off = goal; r.off_v = V3(); } }
+    r.pace = towards(r.pace, want, dt * (asked ? 3.2 : 1.9) / std::max(q.tour->pace, .8)); double go = r.pace; const bool may = !(r.side && mate && mate->rove.late > r.late + .1); if (r.late > 0 && want > .99 && may) go += n.halt < 0 ? std::min(.12, .3 * r.late) : n.left > 4 && n.since > 3 ? std::min(3., r.late) : 0; r.late = std::max(0., r.late + dt * (1 - go));
+    r.now = q.at(clock - r.late, r.side); const Moment& m = r.now; const V3 l = right_of(m.yaw), goal = m.sits ? V3() : asked ? r.off : l * aside; { const double k = 1.7; const V3 d = r.off - goal; r.off_v += (d * (-k * k) - r.off_v * (2 * k)) * dt; r.off += r.off_v * dt; if (length(r.off - goal) < 2e-4 && length(r.off_v) < 1e-3) { r.off = goal; r.off_v = V3(); } }
     // steps, height and the look of the feet
     const V3 to = m.at + r.off, d = level(to - me); const double moved = length(d); e.legs += moved; e.v += (moved / std::max(dt, 1e-4) - e.v) * (1 - std::exp(-12 * dt)); if (moved < 1e-7 && e.v < .05) e.v = 0; e.s.at.x = to.x; e.s.at.y = to.y; e.home = m.yaw; e.here = true; e.high = .47;
     if (m.sits) { V3 g; if (!e.sits || moved > 1e-5) { if (p.ground(V3(to.x, to.y, m.at.z), .3, g)) e.s.at.z = e.sits ? towards(e.s.at.z, g.z, dt * .4) : g.z; e.sits = true; } e.s.act = Act::Sit; e.s.speed = 0; e.v = 0; e.low = false; }
     else { e.sits = false; const bool seat = m.halt >= 0 && q.halt[static_cast<std::size_t>(m.halt)]->sits; if (close && !seat) company.feet(p, e, std::abs(e.s.at.z - m.at.z) > .6 ? m.at.z : lerp(m.at.z, e.s.at.z, .3), false, dt); else { e.s.at.z = close ? towards(e.s.at.z, m.at.z, dt * .4) : m.at.z; e.low = false; e.s.speed = e.v; e.s.act = e.v > 2.4 ? Act::Run : e.v > .12 ? Act::Walk : Act::Stand; } }
     r.at = e.s.at;
     // where the body looks: along the way, also when that leads round somebody
-    e.doing = ""; r.act = ""; if (m.halt >= 0) { const Halt& h = *q.halt[static_cast<std::size_t>(m.halt)]; const bool talk = std::strstr(h.act, "talk") != nullptr; if (talk) { if (mate && mate->rove.now.halt >= 0) r.act = speech(m.sits, r.side ? r.side : h.first, clock); } else r.act = shown(h.act); if (h.sits && !m.sits) r.act = ""; if (m.since > (h.sits ? 2.6 : .7) && m.left > .5 && length(r.off_v) < .1) e.doing = r.act; if (h.sits && !m.sits && e.v < .1 && !*e.doing) e.doing = "stand_1"; }          // with a movement of his own nobody turns him to somebody else (Company::face)
-    double yaw = m.yaw; if (m.halt < 0 || length(r.off_v) > .25) { const V3 v = yaw_forward(m.yaw) * (m.v * r.pace) + r.off_v; if (length(v) > .3 && !(m.halt >= 0 && q.halt[static_cast<std::size_t>(m.halt)]->sits)) yaw = yaw_of(v); } if (m.sits || *e.doing || e.v >= .1 || (m.halt < 0 && !r.looks)) { const double a = turn_between(e.s.yaw, yaw), most = std::min(3.1, .25 + std::abs(a) * 5.5) * dt; e.s.yaw = std::remainder(e.s.yaw + clamp(a, -most, most), 2 * kPi); }
+    e.doing = ""; r.act = ""; if (m.halt >= 0) { const Halt& h = *q.halt[static_cast<std::size_t>(m.halt)]; const bool talk = std::strstr(h.act, "talk") != nullptr; if (talk) { if (mate && mate->rove.now.halt >= 0) r.act = company.asked(mate->who) ? "" : speech(m.sits, r.side ? r.side : h.first, clock); } else r.act = shown(h.act); if (h.sits && !m.sits) r.act = ""; if (m.since > (h.sits ? 2.6 : .7) && m.left > .5 && length(r.off_v) < .1) e.doing = r.act; if (h.sits && !m.sits && e.v < .1 && !*e.doing) e.doing = "stand_1"; }          // with a movement of his own nobody turns him to somebody else (Company::face)
+    double yaw = m.yaw; if (m.halt < 0 || length(r.off_v) > .25) { const V3 v = yaw_forward(m.yaw) * (m.v * r.pace) + r.off_v; if (length(v) > .3 && !(m.halt >= 0 && q.halt[static_cast<std::size_t>(m.halt)]->sits)) yaw = yaw_of(v); } if (!asked && (m.sits || *e.doing || e.v >= .1 || (m.halt < 0 && !r.looks))) { const double a = turn_between(e.s.yaw, yaw), most = std::min(3.1, .25 + std::abs(a) * 5.5) * dt; e.s.yaw = std::remainder(e.s.yaw + clamp(a, -most, most), 2 * kPi); }
 
     // whom he looks at: whoever he talks to; a player who comes by, once, and not every time; the other one of two who walk together, now and then
     if (r.look_left > 0) r.look_left -= dt; else r.looks = r.nods = false; r.calm -= dt; if (!close) return; const Person* best = nullptr; double least = 1e9; V3 head; for (const Person& h : p.people) { if (!h.here) continue; const V3 a = p.world(h.s, Play::above(h.s)); const double x = length(level(a - e.s.at)); if (x < least) { least = x; best = &h; head = a; } }

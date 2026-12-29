@@ -13,7 +13,7 @@ out+=[n('ride','motor_boat',-161.9,2775.35,0.,77.),n('ride','lake_boat',-210.,33
 for i,q in enumerate(b): out.append(n('ride',own[i],float(q['x']),float(q['y']),0.,cw(q['yaw']+180)) if i in own else n('boat','story/quay_sail_1',-174.498,2750.721,1.3) if q['model']=='sail_1' and q['y']<2800 else n('sail' if 'sail' in q['model'] and q['y']>2800 else 'boat',q['model'],float(q['x']),float(q['y']),cw(q['yaw'])))
 out.append(n('boat','story/quay_sail_0',-212.147,2755.802,-67.9))                       # both moored with their sails down (st_quay)
 FREE=[(1,-.52,1.855),(1,.52,2.945)]                                                  # the seat where the player wakes up, and the one of Mira
-name=lambda k:'loco' if k==0 else 'coach_%d'%k; rows=[(w,k,x,y,z,cw(t+180)) for w,(k,x,y,z,t) in S['riders'] if not any(k==q[0] and abs(x-q[1])<.1 and abs(y-q[2])<.1 for q in FREE)]
+name=lambda k:'loco' if k==0 else 'coach_%d'%k; rows=[(w,k,x,y,z,cw(t+180)) for w,(k,x,y,z,t) in S['riders'] if k and not any(k==q[0] and abs(x-q[1])<.1 and abs(y-q[2])<.1 for q in FREE)]
 for w,k,x,y,z,t in rows: out.append(n('on',name(k),'people/'+w,float(x),float(y),float(z),t))
 P={os.path.basename(f)[:-4] for f in glob.glob(B+'game/pkg/table_*.glm')}; r=random.Random(41); last=[]
 for k in range(1,5):

@@ -23,7 +23,6 @@ sail sail_0 -520 3800 -137.5
 boat boat_a -120 2792 -126.1
 boat boat_b -222 2810 -51.6
 boat story/quay_sail_0 -212.147 2755.802 -67.9
-on loco people/driver -0.42 4.62 1.398 0
 on coach_1 people/p00 -1.005 5.055 1.02 0
 on coach_1 people/p01 -1.005 6.145 1.02 -180
 on coach_1 people/p02 1.005 5.055 1.02 0

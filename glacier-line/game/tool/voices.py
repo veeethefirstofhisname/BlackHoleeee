@@ -40,7 +40,7 @@ MANNER={'':(1,1,1,0,1,0,0),'shout':(1.20,1.08,.95,1.0,.9,0,3.0),'raise':(1.08,1.
 WHOLE=dict(c4_chain='raise',c4_middle='raise',c4_land='raise',c5_behind='raise',c7_couple='raise')                     # storm, waves, waterfall, engine
 LINE={'c1_watch.006':'clear','c1_watch.007':'clear','c2_nelly.008':'clear','c1_conductor.003':'clear','c4_sheet.001':'clear','c7_kobel.002':'clear','c6_wall.005':'clear','c7_couple.001':'clear_raise','c3_anna.001':'shout','c1_wall.001':'raise','c1_beat.010':'hush','c3_anna.006':'hush','c3_anna.007':'hush','c3_anna.008':'hush','c2_nelly.012':'hush','c2_nelly.009':'hush','c6_gallery.004':'hush','c6_there.001':'hush','c6_wall.001':'read','c6_wall.002':'read','c6_wall.003':'read','c6_wall.010':'hush','c6_wall.011':'hush','c1_watch.009':'read','c2_bells.001':'read','c4_sheet.003':'read','c2_photo.004':'hush',
  'c6_radio.004':'raise','c7_bridge.002':'raise','c7_bridge.003':'hush','c7_decide.012':'raise','c7_decide.013':'raise','c7_decide.017':'raise','c7_decide.018':'hush','c7_decide.027':'speech','c7_decide.028':'speech','c7_decide.029':'speech','c7_decide.030':'speech','c7_decide.031':'speech','c7_decide.032':'hush','c7_kobel.001':'raise','c7_kobel.007':'hush','c7_kobel.008':'hush','c7_beat.008':'hush','c7_beat.006':'hush','c3_chase2.004':'hush','c3_chase1.004':'hush','c1_conductor.007':'hush','c1_wall.008':'hush','c7_watch.001':'hush','c1_watch.010':'hush'}
-ANSWER={'c1_beat.007':'worried','c1_beat.008':'calm','c1_conductor.004':'calm','c1_conductor.005':'surprised','c2_martin.005':'calm','c2_map.008':'worried','c2_match.008':'worried','c2_nelly.004':'worried','c2_nelly.006':'worried','c3_chase2.005':'angry','c3_chase2.006':'sad','c4_phone.006':'angry','c4_phone.007':'angry','c5_farm.003':'worried','c5_farm.004':'glad','c6_wall.006':'surprised','c7_decide.008':'angry','c7_decide.010':'surprised','c7_kobel.003':'worried','c1_wake.005':'glad'}
+ANSWER={'hello_bieri_1.002':'surprised','hello_villager_8_1.003':'glad','hello_egli_2.004':'worried','hello_lauber_1.002':'glad','c1_beat.007':'worried','c1_beat.008':'calm','c1_conductor.004':'calm','c1_conductor.005':'surprised','c2_martin.005':'calm','c2_map.008':'worried','c2_match.008':'worried','c2_nelly.004':'worried','c2_nelly.006':'worried','c3_chase2.005':'angry','c3_chase2.006':'sad','c4_phone.006':'angry','c4_phone.007':'angry','c5_farm.003':'worried','c5_farm.004':'glad','c6_wall.006':'surprised','c7_decide.008':'angry','c7_decide.010':'surprised','c7_kobel.003':'worried','c1_wake.005':'glad'}
 # said in another way than written: pieces with their own mood and manner ('-': as the line)
 SAY={'c2_klara.010':[("The blue one, behind the house. If you scratch it, you will be washing dishes until Christmas.",'-','-'),("Mother! Somebody for you!",'calm','shout')],
  'c1_timetable.003':[("There is a strip of paper in it.",'-','-'),("Cantonal Bank. One hundred notes of one hundred francs. The thirteenth of February, nineteen seventy four.",'calm','read')],
@@ -96,9 +96,24 @@ ROLE.update(
  bank=R('bm_daniel*.6+bm_fable*.4','bm_daniel',True,pitch=.97,lively=.85,pace=.89),
  mother=R('bf_isabella*.6+af_sarah*.4','bf_isabella',True,pitch=.93,lively=1.15,pace=.93),
  bride=R('bf_lily*.7+af_heart*.3','bf_lily',True,pitch=1.05,pace=.93,breath=.15,pause=1.15))
+# ---- people of the village and guests, who only answer when somebody says hello (story/village.talk)
+ROLE.update(
+ villager_1=R('am_michael*.45+am_eric*.55','am_eric*.6+am_michael*.4',pitch=1.05,lively=1.15,pace=1.02),
+ villager_2=R('af_nova*.55+af_sarah*.45','af_nova',pitch=1.02,lively=1.15,pace=1.02),
+ villager_3=R('am_adam*.5+bm_daniel*.5','bm_daniel',True,pitch=.97,lively=.95,pace=.93,body=.975,breath=.12),
+ villager_4=R('bf_emma*.4+af_alloy*.6','bf_emma',True,pitch=1.02,lively=1.15,pace=1.05),
+ villager_5=R('af_jessica*.8+af_sky*.2','af_jessica',pitch=1.12,lively=.72,pace=.95,body=1.05),
+ villager_6=R('am_echo*.4+am_puck*.6','am_puck',pitch=.99,lively=1.15,pace=1.04,breath=.55,pause=.95),
+ villager_7=R('am_onyx*.55+am_fenrir*.45','am_onyx',True,pitch=.93,pace=.95,body=.95,breath=.08),
+ villager_8=R('bf_isabella*.45+bf_alice*.55','bf_alice*.5+bf_isabella*.5',True,pitch=1.02,lively=1.3,pace=.93,body=.99,old=.45,breath=.15),
+ crowd_1=R('af_alloy*.4+af_heart*.6','af_alloy',pitch=.95,lively=1.0,pace=.98,body=.985),
+ crowd_2=R('am_liam*.65+am_puck*.35','am_liam',pitch=1.06,lively=1.2,pace=1.0),
+ crowd_3=R('af_river*.6+bf_lily*.4','af_river*.5+bf_emma*.5',True,pitch=.95,lively=1.1,pace=.93,body=.985),
+ cafe_1=R('af_sky*.45+af_bella*.55','af_bella',pitch=1.08,lively=1.2,pace=1.0,body=1.01),
+ cafe_2=R('bm_fable*.55+am_michael*.45','bm_fable',True,pitch=.95,lively=1.05,pace=.95,body=.98))
 LETTER_MOOD=dict(l01='glad',l02='glad',l05='calm',l06='glad',l08='glad',l09='worried',l10='glad',l11='angry',l12='calm',l13='glad',l14='glad',l16='worried',l17='glad',l18='worried',l19='worried',l22='angry',l23='glad',l24='sad')
 # names: American, British
-LEX={'Anna':('ˈænə','ˈænə'),'Beat':('bˈAɑt','bˈAat'),'Ruedi':('ɹˈuədi','ɹˈuːədi'),'Grauholz':('ɡɹˈWhˌOlts','ɡɹˈWhˌɒlts'),'Steiner':('ʃtˈInəɹ','ʃtˈInə'),'Jakob':('jˈɑkˌɑb','jˈɑːkɒb'),'Aylin':('ˈIlɪn','ˈIlɪn'),'Mira':('mˈiɹə','mˈiːɹə'),'Tomas':('tˈOmɑs','tˈQmas'),'Zaugg':('tsˈWk','tsˈWk'),'Kobel':('kˈObᵊl','kˈQbᵊl'),'Jonas':('ʤˈOnəs','ʤˈQnəs'),'Rieder':('ɹˈidəɹ','ɹˈiːdə'),'Viktor':('vˈɪktəɹ','vˈɪktə'),'A R':('ˈA ˈɑɹ','ˈA ˈɑː'),'J S':('ʤˈA ˈɛs','ʤˈA ˈɛs'),'O Kobel':('ˈO kˈObᵊl','ˈQ kˈQbᵊl'),'Vreni':('fɹˈɛni','fɹˈɛni'),'Vogt':('fˈOkt','fˈQkt'),'Kunz':('kˈʊnts','kˈʊnts'),'Frei':('fɹˈI','fɹˈI'),'Imhof':('ˈɪmhOf','ˈɪmhQf'),'Amsler':('ˈɑmzləɹ','ˈamzlə'),'Ueli':('ˈuəli','ˈuːəli'),'Hans':('hˈɑns','hˈans'),'Paolo':('pˈWlO','pˈWlQ')}
+LEX={'Anna':('ˈænə','ˈænə'),'Beat':('bˈAɑt','bˈAat'),'Ruedi':('ɹˈuədi','ɹˈuːədi'),'Grauholz':('ɡɹˈWhˌOlts','ɡɹˈWhˌɒlts'),'Steiner':('ʃtˈInəɹ','ʃtˈInə'),'Jakob':('jˈɑkˌɑb','jˈɑːkɒb'),'Aylin':('ˈIlɪn','ˈIlɪn'),'Mira':('mˈiɹə','mˈiːɹə'),'Tomas':('tˈOmɑs','tˈQmas'),'Zaugg':('tsˈWk','tsˈWk'),'Kobel':('kˈObᵊl','kˈQbᵊl'),'Jonas':('ʤˈOnəs','ʤˈQnəs'),'Rieder':('ɹˈidəɹ','ɹˈiːdə'),'Viktor':('vˈɪktəɹ','vˈɪktə'),'A R':('ˈA ˈɑɹ','ˈA ˈɑː'),'J S':('ʤˈA ˈɛs','ʤˈA ˈɛs'),'O Kobel':('ˈO kˈObᵊl','ˈQ kˈQbᵊl'),'Vreni':('fɹˈɛni','fɹˈɛni'),'Vogt':('fˈOkt','fˈQkt'),'Kunz':('kˈʊnts','kˈʊnts'),'Frei':('fɹˈI','fɹˈI'),'Imhof':('ˈɪmhOf','ˈɪmhQf'),'Amsler':('ˈɑmzləɹ','ˈamzlə'),'Ueli':('ˈuəli','ˈuːəli'),'Hans':('hˈɑns','hˈans'),'Paolo':('pˈWlO','pˈWlQ'),'Gina':('ʤˈinə','ʤˈiːnə'),'Aldo':('ˈɑldO','ˈaldQ'),'Egli':('ˈɛɡli','ˈɛɡli'),'Demir':('dəmˈɪɹ','dəmˈɪə'),'Lauber':('lˈWbəɹ','lˈWbə'),'Luca':('lˈukə','lˈuːkə')}
 FILTER_PLACE=('_radio','_phone')
 
 # ---------------------------------------------------------------------------------------------------------------- the lines
@@ -108,11 +123,11 @@ def lines():
     for l in open(GAME+'/story/moods.txt',encoding='utf-8'):
         w=l.split('#')[0].split()
         for i in range(1,len(w)-1,2): moods[w[0]+'.'+w[i]]=w[i+1]
-    for c in range(1,8):
+    for c in [f'c{k}' for k in range(1,8)]+['village']:
         t=None; n=0
-        for l in open(f'{GAME}/story/c{c}.talk',encoding='utf-8'):
+        for l in open(f'{GAME}/story/{c}.talk',encoding='utf-8'):
             l=l.strip()
-            if not l or l[0]=='#': continue
+            if not l or l[0]=='#' or (t is None and l.startswith('person ')): continue
             if l.startswith('== '): t=l[3:].strip(); n=0; continue
             if l.startswith(('= ','-> ','if ','do ')): continue
             n+=1; i=f'{t}.{n:03d}'
@@ -127,6 +142,7 @@ def lines():
         elif k=='text': a=o.get(i+'.001'); o[i+'.001']=(q['voice'],(a[1]+' \n ' if a else '')+x,LETTER_MOOD.get(q['id'],'calm'))
         elif k=='says': q['n']+=1; o[f"{i}.{q['n']:03d}"]=(q['who'],x,q['mood'])
     return o
+OWN=('mira','tomas','aylin')
 def plan():
     """id -> dict(who, pieces, filter): everything that is recorded"""
     o={}
@@ -139,6 +155,8 @@ def plan():
         talk=i.split('.')[0]; manner=LINE.get(i,WHOLE.get(talk,'')); radio='radio' if who=='radio' or (talk.endswith('_radio') and who=='beat') else 'phone' if talk.endswith('_phone') and who!='you' else ''
         piece=lambda L: [(a,mood if b=='-' else b,manner if c=='-' else c) for a,b,c in L]
         o[i]=dict(who=who,pieces=piece(SAY.get(i,[(x,'-','-')])),filter=radio)
+        if who=='you' and i.startswith('hello_'):                                                                         # small talk is said by whoever walks up: the friends say it with their own voices
+            for k in OWN: o[f'{i}.{k}']=dict(o[i],who=k)
         if i in NAMED: o[i+'.jonas']=dict(who=who,pieces=piece(NAMED[i]),filter=radio)
         assert all('{' not in p[0] for p in o[i]['pieces']),i
     return o
@@ -258,7 +276,7 @@ def say(words):
     print(f'done: {total:.0f} s of speech in {time.time()-T0:.0f} s')
 VERSION=1
 def table():
-    P=plan(); L=lines(); T={}; missing=[]; seconds=0
+    P=plan(); T={}; missing=[]; seconds=0
     for i in P:
         m=f'{WORK}/marks/{i}.json'
         if not (os.path.exists(m) and os.path.exists(f'{OUT}/{sound_name(i)}.wav')): missing.append(i); continue

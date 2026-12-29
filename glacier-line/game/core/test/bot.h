@@ -7,6 +7,11 @@
 #include <fstream>
 using namespace gl;
 /// GL_WORLD: a folder whose files go before those of the project, for things that are not finished yet
+#if defined(__GLIBC__)
+#include <malloc.h>
+/// big arrays go back to the computer as soon as they are freed: a test program that has read the valley keeps 180 MB instead of 640, so more of them can run side by side
+inline const bool kGivesBack = mallopt(M_MMAP_THRESHOLD, 131072) + mallopt(M_TRIM_THRESHOLD, 262144) > 0;
+#endif
 inline bool load_file(const std::string& n, std::vector<std::uint8_t>& o) { const char *w = std::getenv("GL_WORLD"), *r = std::getenv("GL_GAME"); const std::string g = r ? r : "/home/user/BlackHoleeee/glacier-line/game/"; for (const std::string& d : {w ? std::string(w) + "/" : g + "data/", g + "data/", g + "story/"}) { std::ifstream f(d + n, std::ios::binary); if (f) { o.assign(std::istreambuf_iterator<char>(f), {}); return true; } } return false; }
 inline bool load_text(const std::string& n, std::string& o) { std::vector<std::uint8_t> b; if (!load_file(n, b)) return false; o.assign(b.begin(), b.end()); return true; }
 struct Bot {

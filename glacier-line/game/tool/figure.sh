@@ -11,5 +11,5 @@ if [ ! -f "$T/raw.json" ] || [ "$blend" -nt "$T/raw.json" ]; then
   rm -f "$T"/*; LIMIT=${LIMIT:-3000} T=2 "$H/tool/bl.sh" -P "$H/tool/figure_dump.py" -- "$who" "$blend" "$T" ${film:+film=$who} "$@" > "$T/dump.log" 2>&1
   grep -q "DUMPED $who" "$T/dump.log" || { echo "figure.sh: Blender did not finish $who:"; tail -n 12 "$T/dump.log" | cut -c1-400; exit 2; }
 fi
-nice -n 10 "$B/venv/bin/python" "$H/tool/figure.py" "$who" "$T" "$@"; e=$?
-[ $e -eq 0 ] && [ -z "$KEEP" ] && rm -rf "$T"; exit $e
+python3 "$H/tool/gate.py" room 1900 1500; nice -n 10 "$B/venv/bin/python" "$H/tool/figure.py" "$who" "$T" "$@"; e=$?
+[ $e -eq 0 ] && [ -z "$KEEP" ] && [ ! -e "$B/out/KEEP_RAW" ] && rm -rf "$T"; exit $e

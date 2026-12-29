@@ -6,6 +6,7 @@ import sys,os,json,math
 if __name__=='__main__' and 'bpy' not in sys.modules and len(sys.argv)>3 and sys.argv[1].endswith('.json'):
     m=json.load(open(sys.argv[1])); J=dict(out=sys.argv[3],eye=m['eye'],yaw=m['yaw'],pitch=m['pitch'],fov=m['fov'],W=1280,H=720,spp=48,moment=os.path.abspath(sys.argv[1]),extra=os.path.abspath(__file__))
     d=240+m['day']; de=math.radians(23.44)*math.sin(2*math.pi*(d-81)/365.25); la=math.radians(46.7); h=math.radians(15*(m['clock']-13.483)); el=math.asin(math.sin(la)*math.sin(de)+math.cos(la)*math.cos(de)*math.cos(h)); az=math.atan2(-math.cos(de)*math.sin(h),math.sin(de)*math.cos(la)-math.cos(de)*math.sin(la)*math.cos(h)); J['sun']=[round(math.degrees(az)%360,2),round(math.degrees(el),2)]; J['dark']=int(math.degrees(el)<3)
+    so=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(max((x-a)/(b-a),0),1)); J['dark']=int(so(5.2,7.,m['clock'])*so(20.9,19.4,m['clock'])<.35 or m['storm']>.6)          # when street lamps burn, as in gl_weather.h
     for w in sys.argv[4:]:
         k,x=w.split('=',1)
         try: J[k]=json.loads(x)
@@ -26,9 +27,15 @@ def figure(who):
     for n in O.kids:
         if n.name=='Deformer' and n.p[2]=='Cluster' and n.find('Indexes'): i=np.asarray(n['Indexes'].p[0]); K.append(i); I.append(np.full(len(i),names.index(nm(n)))); W.append(np.asarray(n['Weights'].p[0],float))
     FIG[who]=dict(V=V,F=F,N=N,UV=UV,m=np.asarray(m),slots=slots,names=names,rest=np.array([B[n] for n in names]),K=np.concatenate(K),I=np.concatenate(I),W=np.concatenate(W)); return FIG[who]
-def bent(G,bones,names):
+def below(n,top='neck_02'):
+    import fg_rig
+    while n and n!=top: n=fg_rig.PARENT.get(n)
+    return n==top
+def bent(G,bones,names,own=False):
     """points and corner normals that follow the bones: the same sum that the graphics card makes in the game"""
-    A=np.array([bones[names.index(n)] for n in G['names']],float); at,R=A[:,:3],A[:,3:].reshape(-1,3,3); t=at-np.einsum('bij,bj->bi',R,G['rest']); K,I,W=G['K'],G['I'],G['W']; n=len(G['V']); v=np.zeros((n,3)); M=np.zeros((n,3,3)); s=np.zeros(n)
+    A=np.array([bones[names.index(n)] for n in G['names']],float); at,R=A[:,:3],A[:,3:].reshape(-1,3,3); t=at-np.einsum('bij,bj->bi',R,G['rest'])
+    if own: q=np.array([below(n) for n in G['names']]); c=at[G['names'].index('neck_02')]; t[q]=c+.001*(t[q]-c); R=R.copy(); R[q]*=.001          # one's own head shrinks to a point at the neck, as in the game: the camera is where the eyes are
+    K,I,W=G['K'],G['I'],G['W']; n=len(G['V']); v=np.zeros((n,3)); M=np.zeros((n,3,3)); s=np.zeros(n)
     np.add.at(v,K,W[:,None]*(np.einsum('kij,kj->ki',R[I],G['V'][K])+t[I])); np.add.at(M,K,W[:,None,None]*R[I]); np.add.at(s,K,W); v/=np.maximum(s,1e-9)[:,None]; c=G['F'].ravel(); q=np.einsum('kij,kj->ki',M[c],G['N']); return v,q/np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-9)
 PM={}
 def person_material(who,slot):
@@ -47,10 +54,11 @@ def person_material(who,slot):
     if c: L(c.outputs['Color'],P.inputs['Base Color'])
     if r:
         s=N.new('ShaderNodeSeparateColor'); L(r.outputs['Color'],s.inputs[0]); rough=N.new('ShaderNodeMath'); rough.operation='MULTIPLY'; rough.inputs[1].default_value=.7 if kind=='mouth' else 1.; L(s.outputs[1],rough.inputs[0]); L(rough.outputs[0],P.inputs['Roughness'])
-        if kind=='things': L(s.outputs[2],P.inputs['Metallic'])
+        if kind in('things','cloth','glasses'): L(s.outputs[2],P.inputs['Metallic'])          # buttons, buckles, rivets
     if n: s=N.new('ShaderNodeSeparateColor'); j=N.new('ShaderNodeCombineColor'); i=N.new('ShaderNodeInvert'); L(n.outputs['Color'],s.inputs[0]); L(s.outputs[0],j.inputs[0]); L(s.outputs[1],i.inputs['Color']); q=N.new('ShaderNodeSeparateColor'); L(i.outputs[0],q.inputs[0]); L(q.outputs[0],j.inputs[1]); L(s.outputs[2],j.inputs[2]); b=N.new('ShaderNodeNormalMap'); b.inputs['Strength'].default_value=.5 if kind=='eyes' else 1.; L(j.outputs[0],b.inputs['Color']); L(b.outputs[0],P.inputs['Normal'])
     put('Specular IOR Level',dict(skin=.38,eyes=.5,hair=.4,brows=.3,lashes=.25,cloth=.4,mouth=.5).get(kind,.5))
-    if kind in('skin','mouth'): put('Subsurface Weight',.6 if kind=='skin' else .3); put('Subsurface Radius',(1.,.35,.2)); put('Subsurface Scale',.0045)
+    if kind in('skin','mouth'): put('Subsurface Weight',.6 if kind=='skin' else .3); put('Subsurface Radius',(1.,.36,.19)); put('Subsurface Scale',.0024)          # as in gp_skin.py: red light goes 2.4 mm through real skin (2.7 in the profile of Unreal); with 4.5 noses and ears glowed
+   
     if kind=='eyes': put('Coat Weight',1.); put('Coat Roughness',.03); put('Coat IOR',1.376); put('Subsurface Weight',.25); put('Subsurface Radius',(1.,.55,.42)); put('Subsurface Scale',.002)
     if kind=='cloth': put('Sheen Weight',.25); put('Sheen Roughness',.5)
     sh=P.outputs[0]
@@ -59,7 +67,10 @@ def person_material(who,slot):
     L(sh,out.inputs[0]); PM[who,slot]=m; return m
 def person(p,names,k):
     """one figure with the bones of this moment"""
-    who=p['who']; G=figure(who); v,n=bent(G,p['bones'],names); M=np.array(p['m'],float).reshape(3,4); v=v@M[:,:3].T; n=n@M[:,:3].T; o0=M[:,3]; me=bpy.data.meshes.new(f'{who}_{k}'); nt=len(G['F']); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); me.loops.add(3*nt); me.loops.foreach_set('vertex_index',G['F'].astype(np.int32).ravel()); me.polygons.add(nt); me.polygons.foreach_set('loop_start',np.arange(0,3*nt,3,dtype=np.int32))
+    who=p['who']; G=figure(who); v,n=bent(G,p['bones'],names,bool(p['own'])); M=np.array(p['m'],float).reshape(3,4); v=v@M[:,:3].T; n=n@M[:,:3].T; o0=M[:,3].copy()
+    if p['own'] and p['act'] not in('sit','drive'):                                      # whoever stands or walks: the body hangs below the camera
+        a=[names.index('eye_'+s) for s in'lr']; o0+=np.array(J['eye'],float)-(np.array(p['bones'],float)[a,:3].mean(0)@M[:,:3].T+M[:,3])
+    me=bpy.data.meshes.new(f'{who}_{k}'); nt=len(G['F']); me.vertices.add(len(v)); me.vertices.foreach_set('co',v.astype(np.float32).ravel()); me.loops.add(3*nt); me.loops.foreach_set('vertex_index',G['F'].astype(np.int32).ravel()); me.polygons.add(nt); me.polygons.foreach_set('loop_start',np.arange(0,3*nt,3,dtype=np.int32))
     [me.materials.append(person_material(who,s)) for s in G['slots']]; me.polygons.foreach_set('material_index',G['m'].astype(np.int32)); me.polygons.foreach_set('use_smooth',np.ones(nt,bool)); u=me.uv_layers.new(name='UVMap'); u.uv.foreach_set('vector',G['UV'].astype(np.float32).ravel()); me.update(calc_edges=True); me.normals_split_custom_set(n.astype(np.float32)); o=bpy.data.objects.new(me.name,me); o.location=o0; o.pass_index=3; coll('people').objects.link(o); return o,v+o0
 def moment(J):
     S=json.load(open(J['moment'])); eye=np.array(J['eye'],float); near=J.get('things',400.); A={}; lost=set()

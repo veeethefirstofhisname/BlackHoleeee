@@ -1,0 +1,1090 @@
+# People answer: what somebody in the village says when a player walks up and says hello. Small talk, never a part of the story.
+# Written like the other conversations (top of core/gl_story.h). How one is chosen: core/gl_plot.h, "small talk".
+#
+# person <short name> "what one calls them before one knows them" "their name" <the name is known as soon as one of these is true>
+#        with <short name>: the two are together, they answer together and have the same conversations
+# hello_you_N        what the player says first. One of those that fit is taken, never the same one twice in a row
+# hello_<who>_N      an answer. "if ... else end" says when it fits; the first one that fits and has not been heard yet is taken
+# hello_<who>_again  when everything that fits has been heard; after that the old ones come round again
+# what may stand after "if", besides the steps and flags of the story: c1 .. c7, valley (after the story), morning noon afternoon evening, rain storm fair,
+#        friend (one of those who go along), known (one has talked to this person before), ending=1 (printed) =2 (Nelly told it) =3 (the seven bands), letter_l06 (this letter has been delivered)
+# do set met_gina 1  from now on one knows the name
+
+person mira "Mira" "Mira" c1 c2 c3 c4 c5 c6 c7 valley
+person tomas "Tomas" "Tomas" c1 c2 c3 c4 c5 c6 c7 valley
+person aylin "Aylin" "Aylin" c2 c3 c4 c5 c6 c7 valley
+person beat "Beat" "Beat" c1 c2 c3 c4 c5 c6 c7 valley
+person klara "The woman from the café" "Klara" c2_klara c3 c4 valley
+person nelly "The old lady" "Nelly" c2_nelly c3 c4 valley
+person martin "The friendly gentleman" "Mr Grauholz" c2_arrive valley
+person ruedi "The old signalman" "Ruedi" c3_drive c4 valley
+person sepp "The farmer" "Sepp" c5 valley
+person conductor "The conductor"
+person luca "The boy" "Luca"
+person old_man "The old man"
+person gina "The baker" "Gina" letter_l06
+person vreni "The lady with the pears" "Vreni Kunz" letter_l09
+person vogt "The quiet man" "Mr Vogt" letter_l10
+person lauber "The chess player" "Mr Lauber" letter_l12
+person aldo "The man with the ball" "Aldo" letter_l13
+person ueli "The tuba player" "Ueli" letter_l21
+person rosmarie "The lady beside the church" "Rosmarie" letter_l24
+person demir "Aylin's father" "Mr Demir" letter_l14
+person amsler "The boat builder" "Mr Amsler" letter_l08
+person egli "The fisherman" "Mr Egli" letter_l23
+person marta "The lady from across the lake" "Marta" letter_l18
+person bieri "The man from across the lake" "Mr Bieri" letter_l11
+person rosa "The beekeeper" "Rosa" letter_l20
+person frei "The corporal" "Mr Frei" letter_l07
+person hess "The man with the heart" "Mr Hess" letter_l05
+person villager_1 with villager_2 "The man on holiday"
+person villager_2 with villager_1 "The woman on holiday"
+person villager_3 "The hiker"
+person villager_4 "The mother"
+person villager_5 "The girl"
+person villager_6 "The runner"
+person villager_7 "The workman"
+person villager_8 "The lady with the sun hat"
+person crowd_1 with crowd_2 "A traveller"
+person crowd_2 with crowd_1 "A traveller"
+person crowd_3 "A woman on the platform"
+person cafe_1 with cafe_2 "A guest"
+person cafe_2 with cafe_1 "Another guest"
+
+== hello_you_1
+if morning !friend else end
+you: Good morning.
+-> end
+== hello_you_2
+if !friend !evening else end
+you: Hello.
+-> end
+== hello_you_3
+if fair !evening !friend else end
+you: Nice day.
+-> end
+== hello_you_4
+if evening !friend else end
+you: Good evening.
+-> end
+== hello_you_5
+if rain !friend else end
+you: Not much of a day, is it?
+-> end
+== hello_you_6
+if known !friend else end
+you: Hello again.
+-> end
+== hello_you_7
+if !known !friend !evening !rain else end
+you: Hello. How is it going?
+-> end
+== hello_you_8
+if friend !valley else end
+you: How are you holding up?
+-> end
+== hello_you_9
+if friend !valley else end
+you: Everything all right?
+-> end
+== hello_you_10
+if friend else end
+you: What do you think?
+-> end
+== hello_you_11
+if friend valley else end
+you: There you are.
+-> end
+
+== hello_mira_1
+if c1 else end
+mira: I cannot sit still. Somebody put that watch there, and I was two metres away.
+-> end
+== hello_mira_2
+if c2 else end
+mira: Smile at everybody and write nothing down. That is how you get a whole village.
+-> end
+== hello_mira_3
+if c3 else end
+mira: He has been waiting to talk for fifty years. And we are standing beside a car.
+-> end
+== hello_mira_4
+if c4 else end
+mira: For the record, I was against the boat. Put that in the story.
+-> end
+== hello_mira_5
+if c5 else end
+mira: If I fall, save the camera. No. Save me. Then the camera.
+-> end
+== hello_mira_6
+if c6 else end
+mira: I keep whispering. As if somebody was asleep in here.
+-> end
+== hello_mira_7
+if c7 else end
+mira: This is the best story of my life. And I am standing here holding a lamp.
+-> end
+== hello_mira_8
+if valley letter_l24 else end
+mira: Rosmarie talks and I pour the tea. I have not asked her one hard question.
+-> end
+== hello_mira_9
+if valley else end
+mira: I came for one day. My editor has stopped asking when I am coming back.
+-> end
+== hello_mira_again
+mira: Anything new? No? Me neither.
+-> end
+
+== hello_tomas_1
+if c2 else end
+tomas: I am on duty until sunset. Officially, I am looking for a screwdriver.
+-> end
+== hello_tomas_2
+if c4 else end
+tomas: A motor needs air, fuel, and somebody who does not shout at it.
+-> end
+== hello_tomas_3
+if c5 else end
+tomas: I like things with handles. Rock has no handles.
+-> end
+== hello_tomas_4
+if c6 else end
+tomas: Everything in here still turns. Somebody oiled it. The wrong oil, but with love.
+-> end
+== hello_tomas_5
+if c7 else end
+tomas: That carriage has no brakes. So be nice to the lever.
+-> end
+== hello_tomas_6
+if valley letter_l15 else end
+tomas: Four minutes fast. I check it every morning, and then I leave it alone.
+-> end
+== hello_tomas_7
+if valley else end
+tomas: They kept me on for the old engine. The new trains do not want a mechanic. They want a password.
+-> end
+== hello_tomas_again
+tomas: Still in one piece. Both of us.
+-> end
+
+== hello_aylin_1
+if c2 else end
+aylin: Klara counts her spoons and her cars. Be polite about both.
+-> end
+== hello_aylin_2
+if c3 else end
+aylin: If you see the lake, you are on the road. If you hear it, you are not.
+-> end
+== hello_aylin_3
+if c4 else end
+aylin: Bow into the waves. If we turn sideways, we are all swimmers.
+-> end
+== hello_aylin_4
+if c5 else end
+aylin: Three steps, then look. Not three steps and a photograph.
+-> end
+== hello_aylin_5
+if c6 else end
+aylin: The water has come up a hand since we came in. I am only mentioning it.
+-> end
+== hello_aylin_6
+if c7 else end
+aylin: My father will ask what I did today. I will say, a bit of climbing.
+-> end
+== hello_aylin_7
+if valley letter_l14 else end
+aylin: He is on the phone with his cousins again. About a well. Since Tuesday.
+-> end
+== hello_aylin_again
+aylin: Breathe, drink, go on.
+-> end
+
+== hello_beat_1
+if c2 else end
+beat: Twenty six years, and that signal was never red for nothing. Somebody wanted us late.
+-> end
+== hello_beat_2
+if c7 else end
+beat: Do not ask about the hand. Ask about the engine. The engine is fine.
+-> end
+== hello_beat_3
+if valley evening else end
+beat: I like the evening run. The lake is lit, and nobody asks about the timetable.
+-> end
+== hello_beat_4
+if valley else end
+beat: Hear that? A little early on the brake. Jakob did that too, always.
+-> end
+== hello_beat_5
+if valley else end
+beat: For once I can look out of the window. Did you know that we have a waterfall?
+-> end
+== hello_beat_again
+beat: Eyes on the line, please.
+-> end
+
+== hello_klara_1
+if c2 !c2_klara else end
+klara: One minute. I said that to the table behind you as well, ten minutes ago.
+-> end
+== hello_klara_2
+if c2_klara !c4 !valley else end
+klara: I want my car back with all four doors. I count them.
+-> end
+== hello_klara_3
+if c4 else end
+klara: The chairs are flying, the soup is not. Come inside when you are done.
+-> end
+== hello_klara_4
+if valley letter_l17 else end
+klara: Six onions. I buy them by the sack now.
+-> end
+== hello_klara_5
+if valley ending=1 else end
+klara: I have packed the good cups. And unpacked them. And packed them again.
+-> end
+== hello_klara_6
+if valley ending=2 else end
+klara: Sepp showed me his barn. It has a lovely view, and a cow in the kitchen.
+-> end
+== hello_klara_7
+if valley ending=3 else end
+klara: The fund came about the rent. They had cake, and forgot to mention it.
+-> end
+== hello_klara_again
+klara: If you are just standing there, you can carry a tray.
+-> end
+
+== hello_nelly_1
+if c2 !c2_nelly else end
+nelly: Good morning, child. Sit, if you like. The mountain is free of charge.
+-> end
+== hello_nelly_2
+if c3 else end
+nelly: Drive carefully on the lake road. And look at the lake now and then.
+-> end
+== hello_nelly_3
+if c4 else end
+nelly: I do not like this wind. I have seen it take a whole evening with it.
+-> end
+== hello_nelly_4
+if valley letter_l02 else end
+nelly: I have read all the comics again. He was right about the spelling.
+-> end
+== hello_nelly_5
+if valley ending>=2 else end
+nelly: They call me Anna at the post office now. I turn round too late, every time.
+-> end
+== hello_nelly_again
+nelly: With milk, or without?
+-> end
+
+== hello_martin_1
+if c2 c2_arrive else end
+martin: A band at sunset, lanterns, and then quiet. I have even ordered good weather.
+-> end
+== hello_martin_2
+if valley letter_l22 else end
+martin: I have hung the letter in the hall. The guests ask about it. I answer, which is new.
+-> end
+== hello_martin_3
+if valley letter_l22 ending=1 else end
+martin: The bank is counting my chairs. I carry them down for the man. One has manners.
+-> end
+== hello_martin_4
+if valley letter_l22 ending>=2 else end
+martin: People greet me again. Shorter than before. But I think they mean it.
+-> end
+== hello_martin_again
+martin: You will find the way out? Of course you will.
+-> end
+
+== hello_ruedi_1
+if c4 else end
+ruedi: They gave me a blanket and a coffee. Nobody has fussed over me like this for years.
+-> end
+== hello_ruedi_2
+if c4 else end
+ruedi: Behind the fuse box. And take a lamp. There is no light in that place.
+-> end
+== hello_ruedi_3
+if valley letter_l03 else end
+ruedi: We wish her a quick recovery. I know that line by heart now. It is a good line.
+-> end
+== hello_ruedi_4
+if valley ending>=2 else end
+ruedi: We meet on Thursdays, in the café. Twelve old men. Lately we have started to laugh.
+-> end
+== hello_ruedi_5
+if valley else end
+ruedi: I went down to the signal box yesterday. I did not touch anything.
+-> end
+== hello_ruedi_again
+ruedi: Slowly, please. I hear faster than I answer.
+-> end
+
+== hello_sepp_1
+if c5 c5_up else end
+sepp: Green stones bad, grey stones good. That is all the geology I have.
+-> end
+== hello_sepp_2
+if c5 c5_up else end
+sepp: Bella has had no dinner, and I have had an adventure. One of us is angry.
+-> end
+== hello_sepp_3
+if valley letter_l04 else end
+sepp: I told the cow that I passed. She went on chewing, but she was impressed.
+-> end
+== hello_sepp_4
+if valley ending=2 else end
+sepp: I said they could have my barn for the café. Now there are curtains in it.
+-> end
+== hello_sepp_5
+if valley else end
+sepp: If you take the track up to the lake, shut the gates. My cows have ideas.
+-> end
+== hello_sepp_again
+sepp: And shut the gate behind you.
+-> end
+
+== hello_conductor_1
+if c1 c1_conductor else end
+conductor: Nobody has asked for the money back yet. So it must be a special day.
+-> end
+== hello_conductor_2
+if c2 else end
+conductor: Thirty one years. And today I am not checking a single ticket. It feels indecent.
+-> end
+== hello_conductor_3
+if c2 else end
+conductor: Watch the step. It was always too high. They wanted to look into that in eighty eight.
+-> end
+== hello_conductor_4
+if valley !letter_l19 else end
+conductor: An old man rides with us on the twenty first. Last coach, by the window.
+-> end
+== hello_conductor_again
+conductor: Next stop is the next stop.
+-> end
+
+== hello_luca_1
+if c1 c1_boy else end
+luca: Did she say that you can keep the watch? I would keep it.
+-> end
+== hello_luca_2
+if c1 c1_boy else end
+luca: I know where the brake is. I am not allowed to tell you.
+-> end
+== hello_luca_3
+if valley else end
+luca: I counted the tunnels. There are eleven. My aunt says ten, but she was asleep.
+-> end
+== hello_luca_4
+if valley else end
+luca: When I am big I will drive this one. Or I will be a diver.
+do set met_luca 1
+luca: My name is Luca. You can tell the driver.
+-> end
+== hello_luca_again
+luca: Are we there?
+-> end
+
+== hello_old_man_1
+if letter_l19 else end
+old_man: I have a ticket to the lake station. One way. I have never bought one like that.
+-> end
+== hello_old_man_2
+if letter_l19 letter_l18 else end
+old_man: It was the wind. All these years, and it was only the wind.
+-> end
+== hello_old_man_3
+if letter_l19 else end
+old_man: Sit by the window, please. I have looked out of it long enough.
+-> end
+== hello_old_man_again
+old_man: The train always leaves. That is its only fault.
+-> end
+
+== hello_gina_1
+if c2 else end
+gina: Morning, morning! Bread is out, rolls in ten minutes, and I have no hands left.
+do set met_gina 1
+gina: Ask for Gina. If nobody comes, I am in the flour.
+-> end
+== hello_gina_2
+if c2 else end
+gina: Two hundred sandwiches for the bridge tonight. Two hundred! For a hole in a mountain.
+-> end
+== hello_gina_3
+if c3 else end
+gina: If you want cake, take it now. When it rains they all come in at once.
+-> end
+== hello_gina_4
+if c5 else end
+gina: Sold out. They came in from the storm and wanted something warm to hold.
+-> end
+== hello_gina_5
+if valley else end
+gina: The small rolls are called Paolo now. Round, soft, and always late.
+-> end
+== hello_gina_6
+if valley morning else end
+gina: Careful, hot! No, take it. You are thin, and I am in a hurry.
+-> end
+== hello_gina_7
+if valley ending=1 else end
+gina: A man from the bank wanted to value my oven. I gave him a broom.
+-> end
+== hello_gina_again
+gina: Still me, still flour. What can I do for you?
+-> end
+
+== hello_vreni_1
+if c2 c2_arrive else end
+vreni: Mind your head. The pears come down when they like. That tree never asks anybody.
+-> end
+== hello_vreni_2
+if c2 else end
+vreni: Mr Vogt used to carry my bags up the hill. Since the winter he looks the other way.
+do set met_vogt 1
+-> end
+== hello_vreni_3
+if c3 else end
+vreni: It smells of rain. The beans will be pleased. I am less sure about the brass band.
+-> end
+== hello_vreni_4
+if c3 else end
+vreni: This is the house with the pear tree. Everybody finds it. Hardly anybody comes in.
+-> end
+== hello_vreni_5
+if valley letter_l09 letter_l08 else end
+vreni: There is a blue boat with my name on it. One does not paint over a thing like that.
+-> end
+== hello_vreni_6
+if valley letter_l10 else end
+vreni: Saturday is for dancing. I have not told my hip yet.
+-> end
+== hello_vreni_7
+if valley letter_l09 else end
+vreni: Have you seen Mr Vogt? No? I was not asking. I was only asking.
+-> end
+== hello_vreni_again
+vreni: You again. Take a pear for the road.
+-> end
+
+== hello_vogt_1
+if c3 else end
+vogt: Hm. Yes. I am no great talker. Vogt. Heinrich.
+do set met_vogt 1
+-> end
+== hello_vogt_2
+if c3 else end
+vogt: I used to carry bags for somebody. My knee said no. I never told her that it was the knee.
+-> end
+== hello_vogt_3
+if c5 else end
+vogt: The storm is over. In the evening the lake always says sorry.
+-> end
+== hello_vogt_4
+if valley letter_l10 else end
+vogt: She likes dancing. I have bought shoes. Black ones. Brown would have been too much.
+-> end
+== hello_vogt_5
+if valley letter_l10 letter_l09 else end
+vogt: I asked her about the boat. It took me four minutes. For me, that is quick.
+-> end
+== hello_vogt_again
+vogt: Hm. Here we are again.
+-> end
+
+== hello_lauber_1
+if c3 else end
+lauber: Do you play chess?
+* A little. -> little
+* No. -> no
+= little
+lauber: Good. Then we will talk, later, when you have an hour. Or a winter.
+-> end
+= no
+lauber: That is honest. Most people say yes and then move the horse like a cow.
+-> end
+== hello_lauber_2
+if c3 else end
+lauber: There is a board on my kitchen table that nobody may dust. One game. It is not over.
+-> end
+== hello_lauber_3
+if c5 else end
+lauber: The best player I knew lives across the lake. He took the boat, so that I could not follow.
+-> end
+== hello_lauber_4
+if valley letter_l12 else end
+lauber: He has moved his king. Fifty years he thought about it, and it is still a bad move.
+-> end
+== hello_lauber_5
+if valley letter_l12 else end
+lauber: We play on the pier now. I bought him a cushion. He says it is a trick.
+-> end
+== hello_lauber_again
+lauber: Your move, young friend.
+-> end
+
+== hello_aldo_1
+if c2 else end
+aldo: Can you kick? With either foot? We are seven, and two of them are goalkeepers.
+do set met_aldo 1
+aldo: Ask for Aldo. I am the loud one.
+-> end
+== hello_aldo_2
+if c2 else end
+aldo: The village team still says that we were afraid of them. Afraid! In seventy four!
+-> end
+== hello_aldo_3
+if c5 else end
+aldo: The meadow is under water. Good! Then nobody sees how slow I am.
+-> end
+== hello_aldo_4
+if valley letter_l13 else end
+aldo: Sunday, two o'clock, on the meadow by the lake. Bring your own ball.
+-> end
+== hello_aldo_again
+aldo: First warm up, then talk!
+-> end
+
+== hello_ueli_1
+if c2 else end
+ueli: We play at the bridge tonight. Something cheerful, they said. For a funeral.
+-> end
+== hello_ueli_2
+if c2 else end
+ueli: Tuba, since I was nine. One note at a time, that is the whole trick.
+do set met_ueli 1
+ueli: Everybody calls me Ueli. The ones with headaches call me other things.
+-> end
+== hello_ueli_3
+if c3 else end
+ueli: If the wind gets any stronger, our notes will be over the lake before we are.
+-> end
+== hello_ueli_4
+if valley letter_l21 else end
+ueli: The long note in the middle is mine. That is the tunnel. I practise it in the cellar.
+-> end
+== hello_ueli_again
+ueli: Pom, pom. That is all I have today.
+-> end
+
+== hello_rosmarie_1
+if c3 else end
+rosmarie: The church is open. They have put up old photographs. I knew most of the faces.
+-> end
+== hello_rosmarie_2
+if c3 else end
+rosmarie: I live beside the church. One gets used to the bells. Never to the Sundays.
+-> end
+== hello_rosmarie_3
+if c5 else end
+rosmarie: I lit two candles in the storm. One for the boats, and one for nobody in particular.
+-> end
+== hello_rosmarie_4
+if valley letter_l24 else end
+rosmarie: Mira comes to tea and asks me about Hans. I have stopped saying that I forgot.
+-> end
+== hello_rosmarie_5
+if valley letter_l24 else end
+rosmarie: I stood on the platform yesterday. Nobody came, of course. It was still nice to stand there.
+-> end
+== hello_rosmarie_again
+rosmarie: Come to tea one day. I mean it.
+-> end
+
+== hello_demir_1
+if c2 !c2_stand else end
+demir: If you meet my daughter, she forgot her breakfast. She is the one with the rope.
+-> end
+== hello_demir_2
+if c2 c2_stand else end
+demir: So you are out with Aylin? Hold on to the rope, and do not argue.
+do set met_demir 1
+-> end
+== hello_demir_3
+if c2 else end
+demir: I go by bus. The knee is a present from the quarry.
+-> end
+== hello_demir_4
+if c5 else end
+demir: My daughter says that the rock is safe. I have never heard the rock say so.
+-> end
+== hello_demir_5
+if valley letter_l14 else end
+demir: I called my cousins. We talked about a well until midnight. It was very good water.
+-> end
+== hello_demir_6
+if valley ending>=2 else end
+demir: Somebody finally said it aloud. My father would have sat down for that.
+-> end
+== hello_demir_again
+demir: Go slowly. It is a good speed.
+-> end
+
+== hello_amsler_1
+if c2 else end
+amsler: Amsler, boats. If it floats, I mend it. If it does not, I mend it too.
+do set met_amsler 1
+-> end
+== hello_amsler_2
+if c2 else end
+amsler: Going out? Go before three. In the afternoon the lake gets rough.
+-> end
+== hello_amsler_3
+if c3 else end
+amsler: The wind has turned. Tie everything twice today. Hats too.
+-> end
+== hello_amsler_4
+if valley letter_l08 else end
+amsler: Blue, with a name on the back. Three coats of paint. She waited long enough, she should shine.
+-> end
+== hello_amsler_5
+if valley else end
+amsler: Take a boat, if you like. Bring it back with the same number of holes.
+-> end
+== hello_amsler_again
+amsler: Careful, the paint is wet.
+-> end
+
+== hello_egli_1
+if c2 else end
+egli: The fish do not know that it is a special day. They bite as badly as ever.
+-> end
+== hello_egli_2
+if c2 else end
+egli: I am out in the middle of the lake every day. There is nobody there. That is the good part.
+* What do you catch? -> catch
+* Is it not lonely? -> lonely
+= catch
+egli: Colds, mostly.
+-> end
+= lonely
+egli: With all those fish? They gossip. Ask for Egli, they all know me.
+do set met_egli 1
+-> end
+== hello_egli_again
+egli: Shh. No, it is nothing. It never is.
+-> end
+
+== hello_marta_1
+if c3 else end
+marta: I come over on the ferry, buy three buttons and go home. For me that is an outing.
+-> end
+== hello_marta_2
+if c3 else end
+marta: No, I have no umbrella with me. I always leave it at home when it matters.
+-> end
+== hello_marta_3
+if c3 else end
+marta: I live on the other shore, in the small house. If you row past, wave. I will see you.
+do set met_marta 1
+-> end
+== hello_marta_4
+if valley letter_l18 letter_l19 else end
+marta: On the twenty first I will be on the platform. With the umbrella. In any wind.
+-> end
+== hello_marta_5
+if valley letter_l18 else end
+marta: I wanted to look for him in the telephone book. Then I thought, under what name?
+-> end
+== hello_marta_again
+marta: It is nice to talk to somebody who is not a goat.
+-> end
+
+== hello_bieri_1
+if c5 else end
+bieri: I live over there because certain people live over here.
+* Which people? -> which
+* Is it nice over there? -> nice
+= which
+bieri: Lauber. Do not say hello to him from me.
+do set met_lauber 1
+-> end
+= nice
+bieri: Very quiet. He cannot row.
+-> end
+== hello_bieri_2
+if c5 else end
+bieri: I only came over for flour. Then the storm came, and now I am stuck with all of you.
+-> end
+== hello_bieri_3
+if c5 else end
+bieri: Eighty years old, and they tell me to wear a vest. I swim better than that boat.
+-> end
+== hello_bieri_4
+if valley letter_l11 !letter_l12 else end
+bieri: Has he answered? No? He is thinking. He always looked his best when he was thinking.
+-> end
+== hello_bieri_5
+if valley letter_l11 letter_l12 else end
+bieri: He brings the board, I bring the better moves. We have an audience of ducks.
+-> end
+== hello_bieri_6
+if valley letter_l11 else end
+bieri: I greeted him in the shop. He dropped a cabbage.
+-> end
+== hello_bieri_again
+bieri: What is it now?
+-> end
+
+== hello_rosa_1
+if c3 else end
+rosa: Honey for the church sale. Do not shake it, please. It has been through enough.
+-> end
+== hello_rosa_2
+if c3 else end
+rosa: My hives are up on the forest track. The bees went home an hour ago. They know something.
+do set met_rosa 1
+rosa: I am Rosa. They do not use names.
+-> end
+== hello_rosa_3
+if c3 else end
+rosa: There are bees in the old tunnel. Nobody believes me. Stand there once and listen.
+-> end
+== hello_rosa_4
+if valley letter_l20 else end
+rosa: I have found her family, behind the old signal. Very healthy, very bad tempered.
+-> end
+== hello_rosa_again
+rosa: Do not wave your arms about, and we will all be friends.
+-> end
+
+== hello_frei_1
+if c5 else end
+frei: Frei, corporal. I am off my post for one hour. To buy batteries.
+do set met_frei 1
+-> end
+== hello_frei_2
+if c5 else end
+frei: I cannot tell you where I live. It is the hut at the mountain lake.
+-> end
+== hello_frei_3
+if c5 else end
+frei: Nothing to report. I have been reporting that for fifty years.
+* Were you never bored? -> bored
+* That is a long shift. -> shift
+= bored
+frei: I was watchful. From the inside it feels the same.
+-> end
+= shift
+frei: With the overtime it is longer.
+-> end
+== hello_frei_4
+if valley letter_l07 else end
+frei: I have been relieved. Officially. I still get up at five, but as a civilian.
+-> end
+== hello_frei_5
+if valley letter_l07 else end
+frei: There is a siding in that mountain. I may say that now. Siding. Siding!
+-> end
+== hello_frei_again
+frei: As you were.
+-> end
+
+== hello_hess_1
+if c5 else end
+hess: Not uphill, please. My heart. The hospital was very clear about it, in seventy four.
+-> end
+== hello_hess_2
+if c5 else end
+hess: I walk where it is flat, and I look up. You can do a lot by looking.
+-> end
+== hello_hess_3
+if c5 else end
+hess: There is a bench with a view of the great bridge. If you look for me, look there. Hess.
+do set met_hess 1
+-> end
+== hello_hess_4
+if valley letter_l05 else end
+hess: I was behind the second bend. There is a third one! Nobody told me.
+-> end
+== hello_hess_5
+if valley letter_l05 else end
+hess: My boots are new, my knees are not. We are still negotiating.
+-> end
+== hello_hess_again
+hess: Slowly, slowly. That is my whole method.
+-> end
+
+== hello_villager_1_1
+if c3 else end
+villager_1: We came for the last train, but we took...
+villager_2: The wrong bus. He read the timetable.
+-> end
+== hello_villager_1_2
+if c3 else end
+villager_2: We have a room with a view of...
+villager_1: The car park.
+villager_2: But behind the car park, the lake.
+-> end
+== hello_villager_1_3
+if c5 else end
+villager_1: We wanted to walk up to the waterfall, but a man told us...
+villager_2: That the road was closed for our safety. He did not look very safe.
+-> end
+== hello_villager_1_4
+if valley evening else end
+villager_2: Usually we are in bed by nine. But then there is...
+villager_1: The late train on the bridge. With all its lights on.
+-> end
+== hello_villager_1_5
+if valley else end
+villager_2: Three days, we said.
+villager_1: That was two weeks ago.
+-> end
+== hello_villager_1_again
+villager_1: We were just saying that...
+villager_2: No, we were not.
+-> end
+
+== hello_villager_3_1
+if c2 else end
+villager_3: I am off to the waterfall. The long way, as always.
+* How far is it? -> far
+* Have a good walk. -> walk
+= far
+villager_3: From the farm, an hour. Two, if you look at it properly.
+-> end
+= walk
+villager_3: I always do. It is the sitting that hurts.
+-> end
+== hello_villager_3_2
+if c2 else end
+villager_3: Stay off the green stones at the stream. I have a bruise that says so.
+-> end
+== hello_villager_3_3
+if valley else end
+villager_3: Up by the bee house there is a good track. Nobody on it but the cows and me.
+-> end
+== hello_villager_3_4
+if valley !morning else end
+villager_3: Four hours up, three hours down. The map says five and two. The map is young.
+-> end
+== hello_villager_3_again
+villager_3: Boots off first. Then we can talk.
+-> end
+
+== hello_villager_4_1
+if c2 else end
+villager_4: Have you seen a small boy with one shoe? No? Never mind. He knows when lunch is.
+-> end
+== hello_villager_4_2
+if c2 else end
+villager_4: My son asked if the train is sad today. I said it is a machine. He did not believe me.
+-> end
+== hello_villager_4_3
+if c4 else end
+villager_4: I came out for milk. That was an hour ago. It was dry then.
+-> end
+== hello_villager_4_4
+if valley ending=1 else end
+villager_4: My rent belongs to a bank now. It has a number that you can call. Nobody answers.
+-> end
+== hello_villager_4_5
+if valley rain else end
+villager_4: Rain, and he wants to build a dam. It is in the blood here.
+-> end
+== hello_villager_4_6
+if valley else end
+villager_4: School starts on Monday. I say that twice a day. It helps.
+-> end
+== hello_villager_4_7
+if c3 else end
+villager_4: The washing is still outside, and look at that sky. It is always the white sheets.
+-> end
+== hello_villager_4_again
+villager_4: One moment. No. It was another child.
+-> end
+
+== hello_villager_5_1
+if c3 else end
+villager_5: Are you one of those railway people?
+* A little. -> little
+* No. -> no
+= little
+villager_5: My condolences.
+-> end
+= no
+villager_5: Good. There are enough of them today.
+-> end
+== hello_villager_5_2
+if c3 else end
+villager_5: Everybody is filming the last train. Nobody took it when it was not the last one.
+-> end
+== hello_villager_5_3
+if valley ending=1 else end
+villager_5: We were in the news. My school looked better than it is.
+-> end
+== hello_villager_5_4
+if valley ending>=2 else end
+villager_5: The old lady from the café was in the news. She told the reporters to wipe their shoes.
+-> end
+== hello_villager_5_5
+if valley else end
+villager_5: There is one bus an hour. That is not a bus, that is a rumour.
+-> end
+== hello_villager_5_6
+if valley else end
+villager_5: My aunt says that I will miss this place one day. I said, let me try.
+-> end
+== hello_villager_5_again
+villager_5: What?
+-> end
+
+== hello_villager_6_1
+if c2 else end
+villager_6: I cannot stop. All right, I can. Thank you. That was the hill.
+-> end
+== hello_villager_6_2
+if c2 else end
+villager_6: Every round goes past the bakery. That is the problem with this village.
+-> end
+== hello_villager_6_3
+if valley morning else end
+villager_6: Before breakfast I hate it. After breakfast I would never do it.
+-> end
+== hello_villager_6_4
+if valley else end
+villager_6: The doctor said, run. He did not say where to.
+-> end
+== hello_villager_6_again
+villager_6: Keep walking, please. I am cooling down.
+-> end
+
+== hello_villager_7_1
+if c2 else end
+villager_7: I put up the flags for the party. Tomorrow I take them down. That makes two jobs.
+-> end
+== hello_villager_7_2
+if c2 else end
+villager_7: The points at the siding are stiff. I have said so since spring. Nobody writes it down.
+-> end
+== hello_villager_7_3
+if c4 else end
+villager_7: Come in under here. It is dry. More or less dry.
+-> end
+== hello_villager_7_4
+if valley rain else end
+villager_7: When it rains, I do not dig. So I have nothing against rain.
+-> end
+== hello_villager_7_5
+if valley !rain else end
+villager_7: The concrete people left two ladders and a mixer. Nobody has asked for the mixer.
+-> end
+== hello_villager_7_again
+villager_7: Mind the bucket.
+-> end
+
+== hello_villager_8_1
+if c3 else end
+villager_8: Twenty summers in the same hotel. The soup has never changed.
+* What kind of soup? -> soup
+* Why do you come back? -> back
+= soup
+villager_8: Onion. In twenty years nobody has dared to ask.
+-> end
+= back
+villager_8: I have got used to my chair. And I think the chair has got used to me.
+-> end
+== hello_villager_8_2
+if c3 else end
+villager_8: The owner is such a polite man. He always asks me when I am leaving.
+-> end
+== hello_villager_8_3
+if c5 else end
+villager_8: My hat was in the lake this afternoon. It has seen more of it than I have.
+-> end
+== hello_villager_8_4
+if valley letter_l10 else end
+villager_8: The quiet gentleman was wearing a tie on Tuesday. Something is going on in this village.
+-> end
+== hello_villager_8_5
+if valley evening else end
+villager_8: I sit here until the mountain turns pink. Then I go in quickly, before it stops.
+-> end
+== hello_villager_8_6
+if valley else end
+villager_8: I left the hotel once and went to the sea. It was very flat.
+-> end
+== hello_villager_8_again
+villager_8: Do sit down, if you can find a chair.
+-> end
+
+== hello_crowd_1_1
+if c2 else end
+crowd_1: We got up at four for this. It is a platform.
+crowd_2: It is a historic platform.
+-> end
+== hello_crowd_1_2
+if c2 else end
+crowd_2: Are you on the last train back tonight?
+crowd_1: There is no last train back. That is the whole point.
+-> end
+== hello_crowd_1_3
+if c5 else end
+crowd_1: Two hours under one roof, with eleven people and a goose.
+-> end
+== hello_crowd_1_4
+if valley evening else end
+crowd_1: One more round, and then dinner.
+crowd_2: That was the last round. I can smell dinner.
+-> end
+== hello_crowd_1_5
+if valley else end
+crowd_2: We missed the bus.
+crowd_1: He missed the bus. I watched.
+-> end
+== hello_crowd_1_again
+crowd_2: We are still deciding. Do not wait for us.
+-> end
+
+== hello_crowd_3_1
+if c2 else end
+crowd_3: I went to school on this train. Twelve years, third window on the left.
+-> end
+== hello_crowd_3_2
+if c2 else end
+crowd_3: From tomorrow it drives itself. Whom do I say good morning to?
+-> end
+== hello_crowd_3_3
+if c2 else end
+crowd_3: My parents met in the second coach. He had the wrong ticket.
+-> end
+== hello_crowd_3_again
+crowd_3: It is late. It was always late. I will miss that.
+-> end
+
+== hello_cafe_1_1
+if c2 else end
+cafe_1: The plum cake is very good. He has had two.
+cafe_2: The first one was only to try it.
+-> end
+== hello_cafe_1_2
+if c3 else end
+cafe_2: If the wind takes the tablecloth, we had nothing to do with it.
+-> end
+== hello_cafe_1_3
+if c4 else end
+cafe_1: We wanted to go in when it got bad. Now it is too bad to go in.
+-> end
+== hello_cafe_1_4
+if valley letter_l17 else end
+cafe_1: Take the soup. Six onions, she says.
+-> end
+== hello_cafe_1_5
+if valley else end
+cafe_2: The old lady asks everybody the same thing. With milk or without.
+cafe_1: He says without, and then she brings milk.
+-> end
+== hello_cafe_1_6
+if valley ending=3 else end
+cafe_2: There were twelve old men in here on Thursday. The noise!
+-> end
+== hello_cafe_1_again
+cafe_2: We are still on the same coffee.
+-> end

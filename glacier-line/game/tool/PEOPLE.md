@@ -27,6 +27,50 @@ stands in `unreal/DESIGN.md`, the story and its persons in `PLAN.md` and `story/
 - MPFB brings the joints for several skeletons on its body: `B/dl/mpfb/x/data/rigs/standard/` (`rig.default.json` 163 bones with fingers, jaw, lips, eyelids; `rig.game_engine.json` with the names
   of Unreal; `rig.cmu_mb.json` the skeleton of Carnegie Mellon).
 
+## 1a. State of the cast (last round)
+
+All 21 persons of section 4 are built with `B/py/gp.py` and its parts: `gp_cast.py` (body, colours), `gp_face.py` (face, lids, ears, beard; the block at the end overrules what stands above it),
+`gp_skin.py` (skin, iris, shadow of the lids), `gp_hair.py`, `gp_wear.py` (who wears what), `gp_tailor.py` + `gp_sew.py` (cutting, cloth simulation, sewing), `gp_things.py` (what they carry).
+
+    GP_WEAR=all H/tool/bl.sh -P B/py/gp.py -- <who>          the person: B/lib/gp/<who>.blend, 5 to 10 minutes
+    H/tool/figure.sh <who> skin=2048 cloth=1024              the figure: B/game/people, B/game/pkg/people, H/data/people.json, 12 to 25 minutes
+    H/tool/figure_look.py <pkl> <picture> face face34 facesun eye wrist shoulder fly front back sit ...     looks at a figure made with save=<pkl>
+    ...                                  act:phone:3:armpit act:photo:2.5:armback act:wave:1.2:front          any movement of the game at any second, seen from front, back, side, low, knee, armpit, armback
+
+What was learned:
+- Never collapse a field of short edges at once: it shrinks to a point (this tore every sleeve at the wrist). `short_()` in `gp_tailor.py` does it one by one.
+- Points that shoot away in the cloth simulation are laid back by `shot_away()`; a long sleeve ends clear of the wrist all around, else the hand turns through the cloth.
+- A distance from a seam (`p.at[...]`) has to keep its sign where it is switched off (`only()`), else a false seam runs along the border.
+- Pockets, buckles and laces that stick out through the garment above are laid below it in `gp.py` (`skin`).
+- The edge of a garment has a direction of its own (`Sewn.outward`: across the edge, away from the cloth). The mean of the neighbours jumps to and fro and makes every thick edge look frayed.
+- Ribbed bands are drawn along the edge (`Sewn.along`), trouser hems follow the shoe half the way, a tucked shirt lies flat below the waistband (3 mm, not 8), the belt is two strings pulled tight with leather between them, held by the loops of the trousers.
+- 110,000 triangles for all clothes of a person: with 46,000 the flat triangles cut through the layer above.
+- **Blender's `mesh.materials.clear()` also resets the material number of every face.** Whoever clears and fills the list has to keep the numbers (`copy_()` in `figure_dump.py`). Without that all buttons, soles and the underwear got the first material.
+- Buttons, rivets and caps come without a place in the old picture: `unfold()` lays them out, `pack()` stops when a material has no place.
+- Cloth that is hidden below other cloth stays whole around the hips, and what is worn underneath always stays: whoever sits down or bends shows it.
+- The tail of a tucked shirt goes: 7 mm of it between trousers and skin make every waistband stand off.
+- What gets no light while the arms hang down is not hidden for good. In the armpit the cloth is squeezed between arm and trunk; when it was thrown away, every jacket tore as soon as an arm went up.
+  Now only what ANOTHER garment covers may go there (`under_arms()`), the mesh is simplified with the arms hanging, sideways and in front (`lifts()`), and through the armhole of a vest one sees 85 mm deep.
+- Cloth right below a patch of the same garment goes, except 7 mm at its rim (`under_patches()`), else it comes through at the bent knee. Buttons that lie under another garment go too (`hidden_buttons()`).
+- Skin stays 85 mm deep inside short sleeves: one looks into them when the arm is up.
+- A buttoned jacket needs the part of its front that lies below the other one (`Sewn.under_front()`), else the shirt shows as a white line between the two edges.
+- The picture of the skin is dark red where hair grows. Under thin, white or shaved hair one sees it: `complexion()` makes the scalp a little paler than the forehead, also between the few roots, and takes the red out of the ears.
+- The same hair stands painted on top of the head of people who have lost theirs: `complexion()` cleans the crown and the sides wherever the photograph is darker than the forehead.
+- **An arm that hangs beside the hip does not lie on the trousers** (`kin()` in `fg_rig.py`). Cuff, wrist and hand never take over a movement of the trousers or of the hem beside them, in no step (`follow()`, `hold()`,
+  the skin at the cuffs, small parts sewn onto the cloth). Without this rule cuffs stayed hanging in the air as soon as somebody sat down. `gp/holdtest.py WHO` tests it in a minute, without pictures.
+- The V of a buttoned opening ends at the edge of the fronts, not in the middle of the chest, else a thin strip of the upper front stays standing beside it.
+- Caps are cut as real ones (six panels, or a plate on a band); the crown always lies above the skull.
+- Clothes look worn by `fg_worn.py`: paler where they rub, darker where they fold, and no two people the same.
+
+How the clothes stay in order (`fg_order.py`, called by `figure.py`):
+1. `order()`: the simple mesh is compared with the full one point by point; where a flat triangle lets the layer below through, points move by at most 2.5 mm.
+2. `follow()`: every garment takes over the movement of what it lies on (all of it up to 1 cm away, nothing beyond 3).
+3. `hold()`: the figure is put into 16 poses (sitting, driving, walking, running, crouching, kneeling, picking up, waving, taking a photograph, holding a telephone); where something from below comes through, the outer cloth learns
+   to move with it. Only cloth that lies on one another at rest and belongs to the same part of the body: a cuff beside the hip belongs to the arm, a hand on the thigh is no fault.
+4. Skin at collars and cuffs moves exactly with the cloth above it; what is worn underneath too, and lies 3 mm deeper.
+
+The tools that build the person stand in `tool/gp/` (copies; they run from `B/py`, beside the scripts of the film in `glacier-line/blender/`).
+
 ## 2. One skeleton for everybody
 
 The names are those of Unreal's own people (Manny, Quinn, MetaHuman), so that movements can be exchanged later:

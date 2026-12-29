@@ -42,6 +42,10 @@ _G={'pelvis':'pelvis','breast':'spine_04','clavicle':'clavicle_','shoulder01':'c
 for i,f in enumerate(('index','middle','ring','pinky')): _G.update({f'metacarpal{i+1}':f+'_metacarpal_',**{f'finger{i+2}-{k}':f'{f}_0{k}_' for k in(1,2,3)}})
 _G.update({f'finger1-{k}':f'thumb_0{k}_' for k in(1,2,3)})
 smooth=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+ARM=np.array([n.startswith(('upperarm','lowerarm','elbow','hand','thumb','index','middle','ring','pinky')) for n in NAMES])
+def kin(a,b):
+    """weights a and b of the same points: 1 if both belong to the arm or both do not, 0 if one is of the arm and the other of the trunk or a leg. An arm that hangs beside the hip does not lie on the trousers: cuff, wrist and hand never move with them"""
+    return 1-smooth(.25,.60,np.abs(a[:,ARM].sum(1)-b[:,ARM].sum(1)))
 def gather(V,groups,gi,gv,gw,P):
     """weights of the 163 groups of MPFB -> 100 bones, before the limbs get their half and twist bones"""
     n=len(V); W=np.zeros((n,len(NAMES)),np.float64); o=np.argsort(gi,kind='stable'); gi,gv,gw=gi[o],gv[o],gw[o]; st=np.searchsorted(gi,np.arange(len(groups)+1))

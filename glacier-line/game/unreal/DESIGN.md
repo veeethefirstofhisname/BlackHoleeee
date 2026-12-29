@@ -14,7 +14,7 @@ names you are sure of, prefer the simple old way over the new clever one, and ne
 glacier-line/game/
   core/       the rules, gl_*.h, and core/test/ (test_*.cpp, run.sh)
   data/       rail.line, road_*.line, path_*.line, lane_*.line, hull_*.bin, posts.bin, cover.txt, masks.bin, waters.bin, stands.txt, world.bin (section 4)
-  story/      story.txt, c1..c7.talk, moods.txt (the face of every line), places.txt, letters.txt
+  story/      story.txt, c1..c7.talk, village.talk (small talk), moods.txt (the face of every line), places.txt, letters.txt
   models/     one .glm file for every model (section 3), folders as in its name: models/land/<tile>.glm, models/loco.glm
   looks/      materials.json, pictures.json (section 5), own pictures as png
   sounds/     *.wav and sounds.json (section 6)
@@ -214,9 +214,23 @@ public:
   `stops`: a voice. It ends (fades quickly) when its key leaves the list, because somebody has skipped the line, and waits while the clock of the rules stands still. `from`: seconds of it that are over already, for whoever joins or comes near in the middle of a line.
 - `Life.sounds` is what the mouth of a speaker does (a row of `voices.txt`); without it the mouth goes by the letters of `Life.says`.
 - `Life.hold`: what the two hands hold (an old letter, the hand lamp). The thing itself is drawn by the rules at its own place (keys from 60900 on, `story/letter_07`, `story/hand_lamp` with its glowing lens), and the hands go to it, never the other way round.
+  What villagers hold (`core/gl_hands.h`: telephone, book, newspaper, cup, ball, rod, stick; models `story/hand_*`) has the keys 62000 + 4 x number of the person + 0 to 3 and stands in the list behind its person.
+  `Grip::with` and `Drawn::with` say that a place rides on the head or the chest of the person `Drawn::whose`: `hands::hold` and `hands::place` bring it to the real bones. Without them a telephone may miss the ear by some centimetres, nothing else is wrong.
 - Macros: windows.h defines `near`, `far`, `small`, `interface`, `min`, `max`, `IN`, `OUT`; the engine defines `check`, `verify`, `PI`, `TEXT`. The headers in `core/` use some of these as names.
   Only `GlCore.h` includes them, with all these macros pushed away before and brought back afterwards. Everybody else includes `GlCore.h`, never a file of `core/` directly.
 - `core/` is C++17 without exceptions of its own; `std::vector` and `std::string` stay on the side of the rules.
+
+### People answer
+
+Whoever stands within 2.2 m of somebody of the village and looks at him (30 degrees) can say hello: the usual key, "Say hello", or "Talk to Gina" as soon as one knows the name. The player says a short line, the person stops, turns, answers in one to three sentences, sometimes with a question that has two answers, and goes on.
+**Unreal has nothing to do for it**: the hint, the subtitles, the answers to choose, the voices and the lips come through the same fields of `Show` as those of the story.
+
+- The words: `story/village.talk` (its first lines explain it), faces in `moods.txt`, voices in `voices.txt`. A new answer: write `== hello_<who>_<n>` with its condition, give it a mood, `tool/voices.py say hello` (records only what is new or has changed), `check who:<who>`, `table`. Numbers go up to 9 for each person, and an old number keeps its text, because its voice hangs on it.
+- The rules: `Plot::hello` (who can be spoken to now), `Plot::greet` (which answer: the first one that fits and is new, then the short one, then the old ones again), `Aside` (the running small talk; no step waits for it). Memory: flags `said_ turn_ last_ met_` in the story's state, so it is saved and goes along into the open valley.
+- **The story is always first.** `Play::by_use` asks for a hello only when there is no step, letter, door or vehicle for the key (an empty seat in a coach is the one exception: there the person one looks at counts more). When a conversation of the story begins for this player or needs this person, the small talk ends at once. Ruedi at his house, the driver of the bus and the crowd at the end of chapter 7 do not make small talk.
+- Not spoken to: whoever drives, sits in a car or a boat, runs out of the way, is on the road, is just sitting down, or walks through the rain to the next roof (`Company::idle`, `village::idle`).
+- Several players: a guest asks the host (`Wish::Use` with the place `hello:gina`), everybody near reads and hears it, and the others can talk to other people meanwhile. Mira, Tomas and Aylin say hello with their own voices (`voice_hello_you_1_001_mira`); strangers who play along borrow one of the three.
+- Test: `core/test/run.sh hello`.
 
 ## 8. The project
 
@@ -347,7 +361,7 @@ A line of `stations()` with the place `walk:ROUND` or `walk:ROUND:side` (two who
   `run.sh village`, which walks every round and compares all who are out in the same chapter.
 - **Cars do not see these people**: they wait at the kerb themselves (`car_comes`).
 - **Rain, storm and night:** a round without a roof is not gone; people come and go only where nobody looks.
-- `kThingsInHands` is off: there are no models for a camera, a telephone or a book in the hand. With them it may be switched on.
+- `kThingsInHands` (gl_village.h) is on: photographs, telephones, books and newspapers are held for real. Off, the villagers only look around.
 
 ## 9. Style
 

@@ -7,7 +7,7 @@
 #include "Templates/UniquePtr.h"
 
 class UPoseableMeshComponent;
-namespace gl { struct Drawn; struct Valley; struct View; }
+namespace gl { struct Drawn; struct Pose; struct Valley; struct View; }
 
 /// what all living people share: the recorded movements (data/moves.bin) and what is known of everybody (data/people.json)
 class FGlCrowd
@@ -34,6 +34,8 @@ public:
 	/// Once for every picture, as soon as the part has its place. Seconds: 0 while the clock of the rules stands still. Ground: null as long as the valley is not read.
 	/// Near the eye the bones move in every picture, farther away less often; the own body always, because its shadow lies before one's feet
 	void Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley* Ground, double Seconds);
+	/// where a thing in the hands of this person is drawn that rides on his head or his chest (Drawn::with), with the bones as Show has just left them. Me: what the rules say of the person
+	gl::Pose Held(const gl::Drawn& Thing, const gl::Drawn& Me) const;
 	/// false: this mesh has not the bones of our people, so it only stands there. The log says it
 	bool IsAlive() const;
 	/// What one sees of oneself: the same figure once more, whose head and neck are drawn together into a point, so the camera can stand where the eyes are. It follows every bone, and is only seen while the camera really is

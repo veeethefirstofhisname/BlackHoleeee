@@ -96,7 +96,7 @@ struct Company {
     }
     /// the head of somebody, in the valley. who: a name of the story, "you" is the first player
     bool head(const Play& p, const std::string& who, V3& w) const {
-        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && i == 0) || (!q.role.empty() && q.role == who))) { w = i == p.me ? p.eye() : p.world(q.s, Play::above(q.s)); return true; } }
+        for (int i = 0; i < kPlayers; ++i) { const Person& q = p.people[static_cast<std::size_t>(i)]; if (q.here && ((who == "you" && i == 0) || (!q.role.empty() && q.role == who) || (who.size() == 8 && who.compare(0, 7, "player_") == 0 && who[7] - '0' == i))) { w = i == p.me ? p.eye() : p.world(q.s, Play::above(q.s)); return true; } }
         if (who == "bus_driver") { const int r = ride_number("post_bus"); Pose c; if (!p.pose(r, c)) return false; const Seat& k = Play::sheet(r).seats[0]; w = from_ride(c, k.at + V3(0, k.ahead, k.eye)); return true; }          // he belongs to the traffic, not to these people
         for (const Extra& e : people) if (e.here && e.who == who) { w = valley(p, e.s.ride, e.s.at + V3(0, 0, head_height(e))); return true; } return false;
     }
@@ -128,16 +128,24 @@ struct Company {
             e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; if (std::strncmp(e.job->where, "walk:", 5) != 0) e.rove = village::Rover(); } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
             const std::vector<std::string> w = village::job(e.job->where); if (e.dodge > 0) { e.dodge -= dt; if (e.here && !e.sits && e.s.ride < 0) { k += w[0] == "with"; halt(p, e, dt); continue; } }
             if (w[0] == "with") follow(p, e, k++, dt); else if (w[0] == "engine") engine(p, e, dt); else if (w[0] == "in") ride_along(p, e, ride_number(w[1]), k, dt); else if (w[0] == "beside") get_out(p, e, ride_number(w[1]), dt); else if (w[0] == "walk") village::step(*this, p, e, w, dt); else stand_at(p, e, w[1], dt);
-            const char* act = std::strchr(e.job->act, ' '); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1;
+            const char* act = std::strchr(e.job->act, ' '); if (act && !*e.doing && e.here && e.v < .1) e.doing = act + 1; if (asked(e.who)) e.doing = "";
         }
-        for (Extra& e : people) if (e.here && e.job && !e.sits && e.v < .1 && !e.drives) face(p, e, dt);
+        for (Extra& e : people) if (e.here && e.job && !e.sits && e.v < (e.rove.active && asked(e.who) ? .5 : .1) && !e.drives) face(p, e, dt);
+        p.folk.clear(); for (const Extra& e : people) if (e.job) { Facts::Folk f; f.who = e.who; if (e.s.ride >= 0) f.in = Play::sheet(e.s.ride).name; f.at = e.s.at + V3(0, 0, head_height(e)); f.here = e.here; f.free = e.here && idle(e); p.folk.push_back(f); }
+    }
+    /// a player has said hello to him: he stands still, looks at him and has his hands free
+    bool asked(const std::string& who) const { for (const Plot::Voice& v : voices) if (v.aside && v.others.count(who)) return true; return false; }
+    /// has nothing to do that is more important than an answer: does not drive, sits in no car, runs from nothing, is not on the road, is not just sitting down, not in the rain on his way to the next roof, not at the telephone or with the lamp ahead of the train
+    bool idle(const Extra& e) const {
+        if (e.drives || e.dodge > 0 || e.lamp || e.s.act == Act::Swim || e.s.act == Act::Fall || (post && e.who == post->who) || (std::strcmp(e.job->where, "engine") == 0 && (e.stage == 1 || e.stage == 2))) return false; if (e.s.ride >= 0) { const RideKind k = Play::sheet(e.s.ride).kind; if (k != RideKind::Coach && k != RideKind::Engine) return false; }
+        const village::Rover& r = e.rove; return std::strncmp(e.job->where, "walk:", 5) != 0 || (r.active && village::idle(r));
     }
     static bool open(const Play& p, const char* step) { for (const Step* s : p.v->story.open(p.plot.now())) if (s->id == step) return true; return false; }
     /// which conversations are going on, and when their present line began
     void listen(const Play& p) {
-        voices = p.plot.voices(); std::map<int, std::pair<std::string, double>> n; std::string first; for (const Plot::Voice& v : voices) { const auto i = since.find(v.chat); n[v.chat] = i != since.end() && i->second.first == v.line + v.who ? i->second : std::make_pair(v.line + v.who, now); if (first.empty() && (v.all || std::find(v.people.begin(), v.people.end(), 0) != v.people.end())) first = std::to_string(v.chat); }
+        voices = p.plot.voices(); std::map<int, std::pair<std::string, double>> n; std::string first; for (const Plot::Voice& v : voices) { const auto i = since.find(v.chat); n[v.chat] = i != since.end() && i->second.first == v.line + v.who ? i->second : std::make_pair(v.line + v.who, now); if (first.empty() && !v.aside && (v.all || std::find(v.people.begin(), v.people.end(), 0) != v.people.end())) first = std::to_string(v.chat); }
         since.swap(n); if (first != talk) { talk = first; ++round; }
-        for (const Plot::Voice& v : voices) { for (const std::string& o : v.others) { const auto i = faces.find(o); if (i != faces.end()) i->second.second = now; } if (!v.who.empty()) faces[v.who] = {p.plot.told().mood(v.line), now}; }
+        for (const Plot::Voice& v : voices) { for (const std::string& o : v.others) { const auto i = faces.find(o); if (i != faces.end()) i->second.second = now; } if (!v.who.empty()) faces[v.who] = {p.plot.mood(v.line), now}; }
     }
     const Plot::Voice* voice() const { for (const Plot::Voice& v : voices) if (std::to_string(v.chat) == talk) return &v; return nullptr; }
 
@@ -235,7 +243,8 @@ struct Company {
     }
     /// rides along with the first player: goes with him to the vehicle and gets in when he does
     void ride_along(const Play& p, Extra& e, int r, int k, double dt) {
-        const Stand& h = p.people[0].s; Pose c; if (r < 0 || !p.pose(r, c)) return; if (!e.here && !dark) if (const Spot* q = p.v->places.find(e.who)) if (q->in.empty() && length(q->at - p.world(h)) < 60) put(p, e, -1, q->at, q->yaw);
+        const Stand& h = p.people[0].s; Pose c; if (r < 0 || !p.pose(r, c)) return; if (std::strcmp(e.job->chapters, "letters") == 0) { board(p, e, r, dt); return; }          // the fisherman of the open valley belongs into his boat and goes with nobody
+        if (!e.here && !dark) if (const Spot* q = p.v->places.find(e.who)) if (q->in.empty() && length(q->at - p.world(h)) < 60) put(p, e, -1, q->at, q->yaw);
         if (h.ride == r || (e.here && e.s.ride < 0 && length(c.at - feet_of(p, e)) < 5)) board(p, e, r, dt); else if (!(e.here && e.s.ride == r)) follow(p, e, k, dt);
     }
     /// a place on the ground beside the vehicle in which one sits
@@ -262,7 +271,7 @@ struct Company {
         }
         // the first minutes on the platform by the lake
         if (ch == "c2" && !dark && e.here && e.s.ride < 0 && std::abs(p.rail.t.speed) < .1 && !(p.rail.leaves() >= 0 && p.rail.leaves() < 3) && p.rail.t.x > 4400 && e.stage != 4) {
-            if (e.stage != 3) { e.stage = 3; e.lost = 0; e.home = e.s.yaw; e.on_path = e.slot = false; } if (talks || (e.lost += dt) < 3) { halt(p, e, dt); return; } const V3 t = door(0), a(e.s.at.x, t.y, 0); if (walk(p, e, std::abs(e.s.at.y - t.y) > .25 && std::abs(e.s.at.x - t.x) > 2 ? V3(e.s.at.x + (t.x > e.s.at.x ? 1.2 : -1.2), a.y, e.s.at.z) : V3(t.x, t.y, e.s.at.z), 1.55, dt) || std::hypot(t.x - e.s.at.x, t.y - e.s.at.y) < .5) e.stage = 4; return;
+            if (e.stage != 3) { e.stage = 3; e.lost = 0; e.home = e.s.yaw; e.on_path = e.slot = false; } if (talks || (e.lost += dt) < 6) { halt(p, e, dt); return; } const V3 t = door(0), a(e.s.at.x, t.y, 0); if (walk(p, e, std::abs(e.s.at.y - t.y) > .25 && std::abs(e.s.at.x - t.x) > 2 ? V3(e.s.at.x + (t.x > e.s.at.x ? 1.2 : -1.2), a.y, e.s.at.z) : V3(t.x, t.y, e.s.at.z), 1.55, dt) || std::hypot(t.x - e.s.at.x, t.y - e.s.at.y) < .5) e.stage = 4; return;
         }
         const bool taken = p.rail.driver >= 0 || (c1 && done("c1_order")); bool seat = !taken; for (const Person& q : p.people) if (q.here && q.s.ride == 0 && q.s.seat == 0) seat = false;
         if (seat) { const Seat& q = Play::sheet(0).seats[0]; if (!e.drives || e.s.ride != 0) { put(p, e, 0, q.at, q.yaw); e.sits = e.drives = true; e.high = seat_height(Play::sheet(0), 0); e.s.act = Act::Drive; } return; }
@@ -310,7 +319,8 @@ struct Company {
     /// the point that somebody looks at. true: there is one. speaks: it is he who speaks now; hears: he takes part in a conversation
     bool focus(const Play& p, const std::string& who, const V3& my_head, V3& w, bool& speaks, bool& hears) const {
         speaks = hears = false; for (const Plot::Voice& v : voices) {
-            const bool in = v.others.count(who) > 0; V3 s; const bool there = !v.who.empty() && head(p, v.who, s); if (!in && !(there && length(s - my_head) < 9)) continue; if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
+            const bool in = v.others.count(who) > 0; V3 s; const bool there = !v.who.empty() && head(p, v.who, s); if (!in && !(there && length(s - my_head) < (v.aside ? 4 : 9) && (!v.aside || who == "mira" || who == "tomas" || who == "aylin"))) continue;          // small talk concerns nobody else in the street, only the friends listen
+            if (v.who == who) { speaks = true; if (!v.to.empty() && v.to != who && head(p, v.to, w) && length(w - my_head) < 40) return true; return who != "you" && head(p, "you", w); }
             hears = true; if (there && length(s - my_head) < 40) { w = s; return true; } if (v.waits && who != "you" && head(p, "you", w)) return true;
         }
         for (const Extra& o : people) if (o.who == who && o.here && o.rove.active && o.rove.looks) { w = o.rove.look; return true; }

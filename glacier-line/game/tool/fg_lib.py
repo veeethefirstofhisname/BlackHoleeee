@@ -164,9 +164,18 @@ def _sky(d,kind):
     elif kind==1: a=np.array([.22,.18,.13]); b=np.array([.60,.52,.50]); c=np.array([.16,.26,.52]); s=.62
     else: a=np.array([.05,.04,.03]); b=np.array([.05,.045,.04]); c=np.array([.05,.045,.04]); s=.45
     return (b+(c-b)*min(t*1.3,1.) if t>0 else b+(a-b)*min(-t*6,1.))*s
+@nb.njit(cache=True,fastmath=True)
+def _round(d,kind):
+    """the same light gathered over the half of the world that a surface with this direction looks at. (Taking _sky itself for that drew dark patches wherever cloth leans down a few degrees)"""
+    t=d[2]
+    if kind==0: a=np.array([.34,.33,.30]); b=np.array([.92,.96,1.]); c=np.array([.50,.66,1.]); s=.85
+    elif kind==1: a=np.array([.22,.18,.13]); b=np.array([.60,.52,.50]); c=np.array([.16,.26,.52]); s=.62
+    else: a=np.array([.05,.04,.03]); b=np.array([.05,.045,.04]); c=np.array([.05,.045,.04]); s=.45
+    top=b*.2+c*.8; low=a*.97+b*.03; mid=b*.35+c*.25+a*.40
+    return (mid+(top-low)*.5*t+((top+low)*.5-mid)*t*t)*s
 SK=np.array([[.34,.13,.07],[.9,.18,.08],[1.,.25,.1]])                              # skin: how far red, green, blue wander; how much comes through; how much shines into the edge of a shadow
 @nb.njit(cache=True,fastmath=True)
-def _light(ids,b1,b2,part,f,v,n,t4,uv,col,nm,orm,kind,eye,L,lc,sky,sm,SB,so,bias,img,lift):
+def _light(ids,b1,b2,part,f,v,n,t4,uv,col,nm,orm,kind,eye,L,lc,sky,sm,SB,so,bias,img,lift,E,Al,K):
     H,W=ids.shape; sh,sw=sm.shape
     for y in range(H):
         for x in range(W):
@@ -183,21 +192,31 @@ def _light(ids,b1,b2,part,f,v,n,t4,uv,col,nm,orm,kind,eye,L,lc,sky,sm,SB,so,bias
                     X=int(q[0]+j*1.3+.5); Y=int(q[1]+k*1.3+.5); cnt+=1
                     if X<0 or Y<0 or X>=sw or Y>=sh or sm[Y,X]<=q[2]+bias: lit+=1
             lit/=cnt; nl=(g*L).sum(); nv=max((g*V).sum(),.05); h=V+L; h/=math.sqrt((h*h).sum()); nh=max((g*h).sum(),0.); vh=max((V*h).sum(),0.); rough=max(o[1],.04); a2=rough**4; Dg=a2/(math.pi*((nh*nh*(a2-1)+1)**2)+1e-9); k_=(rough+1)**2/8; ao=o[0]
-            f0=.028 if kind==1 else .04; F=f0+(1-f0)*(1-vh)**5; out=np.zeros(3); R=g*(2*(g*V).sum())-V; up=np.zeros(3); up[2]=1.; e=(_sky(g,sky)*.62+_sky(N,sky)*.18+_sky(up*0+g*.4,sky)*.20)*(.18+.82*ao)
+            f0=.028 if kind==1 else .04; F=f0+(1-f0)*(1-vh)**5; out=np.zeros(3); R=g*(2*(g*V).sum())-V; e=(_round(g,sky)*.8+_round(N,sky)*.2)*(.30+.70*ao)*2.15
             if kind==3:                                                                  # hair: light along the strands, picture runs from the root (above) to the tip
                 D3=-B; D3/=math.sqrt((D3*D3).sum()+1e-12); D3=D3+g*m[0]*.0; tl=(D3*L).sum(); tv=(D3*V).sum(); sl=math.sqrt(max(1-tl*tl,0)); s1=math.sqrt(max(1-((D3+N*.10)*h).sum()**2,0))**90; s2=math.sqrt(max(1-((D3-N*.18)*h).sum()**2,0))**22; wrap=min(max(((N*L).sum()+.45)/1.45,0),1)
                 out=base*(e*1.15+lc*sl*wrap*lit*.75)+lc*lit*wrap*(s1*.055+s2*base*.60)+_sky(R,sky)*.022*ao
             else:
-                sp=Dg*F/(4*max(nl,.05)*nv+1e-6)*nl/(1) if nl>0 else 0.; sp=min(sp,30.)*.5*(1/(1+k_)); fr=f0+(max(1-rough,f0)-f0)*(1-nv)**5; es=_sky(R*(1-rough*.5)+g*rough*.5,sky)*fr*ao
+                sp=Dg*F/(4*max(nl,.05)*nv+1e-6)*nl/(1) if nl>0 else 0.; sp=min(sp,30.)*.5*(1/(1+k_)); fr=f0+(max(1-rough,f0)-f0)*(1-nv)**5; es=(_sky(R,sky)*(1-rough)+_round(R*(1-rough*.5)+g*rough*.5,sky)*rough)*fr*ao
                 if kind==1:                                                              # skin: light comes out again beside the place where it went in, red the farthest
-                    for z in range(3): w=SK[0,z]; ns=(N*L).sum(); ns+=(nl-ns)*(.30+.28*z); d=min(max((ns+w)/(1+w),0.),1.); d=d*d*(3-2*d)*.35+d*.65; thin=.45*o[2]*max(-(N*L).sum()*.7+.10,0.)*SK[1,z]; out[z]=base[z]*(e[z]+lc[z]*(d*(lit*.92+.08*(1-lit)*SK[2,z])+thin))
+                    for z in range(3): w=SK[0,z]*.45; ns=(N*L).sum(); ns+=(nl-ns)*(.55+.2*z); d=min(max((ns+w)/(1+w),0.),1.); thin=.45*o[2]*max(-(N*L).sum()*.7+.10,0.)*SK[1,z]; E[y,x,z]+=e[z]+lc[z]*(d*(lit*.95+.05*(1-lit)*SK[2,z])+thin); Al[y,x,z]+=base[z]      # the light in the skin is spread over the picture later, the colour is not
+                    K[y,x]+=1.
                     out+=lc*lit*sp*.9+es*.75
                 else: me=o[2] if kind==0 else 0.; out=base*(e+lc*max(nl,0.)*lit)*(1-me)+lc*lit*sp*(base*me+(1-me))+es
                 if kind==2:                                                              # eyes: a wet, round surface; a window mirrors in it
                     r_=R; az=math.atan2(r_[0],r_[1]); el=math.asin(min(max(r_[2],-1),1)); win=1. if (-1.05<az<-.35 and .25<el<.85) else 0.; out=base*(e*1.05+lc*max((nl+.2)/1.2,0)*(.25+.75*lit)); out+=(win*2.6+.0)*(.03+.97*(1-nv)**5)*lc*.9*min(ao*1.6,1)+_sky(r_,sky)*(.025+.6*(1-nv)**5)*ao
             img[y,x]+=out*lift
 def camera(eye,at,fov,W,H): eye,at=np.array(eye,float),np.array(at,float); d=unit(at-eye); r=unit(np.cross(d,[0,0,1.])); u=np.cross(r,d); return eye,np.stack([r,u,d]),W/2/math.tan(math.radians(fov)/2)
-LIGHTS=dict(day=(0,-48,42,(1.55,1.50,1.42)),sun=(1,-58,15,(3.6,2.35,1.35)),lamp=(2,-42,34,(1.7,1.15,.62)))
+LIGHTS=dict(day=(0,-40,34,(.92,.90,.86)),sun=(1,-58,15,(3.6,2.35,1.35)),lamp=(2,-42,34,(1.7,1.15,.62)))
+SOFT=dict(day=.40,sun=.006,lamp=.045)                                                # how wide the lamp is (radians): soft daylight has no hard shadows
+def through(img,E,Al,K,px,spp):
+    """light that went into the skin comes out beside the place, red the farthest: px pixels for a metre"""
+    if K.max()<=0: return img
+    for z,(a,b) in enumerate(((.0010,.0040),(.0006,.0017),(.0004,.0009))):
+        q=0.
+        for s,w in((a,.55),(b,.45)): s=max(s*px,.01); g=lambda x:cv2.GaussianBlur(x,(0,0),s) if s>.3 else x; q=q+w*g(E[...,z])/np.maximum(g(K),1e-6)
+        img[...,z]+=q*Al[...,z]*(K>0)
+    return img
 def tone(x): x=np.maximum(x,0)*.86; x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); return (np.clip(srgb(np.clip(x,0,1)),0,1)*255+.5).astype(np.uint8)
 def mip(im,k):
     while k>1: im=cv2.resize(im,(max(im.shape[1]//2,1),max(im.shape[0]//2,1)),interpolation=cv2.INTER_AREA); im=im[...,None] if im.ndim==2 else im; k//=2
@@ -208,19 +227,22 @@ def render(parts,eye,at,fov,W,H,spp=10,light='day',bg=(.32,.33,.34),reach=None):
     for p in parts:                                                                      # pictures as coarse as the view needs them
         v,f,uv=p['v'],p['f'].astype(np.int64),p['uv']; d=np.linalg.norm(v[f[:,0]]-eye,axis=1); e=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1); q=np.abs(np.cross(np.c_[uv[f[:,1]]-uv[f[:,0]],np.zeros(len(f))],np.c_[uv[f[:,2]]-uv[f[:,0]],np.zeros(len(f))])[:,2]); near=np.linalg.norm(v[f[:,0]]-at,axis=1)<r*1.5; near=near if near.any() else np.ones(len(f),bool); h=p['colour'].shape[0]; tx=np.sqrt(np.median((q/np.maximum(e,1e-14))[near]))*h*np.median(d[near])/S; k=2**int(max(0,math.floor(math.log2(max(tx,1))+.35)))
         c=np.ascontiguousarray(mip(p['colour'],min(k,h//8))); z=p.get('normal'); z=np.ascontiguousarray(mip(z,min(k,z.shape[0]//4))) if z is not None else np.full((4,4,3),(128,128,255),np.uint8); o=p.get('orm'); o=np.ascontiguousarray(mip(o,min(k,o.shape[0]//4))) if o is not None else np.full((4,4,3),(255,153,0),np.uint8); n=p['n']; Q.append((v.astype(float),f,uv.astype(float),n.astype(float),(p['t'] if 't' in p else tangents(v,n,uv,f)).astype(float),c,z,o,p.get('kind',0),(c[...,3].astype(np.float32)/255. if c.shape[2]==4 and p.get('cut') else np.ones((1,1),np.float32)),bool(p.get('cut') and c.shape[2]==4)))
-    N=1536; h=np.array([0,0,1.]); A=unit(np.cross(h,L)); b_=np.cross(L,A); k=N/(2*r); SB=np.stack([A*k,b_*k,L]); so=np.array([N/2,N/2,0])-SB@at; sm=np.full((N,N),-1e9)
-    for v,f,uv,*_,al,cut in Q:
+    N=1536; L0=L; h=np.array([0,0,1.]); k=N/(2*r)
+    def shadow(L):
+      A=unit(np.cross(h,L)); b_=np.cross(L,A); SB=np.stack([A*k,b_*k,L]); so=np.array([N/2,N/2,0])-SB@at; sm=np.full((N,N),-1e9)
+      for v,f,uv,*_,al,cut in Q:
         P=v@SB.T+so;
         if not cut: _depth(P,f,N,N,sm)
         else:                                                                            # hair throws a soft shadow: only triangles that are mostly closed
             u=uv[f].mean(1); s=al[np.clip(((1-u[:,1])*al.shape[0]).astype(int),0,al.shape[0]-1),np.clip((u[:,0]*al.shape[1]).astype(int),0,al.shape[1]-1)]; _depth(P,f[s>.35],N,N,sm)
-    img=np.zeros((H,W,3)); back=np.array(bg,float)
+      return SB,so,sm
+    img=np.zeros((H,W,3)); back=np.array(bg,float); E,Al,K=np.zeros((H,W,3)),np.zeros((H,W,3)),np.zeros((H,W))
     for q in range(spp):
-        j=g.random(2)-.5; z=np.zeros((H,W)); ids=np.full((H,W),-1,np.int64); b1=np.zeros((H,W)); b2=np.zeros((H,W))
+        a_=2.399963*q; w_=math.sqrt((q+.5)/spp)*SOFT[light]; X_=unit(np.cross(h,L0)); L=unit(L0+w_*(math.cos(a_)*X_+math.sin(a_)*np.cross(L0,X_))); SB,so,sm=shadow(L); j=g.random(2)-.5; z=np.zeros((H,W)); ids=np.full((H,W),-1,np.int64); b1=np.zeros((H,W)); b2=np.zeros((H,W))
         for i,(v,f,uv,n,t,c,nm,o,kind,al,cut) in enumerate(Q): p=(v-eye)@B.T; w=np.where(p[:,2]>.01,1/np.maximum(p[:,2],.01),-1); _raster(np.stack([W/2+p[:,0]*S*w+j[0],H/2-p[:,1]*S*w+j[1],w],1),f,uv,al,cut,q*31+i,W,H,z,ids,b1,b2,i)
         img[ids<0]+=back
-        for i,(v,f,uv,n,t,c,nm,o,kind,al,cut) in enumerate(Q): _light(ids,b1,b2,i,f,v,n,t,uv,c,nm,o,kind,eye,L,lc,sky,sm,SB,so,4.*r/N+.0012,img,1.)
-    return tone(img/spp)
+        for i,(v,f,uv,n,t,c,nm,o,kind,al,cut) in enumerate(Q): _light(ids,b1,b2,i,f,v,n,t,uv,c,nm,o,kind,eye,L,lc,sky,sm,SB,so,4.*r/N+.0012,img,1.,E,Al,K)
+    return tone(through(img,E,Al,K,S/max(np.linalg.norm(eye-at),.05),spp)/spp)
 def sheet(tiles,path,cols=4,wide=1600,names=None):
     """several pictures in one"""
     for t,n in zip(tiles,names or []): cv2.putText(t,n,(5,14),0,.42,(255,255,255),1,cv2.LINE_AA)

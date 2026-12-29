@@ -62,3 +62,244 @@ c7_bridge  001 surprised  002 worried  003 sad  004 glad
 c7_kobel  001 angry  004 sad  005 sad  007 sad  008 sad
 c7_decide  001 glad  002 sad  003 glad  004 surprised  005 sad  006 glad  007 worried  011 glad  012 angry  013 angry  014 sad  015 glad  017 angry  018 sad  019 glad  020 surprised  021 surprised  022 glad  023 sad  025 sad  027 glad  028 sad  029 sad  030 sad  031 sad  032 sad  033 sad  034 sad  035 glad  036 worried  037 glad  038 glad
 c7_watch  002 glad  003 glad  004 glad
+
+# people answer (village.talk)
+hello_you_1  001 glad
+hello_you_2  001 calm
+hello_you_3  001 glad
+hello_you_4  001 calm
+hello_you_5  001 calm
+hello_you_6  001 glad
+hello_you_7  001 calm
+hello_you_8  001 calm
+hello_you_9  001 worried
+hello_you_10  001 calm
+hello_you_11  001 glad
+hello_mira_1  001 glad
+hello_mira_2  001 glad
+hello_mira_3  001 worried
+hello_mira_4  001 angry
+hello_mira_5  001 worried
+hello_mira_6  001 calm
+hello_mira_7  001 surprised
+hello_mira_8  001 glad
+hello_mira_9  001 calm
+hello_mira_again  001 calm
+hello_tomas_1  001 glad
+hello_tomas_2  001 calm
+hello_tomas_3  001 worried
+hello_tomas_4  001 surprised
+hello_tomas_5  001 worried
+hello_tomas_6  001 glad
+hello_tomas_7  001 calm
+hello_tomas_again  001 glad
+hello_aylin_1  001 calm
+hello_aylin_2  001 calm
+hello_aylin_3  001 worried
+hello_aylin_4  001 calm
+hello_aylin_5  001 worried
+hello_aylin_6  001 tired
+hello_aylin_7  001 glad
+hello_aylin_again  001 calm
+hello_beat_1  001 angry
+hello_beat_2  001 tired
+hello_beat_3  001 calm
+hello_beat_4  001 glad
+hello_beat_5  001 surprised
+hello_beat_again  001 calm
+hello_klara_1  001 tired
+hello_klara_2  001 calm
+hello_klara_3  001 worried
+hello_klara_4  001 glad
+hello_klara_5  001 sad
+hello_klara_6  001 glad
+hello_klara_7  001 glad
+hello_klara_again  001 glad
+hello_nelly_1  001 calm
+hello_nelly_2  001 worried
+hello_nelly_3  001 sad
+hello_nelly_4  001 glad
+hello_nelly_5  001 glad
+hello_nelly_again  001 calm
+hello_martin_1  001 glad
+hello_martin_2  001 sad
+hello_martin_3  001 tired
+hello_martin_4  001 glad
+hello_martin_again  001 glad
+hello_ruedi_1  001 glad
+hello_ruedi_2  001 worried
+hello_ruedi_3  001 sad
+hello_ruedi_4  001 glad
+hello_ruedi_5  001 calm
+hello_ruedi_again  001 tired
+hello_sepp_1  001 calm
+hello_sepp_2  001 glad
+hello_sepp_3  001 glad
+hello_sepp_4  001 surprised
+hello_sepp_5  001 calm
+hello_sepp_again  001 calm
+hello_conductor_1  001 glad
+hello_conductor_2  001 sad
+hello_conductor_3  001 calm
+hello_conductor_4  001 calm
+hello_conductor_again  001 calm
+hello_luca_1  001 calm
+hello_luca_2  001 glad
+hello_luca_3  001 surprised
+hello_luca_4  001 glad  002 glad
+hello_luca_again  001 tired
+hello_old_man_1  001 surprised
+hello_old_man_2  001 sad
+hello_old_man_3  001 calm
+hello_old_man_again  001 calm
+hello_gina_1  001 glad  002 glad
+hello_gina_2  001 tired
+hello_gina_3  001 worried
+hello_gina_4  001 tired
+hello_gina_5  001 glad
+hello_gina_6  001 glad
+hello_gina_7  001 angry
+hello_gina_again  001 glad
+hello_vreni_1  001 calm
+hello_vreni_2  001 sad
+hello_vreni_3  001 calm
+hello_vreni_4  001 glad
+hello_vreni_5  001 glad
+hello_vreni_6  001 glad
+hello_vreni_7  001 calm
+hello_vreni_again  001 glad
+hello_vogt_1  001 calm
+hello_vogt_2  001 sad
+hello_vogt_3  001 calm
+hello_vogt_4  001 glad
+hello_vogt_5  001 glad
+hello_vogt_again  001 calm
+hello_lauber_1  001 glad  004 glad  005 calm
+hello_lauber_2  001 sad
+hello_lauber_3  001 calm
+hello_lauber_4  001 glad
+hello_lauber_5  001 glad
+hello_lauber_again  001 glad
+hello_aldo_1  001 glad  002 glad
+hello_aldo_2  001 angry
+hello_aldo_3  001 glad
+hello_aldo_4  001 glad
+hello_aldo_again  001 glad
+hello_ueli_1  001 sad
+hello_ueli_2  001 glad  002 glad
+hello_ueli_3  001 worried
+hello_ueli_4  001 glad
+hello_ueli_again  001 glad
+hello_rosmarie_1  001 calm
+hello_rosmarie_2  001 sad
+hello_rosmarie_3  001 tired
+hello_rosmarie_4  001 glad
+hello_rosmarie_5  001 calm
+hello_rosmarie_again  001 glad
+hello_demir_1  001 worried
+hello_demir_2  001 glad
+hello_demir_3  001 calm
+hello_demir_4  001 worried
+hello_demir_5  001 glad
+hello_demir_6  001 sad
+hello_demir_again  001 calm
+hello_amsler_1  001 calm
+hello_amsler_2  001 worried
+hello_amsler_3  001 worried
+hello_amsler_4  001 glad
+hello_amsler_5  001 calm
+hello_amsler_again  001 calm
+hello_egli_1  001 tired
+hello_egli_2  001 calm  004 tired  005 glad
+hello_egli_again  001 calm
+hello_marta_1  001 calm
+hello_marta_2  001 sad
+hello_marta_3  001 glad
+hello_marta_4  001 glad
+hello_marta_5  001 worried
+hello_marta_again  001 glad
+hello_bieri_1  001 angry  004 angry  005 glad
+hello_bieri_2  001 tired
+hello_bieri_3  001 angry
+hello_bieri_4  001 worried
+hello_bieri_5  001 glad
+hello_bieri_6  001 calm
+hello_bieri_again  001 tired
+hello_rosa_1  001 glad
+hello_rosa_2  001 worried  002 glad
+hello_rosa_3  001 calm
+hello_rosa_4  001 glad
+hello_rosa_again  001 glad
+hello_frei_1  001 calm
+hello_frei_2  001 worried
+hello_frei_3  001 calm  004 calm  005 tired
+hello_frei_4  001 glad
+hello_frei_5  001 surprised
+hello_frei_again  001 calm
+hello_hess_1  001 worried
+hello_hess_2  001 calm
+hello_hess_3  001 glad
+hello_hess_4  001 surprised
+hello_hess_5  001 glad
+hello_hess_again  001 calm
+hello_villager_1_1  001 glad  002 calm
+hello_villager_1_2  001 glad  002 tired  003 glad
+hello_villager_1_3  001 worried  002 worried
+hello_villager_1_4  001 calm  002 glad
+hello_villager_1_5  001 calm  002 glad
+hello_villager_1_again  001 glad  002 calm
+hello_villager_3_1  001 calm  004 calm  005 glad
+hello_villager_3_2  001 worried
+hello_villager_3_3  001 calm
+hello_villager_3_4  001 tired
+hello_villager_3_again  001 calm
+hello_villager_4_1  001 worried
+hello_villager_4_2  001 sad
+hello_villager_4_3  001 tired
+hello_villager_4_4  001 angry
+hello_villager_4_5  001 tired
+hello_villager_4_6  001 glad
+hello_villager_4_7  001 worried
+hello_villager_4_again  001 worried
+hello_villager_5_1  001 tired  004 tired  005 calm
+hello_villager_5_2  001 tired
+hello_villager_5_3  001 tired
+hello_villager_5_4  001 glad
+hello_villager_5_5  001 tired
+hello_villager_5_6  001 calm
+hello_villager_5_again  001 tired
+hello_villager_6_1  001 glad
+hello_villager_6_2  001 tired
+hello_villager_6_3  001 tired
+hello_villager_6_4  001 calm
+hello_villager_6_again  001 tired
+hello_villager_7_1  001 calm
+hello_villager_7_2  001 angry
+hello_villager_7_3  001 glad
+hello_villager_7_4  001 glad
+hello_villager_7_5  001 surprised
+hello_villager_7_again  001 calm
+hello_villager_8_1  001 glad  004 tired  005 glad
+hello_villager_8_2  001 calm
+hello_villager_8_3  001 surprised
+hello_villager_8_4  001 surprised
+hello_villager_8_5  001 glad
+hello_villager_8_6  001 calm
+hello_villager_8_again  001 glad
+hello_crowd_1_1  001 tired  002 glad
+hello_crowd_1_2  001 calm  002 tired
+hello_crowd_1_3  001 tired
+hello_crowd_1_4  001 calm  002 tired
+hello_crowd_1_5  001 sad  002 calm
+hello_crowd_1_again  001 calm
+hello_crowd_3_1  001 sad
+hello_crowd_3_2  001 calm
+hello_crowd_3_3  001 glad
+hello_crowd_3_again  001 glad
+hello_cafe_1_1  001 glad  002 calm
+hello_cafe_1_2  001 worried
+hello_cafe_1_3  001 worried
+hello_cafe_1_4  001 glad
+hello_cafe_1_5  001 calm  002 glad
+hello_cafe_1_6  001 surprised
+hello_cafe_1_again  001 calm

@@ -31,6 +31,7 @@ THIRD_PARTY_INCLUDES_START
 #pragma warning(disable : 4018 4100 4127 4146 4189 4244 4245 4267 4305 4334 4389 4456 4457 4458 4459 4505 4701 4702 4703 4706 4800 4804 4805 4806 4996)
 #endif
 #include "gl_body.h"
+#include "gl_hands.h"
 #if defined(_MSC_VER)
 #pragma warning(pop)
 #endif
@@ -310,6 +311,11 @@ void FGlPerson::Mirror(UPoseableMeshComponent* Headless)
 	if (Body->Told >= 0) Headless->SetCustomPrimitiveDataFloat(Sky, Body->Told);
 }
 
+gl::Pose FGlPerson::Held(const gl::Drawn& Thing, const gl::Drawn& Me) const
+{
+	return Body->bBegun ? gl::hands::place(Thing, Me, Body->Person.pose) : Thing.at;
+}
+
 void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley* Ground, double Seconds)
 {
 	FBody& B = *Body;
@@ -347,7 +353,7 @@ void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley
 	for (std::size_t S = 0; S < 2; ++S)
 	{
 		const gl::Grip& G = L.hold[S];
-		A.hold[S].on = G.on; A.hold[S].at = Point(G.at); A.hold[S].along = Way3(G.along); A.hold[S].grip = G.tight;
+		A.hold[S] = gl::hands::hold(G, Now, B.Person.pose);      // a place at the ear, at the mouth or under the arm rides on the head or the chest
 	}
 	if (L.wheel) gl::body::hold_wheel(A, Point(L.hub), Way3(L.axis), L.rim / Size, L.turned);
 	A.seat = L.seat / Size;

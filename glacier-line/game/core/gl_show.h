@@ -6,8 +6,11 @@
 
 namespace gl {
 
+/// a place that rides on a bone of a person, for things at the ear, at the mouth, under the arm: bone 0 nothing, 1 head, 2 chest (spine_05). from: where the rules think that bone is, in the same frame as the place; share: 0 to 1, how much of its movement the place takes over.
+/// Without it the place is good for somebody of 1.72 m who stands still; gl_hands.h (hold, place) brings it to the real bone
+struct Follow { int bone = 0; V3 from; double share = 1; };
 /// what a hand holds or touches: the point in the middle of the closed fingers, the direction of the bar (nothing: the hand stays as the arm brings it), how tight: 1 fist, .6 around a rail, 0 loose, -.2 flat on a table
-struct Grip { bool on = false; V3 at, along; double tight = .6; };
+struct Grip { bool on = false; V3 at, along; double tight = .6; Follow with; };
 /// what makes a person alive, for the program that moves the bones (gl_body.h). All places are in the frame of Drawn::at: the valley, or the model of the thing that carries the person
 struct Life {
     std::string doing;                                // a movement that one is busy with ("read", "wave"); nothing: as it comes
@@ -31,6 +34,7 @@ struct Drawn {
     std::string act; double act_time = 0;             // people that move: name of the movement ("stand", "walk", "run", "crouch", "swim", "fall", "sit", "drive") and its clock (walking: metres that were walked)
     bool own = false;                                 // belongs to the player at this computer (own body, own vehicle)
     Life life;                                        // people only
+    Follow with; std::uint64_t whose = 0;             // a thing in somebody's hands that rides on a bone of the person with the key whose (hands::place); he stands before it in the list
 };
 
 /// a lamp that moves or changes. The lamps that never change stand in the list of the world (gl_world.h)

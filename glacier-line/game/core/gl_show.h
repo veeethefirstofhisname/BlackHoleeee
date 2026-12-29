@@ -6,7 +6,7 @@
 
 namespace gl {
 
-/// a place that rides on a bone of a person, for things at the ear, at the mouth, under the arm: bone 0 nothing, 1 head, 2 chest (spine_05). from: where the rules think that bone is, in the same frame as the place; share: 0 to 1, how much of its movement the place takes over.
+/// a place that rides on a bone of a person, for things at the ear, at the mouth, under the arm: bone 0 nothing, 1 head, 2 chest (spine_05), 3 the middle between the lips (turns with the head). from: where the rules think that bone is, in the same frame as the place; share: 0 to 1, how much of its movement the place takes over.
 /// Without it the place is good for somebody of 1.72 m who stands still; gl_hands.h (hold, place) brings it to the real bone
 struct Follow { int bone = 0; V3 from; double share = 1; };
 /// what a hand holds or touches: the point in the middle of the closed fingers, the direction of the bar (nothing: the hand stays as the arm brings it), how tight: 1 fist, .6 around a rail, 0 loose, -.2 flat on a table
@@ -20,6 +20,7 @@ struct Life {
     std::array<Grip, 2> hold;                         // left hand, right hand
     bool wheel = false; V3 hub, axis; double rim = .19, turned = 0;         // both hands at a steering wheel: its middle, the way from the wheel to the driver, its radius, how far it is turned (radians, grows to the right)
     double seat = 0;                                  // height of the seat above at; 0: a chair
+    double feet_from = -9, feet_to = 9, feet_side = 0; // seated: how far ahead of him his ankles have room (behind the front seats of a car), and how far to the right he puts them, metres
     V3 push;                                          // how the vehicle speeds up, m/s2, x right, y ahead, seen from the person
     bool uneven = false;                              // stands on the ground of the valley: ask how high it is under each foot
     bool free = true;                                 // may turn round by itself towards what one looks at (players: false)
@@ -60,12 +61,18 @@ struct Words {
     double kmh = 0, limit = 0, lever = 0, air = 0, gas = 0, rpm = 0; int gear = 0; bool hand_brake = false, slipping = false;
     std::vector<std::pair<std::string, V3>> names;                                                                           // other players and where their heads are
     double black = 0;                                                                                                        // 0 clear picture, 1 black
+    std::string lesson;                                                                                                      // keys that are told now, below the hint: "{gas} more power      {brake} electric brake" (gl_teach.h)
 };
 
 /// the waves of the big lake now: the shader gets the same numbers as the boats feel
 struct LakeNow { std::array<double, 8> height{}, phase{}, number{}, heading{}; };
 
-struct Show { double time = 0; unsigned saves = 0; std::vector<Drawn> things; std::vector<Shining> lights; std::vector<Heard> sounds; View view; Air air; Words words; LakeNow lake; };      // saves: grows when the host should write Session::save() to the disk
+/// what the two motors of a gamepad do, 0 to 1: the slow heavy one and the quick light one (gl_feel.h)
+struct Feel { double low = 0, high = 0; };
+/// what the player has chosen in the settings, as far as the rules have to know it. follow: the view of a driver turns back to the road; shaking: how much the head moves when walking, 0 to 1
+struct Likes { bool follow = true; double shaking = 1; };
+
+struct Show { double time = 0; unsigned saves = 0; std::vector<Drawn> things; std::vector<Shining> lights; std::vector<Heard> sounds; View view; Air air; Words words; LakeNow lake; Feel feel; };      // saves: grows when the host should write Session::save() to the disk
 
 /// what the hands of one player do. Every device (keys, mouse, gamepad) is turned into this by the engine
 struct Hands {
@@ -75,6 +82,7 @@ struct Hands {
     bool run = false, jump = false, crouch = false, use = false, back = false, horn = false, lamps = false, hand_brake = false, camera = false, next = false, sand = false, emergency = false, change = false;     // held down now. change: the train the other way round
     int answer = 0;                                   // 1 to 9: chosen answer in a conversation
     double lever = 0, air = 0;                        // change of the driver's lever and of the air brake: -1, 0, +1 while the key is held
+    bool behind = false;                              // held down now: looks back in a seat
 };
 
 }  // namespace gl

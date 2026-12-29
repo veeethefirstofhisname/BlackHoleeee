@@ -68,3 +68,45 @@ mira: What?
 you: She asks everybody. With milk or without.
 do add slip 1
 -> end
+
+# --- on the ride
+
+== c3_dog
+mira: Klara says that nobody visits Ruedi. Only your dog.
+aylin: Every day at four. Two kilometres there and two back, for a piece of cheese. That is what I thought.
+you: And it is not the cheese?
+aylin: I walked after him once. Ruedi was reading the old timetable to him. Every stop, with the minutes. And the dog sat there with his eyes closed.
+mira: Now I like him already. That is bad for an interview.
+-> end
+
+== c3_demir
+aylin: That is our house, there on the right. Do not slow down, or my father comes out and feeds us.
+mira: Does he still work in the quarry?
+aylin: Not with that knee. On the first of the month he takes the rent to the hotel. He could send it. But he goes himself, up all the stairs, so that they have to hear the knee.
+-> end
+
+== c3_asked
+ruedi: Did he ever say my name? At home?
+you: Once. He said, Ruedi Zaugg had the cleanest windows on the whole line.
+ruedi: That is like him. He told you the true thing, and he left out the rest.
+-> end
+
+== c3_shoes
+ruedi: There is so much of it.
+mira: Of the lake? You live beside it.
+ruedi: I live beside one piece. I know that piece very well.
+aylin: When were you last in the village?
+ruedi: When they buried Viktor. The sun was on the water the whole way, they told me. I looked at my shoes.
+-> end
+
+== c3_ditch
+aylin: People pay me for that feeling. But then there is a rope.
+-> end
+
+== c3_list
+aylin: Klara has a list of the scratches. With dates.
+-> end
+
+== c3_break
+mira: Is this a break, or have we arrived?
+-> end

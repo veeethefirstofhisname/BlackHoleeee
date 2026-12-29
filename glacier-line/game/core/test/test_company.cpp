@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
     if (part("cars")) {
         // seats and benches are where the insides of the cars have them
         for (std::size_t r = 0; r < ride_sheets().size(); ++r) {
-            const RideSheet& c = ride_sheets()[r]; const auto places = cabin::places(c.model); if (places.empty()) continue; std::vector<Seat> have = c.seats; if (c.name != "post_bus") { const auto b = berths(static_cast<int>(r), {}); for (std::size_t k = 1; k < b.size(); ++k) { Seat q; q.at = b[k].at; q.high = b[k].high; q.eye = 0; have.push_back(q); } }
+            const RideSheet& c = ride_sheets()[r]; const auto places = cabin::places(c.model); if (places.empty()) continue; std::vector<Seat> have = c.seats; if (c.name != "post_bus") CHECK(berths(static_cast<int>(r), {}).size() + 1 == have.size(), "%s: a friend of the computer has every seat but that of the driver", c.name.c_str());
             CHECK(have.size() == places.size(), "%s: %zu seats, %zu places", c.name.c_str(), have.size(), places.size()); for (std::size_t k = 0; k < have.size() && k < places.size(); ++k) { const cabin::Place& q = places[k]; CHECK(length(have[k].at - q.at) < 1e-9 && std::abs(have[k].high - q.seat) < 1e-9, "%s: seat %zu", c.name.c_str(), k); if (have[k].eye > 0) CHECK(std::abs(have[k].eye - q.eye) < 1e-9 && std::abs(have[k].ahead - q.ahead) < 1e-9, "%s: eyes of seat %zu", c.name.c_str(), k); }
         }
         // at the wheel: the whole inside hangs on the car, the needle climbs with the speed, the wheel goes round with the hands

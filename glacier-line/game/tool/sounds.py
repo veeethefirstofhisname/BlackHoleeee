@@ -106,6 +106,17 @@ def rail_roll(g):
     flat=modes([(74,1.,.09),(230,.6,.05),(610,.5,.035),(1085,.35,.05),(1965,.25,.05)],soft=.0004); k=round(10*V40/(np.pi*.83)); y=ear(y)*swell(g,n,.6,.9)+ear(grains(g,n,0,[flat],t=(np.arange(k)+.3)*10/k,a=1+.25*g.normal(size=k)))*dB(-15)                           # one wheel with a small flat spot
     return y
 def joint(g,s=1.): return both(modes([(58,1.5*s,.16),(92,1.2*s,.13),(168,1.,.10),(305,.8,.08),(540,.75,.055),(880,.6,.045),(1290,.45,.05),(2080,.3,.05),(3300,.14,.035)],.2,soft=.00025)*g.uniform(.94,1.06),puff(g,.012,300,4200,-3)*.25)
+def one_joint(g,hard=False):
+    """one wheel over one joint. hard: points or the end of a bridge, the gap is wider and the other wheel of the axle comes a moment later"""
+    n=sec(.9 if hard else .6); y=np.zeros(n); put(y,joint(g,1.25 if hard else 1.),.003)
+    if hard: put(y,joint(g,1.1),.003+g.uniform(.030,.042),.8); put(y,modes([(705,1.,.09),(1490,.7,.07),(2370,.45,.05)],soft=.0002),.004,.30)
+    return room(g,y,.22 if hard else .16,.10,.004,1800)
+def buffer_bang(g):
+    """62 tons run into the buffers of a standing carriage: springs, plates, and everything loose in the old wooden body jumps"""
+    n=sec(2.2); y=np.zeros(n); C=modes([(38,2.2,.30),(61,1.9,.26),(104,1.5,.24),(187,1.1,.26),(331,.9,.30),(612,.7,.32),(1040,.5,.26),(1790,.32,.18)],soft=.0006); L=[modes([(f,1.,.07),(f*1.83,.6,.05),(f*2.9,.3,.03)]) for f in(420,690,960,1500)]
+    put(y,C,.004); put(y,puff(g,.02,120,1800,-4),.004,.35); put(y,C,.105,.45); put(y,C,.23,.18)
+    for t in np.cumsum(g.uniform(.018,.07,16))+.03: put(y,L[g.integers(4)],t,g.uniform(.05,.25)*np.exp(-t*2.2))
+    y=room(g,y,.8,.14,.008,1200); return np.tanh(y/(np.abs(y).max()*.22))
 def rail_joints(g):
     """a joint every 15 m. Two axles 2.2 m apart make the double knock; the next bogie stands 5.9 m ahead in the other coach, the other one of the same coach 13 m behind"""
     k=12; n=sec(k*15/V40); y=np.zeros(n); J=[joint(g) for _ in range(5)]
@@ -504,6 +515,9 @@ LIST=dict(
  telegraph_hum=(telegraph_hum,-41,'loop: telegraph wires sing in the wind, heard at the post',T('tone',190,360,'0.2 * 4 m/s / 3 mm = 267 Hz',120,900),T('line',10,60),T('mid',220,700),T('wave',.8,8)),
  loco_horn=(loco_horn,-13,'both horns of the engine for 1.1 s, then the echo of the valley. In the tunnel add tunnel echo instead of more volume',T('tone',360,380,'European engines: 370 and 660 Hz',300,450),T('line',20,80),T('mid',700,2300),T('fade',.05,1.6,'echo 20 dB and more below the call'),T('late',-34,-17,'the echo after 1.3 s is heard, but well below the call')),
  air_release=(air_release,-25,'the brake lets its air go',T('mid',2200,6500),T('fade',.3,1.,'a pipe of this size is empty in half a second')),
+ **{f'joint_{i}':(one_joint,-23.5,f'one wheel knocks over a rail joint, version {i} of 5. Played for every axle, so the rhythm is right at every speed',T('mid',120,1100,'blow of an unsprung wheel, dull'),T('fade',.02,.4)) for i in(1,2,3,4,5)},
+ **{f'joint_hard_{i}':(lambda g:one_joint(g,True),-21,f'one wheel over points or the end of a bridge, version {i} of 2: a double blow',T('mid',120,1300),T('fade',.03,.5)) for i in(1,2)},
+ buffer_bang=(buffer_bang,-16,'the engine runs too fast into the buffers of the lost carriage, or both into the end of the siding',T('mid',60,900,'heavy steel on springs'),T('fade',.1,.9)),
  coupling=(coupling,-20,'heavy coupling closes or falls open',T('mid',300,1500),T('fade',.12,.6)),
  door_chime=(door_chime,-29,'two tones in the coach before the doors close',T('tone',600,800,'',500,950),T('fade',.4,1.4)),
  door_slide=(door_slide,-29,'door of the coach: air, rolling, soft end after 1.5 s',T('mid',400,2200),T('last',1.4,1.8,'the door arrives')),

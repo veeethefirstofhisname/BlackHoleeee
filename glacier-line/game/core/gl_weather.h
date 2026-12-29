@@ -36,6 +36,8 @@ struct Weather {
     double lit(double clock) const { const double t = clock - flash.at; return t < 0 || t > .7 ? 0 : flash.strong * (std::exp(-t * 22) + (t > .13 ? .8 * std::exp(-(t - .13) * 14) : 0)); }
     void fill(Air& a, double clock) const { a.clock = hour; a.day = day; a.cloud = cloud; a.rain = rain; a.fog = fog; a.wind = wind; a.wind_heading = heading; a.wet = wet; a.storm = storm; a.flash = lit(clock); }
     bool dark() const { return daylight(hour) < .35 || storm > .6; }
+    /// the time in which the lamps of a train burn: until an hour after sunrise, from an hour before sunset, in thick weather
+    bool dusk() const { return hour < 7.7 || hour > 18.9 || storm > .35 || fog > .45; }
 
     void write(Pack& p) const { p.f32(hour); p.u16(static_cast<std::uint32_t>(day)); p.f32(speed); p.u8(still); p.f32(quick); std::uint32_t k = 0; for (std::size_t i = 0; i < moods().size(); ++i) if (now == moods()[i].name) k = static_cast<std::uint32_t>(i); p.u8(k); for (const double x : {cloud, rain, fog, wind, storm, wet}) p.share(x); p.angle(heading); p.angle(turn_to); p.f64(flash.at); p.place(flash.where); p.share(flash.strong); }
     /// a guest takes over what the host says; the clock is only pushed if it is clearly wrong

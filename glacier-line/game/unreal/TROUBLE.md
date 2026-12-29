@@ -25,6 +25,7 @@ fetches the news, builds, and makes only what is missing.
 | a name of `ENetworkFailure` or `ETravelFailure` | `GlPlay.cpp` | delete that `case`, `default` stays |
 | `SetGameCameraCutThisFrame` | `GlPlayer.cpp` | `PlayerCameraManager->bGameCameraCutThisFrame = true;` |
 | `Destroy()` of a guest's controller does not end the connection | `GlPlayer.cpp`, `Drop` | `if (UNetConnection* Line = GetNetConnection()) Line->Close(ENetCloseResult::Unknown);` with `Engine/NetConnection.h`, `Net/Core/Connection/NetCloseResult.h` and module `NetCore` |
+| `PlayDynamicForceFeedback`, `EDynamicForceFeedbackAction` | `GlPlayer.cpp`, `Rumble` | the function is only used if the engine knows it in this form (`requires`); is the enum missing, make `Rumble` empty: only the vibration is lost |
 | `RegisterInputPreProcessor(Ear)` is ambiguous | `GlHud.cpp` | `RegisterInputPreProcessor(Ear, 0)` |
 | `FSlateFontInfo(File, 20)` | `GlHud.cpp` | `FSlateFontInfo(MakeShared<FStandaloneCompositeFont>(NAME_None, File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad), 20)`, include `Fonts/CompositeFont.h` |
 | `B.Emplace(FLinearColor::White, radius)` | `GlHud.cpp` | `B.Add(FSlateRoundedBoxBrush(FSlateColor(FLinearColor::White), radius))` |
@@ -119,6 +120,28 @@ fetches the news, builds, and makes only what is missing.
 | the finished game has no meshes | `DefaultGame.ini`: the same lines also under `[/Script/DeveloperToolSettings.ProjectPackagingSettings]` |
 | friends connect, but nothing arrives | `net.Iris.UseIrisReplication=0` under `[SystemSettings]` |
 
+### To look at with friends on the real computer
+
+- Three people in the back of the farm car and two in the back of the blue car: feet behind the front seats, shoulders not in each other or in the doors (`feet_from`, `feet_to` and `at` of the seats in `gl_rides.h`).
+- The eyes of somebody in the back of the blue car (`eye` .90 above the seat): does the head of the driver leave enough of the road to see?
+- Four players at the cafe: the white car stands in line behind the blue one and nobody has seen it jump there; the small boat lies at the jetty and does not rub against it in the waves, also with four people in it who wait for the gas.
+- There is no can in the hand of somebody who bails yet, only the water goes down faster.
+
+Hands, to be judged with a real gamepad and a real mouse:
+
+| What | Where |
+|---|---|
+| the gamepad shakes too much or too little: slipping, emergency brake, joints, loose ground | `core/gl_feel.h`, `Shudder::move`; short blows: `blows()`; everything: slider Vibration |
+| the gamepad does not shake at all | is it the device that was touched last? Then `Rumble` in `GlPlayer.cpp`: hold one motor for a second with a fixed number |
+| the view turns back to the road too soon or too late, too fast, too far into the bend | `core/gl_play.h`, `head()`: 1.5 s, .38 s, .45 and .2 rad |
+| walking feels like a boat, or like a camera on rails | `core/gl_walk.h`, `Gait::high`: 1.2 cm and 2.5 cm; `land()`; slider Shaking |
+| the row of keys below the hint does not fit beside the instruments | `GlHud.cpp`, `KeyLine`: it breaks into two rows, `Room` says when |
+
+- **The train sways too much or too little**: `kRoll`, `kSide`, `kUp` and the factors in `sway()` (core/gl_sway.h); the head: `Nod::kMost`, `Nod::kTurn` and the 25 (spring) in `Nod::step`. Look out of a coach window at 15 and at 50 km/h, and stand in the aisle.
+  With "Shaking" at 0 nothing of it may be left. The dark door between two coaches opens and closes by at most 4 cm; if one sees light there, take `kRoll` down.
+- **The blows of the wheels come late or in heaps**: they are single sounds, two per bogie every 15 m. In section 3 of the log no "too many voices" may stand; if they are too loud or thin in the coach change `gain` of `joint_1` to `joint_5` in sounds/sounds.json.
+- **The last pull (chapter 7)**: try it once with a full lever and no sand: the wheels must scream loose, Beat calls, she rolls back, and after 15 m he stops her. If it is too hard, raise `Train::kSlide`; if too easy, lower it (core/gl_train.h).
+
 ## 4. Numbers to try when it is too slow
 
 `stat unit`, `stat gpu` and `ProfileGPU` tell where the time goes. In this order: `sg.GlobalIlluminationQuality 2`,
@@ -208,3 +231,14 @@ The names of the C library were written down without its headers. Confirmed in p
 | the sentence about `friends.json` | the log says the result. Access denied: the policy of the client (Connect, Lobbies, P2P); not configured: product, sandbox and deployment do not belong together |
 
 Two games on **one** computer are the same player for the service. The second one then makes itself a new device id and gets in, but for an honest test take two computers.
+
+## The story on the road
+
+| What you see | Where to turn |
+|---|---|
+| somebody in the car talks too long or too late | the places `ride_...` at the end of `story/places.txt` (metre and reach); `kWaits`, `kQuiet` in `core/gl_ramble.h`. Then `core/test/run.sh along` |
+| complaints about the driving come too often or never | `kBrakes`, `kSlides`, `kHits`, `kAgain` in `core/gl_ramble.h` |
+| over the noise of the engine nobody is understood | look first whether `hush` in `core/gl_stage.h` goes to 1 while a ride talk is on, then at the volume of the engine there |
+| the lamp on the lake cannot be seen from the boat, or is a ball | `l.size` of the lamp of `other` in `core/gl_stage.h`, `kBehind` in `core/gl_lantern.h` |
+| the man in the other boat stands in the planks or in the air | `other.point(-1., -.06)` and `life.seat` in `core/gl_stage.h` |
+| the wet rope hangs over the slip or sinks into it | the thing `slip_rope` in `data/things.txt` (third number: height; fourth: 11.3 degrees, the slope of the slip) |

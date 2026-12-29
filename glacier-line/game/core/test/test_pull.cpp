@@ -1,0 +1,45 @@
+// the last pull out of the mountain with different drivers: gentle with sand, gentle without, full lever, too fast at the hook, and one who lets her roll
+#include "puller.h"
+#include "check.h"
+using namespace gl;
+
+struct Driver : Actor {
+    std::map<std::string, int> heard; std::string last; double low = 0, top = 0, lever_max = 0; explicit Driver(Session& q) : Actor(q) {}
+    void see() { const Railway& r = p().rail; low = std::max(low, r.last_pull() && r.metre() > 20 && !done("c7_out") ? r.highest - r.t.x : 0.); top = std::max(top, std::abs(r.t.speed)); for (const Plot::Voice& v : p().plot.voices()) if (v.aside && v.line != last) { last = v.line; ++heard[v.line.substr(0, v.line.find('.'))]; } }
+    void go_on() { tick(); see(); }
+    void lever(double want) { lever_to(*this, want); }
+    double metre() { return p().rail.metre(); }
+    bool sits() { for (int i = 0; i < 6 && !(me().ride == 0 && me().seat == 0); ++i) { tick(); if (p().use_.what == Do::Sit) h.use = true; tick(); wait(.4); } return me().ride == 0 && me().seat == 0; }
+    std::string all() { std::string o; for (const auto& q : heard) o += (o.empty() ? "" : " ") + q.first.substr(5) + ":" + std::to_string(q.second); return o; }
+};
+/// from the hook to the bridge. drive: sets the hands for the next picture
+static double run(Driver& a, double most, const std::function<void()>& drive) { const double t0 = a.t; while (a.t < t0 + most && !a.done("c7_out")) { a.h = a.keep(); drive(); a.go_on(); } a.h = a.keep(); return a.t - t0; }
+static void gentle(Driver& a, bool sand) { pull_gently(a, sand, -153); }
+
+int main() {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0); std::vector<std::string> err; const auto v = read_valley(load_file, err); if (!v) return 1; std::string coupled;
+    {   // the hook: too fast three times, then gentle
+        Session s(v, {"Jonas", true, "c7", ""}); Driver a(s); a.quiet = true; Play& p = s.play; a.wait(1.5); a.talk(); CHECK(a.done("c7_beat"), "talk"); Stand k; k.ride = 0; k.seat = 0; k.at = Play::sheet(0).seats[0].at; p.go(k); a.wait(2); CHECK(a.sits(), "not in the driver's seat"); CHECK(p.rail.driver == 0, "nobody drives");
+        a.h.change = true; a.tick(); CHECK(p.own().train.reverser < 0, "reverser"); const double t0 = a.t; double shaken = 0; while (a.t < t0 + 60 && p.rail.knocks < 2) { a.h = a.keep(); a.lever(p.rail.t.speed > -2.6 ? .5 : 0); a.go_on(); shaken = std::max(shaken, p.shake); }
+        std::printf("  at the hook with %.1f km/h: %d knocks after %.0f s, shake %.2f, said: %s\n", a.top * 3.6, p.rail.knocks, a.t - t0, shaken, a.all().c_str()); CHECK(p.rail.knocks >= 1, "it coupled at %.1f km/h", a.top * 3.6); CHECK(!p.rail.last_pull(), "coupled although too fast"); CHECK(shaken > .25, "no blow is felt"); CHECK(a.heard.count("call_hard_1") + a.heard.count("call_hard_2") > 0, "Tomas says nothing");
+        for (double e = a.t + 90; a.t < e && !p.rail.last_pull();) { a.h = a.keep(); const double gap = p.rail.t.x - p.rail.t.length() + 305, want = -std::min(1.05, .25 + .25 * std::max(gap, 0.)), now = p.rail.t.speed; if (now < want - .15) { a.h.hand_brake = true; a.lever(0); } else a.lever(now > want + .1 ? .12 : 0); a.go_on(); }
+        CHECK(p.rail.last_pull(), "never coupled: metre %.1f", a.metre()); CHECK(a.heard.count("call_hook_2") > 0, "nobody calls the metres: %s", a.all().c_str()); CHECK(!p.rail.t.v[1].brakes_work, "she has brakes"); a.h = a.keep(); a.wait(1); a.talk(); CHECK(a.done("c7_couple"), "step"); a.wait(3); CHECK(std::abs(p.rail.t.speed) < .01, "she does not stand: %.2f", p.rail.t.speed); a.wait(5); a.see(); std::printf("  coupled at metre %.1f, said: %s\n", a.metre(), a.all().c_str()); coupled = s.save();
+        CHECK(coupled.find("mail_1974") != std::string::npos, "saved");
+    }
+    struct Way { const char* name; int kind; }; for (const Way& w : {Way{"gentle with sand", 0}, Way{"gentle without sand", 1}, Way{"full lever, then sand when Beat calls", 2}, Way{"full lever and nothing else", 3}, Way{"full lever and sand all the time", 4}, Way{"lets go of the lever and rolls into the end", 5}}) {
+        Session s(v, {"Jonas", true, "", coupled}); Driver a(s); a.quiet = true; Play& p = s.play; a.wait(2.5); a.talk(); CHECK(a.sits(), "%s: not in the seat after loading", w.name); CHECK(p.rail.last_pull() && !p.rail.t.v[1].brakes_work, "%s: loaded with brakes", w.name); if (p.own().train.reverser < 0) { a.h.change = true; a.tick(); }
+        double t1 = 0, black = 0; if (w.kind < 2) t1 = run(a, 300, [&] { gentle(a, w.kind == 0); if (std::getenv("LOOK") && w.kind == 0 && static_cast<long>(a.t * 60) % 20 == 0 && a.t < 16) std::printf("%.1f x %.2f v %.3f lever %.2f air %.2f pipe %.2f cyl %.2f power %.0f firm %d slip %d driver %d\n", a.t, p.rail.t.x, p.rail.t.speed, p.rail.t.hands.lever, p.rail.t.hands.air, p.rail.t.pipe, p.rail.t.v[0].cylinder, p.rail.t.power, p.rail.firm, p.rail.t.slipping, p.rail.driver); });
+        else if (w.kind == 2) t1 = run(a, 400, [&] { a.h.sand = a.heard.count("call_sand_1") + a.heard.count("call_sand_2") > 0; if (p.rail.t.slipping && a.h.sand) a.lever(.25); else if (a.h.sand && a.heard.count("call_wire")) gentle(a, true); else a.lever(1); });
+        else if (w.kind == 3 || w.kind == 4) { run(a, 100, [&] { a.h.sand = w.kind == 4; a.lever(1); black = std::max(black, p.black); }); std::printf("  %s: after 100 s at metre %.0f, %.1f km/h, caught %d times, %d times into the end\n", w.name, a.metre(), p.rail.t.speed * 3.6, p.rail.catches, p.rail.crashes); if (w.kind == 3) CHECK(!a.done("c7_out") && p.rail.catches > 0, "a full lever is enough"); if (!a.done("c7_out")) t1 = 100 + run(a, 300, [&] { gentle(a, true); }); }
+        else { double u = 0; run(a, 40, [&] { u += a.dt; a.h.sand = true; a.lever(u < 3.2 ? 1 : 0); black = std::max(black, p.black); }); std::printf("  %s: caught %d, crashed %d, now at metre %.1f with %.2f m/s, black %.2f\n", w.name, p.rail.catches, p.rail.crashes, a.metre(), p.rail.t.speed, black); CHECK(p.rail.crashes > 0 && black > .95, "no end"); CHECK(p.rail.last_pull() && std::abs(a.metre() - 292) < 16, "not on the hook again: %.1f", a.metre()); t1 = 40 + run(a, 300, [&] { gentle(a, true); }); CHECK(a.heard.count("call_again"), "nobody says anything: %s", a.all().c_str()); }
+        std::printf("  %s: %.0f s, rolled back %.1f m at most, top %.1f km/h, said: %s\n", w.name, t1, a.low, a.top * 3.6, a.all().c_str()); CHECK(a.done("c7_out"), "%s: stuck at metre %.1f, %.2f m/s, lever %.2f, firm %d", w.name, a.metre(), p.rail.t.speed, p.own().train.lever, p.rail.firm); if (w.kind == 0) { CHECK(t1 < 240, "%.0f s", t1); CHECK(a.low < 1, "rolled back %.1f m", a.low); } CHECK(a.bad == 0, "%ld bad things", a.bad);
+    }
+    {   // a friend drives and the host stands beside the hook: the same train, the same calls, the same dark moment on both computers
+        Session host(v, {"Jonas", true, "", coupled}), s(v, {"Friend", false, "", ""}); host.came(1); double far = 0, black = 0, shaken = 0; bool rolling = false; std::set<std::string> there; Driver a(s); a.quiet = true;
+        a.other = [&](double dt) { host.step(dt); for (const auto& q : host.take()) if (q.to == 1) s.receive(0, q.bytes.data(), q.bytes.size()); for (const auto& q : s.take()) host.receive(1, q.bytes.data(), q.bytes.size()); if (!s.ready()) return; Pose x, y; if (host.play.pose(0, x) && s.play.pose(0, y) && s.play.black < .3) far = std::max(far, length(x.at - y.at)); black = rolling ? std::max(black, s.play.black) : 0; shaken = std::max(shaken, s.play.shake); for (const Plot::Voice& q : host.play.plot.voices()) if (q.aside) there.insert(q.line); };
+        a.wait(6); Play& p = s.play; CHECK(s.ready(), "not in"); a.talk(); Stand k; k.at = p.train_place() - V3(0, 0, 0); { Pose q; p.pose(0, q); k.at = q.at - q.left * 2.1 + V3(0, 0, .1); } p.go(k); a.wait(2); { Stand up; up.ride = 0; up.seat = 1; up.at = Play::sheet(0).seats[1].at; host.play.go(up); } a.wait(2); for (int i = 0; i < 400 && !(a.me().ride == 0 && a.me().seat == 0); ++i) { if (i % 60 == 0) p.ask_seat(0, 0); a.tick(); }
+        CHECK(a.me().ride == 0 && a.me().seat == 0 && host.play.rail.driver == 1, "the friend does not sit at the lever: ride %d seat %d driver %d", a.me().ride, a.me().seat, host.play.rail.driver); far = 0; double u = 0; rolling = true; run(a, 40, [&] { u += a.dt; a.h.sand = true; a.lever(u < 3.6 ? 1 : 0); }); const int ends = host.play.rail.crashes; const double dark = black; std::printf("  a friend lets her roll: into the end %d times, his picture %.2f black, shake %.2f, engine on both computers %.2f m apart at most, he heard: %s\n", ends, dark, shaken, far, a.all().c_str());
+        CHECK(ends > 0 && dark > .95, "dark %.2f", dark); CHECK(a.heard.count("call_again") && there.size() >= 2, "he hears nothing"); CHECK(far < .5, "%.2f", far); const double t1 = run(a, 300, [&] { gentle(a, true); }); a.wait(1); std::printf("  then he drives her out in %.0f s, heard: %s\n", t1, a.all().c_str()); CHECK(a.done("c7_out") && host.play.plot.now().done.count("c7_out"), "stuck at %.1f", a.metre());
+    }
+    return done("pull");
+}

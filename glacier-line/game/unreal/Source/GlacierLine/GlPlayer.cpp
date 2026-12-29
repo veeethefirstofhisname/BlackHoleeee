@@ -79,6 +79,12 @@ void AGlPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);                     // here the engine sorts the keys of this picture
 	if (UGlPlay* Play = UGlPlay::Get(this)) ReadHands(*Play, DeltaTime);
+	{
+		const UGlPlay* Play = UGlPlay::Get(this);
+		const bool bFelt = Play && Play->State() == EGlState::Playing && !Play->IsPaused() && !GlHud::WantsMouse() && GlHud::Gamepad();
+		const double Much = FGlChoices::Get().Vibration;
+		Rumble(bFelt ? Play->Now().feel.low * Much : 0, bFelt ? Play->Now().feel.high * Much : 0);
+	}
 	FollowMouse(GlHud::WantsMouse());
 }
 
@@ -124,7 +130,7 @@ void AGlPlayerController::ReadHands(UGlPlay& Play, float DeltaTime)
 		H.run = Down(EKeys::LeftShift) || Down(EKeys::RightShift) || bRuns;
 		H.jump = bSpace || bRight;
 		H.crouch = Down(EKeys::C) || Down(EKeys::LeftControl) || bLeft;
-		H.hand_brake = bSpace || Down(EKeys::G) || (bWheels && bRight) || (bCross && Down(EKeys::Gamepad_DPad_Down));
+		H.hand_brake = bSpace || Down(EKeys::G) || (!bTrain && bRight) || (bCross && Down(EKeys::Gamepad_DPad_Down));
 
 		const bool bOkay = Down(EKeys::E) || Down(EKeys::Gamepad_FaceButton_Bottom);
 		H.use = bOkay;
@@ -137,7 +143,10 @@ void AGlPlayerController::ReadHands(UGlPlay& Play, float DeltaTime)
 		H.lever = FMath::Clamp(Way(EKeys::Subtract, EKeys::Add) + Way(EKeys::Hyphen, EKeys::Equals) + (bTrain ? (bRight ? 1. : 0.) - (bLeft ? 1. : 0.) : 0.), -1., 1.);
 		H.change = Down(EKeys::R) || (bCross && Down(EKeys::Gamepad_DPad_Right));
 		H.sand = Down(EKeys::X) || (bCross && Down(EKeys::Gamepad_DPad_Left));
-		H.emergency = Down(EKeys::B);
+		H.emergency = Down(EKeys::B) || (bLeft && bRight);
+		// comma lets the air brake go, full stop puts it on, as the lever stands in a real cab: down is on
+		H.air = FMath::Clamp(Way(EKeys::Comma, EKeys::Period) - (bTrain && FMath::Abs(Ahead) > .4 && FMath::Abs(Ahead) > FMath::Abs(Side) ? Ahead : 0.), -1., 1.);
+		H.behind = Down(EKeys::MiddleMouseButton) || Down(EKeys::Gamepad_RightThumbstick);
 
 		static const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
 		H.answer = GlHud::Answer();
@@ -146,6 +155,22 @@ void AGlPlayerController::ReadHands(UGlPlay& Play, float DeltaTime)
 	H.yaw = Yaw;
 	H.pitch = Pitch;
 	Play.Hands(H);
+}
+
+void AGlPlayerController::Rumble(double Low, double High)
+{
+	const auto Run = [](auto* Me, uint64& Handle, double Much, bool bLarge)
+	{
+		if constexpr (requires { static_cast<uint64>(Me->PlayDynamicForceFeedback(1.f, 1.f, true, false, true, false, EDynamicForceFeedbackAction::Start, 0)); })
+		{
+			// a new short one in every picture: when the game stands still for a moment the motor stops by itself
+			if (Handle) Me->PlayDynamicForceFeedback(0.f, 0.f, bLarge, !bLarge, bLarge, !bLarge, EDynamicForceFeedbackAction::Stop, Handle);
+			Handle = 0;
+			if (Much > .01) Handle = static_cast<uint64>(Me->PlayDynamicForceFeedback(static_cast<float>(FMath::Min(Much, 1.)), .25f, bLarge, !bLarge, bLarge, !bLarge, EDynamicForceFeedbackAction::Start, 0));
+		}
+	};
+	Run(this, Heavy, Low, true);
+	Run(this, Light, High, false);
 }
 
 void AGlPlayerController::FollowMouse(bool bWants)

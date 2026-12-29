@@ -10,7 +10,7 @@ namespace gl {
 
 enum class RideKind : std::uint8_t { Engine, Coach, Car, Boat };
 /// at: the floor under the hips (for places to stand: under the feet); yaw: 0 looks ahead, grows to the right; eye: height of the eyes above at, ahead: how far they are in front of it, as the bodies of gl_body.h really sit; door: where one stands before getting in; high: the cushion above at
-struct Seat { V3 at; double yaw = 0, eye = 1.25; bool drives = false, stands = false; V3 door; double ahead = 0, high = .46; };
+struct Seat { V3 at; double yaw = 0, eye = 1.25; bool drives = false, stands = false; V3 door; double ahead = 0, high = .46; double feet_from = -9, feet_to = 9, feet_side = 0; };       // feet: where the ankles have room, metres ahead of at (behind the front seats); feet_side: how far to the right of where they would stand (beside the wheel arches)
 /// a door of a coach: side +1 on the right, -1 on the left; y: where along the vehicle
 struct Door { double side = 1, y = 0; };
 struct RideSheet {
@@ -30,11 +30,11 @@ inline Pose level_pose(const V3& at, double yaw) { Pose p; p.at = at; p.forward 
 namespace sheets {
 inline void ring(RideSheet& s, double x, double front, double back, int n, double z, double r) { for (int i = 0; i < n; ++i) { const double y = lerp(back, front, static_cast<double>(i) / (n - 1)); for (const double k : {-1., 1.}) s.balls.push_back({V3(k * x, y, z), r}); } s.balls.push_back({V3(0, front + .04, z), r}); s.balls.push_back({V3(0, back - .04, z), r}); }
 inline RideSheet coupe(const std::string& name, const std::string& model, const std::string& title, CarSetup c) {
-    RideSheet s; s.name = name; s.model = model; s.title = title; s.wheel = "coupe_wheel"; c.model = model; s.car = c; s.seats = {{{-.42, -.14, .215}, 0, .845, true, false, {-1.42, -.15, 0}, .09, .08}, {{.40, -.14, .215}, 0, .845, false, false, {1.42, -.15, 0}, .09, .08}}; s.half = {.96, 2.21, .63}; s.mid = {0, .03, .81}; ring(s, .66, 1.90, -1.84, 5, .54, .28);
+    RideSheet s; s.name = name; s.model = model; s.title = title; s.wheel = "coupe_wheel"; c.model = model; s.car = c; s.seats = {{{-.42, -.14, .215}, 0, .845, true, false, {-1.42, -.15, 0}, .09, .08}, {{.40, -.14, .215}, 0, .845, false, false, {1.42, -.15, 0}, .09, .08}, {{-.34, -.92, .235}, 0, .90, false, false, {-1.42, -.15, 0}, .03, .15, .33, .36}, {{.305, -.92, .235}, 0, .90, false, false, {1.42, -.15, 0}, .03, .15, .33, .36}}; s.half = {.96, 2.21, .63}; s.mid = {0, .03, .81}; ring(s, .66, 1.90, -1.84, 5, .54, .28);
     for (const double x : {-.42, .42}) { s.balls.push_back({V3(x, .28, 1.22), .18}); s.balls.push_back({V3(x, -.75, 1.22), .18}); } s.front = {{-.60, 1.98, .67}, {.60, 1.98, .67}}; s.rear = {{-.62, -1.95, .89}, {.62, -1.95, .89}}; return s;
 }
 inline RideSheet jeep(const std::string& name, const std::string& title) {
-    RideSheet s; s.name = name; s.model = "jeep_body"; s.title = title; s.wheel = "jeep_wheel"; s.car = farm_jeep(); s.seats = {{{-.38, -.30, .585}, 0, .935, true, false, {-1.5, -.2, 0}, .11, .18}, {{.38, -.30, .585}, 0, .935, false, false, {1.5, -.2, 0}, .11, .18}}; s.half = {1.04, 2.28, .95}; s.mid = {0, -.03, 1.2}; ring(s, .72, 1.95, -1.98, 5, .74, .30);
+    RideSheet s; s.name = name; s.model = "jeep_body"; s.title = title; s.wheel = "jeep_wheel"; s.car = farm_jeep(); s.seats = {{{-.38, -.30, .585}, 0, .935, true, false, {-1.5, -.2, 0}, .11, .18}, {{.38, -.30, .585}, 0, .935, false, false, {1.5, -.2, 0}, .11, .18}, {{-.405, -1.24, .585}, 0, 1.10, false, false, {-1.5, -.2, 0}, .03, .30, -9, 9, .09}, {{.405, -1.24, .585}, 0, 1.10, false, false, {1.5, -.2, 0}, .03, .30, -9, 9, -.09}, {{0, -1.24, .585}, 0, 1.10, false, false, {1.5, -.2, 0}, .03, .30}}; s.half = {1.04, 2.28, .95}; s.mid = {0, -.03, 1.2}; ring(s, .72, 1.95, -1.98, 5, .74, .30);
     for (const double x : {-.6, .6}) { s.balls.push_back({V3(x, .45, 1.93), .18}); s.balls.push_back({V3(x, -1.8, 1.93), .18}); } s.front = {{-.60, 2.12, .86}, {.60, 2.12, .86}}; s.rear = {{-.72, -2.12, .86}, {.72, -2.12, .86}}; return s;
 }
 inline RideSheet bus() {
@@ -44,12 +44,12 @@ inline RideSheet bus() {
 }
 inline RideSheet boat(const std::string& name, const std::string& model, const std::string& title, double longer) {
     RideSheet s; s.name = name; s.model = model; s.title = title; s.kind = RideKind::Boat; s.closed = false; s.turned = true; s.boat = dinghy(); s.boat.model = model; if (longer > 1) { BoatSetup& b = s.boat; b.length = 4.82; b.beam = 1.62; b.side = .81; b.mass = 330; b.centre = {-.70, 0, .37}; b.inertia = {80, 460, 500}; b.thrust = 1150; b.top = 9.0; b.people = 3; }
-    const double L = s.boat.length / 2, B = s.boat.beam / 2; const bool rows = model == "boat_a"; s.seats = {{{0, -L + .78, .16}, 0, 1.10, true, false, {}, rows ? .30 : .10, .30}, {{0, .10, .16}, 0, 1.10, false, false, {}, .02, .30}, {{0, 1.0, .20}, 0, 1.10, false, false, {}, .02, .30}}; s.half = {B, L, .42}; s.mid = {0, 0, .40};
+    const double L = s.boat.length / 2, B = s.boat.beam / 2; const bool rows = model == "boat_a"; s.seats = {{{0, -L + .78, .16}, 0, 1.10, true, false, {}, rows ? .30 : .10, .30}, {{-.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}, {{0, 1.0, .20}, 0, 1.10, false, false, {}, .02, .30}, {{.34, .10, .16}, 0, 1.10, false, false, {}, .02, .30}}; s.half = {B, L, .42}; s.mid = {0, 0, .40};
     s.balls = {{V3(0, L - .32, .52), .28}}; for (const double k : {-1., 1.}) for (const auto& q : std::initializer_list<std::pair<double, double>>{{.62, .40}, {.22, .66}, {-.30, .68}, {-.80, .60}}) s.balls.push_back({V3(k * q.second * (B - .05), q.first * L, .46), .28}); return s;
 }
 inline RideSheet engine() {
     RideSheet s; s.name = "loco"; s.model = "loco"; s.title = "the engine"; s.kind = RideKind::Engine; s.half = {1.46, 6.62, 1.95}; s.mid = {0, 0, 1.98};
-    s.seats = {{{-.42, 4.62, 1.398}, 0, 1.30, true, false, {-2.0, 5.3, 0}, .06, .50}, {{.58, 4.78, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{.14, 4.38, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{-.58, -4.78, 1.36}, kPi, 1.64, false, true, {-2.0, -5.3, 0}}, {{-.14, -4.38, 1.36}, kPi, 1.64, false, true, {2.0, -5.3, 0}}};
+    s.seats = {{{-.42, 4.77, 1.398}, 0, 1.30, true, false, {-2.0, 5.3, 0}, .06, .50}, {{.58, 4.78, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{.14, 4.38, 1.36}, 0, 1.64, false, true, {2.0, 5.3, 0}}, {{-.58, -4.78, 1.36}, kPi, 1.64, false, true, {-2.0, -5.3, 0}}, {{-.14, -4.38, 1.36}, kPi, 1.64, false, true, {2.0, -5.3, 0}}};
     s.front = {{0, 6.06, 3.55}, {.86, 6.25, 1.66}, {-.86, 6.25, 1.66}}; s.rear = {{0, -6.06, 3.55}, {.86, -6.25, 1.66}, {-.86, -6.25, 1.66}}; return s;
 }
 /// a coach: 64 seats, doors on the right near the front and on the left near the rear

@@ -4,6 +4,7 @@
 //   keys="1 W+ 4 W- 5 E"      seconds after the beginning and names of keys: + pressed, - let go, nothing: pressed shortly. LeftX=0.5 a stick, Mouse=dx,dy the mouse
 //   enter                     begins like a player: Enter in the menu, not with a call     friend        a second computer joins (host: only waits for friends)
 //   code                      as friend, but the second computer joins with the code of the host, over the small service in fake_eos.cpp. Afterwards the friend leaves and comes back, tries a wrong code, and a second game begins. With host: nobody comes, but the pause menu and the page of the friends are looked at
+//   hands                     looks at the page Keys, and at what the gamepad does after a jump
 //   friends                   only the class FGlFriends, without the game: eight players, and everything that can go wrong
 //   people                    acts as if the people were in the project already            place=A,B     only these actors stand in the map (GlSky, GlWorld)
 //   world                     compares every copy in the world with data/world.bin          meadow        prints how many plants stand around the eye
@@ -183,6 +184,15 @@ int main(int n, char** v) {
 	}
 	if (Has("wake")) Wake();
 	if (Has("meadow")) for (TActorIterator<AGlMeadow> i(g->GetWorld()); i; ++i) std::printf("meadow: %d plants\n", i->Plants());
+	if (Has("hands"))
+	{
+		// the page Keys out of the pause, for all four ways to go, and the motors of the gamepad
+		Title("the page of the keys"); Press(EKeys::Escape); Sit(.5); Press(EKeys::Down); Press(EKeys::Down); Press(EKeys::Enter); Sit(.5);
+		const auto See = [&](const char* What) { for (const std::string& w : fake::Words(g)) if (w.find(What) != std::string::npos) return true; return false; };
+		for (const char* What : {"Hand lamp", "Sand on the rails, held", "Hand brake, held", "Bail water out, held"}) { for (int i = 0; i < 4 && !See(What); ++i) Press(EKeys::Right); if (!See(What)) fake::Wrong(std::string("the page of the keys does not say: ") + What); Screen((std::string("keys_") + What[0] + What[1]).c_str()); }
+		Press(EKeys::Escape); Sit(1); Press(EKeys::Escape); Sit(1.5); Screen("lessons");
+		if (AGlPlayerController* c = Cast<AGlPlayerController>(g->GetFirstLocalPlayerController())) { Press(EKeys::Gamepad_LeftShoulder); Sit(.3); float most = 0; Press(EKeys::Gamepad_RightShoulder); for (double t = 0; t < 1.5; t += .1) { Sit(.1); for (const auto& m : c->FakeMotors) most = std::max(most, m.Intensity); } std::printf("  the gamepad when coming down after a jump: %.2f\n", most); Sit(2); if (c->FakeMotors.Num() > 0) fake::Wrong("the gamepad goes on shaking"); Screen("lessons_pad"); }
+	}
 	Title("pause and back to the menu"); Press(EKeys::Escape); Sit(.5); Screen("pause"); Play(g)->ToMenu(); Until(g, EGlState::Menu, Num("wait", 300)); Sit(1); if (f) { std::printf("the friend: %s, %s\n", Name(Play(f)->State()), fake::Narrow(Play(f)->Trouble()).c_str()); }
 	if (Has("code") && Has("host")) { Title("the page of the friends"); const auto See = [&](const char* What) { for (const std::string& w : fake::Words(g)) if (w.find(What) != std::string::npos) return true; return false; }; for (int i = See("Continue") ? 4 : 3; i > 0; --i) Press(EKeys::Down); Press(EKeys::Enter); Sit(.5); if (!See("You go to them") || !See("Code")) fake::Wrong("the page of the friends is not right"); Screen("friends_page"); }
 	Title("end"); fake::Shutdown(); fake::EosEnd(); return End();

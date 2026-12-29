@@ -59,8 +59,21 @@ What was learned:
 - **An arm that hangs beside the hip does not lie on the trousers** (`kin()` in `fg_rig.py`). Cuff, wrist and hand never take over a movement of the trousers or of the hem beside them, in no step (`follow()`, `hold()`,
   the skin at the cuffs, small parts sewn onto the cloth). Without this rule cuffs stayed hanging in the air as soon as somebody sat down. `gp/holdtest.py WHO` tests it in a minute, without pictures.
 - The V of a buttoned opening ends at the edge of the fronts, not in the middle of the chest, else a thin strip of the upper front stays standing beside it.
-- Caps are cut as real ones (six panels, or a plate on a band); the crown always lies above the skull.
+- Caps are cut as real ones (six panels, or a plate on a band); the crown always lies above the skull, and the peak begins inside the band.
+- Socks, shoes and cuffs come in pairs that do not touch one another: every piece with more than 30 % of the points of the largest one counts as a main piece in `hold()`, else the second sock hangs on nothing.
+- The chest of the dress form (`dummy()`) is evened out by area over 25 mm: counted by points it kept two soft bumps where the net of the body is dense, and every knitted vest showed them.
+- **The picture of the skin is cut into pieces, and pieces that lie side by side there are not neighbours on the head.** Whatever is spread, grown or blurred over the skin is counted at its points in space and painted afterwards.
+  The first `complexion()` did it in the picture: light patches with straight edges on nose, temple and neck, easy to see on dark skin only. `gp/seams.py WHO` counts the jumps at all seams after every step.
+- A dark skin on a photograph has arms and chest far lighter than face and hands. `even()` gives them the colour of face and hands and keeps pores and fine lines. Under short dark hair the scalp of such a person is as dark as the hair, with a fine grain; light skin between the hairs looks like paint.
+- What begins at the hairline is smeared by the points of the skin (6 to 8 mm apart): the shade of the hair on the skin begins 3 to 6 mm behind it.
+- The photograph under a skin is pale and yellow beside the ears, where hair stood. `fg_skin.py` (`temples()`) takes the difference to the cheek away, in space around both ears, before the hair throws its shade.
+- Small loose pieces (cuffs, buttons, tabs) take the weights of the nearest cloth of the same garment only when it is nearer than 6 cm; a cuff that found nothing but the trunk flew beside the hand. `gp/sides.py`, `gp/strays.py`, `gp/jumps.py WHO ...`
+  count points that hang on the wrong side of the body, pieces that drift apart in the frozen poses, and weights that jump. All three must say 0 or nothing before a figure is finished.
 - Clothes look worn by `fg_worn.py`: paler where they rub, darker where they fold, and no two people the same.
+- **Folds: `fg_folds.py`.** The cloth simulation gives the shape of a garment, not the folds that years of bending leave: elbows, hollows of the knees, below the seat, armpits, the small of the back, gathers above a belt, pipes at the hem.
+  Each fold is a line laid onto the garment and turned into a row of soft drops (kernel (1-r^2/R^2)^3): the nearest point of a bent line jumps from piece to piece and draws fans of scratches, a sum of drops has no edge anywhere.
+  Height moves the points of the outermost layer (up to 9 mm), the slope goes into the normal picture, the hollows darken colour and occlusion. Each cloth has its own numbers (`STUFF`), each person their own folds. A hem that lies on the shoe stays as it was sewn.
+  `fg_folds.py WHO OUT.jpg front q back` shows them in half a minute, the word `folds=0` of `figure.py` leaves them out.
 
 How the clothes stay in order (`fg_order.py`, called by `figure.py`):
 1. `order()`: the simple mesh is compared with the full one point by point; where a flat triangle lets the layer below through, points move by at most 2.5 mm.

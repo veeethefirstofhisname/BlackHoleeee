@@ -2,7 +2,9 @@
 // The engine always leads. At both ends the line disappears in a long tunnel: there, unseen, the engine goes to the other end and the train comes back.
 // In the story the points at metre 254 lead into the hidden siding: then the same metres count along another line (Valley::side).
 #pragma once
+#include "gl_pull.h"
 #include "gl_rides.h"
+#include "gl_sway.h"
 #include "gl_valley.h"
 #include "gl_wire.h"
 
@@ -17,6 +19,11 @@ struct Railway {
     double stamp = 0, error = 0, seen_x = 0; bool fresh = true;                                                  // guests: when the last word of the host was true, and how far the picture is behind it
 
     static const std::vector<Stop>& stops() { static const std::vector<Stop> s{{false, 4540, 60, false, "station"}, {false, 4742, 40, true, "lower tunnel"}, {true, -4452, 60, false, "station"}, {true, 1402, 40, true, "upper tunnel"}}; return s; }
+    double shaking = 1, highest = -1e30, felt = 0; bool firm = false, caught = false, crashed = false; int knocks = 0, catches = 0, crashes = 0;        // shaking: the setting of this computer, 0 to 1. The last pull (host): highest: the best place so far; firm: Beat holds the brake until the motors carry most of the weight; caught: he has pulled the emergency brake; crashed: she has hit the end of the siding. The numbers count
+    /// the lost carriage hangs at the engine
+    bool last_pull() const { static const int mail = ride_number("mail_1974"); return side && ride.size() == 2 && ride[1] == mail; }
+    /// what the driver sees of it: he pulls the lever, and only then the brake lets go
+    bool held_for_you() const { return last_pull() && !tripped && std::abs(t.speed) < .02 && t.hands.air > .98; }
     const Line& line() const { return side ? (uphill ? v->side_up : v->side) : uphill ? v->up : v->rail; }
     const SpeedLimits& allowed() const { return limits[(side ? 2 : 0) + (uphill ? 1 : 0)]; }
     double limit(double x) const { return std::min(allowed().at(x), cap); }
@@ -24,10 +31,13 @@ struct Railway {
     double metre() const { return uphill ? -t.x : t.x; }
 
     void start(const Valley& valley) { v = &valley; compose({0, 1, 2, 3, 4}); const Line* all[] = {&v->rail, &v->up, &v->side, &v->side_up}; for (int k = 0; k < 4; ++k) if (!all[k]->empty()) limits[k].build(*all[k], t.length()); }
-    void compose(const std::vector<int>& numbers) { ride = numbers; back.assign(ride.size(), 0); t.v.clear(); for (const int r : ride) { const RideSheet& s = ride_sheets()[static_cast<std::size_t>(r)]; Vehicle c = s.kind == RideKind::Engine ? engine614() : s.name == "mail_1974" ? mail_carriage() : coach(); c.model = s.model; t.v.push_back(c); } }
-    void place(double x, bool up, bool siding = false) { uphill = up; side = siding && !v->side.empty(); t.x = x; t.speed = 0; t.hands = TrainHands(); pilot = TrainPilot(); fresh = true; }
+    void compose(const std::vector<int>& numbers) { ride = numbers; highest = -1e30; felt = 0; caught = firm = false; back.assign(ride.size(), 0); t.v.clear(); for (const int r : ride) { const RideSheet& s = ride_sheets()[static_cast<std::size_t>(r)]; Vehicle c = s.kind == RideKind::Engine ? engine614() : s.name == "mail_1974" ? mail_carriage() : coach(); c.model = s.model; if (s.name == "mail_1974") c.brakes_work = false; t.v.push_back(c); } }
+    void place(double x, bool up, bool siding = false) { uphill = up; side = siding && !v->side.empty(); t.x = x; t.speed = 0; highest = -1e30; felt = 0; caught = firm = false; t.hands = TrainHands(); pilot = TrainPilot(); fresh = true; }
     int index(int r) const { for (std::size_t i = 0; i < ride.size(); ++i) if (ride[i] == r) return static_cast<int>(i); return -1; }
-    Pose pose(std::size_t i) const { Pose p = t.pose(line(), i); if (back[i]) { p.forward = -p.forward; p.left = -p.left; } return p; }
+    /// where the rules have this vehicle: calm, and the same on every computer. Whatever bumps into the train bumps into this
+    Pose calm(std::size_t i) const { Pose p = t.pose(line(), i); if (back[i]) { p.forward = -p.forward; p.left = -p.left; } return p; }
+    /// where it is seen: with its swaying, which belongs to the setting of one computer
+    Pose pose(std::size_t i) const { Pose p = t.pose(line(), i); if (shaking > 0 && std::abs(t.speed) > .02) { const Vehicle& c = t.v[i]; p = swayed(p, sway(t.middle(i), t.speed, c.bogies / 2, c.engine ? 1.15 : .90, c.engine ? .75 : 1), shaking); } if (back[i]) { p.forward = -p.forward; p.left = -p.left; } return p; }
     V3 speed(std::size_t i) const { return line().along(t.middle(i)) * t.speed; }
     bool hidden() const { const Line& l = line(); for (double a = t.x; a >= t.x - t.length(); a -= 4) if (!l.is(a, Line::Tunnel)) return false; return l.is(t.x - t.length(), Line::Tunnel); }
     bool at_end() const { return hidden() && (uphill ? metre() < -1250 : metre() > 4550); }
@@ -39,10 +49,21 @@ struct Railway {
     /// seconds until it leaves the platform, or -1
     double leaves() const { const Stop& s = stops()[plan]; return driver < 0 && !s.turn && !story && pilot.there ? std::max(s.wait - waited, 0.) : -1; }
 
+    /// the siding: rails, wire, and what happens when the lost carriage rolls back. Before every small step
+    void mountain(double wet) {
+        t.wet = wet; t.slime = 0; t.battery = false; if (!side || t.v.empty()) return; const double m = -(uphill ? t.middle(0) : -t.middle(0)); if (line().is(t.middle(0), Line::Tunnel)) { t.wet = std::max(wet, soft(0, 25, m)); t.slime = pull::slime(m); t.battery = m + 2.2 > pull::kWire; }
+        if (!last_pull()) { felt = t.speed; return; } const double before = felt; felt = t.speed; if (highest < -1e29 && std::abs(t.speed) < .05) { firm = true; t.pipe = 1; for (Vehicle& c : t.v) c.cylinder = c.brakes_work ? 1 : 0; } highest = std::max(highest, t.x);
+        if (before < -.6 && t.speed > before + .5 && t.x - t.length() < line().begin() + 1.02) { crashed = true; return; }
+        if (!caught && !firm && t.speed < -.05 && (highest - t.x > pull::kRollsBack || tripped)) { caught = true; ++catches; }
+        if (caught) { tripped = true; if (std::abs(t.speed) < .02) { caught = tripped = false; firm = true; highest = t.x; } }
+        if (firm && driver >= 0 && t.power > 47e3 && std::abs(t.speed) < .5) { firm = false; t.pipe = std::min(t.pipe, .45); }
+    }
     void step(double dt, double wet) {
-        t.wet = wet; const int n = std::max(1, static_cast<int>(std::ceil(dt / .02 - 1e-9))); const double h = dt / n;
+        const int n = std::max(1, static_cast<int>(std::ceil(dt / .02 - 1e-9))); const double h = dt / n;
         for (int i = 0; i < n; ++i) {
+            mountain(wet);
             if (driver >= 0) { t.hands = wish; idle = 0; const double top = t.speed >= 0 ? limit(t.x) : 25 / 3.6; if (std::abs(t.speed) > top + 5.6) tripped = true; const double left = t.speed >= 0 ? line().end() - 9 - t.x : t.x - t.length() - line().begin() - 1.5; if (t.speed * t.speed > 2 * .6 * std::max(left, 0.) && std::abs(t.speed) > .3) tripped = true; if (left <= 0 && t.hands.reverser > 0 && t.speed >= 0) { t.hands.lever = std::min(t.hands.lever, 0.); t.hands.air = 1; }                    // nobody runs into the end of the line
+                if (firm) t.hands.air = 1;
                 if (halt) { t.hands.lever = 0; t.hands.air = 1; } if (tripped) { t.hands.emergency = true; t.hands.lever = std::min(t.hands.lever, 0.); if (std::abs(t.speed) < std::max(top - 1, .5)) tripped = false; } if (at_end() && t.v.size() > 1 && std::abs(t.speed) < .02) { waited += h; if (waited > 6) { turn(); waited = 0; } } else waited = 0; }
             else {
                 tripped = false; const std::vector<Stop>& s = stops();

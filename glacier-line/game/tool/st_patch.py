@@ -44,5 +44,7 @@ def main():
         for k0,s in((a,-1),(b,1)):
             if not 4<k0<len(x)-5: continue
             k=np.array([k0-3*s,k0-s,k0+s,k0+2*s]); k=np.sort(k); v,f=grid(at(k,np.array([(-3.3,-1.0),(-1.5,-.98),(0,-.96),(1.5,-.98),(3.3,-1.0)]))); q=np.cross(v[f[0,1]]-v[f[0,0]],v[f[0,2]]-v[f[0,0]])[2]; put('patch_mouth_%d'%n,v,f if q>0 else f[:,::-1],'game','tunnel_rock',ROCK,'tunnel'); n+=1
+    x2,P2,_=EY.line('siding'); t2=EY.side(P2); R2=np.c_[t2[:,1],-t2[:,0],0*t2[:,0]]; bed=np.array([(-3.45,-.50),(-3.25,-.98),(0,-.98),(3.25,-.98),(3.45,-.50)])          # rock under the whole siding: between ballast, kerb and gate the sky shone through
+    for j,(a,b) in enumerate(((250,282),(282,314),(314,344))): k=np.searchsorted(x2,np.minimum(np.arange(a,b+.1,2.),x2[-1])); k=np.minimum(k,len(x2)-1); v,f=grid(P2[k][:,None]+R2[k][:,None]*bed[None,:,0,None]+up*bed[None,:,1,None]); q=np.cross(v[f[0,1]]-v[f[0,0]],v[f[0,2]]-v[f[0,0]])[2]; put('patch_bed_%d'%j,v,f if q>0 else f[:,::-1],'game','tunnel_rock',ROCK,'tunnel')
     json.dump(dict(models=J,lamps=[]),open(PL+'st_patch.json','w'),indent=0); np.savez(PL+'st_patch.npz',**Q); print(len(J),'patches',sorted(J)[:6])
 if __name__=='__main__': main()

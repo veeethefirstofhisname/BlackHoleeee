@@ -315,7 +315,7 @@ private:
 
 // ---------------------------------------------------------------------------------------------------------------- what somebody does
 enum class Mood : std::uint8_t { Calm, Glad, Sad, Worried, Angry, Surprised, Tired };
-/// something that a hand holds or touches: the point in the middle of the closed fingers. along: direction of a bar, a rim, an oar (nothing: the hand stays as the arm brings it); grip: 1 fist, .6 around a rail, 0 loose, -.2 flat on a table
+/// something that a hand holds or touches: the point in the middle of the closed fingers. along: direction of a bar, a rim, an oar (nothing: the hand stays as the arm brings it; twice as long as a direction: it surely runs from the little finger to the forefinger, and the thing rides on him, so he does not bend after it; three times as long: he stands still like a statue as well); grip: 1 fist, .6 around a rail, 0 loose, -.2 flat on a table
 struct Hold { bool on = false; V3 at; V3 along; double grip = .6; };
 /// All places are in the same frame as at: the valley, or the vehicle that carries the person (never the valley for somebody in a vehicle that moves). Everything but at, yaw and act may stay as it is.
 struct Ask {
@@ -326,6 +326,7 @@ struct Ask {
     bool listens = false; Mood mood = Mood::Calm;
     std::array<Hold, 2> hold;                                                       // left hand, right hand
     double seat = 0;                                                                // height of the seat above at; 0: a chair
+    double feet_from = -9, feet_to = 9, feet_side = 0;                              // feet_side: puts them so far to the right. seated: how far ahead of at the ankles have room (behind the front seats of a car)
     bool uneven = false; std::array<double, 2> floor{{0, 0}}; V3 floor_up{0, 0, 1};     // height of the ground (z) at probe[0] and probe[1] of the last step, and its direction
     V3 push;                                                                        // how the vehicle speeds up (m/s2, x right, y ahead, seen from the person): passengers sway
     bool free = true;                                                               // may turn round by itself to face what it looks at (players: false)
@@ -417,10 +418,10 @@ private:
         else if (a.act == Act::Sit) { if (work >= 0 && !top) set_clip(work, 7); else if (speaks && m.sit_talk.n) life_clip(m.sit_talk, 6, 14); else life_clip(m.sit, 14, 40); } else if (a.act == Act::Drive) set_clip(work >= 0 && !top ? work : m.car, 7);
         else if (moving) going(m, a, s); else if (a.act == Act::Crouch) set_clip(m.crouch, 9); else if (work >= 0 && !top) set_clip(work, 8, over_was); else if (a.listens && !speaks && m.listen.n) life_clip(m.listen, 9, 20); else life_clip(m.stand, 10, 26);
         if (clip < 0) set_clip(m.stand.pick(seed), 9);
-        pace.go(speed, 13, dt); gait.go(moving ? speed : 0, 5.5, dt); time += dt; if (!moving) stretch.go(1, 8, dt);
+        pace.go(speed, 13, dt); gait.go(moving ? speed : 0, 5.5, dt); const double slowly = a.hold[0].on ? clamp(3 - length(a.hold[0].along), 0, 1) : 1; time += dt * slowly; if (!moving) stretch.go(1, 8, dt);
         // hands that speak or do something while the legs do something else
         int want = -1; const bool hands = !falls && a.act != Act::Swim && a.act != Act::Drive && !(work >= 0 && !top); if (top && !falls && a.act != Act::Swim) want = work; else if (hands && speaks && gesture > .45 && speed < 2.3 && !(a.act == Act::Sit && m.sit_talk.n)) { want = over; bool in = false; for (int k = 0; k < m.talk.n; ++k) in = in || m.talk.i[ix(k)] == over; if (!in) want = m.talk.pick(static_cast<std::uint32_t>(dice.in(0, 999))); }
-        if (want != over) { over = want; over_time = want >= 0 && !top ? dice.in(0, 4) : top && clip_was == want ? time_was : 0; if (top) over_g = 1; change(top ? 8 : 6); } over_time += dt; double g = top ? 1 : speaks ? clamp(gesture * (talks ? 1. : .75), .3, 1) : 0; over_g += (g - over_g) * (1 - std::exp(-4 * dt)); if (want < 0) over_g = top ? 1 : .5;
+        if (want != over) { over = want; over_time = want >= 0 && !top ? dice.in(0, 4) : top && clip_was == want ? time_was : 0; if (top) over_g = 1; change(top ? 8 : 6); } over_time += dt * slowly; double g = top ? 1 : speaks ? clamp(gesture * (talks ? 1. : .75), .3, 1) : 0; over_g += (g - over_g) * (1 - std::exp(-4 * dt)); if (want < 0) over_g = top ? 1 : .5;
         { bool in = false; for (int k = 0; k < m.sit_talk.n; ++k) in = in || m.sit_talk.i[ix(k)] == clip; narrow.go(a.act == Act::Sit && in ? 1 : 0, 6, dt); if (!begun) narrow.x = a.act == Act::Sit && in; }
     }
     void going(const Moves& m, const Ask& a, double s) {
@@ -497,7 +498,7 @@ private:
     void feet(const Ask& a) {
         const bool ground = a.act != Act::Swim && a.act != Act::Fall; const V3 n = a.uneven ? unit(a.floor_up) : V3(0, 0, 1); if (begun) up.go(to_body(n, V3()), 12, dt); else up.set(to_body(n, V3())); const Quat slope = between({0, 0, 1}, up.x); calm += dt; const bool other_steps[2] = {foot[1].steps, foot[0].steps}; double need = 0, soft_need = 0; const double L_ = sits.x > .5 ? .94 : .9965;
         for (int s = 0; s < 2; ++s) {
-            const std::size_t i = ix(s); Foot& g = foot[i]; const double z0 = a.uneven ? clamp(a.floor[i] - a.at.z, -.6, .6) : 0; if (begun) g.z.go(z0, g.down ? 22 : 16, dt); else g.z.set(z0); const unsigned bits = (want_touch >> (2 * s)) & 3u; V3 A = g.A; A.z += g.z.x; Quat R = part_of(slope, bits ? 1 : .6) * g.R; const double lean = yaw_of_turn(R);
+            const std::size_t i = ix(s); Foot& g = foot[i]; const double z0 = a.uneven ? clamp(a.floor[i] - a.at.z, -.6, .6) : 0; if (begun) g.z.go(z0, g.down ? 22 : 16, dt); else g.z.set(z0); const unsigned bits = (want_touch >> (2 * s)) & 3u; V3 A = g.A; A.z += g.z.x; if (a.act == Act::Sit) A.x += a.feet_side; if (a.act == Act::Sit && a.feet_to < 5 && a.feet_from <= a.feet_to) A.y = clamp(A.y, a.feet_from, a.feet_to); Quat R = part_of(slope, bits ? 1 : .6) * g.R; const double lean = yaw_of_turn(R);
             const int kind = bits & 2u ? 1 : 0; const V3& pt = kind ? r.ball[i] : r.heel[i]; const bool want = ground && bits != 0; if (!want || (sits.x >= .5 && length(g.o.x) < .03)) g.blocked = false; if (carried || (a.act == Act::Sit || a.act == Act::Drive)) if (g.down) g.lock += went;
             if (g.steps) {
                 g.t += dt / g.takes; const double u = g.t, q = 1 - soft(0, 1, u); g.o.x = V3(g.o0.x * q, g.o0.y * q, g.o0.z * q + g.lift * std::pow(std::sin(kPi * std::min(u, 1.)), 1.4)); g.o.v = V3(); g.turn = g.turn0 * q; if (u >= 1 || !ground) { g.steps = false; calm = 0; }
@@ -558,9 +559,9 @@ private:
             { const V3 line = unit(goal - S), want = unit(lerp(pole0 - line * dot(pole0, line), (chest - line * dot(chest, line)) * L * .5, u)); if (pole_any[i]) pole_soft[i].go(want, 11, dt); else pole_soft[i].set(want); pole_any[i] = true; } const V3 pole = pole_soft[i].x;
             for (int n = 0; n < 6; ++n) {
                 W = goal - hand.turn(r.palm[i]); V3 G = W; E = two_bones(S, G, r.upper[i], r.lower[i], pole, .9985); const V3 fore = unit(G - E); if (n == 5) { W = G; break; } if (n == 4) { hand = hand_easy[i].go(hand, 9, 12, dt); continue; }
-                const Quat plain = between(lo0, fore) * turn(ha); if (length(hold_along[i]) > 1e-6) { V3 K = unit(hold_along[i]); if (hold_side[i] == 0) hold_side[i] = dot(K, plain.turn(r.knuckles[i])) < 0 ? -1 : 1; K *= hold_side[i]; V3 F = fore - K * dot(fore, K); if (length(F) < .25) F += V3(0, .3, .1) - K * dot(V3(0, .3, .1), K); F = unit(F); hand = turn_mix(plain, Quat::axes(F, K, cross(F, K)) * inv(Quat::axes(r.ahead[i], r.knuckles[i], cross(r.ahead[i], r.knuckles[i]))), u); } else hand = plain;
+                const Quat plain = between(lo0, fore) * turn(ha); if (length(hold_along[i]) > 1e-6) { V3 K = unit(hold_along[i]); if (hold_side[i] == 0 || length(hold_along[i]) > 1.5) hold_side[i] = length(hold_along[i]) <= 1.5 && dot(K, plain.turn(r.knuckles[i])) < 0 ? -1 : 1; K *= hold_side[i]; V3 F = fore - K * dot(fore, K); if (length(F) < .25) F += V3(0, .3, .1) - K * dot(V3(0, .3, .1), K); F = unit(F); hand = turn_mix(plain, Quat::axes(F, K, cross(F, K)) * inv(Quat::axes(r.ahead[i], r.knuckles[i], cross(r.ahead[i], r.knuckles[i]))), u); } else hand = plain;
             }
-            turn(ua) = between(ua0.turn(r.bone(la, ua)), E - S) * ua0; turn(la) = between(la0.turn(r.bone(ha, la)), W - E) * la0; turn(ua) = arm_easy[i][0].go(turn(ua), 17, 13, dt); turn(la) = arm_easy[i][1].go(turn(la), 17, 13, dt); at(la) = joint(la); at(ha) = joint(ha); turn(ha) = hand; if (on) far_ = std::max(far_, length(goal - hand.turn(r.palm[i]) - S) - .955 * L);
+            turn(ua) = between(ua0.turn(r.bone(la, ua)), E - S) * ua0; turn(la) = between(la0.turn(r.bone(ha, la)), W - E) * la0; turn(ua) = arm_easy[i][0].go(turn(ua), 17, 13, dt); turn(la) = arm_easy[i][1].go(turn(la), 17, 13, dt); at(la) = joint(la); at(ha) = joint(ha); turn(ha) = hand; if (on && length(hold_along[i]) <= 1.5) far_ = std::max(far_, length(goal - hand.turn(r.palm[i]) - S) - .955 * L);
         }
         // what is too far away: the back bends towards it
         if (far_ > 0) reach.x = std::min(1.1, reach.x + std::min(far_ * 30, 2.2) * dt); else if (far_ < -.05) reach.x = std::max(0., reach.x - .5 * dt * std::min(1., -far_ * 4));

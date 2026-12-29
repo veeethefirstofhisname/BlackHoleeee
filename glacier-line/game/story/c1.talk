@@ -134,3 +134,44 @@ beat: The bookmark? I found that in the tunnel drain when I was a boy, dry as a 
 mira: That is the band from a bundle of money. One day before the carriage disappeared.
 do add traces 1; set trace_cab 1
 -> end
+
+# --- on the ride: they talk while the train rolls, nobody has to answer (word "ride" in story.txt)
+
+== c1_course
+mira: What does a mechanic do when the last train has gone?
+tomas: They have offered me a course. Two days, with lunch. The new trains send you a message when something hurts.
+mira: That sounds practical.
+tomas: This one you have to listen to. There. Third axle, on the left. She wants oil.
+beat: She always wants oil.
+tomas: And who is going to hear that in a museum?
+-> end
+
+== c1_potlid
+beat: Now comes the big one. Lean into it. Not the engine. You.
+you: Is that how he taught you?
+beat: On the kitchen chair. He called the bends and I turned the pot lid. Wet bend. Goat bend. The bend where the ladies spill their coffee.
+beat: If I was too fast, he pulled out the drawer, and all the spoons fell on the floor. That was the accident.
+you: And if you did it right?
+beat: Then I was allowed to be the horn. His wife loved that.
+-> end
+
+== c1_paper
+mira: Do you know how many people read our paper?
+you: No.
+mira: Forty. Thirty eight when there is no crossword.
+mira: They want four hundred words about the last train. Something warm, they said, with a picture of the engine.
+you: And what do you have?
+mira: A watch, a red signal, and a dry wall in a wet tunnel. I have not been so happy in months.
+-> end
+
+== c1_hard
+beat: In the second coach somebody had a coffee. Had.
+-> end
+
+== c1_harder
+beat: Jakob put a glass of water on that desk and stopped beside the milk cans. Not one drop. I am only saying.
+-> end
+
+== c1_stands
+beat: We are standing. I do not mind standing. But the lake is down there.
+-> end

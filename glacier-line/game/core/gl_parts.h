@@ -44,8 +44,16 @@ inline void collector(std::vector<Gear>& o, double height) {
 }
 
 /// everything that moves in one cab. rear: the same cab at the other end, turned by half a circle
+inline double lever_pitch(double v) { return 25 - 70 * clamp(v, 0, 1); }
+/// a handle that somebody holds: its middle, the direction along it, and how far the fingers close
+struct Handle { V3 at, along; double tight = .5; };
+/// where the driver's hands lie: the left one on the red handle of the air brake, the right one on the power lever. While the electric brake works, the right hand is on that lever instead
+inline std::array<Handle, 2> handles(const Desk& d) {
+    const auto on = [](double x, double v, const V3& q, const V3& a, double tight) { const Pose c = put(x, 5.430, 2.203, 0, lever_pitch(v)); const auto way = [&](const V3& w) { return c.left * -w.x + c.forward * w.y + c.up * w.z; }; Handle h; h.at = c.at + way(q); h.along = way(a); h.tight = tight; return h; };
+    const Handle power = on(-.068, d.power, {0, 0, .190}, {1, 0, 0}, .45), brake = on(.042, d.electric, {0, 0, .170}, {1, 0, 0}, .55); const double k = soft(0, .06, d.electric); Handle right = k < .5 ? power : brake; right.at = lerp(power.at, brake.at, k) + V3(0, 0, .035 * std::sin(kPi * k)); return {on(-.795, d.air, {0, -.070, .210}, {0, -.90, .44}, .60), right};
+}
 inline void cab(std::vector<Gear>& o, const Desk& d, bool rear) {
-    const auto dial = [](double v, double lo, double hi) { return -135 + 270 * (clamp(v, lo, hi) - lo) / (hi - lo); }; const auto lever = [](double v) { return 25 - 70 * clamp(v, 0, 1); }; constexpr double kN = -40;
+    const auto dial = [](double v, double lo, double hi) { return -135 + 270 * (clamp(v, lo, hi) - lo) / (hi - lo); }; const auto lever = lever_pitch; constexpr double kN = -40;
     const auto add = [&](const char* m, double x, double y, double z, double yaw, double pitch, double roll) { o.push_back({m, rear ? put(-x, -y, z, yaw + 180, pitch, roll) : put(x, y, z, yaw, pitch, roll)}); };
     add("loco_lever_air", -.795, 5.430, 2.203, 0, lever(d.air), 0); add("loco_lever_power", -.068, 5.430, 2.203, 0, lever(d.power), 0); add("loco_lever_brake", .042, 5.430, 2.203, 0, lever(d.electric), 0);
     add("loco_reverser", .170, 5.421, 2.2145, -48 * d.direction, 0, 0); add("loco_handbrake", .815, 4.1085, 2.260, 0, 0, -1080 * d.hand_brake);

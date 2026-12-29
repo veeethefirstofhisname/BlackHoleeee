@@ -47,7 +47,9 @@ mira: Here. "The night train before departure, 14 February 1974." That is it. Th
 you: The engine. One carriage. Two. Three.
 mira: The last one is the mail carriage. And there is a man standing on the step.
 you: With a lamp. That is not a railway lamp.
-mira: Whoever took this stood right outside. Same corner, same wall. Come on, I want to try something.
+mira: That is our station. The house on the right, the rails on the left, the mountain behind. Whoever took this stood at the end of the platform, near the lamp.
+you: There is something on the back. "Twenty past five, platform."
+mira: Then back to the platform. Come on, I want to try something.
 -> end
 
 == c2_match
@@ -85,6 +87,11 @@ klara: Then he will be pleased. Nobody visits him but Aylin's dog.
 = key
 klara: The blue one, behind the house. If you scratch it, you will be washing dishes until Christmas. Mother! Somebody for you!
 do give car_key
+-> many
+
+= many
+if many else end
+klara: Wait. How many are you? Then take the white one as well. It is my cousin's. He owes me a whole winter of breakfasts.
 -> end
 
 == c2_nelly

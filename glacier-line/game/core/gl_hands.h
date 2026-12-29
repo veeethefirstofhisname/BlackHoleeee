@@ -24,7 +24,7 @@ struct Upright {
 /// how far a bone has moved away from where the rules thought it is. The bones stand in the person's own frame (x right, y ahead)
 struct Ride {
     const Upright& u; V3 from, to; Quat turn; bool any = false;
-    Ride(const Follow& f, const Upright& u_, const body::Bones& b) : u(u_) { if (!f.bone || f.share <= 0) return; any = true; const auto i = static_cast<std::size_t>(f.bone == 1 ? body::b_head : body::b_spine_05); from = u.own(u.point(f.from)); to = lerp(from, b.at[i], f.share); turn = turn_mix(Quat{}, b.turn[i], f.share); }
+    Ride(const Follow& f, const Upright& u_, const body::Bones& b) : u(u_) { if (!f.bone || f.share <= 0) return; any = true; const auto i = static_cast<std::size_t>(f.bone == 2 ? body::b_spine_05 : body::b_head); from = u.own(u.point(f.from)); to = lerp(from, f.bone == 3 ? (b.at[body::b_lip_up] + b.at[body::b_lip_low]) * .5 : b.at[i], f.share); turn = turn_mix(Quat{}, b.turn[i], f.share); }
     V3 point(const V3& q) const { return any ? u.out(to + turn.turn(u.own(q) - from)) : q; }
     V3 way(const V3& q) const { return any ? u.out(turn.turn(u.own(q + u.at))) - u.at : q; }
 };

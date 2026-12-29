@@ -254,13 +254,16 @@ namespace
 		FString Text;
 		TArray<FString> Lines;
 		double Wide = 0, Size = 0, Whole = 0;
+		bool bPad = false;
 
 		/// true: it is a new text
 		bool Set(const std::string& New)
 		{
-			if (From == New) return false;
+			// a text with a key in it, "{sand}", names another one as soon as the player takes the gamepad
+			if (From == New && (bPad == Shared.bGamepad || New.find('{') == std::string::npos)) return false;
 			From = New;
-			Text = GlCore::Text(New);
+			bPad = Shared.bGamepad;
+			Text = GlCore::Text(gl::teach::plain(From, bPad));
 			Wide = 0;
 			return true;
 		}
@@ -278,6 +281,7 @@ namespace
 		void Follow(const std::string& Want, double Seconds, double Come = .25, double Go = .2)
 		{
 			if (Want != From && Seen <= 0) { Set(Want); Age = 0; }
+			else if (Want == From) Set(Want);
 			const bool bStay = Want == From && !From.empty();
 			Seen = Toward(Seen, bStay ? 1 : 0, Seconds / (bStay ? Come : Go));
 			Age += Seconds;
@@ -353,6 +357,7 @@ namespace
 				Goal(Pen, W, Seconds);
 				News(Pen, W, Seconds);
 				Hint(Pen, W, bTalk, Seconds);
+				Lessons(Pen, W, bTalk, Seconds);
 				Pen.Up();
 				Talk(Pen, W, Choices.bSubtitles, Seconds);
 				Pen.Up();
@@ -379,9 +384,12 @@ namespace
 		mutable double Begun = 0, Shown = 0, Loading = 1, Bar = 0, Dot = 0, Ride = 0, Kmh = 0, Lever = 0, Air = 0, Gas = 0, Rpm = 0, Slip = 0, Open = 0;
 		mutable double SaidFor = 0, Speech = 0, Asked = 0, SaidWide = 0, SaidWhole = 0, Scroll = 0, ScrollTo = 0, Longest = 0;
 		mutable int32 Marked = 0, Last = -1;
-		mutable FGlSoft Aim, Tip, Head;
+		mutable FGlSoft Aim, Tip, Head, Lesson;
 		mutable FString Under;
-		mutable TArray<TPair<FString, FString>> Shorts;
+		/// a line of keys, cut into rows that fit between the instruments
+		struct FShort { TArray<FString> Keys; FString Words; double Wide = 0; };
+		struct FShorts { TArray<TArray<FShort>> Rows; std::string From; bool bPad = false; double Room = 0, Whole = 0; };
+		mutable FShorts TipRows, LessonRows;
 		mutable TArray<FGlTold> Extras, Choice;
 		mutable std::vector<std::string> ExtrasFrom;
 		mutable double ExtrasSeen = 0;
@@ -398,6 +406,7 @@ namespace
 		{
 			Aim.Follow(W.goal, Seconds, .7, .3);
 			if (W.extras != ExtrasFrom && ExtrasSeen <= 0) { ExtrasFrom = W.extras; Extras.SetNum(FMath::Min(static_cast<int32>(ExtrasFrom.size()), 5)); for (int32 I = 0; I < Extras.Num(); ++I) Extras[I].Set(ExtrasFrom[static_cast<std::size_t>(I)]); }
+			for (FGlTold& E : Extras) { const std::string Same = E.From; E.Set(Same); }
 			ExtrasSeen = Toward(ExtrasSeen, W.extras == ExtrasFrom && !ExtrasFrom.empty() ? 1 : 0, Seconds / .3);
 			if (Aim.Seen <= 0 && ExtrasSeen <= 0) return;
 			const double X = Pen.Edge, Wide = 430, All = Pen.Alpha;
@@ -443,19 +452,54 @@ namespace
 		{
 			const double Wide = KeyWide(Pen, Name);
 			Pen.Frame(X, Y, Wide, 34, Fade(Colour, .75));
-			Pen.Text(X + Wide / 2, Y + 5, Name, EFont::Regular, 20, Colour, .5, bShadow);
+			// a comma and a full stop would hardly be seen
+			if (Name == TEXT(",") || Name == TEXT(".")) Pen.Text(X + Wide / 2, Y - 9, Name, EFont::Regular, 34, Colour, .5, bShadow);
+			else Pen.Text(X + Wide / 2, Y + 5, Name, EFont::Regular, 20, Colour, .5, bShadow);
 		}
-		/// the rules write "E  Get in      Q  Get out": key, two blanks, words, six blanks between two of them. Without a key it is only a sentence
-		static void Pieces(const FString& Hint, TArray<TPair<FString, FString>>& Into)
+		/// keys in their frames and what they do, in the middle of the picture. Y: top of the first row
+		static void KeyLine(FGlPen& Pen, const gl::Words& W, const std::string& From, FShorts& Into, double Y, double Seen)
 		{
-			TArray<FString> All;
-			Hint.ParseIntoArray(All, TEXT("      "), true);
-			for (const FString& One : All)
+			// beside the instruments there is less room
+			const double Room = Pen.W - 2 * Pen.Edge - (W.ride.empty() ? 80 : 2 * 330), All = Pen.Alpha;
+			if (Into.From != From || Into.bPad != Shared.bGamepad || Into.Room != Room || Into.Whole != Pen.Whole)
 			{
-				FString K, Words;
-				if (One.Split(TEXT("  "), &K, &Words) && K.TrimStartAndEnd().Len() <= 3) Into.Emplace(K.TrimStartAndEnd(), Words.TrimStartAndEnd());
-				else Into.Emplace(FString(), One.TrimStartAndEnd());
+				Into.From = From; Into.bPad = Shared.bGamepad; Into.Room = Room; Into.Whole = Pen.Whole;
+				Into.Rows.Reset();
+				double Full = 0;
+				for (const gl::teach::Piece& P : gl::teach::pieces(From, Into.bPad))
+				{
+					FShort One;
+					One.Words = GlCore::Text(P.words);
+					One.Wide = Pen.Width(One.Words, EFont::Regular, 23);
+					for (const std::string& K : P.keys) { One.Keys.Add(GlCore::Text(K)); One.Wide += KeyWide(Pen, One.Keys.Last()) + (One.Keys.Num() == 1 ? 14 : 6); }
+					if (Into.Rows.Num() == 0 || Full + 46 + One.Wide > Room) { Into.Rows.AddDefaulted(); Full = -46; }
+					Full += 46 + One.Wide;
+					Into.Rows.Last().Add(MoveTemp(One));
+				}
 			}
+			Pen.Alpha = All * Seen;
+			for (const TArray<FShort>& Row : Into.Rows)
+			{
+				double Wide = -46;
+				for (const FShort& One : Row) Wide += One.Wide + 46;
+				double X = (Pen.W - Wide) / 2;
+				Pen.Soft(X, Y, Wide, 34, .50);
+				for (const FShort& One : Row)
+				{
+					for (int32 I = 0; I < One.Keys.Num(); ++I) { DrawKey(Pen, X, Y, One.Keys[I], White); X += KeyWide(Pen, One.Keys[I]) + (I + 1 < One.Keys.Num() ? 6 : 14); }
+					Pen.Text(X, Y + 3, One.Words, EFont::Regular, 23, White);
+					X += Pen.Width(One.Words, EFont::Regular, 23) + 46;
+				}
+				Y += 46;
+			}
+			Pen.Alpha = All;
+		}
+		/// keys that this player needs now for the first time (core/gl_teach.h), below the hint
+		void Lessons(FGlPen& Pen, const gl::Words& W, bool bTalk, double Seconds) const
+		{
+			static const std::string None;
+			Lesson.Follow(bTalk ? None : W.lesson, Seconds, .3, .2);
+			if (Lesson.Seen > 0) KeyLine(Pen, W, Lesson.From, LessonRows, Pen.H - 122, Smooth(Lesson.Seen));
 		}
 		void Hint(FGlPen& Pen, const gl::Words& W, bool bTalk, double Seconds) const
 		{
@@ -465,23 +509,8 @@ namespace
 			const double All = Pen.Alpha;
 			Dot = Toward(Dot, Want.compare(0, 3, "E  ") == 0 ? 1 : 0, Seconds / .15);
 			if (Dot > 0) { Pen.Alpha = All * Dot; Pen.Box(Pen.W / 2 - 3, Pen.H / 2 - 3, 6, 6, FLinearColor(0, 0, 0, .35f)); Pen.Up(); Pen.Box(Pen.W / 2 - 2, Pen.H / 2 - 2, 4, 4, Fade(White, .85)); }
-			if (Tip.Seen > 0)
-			{
-				if (Tip.Age <= Seconds) { Shorts.Reset(); Pieces(Tip.Text, Shorts); }
-				double Wide = 0;
-				for (const TPair<FString, FString>& P : Shorts) Wide += (P.Key.IsEmpty() ? 0 : KeyWide(Pen, Key(P.Key)) + 14) + Pen.Width(P.Value, EFont::Regular, 23) + 46;
-				Wide -= 46;
-				double X = (Pen.W - Wide) / 2;
-				const double Y = Pen.H - 172;
-				Pen.Alpha = All * Smooth(Tip.Seen);
-				Pen.Soft(X, Y, Wide, 34, .50);
-				for (const TPair<FString, FString>& P : Shorts)
-				{
-					if (!P.Key.IsEmpty()) { DrawKey(Pen, X, Y, Key(P.Key), White); X += KeyWide(Pen, Key(P.Key)) + 14; }
-					Pen.Text(X, Y + 3, P.Value, EFont::Regular, 23, White);
-					X += Pen.Width(P.Value, EFont::Regular, 23) + 46;
-				}
-			}
+			Pen.Alpha = All;
+			if (Tip.Seen > 0) KeyLine(Pen, W, Tip.From, TipRows, Pen.H - 172, Smooth(Tip.Seen));
 			Pen.Alpha = All;
 		}
 
@@ -492,6 +521,7 @@ namespace
 			{
 				FNote* Old = Notes.FindByPredicate([&](const FNote& N) { return !N.bStay && N.Told.From == Text; });
 				if (!Old) { Old = &Notes.AddDefaulted_GetRef(); Old->Told.Set(Text); }
+				Old->Told.Set(Text);
 				Old->bStay = true;
 			}
 			const double All = Pen.Alpha, Wide = 400;
@@ -738,7 +768,7 @@ namespace
 				if (Drive.hand_brake) Pen.Text(X, L + 62, FString(TEXT("Hand brake")), EFont::Regular, 17, Bright);
 			}
 			else Scale(Pen, X, L + 8, Wide, Gas < -.02 ? TEXT("Gas, backward") : TEXT("Gas"), Gas, true, White);
-			if (Slip > 0) { Pen.Alpha *= Slip; Pen.Text(X + Wide, bTrain ? L + 130 : bCar ? L + 62 : L + 54, FString(bTrain ? TEXT("Wheels slip, use sand") : TEXT("Sliding")), EFont::Regular, 17, Bright, 1); }
+			if (Slip > 0) { Pen.Alpha *= Slip; Pen.Text(X + Wide, bTrain ? L + 130 : bCar ? L + 62 : L + 54, bTrain ? GlCore::Text(gl::teach::plain("Wheels slip: {sand} for sand", Shared.bGamepad)) : FString(TEXT("Sliding")), EFont::Regular, 17, Bright, 1); }
 			Pen.Alpha = All;
 		}
 
@@ -780,8 +810,8 @@ namespace
 	};
 
 	// ------------------------------------------------------------------ the menu
-	enum class EGlPage : uint8 { None, Main, Story, Valley, Chapters, Friends, Settings, Credits, Pause, Joining };
-	enum class EGlRow : uint8 { Go, Pick, Slide, Write, Say };
+	enum class EGlPage : uint8 { None, Main, Story, Valley, Chapters, Friends, Settings, Credits, Pause, Joining, Keys };
+	enum class EGlRow : uint8 { Go, Pick, Slide, Write, Say, Keys };
 
 	/// one line of the menu
 	struct FGlRow
@@ -798,10 +828,11 @@ namespace
 		int32 Most = 16;
 		bool bAddress = false;
 		bool bLarge = false;                               // Say: one short word in large letters
+		TArray<FString> Caps, Pad;                         // Keys: their names on the keyboard and on the gamepad
 		// where the last picture has drawn it
 		double Top = 0, High = 0;
 		TArray<FString> Lines;
-		bool Takes() const { return bOn && Kind != EGlRow::Say; }
+		bool Takes() const { return bOn && Kind != EGlRow::Say && Kind != EGlRow::Keys; }
 	};
 
 	constexpr double LabelWide = 300, FieldWide = 300, RowHigh = 48;
@@ -945,7 +976,7 @@ namespace
 			if (P == EGlPage::Joining) { Pen.Alpha = Smooth(Seen); Draw(Pen, Pen.H - 150, Seconds); return Pen.Top(); }
 
 			// the world stays visible at the right
-			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends) ? 1500 : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
+			Dim += (((P == EGlPage::Credits || P == EGlPage::Friends || P == EGlPage::Keys) ? 1500 : 1250) - Dim) * (1 - FMath::Exp(-Seconds * 10));
 			Pen.Alpha = Smooth(Seen);
 			if (Root == EGlPage::Pause) Pen.Box(-2, -2, Pen.W + 4, Pen.H + 4, FLinearColor(0, 0, 0, .30f));
 			Pen.Side(FMath::Min(Dim, Pen.W), .86);
@@ -995,7 +1026,7 @@ namespace
 		TArray<FGlRow> Rows;
 		FString Address, HostAddress;
 		bool bFriends = false, bHeld = false, bDrag = false, bChanged = false;
-		int32 Focus = 0, Noted = 0;
+		int32 Focus = 0, Noted = 0, KeysOf = 0;
 		double Filled = 0, Escaped = -1, SavedAt = -10, CopiedAt = -10;
 		// OnPaint is const for Slate, but this is where the picture lives
 		mutable double Left = 150, Seen = 0, Fresh = 1, Dim = 1250, Mark = 0, HelpWhole = 0, BadWhole = 0;
@@ -1141,6 +1172,7 @@ namespace
 		static constexpr double SlideWide = 220;
 		void Draw(FGlPen& Pen, double Y, double Seconds) const
 		{
+			const double Tall = Page() != EGlPage::Settings ? RowHigh : FMath::Clamp((Pen.H - 176 - 24 - Y) / FMath::Max(Rows.Num(), 1), 36.0, RowHigh);      // the settings have many lines, and the sentence at the bottom needs its place
 			for (int32 I = 0; I < Rows.Num(); ++I)
 			{
 				FGlRow& Row = const_cast<FGlRow&>(Rows[I]);
@@ -1155,17 +1187,28 @@ namespace
 					Y += Row.High;
 					continue;
 				}
-				Row.High = RowHigh;
+				if (Row.Kind == EGlRow::Keys)
+				{
+					Row.High = 31;
+					const auto Caps = [&Pen, Y](double X, const TArray<FString>& All, const FLinearColor& Colour) { for (const FString& K : All) { const bool bSmall = K == TEXT(",") || K == TEXT("."); const double Wide = FMath::Max(Pen.Width(K, EFont::Regular, 18) + 16, 28.0); Pen.Frame(X, Y + 2, Wide, 26, Fade(Colour, .45)); Pen.Text(X + Wide / 2, bSmall ? Y - 8 : Y + 4, K, EFont::Regular, bSmall ? 30 : 18, Colour, .5); X += Wide + 6; } };
+					Pen.Text(Left, Y + 3, Row.Label, EFont::Regular, 20, Row.bLarge ? Quiet : White);
+					if (Row.bLarge) { Pen.Text(Left + 390, Y + 6, FString(TEXT("Keyboard")), EFont::Regular, 17, Shared.bGamepad ? Fade(Quiet, .7) : Quiet); Pen.Text(Left + 660, Y + 6, FString(TEXT("Gamepad")), EFont::Regular, 17, Shared.bGamepad ? Quiet : Fade(Quiet, .7)); }
+					Caps(Left + 390, Row.Caps, Shared.bGamepad ? Fade(White, .6) : White);
+					Caps(Left + 660, Row.Pad, Shared.bGamepad ? White : Fade(White, .6));
+					Y += Row.High;
+					continue;
+				}
+				Row.High = Tall;
 				const bool bMarked = I == Focus;
 				const FLinearColor Colour = !Row.bOn ? Fade(Quiet, .45) : bMarked ? White : Fade(White, .66);
 				if (bMarked)
 				{
 					// the red mark glides from line to line
 					Mark = Mark < 0 ? Y : Mark + (Y - Mark) * (1 - FMath::Exp(-Seconds * 22));
-					Pen.Box(Left - 18, Mark + 9, 3, RowHigh - 18, Red);
+					Pen.Box(Left - 18, Mark + 9, 3, Tall - 18, Red);
 				}
 				Pen.Text(Left, Y + 6, Row.Label, EFont::Light, 28, Colour);
-				const double X = Left + LabelWide, Middle = Y + RowHigh / 2;
+				const double X = Left + LabelWide, Middle = Y + Tall / 2;
 				if (Row.Kind == EGlRow::Go) { if (!Row.Value.IsEmpty()) Pen.Text(X, Y + 11, Row.Value, EFont::Regular, 20, Quiet); }
 				else if (Row.Kind == EGlRow::Pick)
 				{
@@ -1184,12 +1227,12 @@ namespace
 					// an address can be longer than its field: then its end counts
 					FString Text = *Row.Text;
 					while (Text.Len() > 1 && Pen.Width(Text, EFont::Regular, 24) > FieldWide - 14) Text.RightChopInline(1);
-					Pen.Box(X, Y + RowHigh - 8, FieldWide, 1.5, Fade(White, bMarked ? .8 : .30));
+					Pen.Box(X, Y + Tall - 8, FieldWide, 1.5, Fade(White, bMarked ? .8 : .30));
 					if (Text.IsEmpty() && !bMarked) Pen.Text(X, Y + 11, Row.Value, EFont::Regular, 20, Fade(Quiet, .7));
 					Pen.Text(X, Y + 8, Text, EFont::Regular, 24, Colour);
 					if (bMarked && FMath::Fmod(Now(), 1.1) < .6) Pen.Box(X + Pen.Width(Text, EFont::Regular, 24) + 3, Y + 9, 1.5, 28, White);
 				}
-				Y += RowHigh;
+				Y += Tall;
 			}
 		}
 		static void Arrow(FGlPen& Pen, double X, double Y, double Side)
@@ -1210,6 +1253,7 @@ namespace
 			case EGlPage::Settings: return TEXT("Settings");
 			case EGlPage::Credits: return TEXT("Credits");
 			case EGlPage::Pause: return TEXT("Pause");
+			case EGlPage::Keys: return TEXT("Keys");
 			default: return TEXT("Glacier Line");
 			}
 		}
@@ -1287,6 +1331,29 @@ namespace
 		}
 		void NameRow(FGlChoices& C) { Write(TEXT("Your name"), TEXT("Up to 16 letters. The others in the valley see it."), C.Name, 16, false, TEXT("Player")); }
 		void FriendsRow() { Pick(TEXT("Friends may join"), UGlPlay::HasCodes() ? TEXT("Friends can come in and leave at any time. They need a code, which stands in the pause menu.") : TEXT("Friends can come in and leave at any time. The page Play with friends shows the address that they need."), bFriends ? TEXT("Yes") : TEXT("No"), [this](int32) { bFriends = !bFriends; }); }
+
+		void KeysRow() { Go(TEXT("Keys"), TEXT("What the hands can do on foot, in the train, in cars and in boats."), [this] { KeysOf = Riding(); Enter(EGlPage::Keys); }); }
+		/// 0 on foot, 1 train, 2 car, 3 boat: where the player is now
+		int32 Riding() const { const std::string Ride = Play.IsValid() && Play->State() == EGlState::Playing ? Play->Now().words.ride : std::string(); return Ride.empty() ? 0 : Ride == "train" ? 1 : Ride == "car" ? 2 : 3; }
+		/// all keys out of the one table that the lessons and the hints use, too (core/gl_teach.h)
+		void FillKeys(FGlChoices& C)
+		{
+			static const TCHAR* const Parts[] = {TEXT("On foot"), TEXT("Train"), TEXT("Car"), TEXT("Boat")};
+			KeysOf = FMath::Clamp(KeysOf, 0, 3);
+			Pick(TEXT("Where"), TEXT(""), Parts[KeysOf], [this](int32 Step) { KeysOf = (KeysOf + Step + 4) % 4; });
+			Add(EGlRow::Keys, FString(), TEXT(""), 6).bLarge = true;
+			for (const int32 Part : {KeysOf, 4}) for (const gl::teach::Action& A : gl::teach::actions())
+			{
+				if (A.part != Part || !A.says[0]) continue;
+				FGlRow& R = Add(EGlRow::Keys, GlCore::Text(std::string(A.says)));
+				for (const std::string& K : gl::teach::caps(A.id, false)) R.Caps.Add(GlCore::Text(K));
+				for (const std::string& K : gl::teach::caps(A.id, true)) R.Pad.Add(GlCore::Text(K));
+			}
+			FGlRow& Again = Go(TEXT("Tell me again"), TEXT(""), [this] { FGlChoices::Get().Learned.Reset(); bChanged = true; Fill(); }, 10);
+			Again.bOn = !C.Learned.IsEmpty();
+			Again.Value = Again.bOn ? TEXT("The game shows every key again when you need it") : TEXT("Every key is shown when you need it");
+			BackRow(0);
+		}
 
 		void Fill()
 		{
@@ -1366,14 +1433,18 @@ namespace
 				Slider(TEXT("Volume"), TEXT("Everything that can be heard."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Volume * 100)), C.Volume, 0, 1, .05);
 				Slider(TEXT("Music"), TEXT("Only the music."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Music * 100)), C.Music, 0, 1, .05);
 				Slider(TEXT("Angle of view"), TEXT("A wide angle shows more at the sides and makes everything smaller."), FString::Printf(TEXT("%d\u00b0"), FMath::RoundToInt32(C.Fov)), C.Fov, 60, 100, 2);
-				Slider(TEXT("Shaking"), TEXT("How much the picture shakes in trains, cars and boats. Zero is easier for the stomach."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Shake * 100)), C.Shake, 0, 1, .1);
+				Slider(TEXT("Shaking"), TEXT("How much the picture shakes in trains, cars and boats, and with every step. Zero is easier for the stomach."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Shake * 100)), C.Shake, 0, 1, .1);
+				Slider(TEXT("Vibration"), TEXT("How strongly the gamepad shakes in the hands."), FString::Printf(TEXT("%d"), FMath::RoundToInt32(C.Vibration * 100)), C.Vibration, 0, 1, .1);
+				Switch(TEXT("View follows the road"), TEXT("At the wheel of a car or a boat you look ahead again when you leave the view alone."), C.bFollow);
 				Switch(TEXT("Subtitles"), TEXT("What people say, written at the bottom of the picture."), C.bSubtitles);
 				Switch(TEXT("Instruments"), TEXT("Speed and levers while you drive."), C.bInstruments);
 				Pick(TEXT("Quality"), About[Q], Steps[Q], [this](int32 Step) { FGlChoices& S = FGlChoices::Get(); S.Quality = (FMath::Clamp(S.Quality, 0, 3) + Step + 4) % 4; Changed(); });
 				Pick(TEXT("Full screen"), TEXT("Off: the game runs in a window."), IsFull() ? TEXT("On") : TEXT("Off"), [](int32) { TurnFull(); });
+				KeysRow();
 				BackRow();
 				break;
 			}
+			case EGlPage::Keys: FillKeys(C); break;
 			case EGlPage::Credits:
 				Say(TEXT("Glacier Line: The Lost Carriage. The valley, the railway and the story are invented. All persons are invented too."));
 				Say(TEXT("Stone, wood, metal, bark and plants are scans from Poly Haven (polyhaven.com), given to everybody under the licence CC0 1.0. Thank you."), 16);
@@ -1393,6 +1464,7 @@ namespace
 			{
 				Go(TEXT("Go on"), TEXT(""), [this] { if (Play.IsValid()) Play->Continue(); });
 				Go(TEXT("Settings"), TEXT("Mouse, sound, picture."), [this] { Enter(EGlPage::Settings); });
+				KeysRow();
 				const bool bFresh = Now() - SavedAt < 2.5, bGuest = Play.IsValid() && !Play->IsHost();
 				FGlRow& S = Go(TEXT("Save"), bGuest ? TEXT("Only the computer that leads the game can save.") : TEXT("The game also saves by itself at every safe place."), [this] { if (Play.IsValid()) { Play->SaveNow(); SavedAt = Now(); Fill(); } });
 				S.bOn = !bGuest;

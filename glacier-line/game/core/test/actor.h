@@ -1,6 +1,8 @@
 // plays the story: goes to the places, talks, uses things, drives
 #pragma once
 #include "bot.h"
+struct Actor;
+inline void pull_gently(Actor& a, bool sand, double stop_at);                             // puller.h
 struct Actor : Bot {
     std::set<std::string> told; explicit Actor(Session& q) : Bot(q) {}
     bool done(const char* step) { return p().plot.now().done.count(step) > 0; }
@@ -37,6 +39,7 @@ struct Actor : Bot {
     /// the driver: to this metre, not faster than kmh
     bool train_to(double metre, double kmh, double most, const std::function<bool()>& stop = {}) {
         if (me().ride != 0 || me().seat != 0) { for (int i = 0; i < 4 && !(me().ride == 0 && me().seat == 0); ++i) { tick(); h.use = true; tick(); wait(.3); } if (me().seat != 0 || me().ride != 0) { where("!! not in the driver's seat"); return false; } } const double e = t + most; double air = 0; while (t < e) {
+            if (p().rail.last_pull()) { if (stop && stop()) { h = keep(); h.hand_brake = true; wait(4); h.hand_brake = false; return true; } h = keep(); if (p().own().train.reverser < 0) { h.change = std::abs(p().rail.t.speed) < .05 && static_cast<long>(t * 2) % 2 == 0; tick(); continue; } pull_gently(*this, true, metre - 1); tick(); if (std::abs(p().rail.metre() - metre) < 3 && std::abs(p().rail.t.speed) < .05 && !stop) { h = keep(); h.hand_brake = true; wait(1); return true; } continue; }                   // the last pull needs more feeling than a lever that is pulled right through
             const Railway& r = p().rail; const double x = r.uphill ? -metre : metre, left = (x - r.t.x) * (p().own().train.reverser), v = r.t.speed * p().own().train.reverser; if (stop && stop()) { h = keep(); h.hand_brake = true; wait(4); h.hand_brake = false; return true; } if (left < .6 && std::abs(v) < .05) { h = keep(); h.hand_brake = true; wait(1); return true; }
             const double want = std::min({r.limit(r.t.x) * .93, kmh / 3.6, std::sqrt(2 * .30 * std::max(left - .3, 0.))}); const double lever = clamp((want - v) * .9, -1, 1), a = p().own().train.lever; h.ahead = lever > a + .04 ? 1 : lever < a - .04 ? -1 : 0; if (a == 0 && std::abs(h.ahead) > 0 && static_cast<int>(t * 20) % 3 == 0) h.ahead = 0; h.hand_brake = v - want > 1.2 || (want < .1 && v > .05); (void)air; tick(); } h = keep(); say("!! the train did not get there: metre %.1f", p().rail.metre()); return false;
     }
@@ -44,3 +47,4 @@ struct Actor : Bot {
     /// boat or car straight to a point
     bool steer_to(const V3& w, double near, double most, double top = 99, const std::function<bool()>& stop = {}) { const double e = t + most; while (t < e) { Pose q; p().pose(me().ride, q); const V3 d = w - q.at; if (std::hypot(d.x, d.y) < near || (stop && stop())) { h = keep(); return true; } const double ang = std::atan2(-dot(d, q.left), dot(d, q.forward)); h.steer = clamp(ang * 1.6, -1, 1); h.gas = p().speed(me().ride) * 3.6 < top ? 1 - .5 * clamp(std::abs(ang), 0, 1) : 0; tick(); } h = keep(); return false; }
 };
+#include "puller.h"

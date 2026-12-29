@@ -8,7 +8,7 @@ beat: And there is no wire behind that gate. My engine has a battery for the wor
 beat: Six and a half in the hundred, wet rails, fifteen tons without brakes behind us, and wet concrete below. Whoever lets her roll now does not get a second try.
 beat: And I cannot do it.
 you: What?
-beat: The barrier came in through the side window. Look at my hand. I can sand, I can count, and I can shout. But I cannot hold a lever.
+beat: The barrier came in through the side window. Look at my hand. I can count, and I can shout. But I cannot hold a lever.
 beat: Stand up straight, Steiner.
 -> end
 
@@ -46,7 +46,11 @@ you: You found it. You were there every year.
 nelly: Every fourteenth of February. I dusted. Silly, isn't it? But one cannot leave a carriage like that.
 you: Why me? Why today?
 nelly: Because after today nobody could have looked. And because you have his chin. I wanted to see if you have the rest of him too.
+-> trusts
+= says
 mira: The story is written. One finger, and the whole country reads it. Her name, his name, everything. He is finished. {name}, say something!
+-> child
+= child
 klara: Mother? What are they talking about? Who is Anna?
 * Send it, Mira. Now. -> send
 * It is her story. She decides. -> hers
@@ -65,6 +69,8 @@ do set ending 3
 you: The bells. The boats. This contract. The hay. The envelope. The lunch box. And a bookmark. Seven bands, and here is the list. Every number fits.
 tomas: He paid for all of it with the wages of six hundred men.
 aylin: My grandfather was one of them.
+-> admitted
+= belongs
 mira: Then it does not belong to Grauholz. It belongs to them.
 ruedi: The workers' fund. It still exists. We have twelve members, and I am the treasurer. We meet every Thursday. In the café.
 klara: In our café?
@@ -83,10 +89,16 @@ nelly: Good evening. You all know me. Most of you still owe me for a coffee.
 nelly: My name is not Nelly. My name is Anna Rieder. On the fourteenth of February nineteen seventy four I was in that carriage, and I was twenty three.
 nelly: One man closed the tap. One man moved a lever. One man had a very good spring that year. And one man got the blame for it, and he had lent me his watch.
 nelly: Jakob Steiner did not forget anything. I did. I forgot my own name for fifty years, because I was afraid for my brother. He has three children now. I would do it again. But I would like to have my name back, please.
+-> soft
+= lever
 ruedi: I moved the lever. It was me. I would like to say that here, while I can still stand.
+-> doubts
+= eight
 martin: I was eight. They told me that it was an accident.
+-> knows
+= knows
 nelly: I know, Martin. You take two sugars, and you never sit facing the mountain. I have always known that you know.
--> after
+-> pump
 = after
 if ending=3 else quiet
 klara: Mother. Anna. What do I call you now?
@@ -99,6 +111,30 @@ aylin: Then we will find you another house. All of us. Won't we?
 sepp: I have a barn.
 do ending b
 -> end
+= trusts
+if trust_mira>=1 else says
+mira: The story is written. One finger, and the whole country reads it. This morning I would not have asked. But he was your grandfather before he was my story. {name}, what do I do?
+-> child
+= admitted
+if martin_admits else belongs
+mira: You said it yourself, Mr Grauholz. On the telephone. He built a valley with it.
+-> belongs
+= soft
+if trust_ruedi>=1 else hard
+ruedi: You said that I was afraid. I still am. Stay where I can see you.
+-> lever
+= hard
+ruedi: You said that I let them destroy him. Good. Now listen, so that somebody has heard it.
+-> lever
+= doubts
+if martin_doubts else eight
+martin: I was eight. I always say that. But later I was thirty, and then I was fifty, and I could have asked.
+-> knows
+= pump
+if kobel_turns else after
+radio: Site to Mr Grauholz. The pump has stopped. Kobel says that it stays stopped. What do we do now?
+sepp: Look at him. He is holding that lunch box like a baby.
+-> after
 
 == c7_watch
 nelly: Is it running?
@@ -106,4 +142,19 @@ you: It has not stopped all day.
 nelly: Then give it. No. Keep it. He only lent it to me.
 nelly: And wind it in the evening. Not in the morning.
 do credits night_train
+-> end
+
+# --- on the ride
+
+== c7_oil
+tomas: The axle boxes are full of oil. Fresh oil. That was not me.
+you: That was her.
+tomas: Fifty years, alone, up that rock, with a little can. And I complain about my back.
+-> end
+
+== c7_back
+beat: Eleven thousand times he came out of that hole and looked back.
+you: I am looking.
+beat: And?
+you: She is there.
 -> end

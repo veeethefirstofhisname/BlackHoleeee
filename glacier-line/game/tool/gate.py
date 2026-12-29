@@ -1,7 +1,7 @@
 """a heavy program waits here for its turn: at most n of one kind at the same time, and only while there is memory for it (megabytes).   python gate.py free   prints how much a new program may take;   python gate.py room 2000 [600]   waits until so much is free, at most so many seconds"""
 import os,sys,time,random
 L='/tmp/claude-0/s/952884577171/scratchpad/b3d/out/slots/'
-GROWS=(('/shot.py',3600),('blender',1700),('/figure.py',1800),('voices.py',850),('cc1plus',700),('clang',450),('/test_',660))          # what the programs of this project need in the end, megabytes
+GROWS=(('/shot.py',5000),('blender',1700),('/figure.py',1800),('voices.py',850),('cc1plus',700),('clang',450),('/test_',660))          # what the programs of this project need in the end, megabytes
 def owed():
     """megabytes that programs which have only just begun will still take"""
     s=0.; up=float(open('/proc/uptime').read().split()[0]); hz=os.sysconf('SC_CLK_TCK')

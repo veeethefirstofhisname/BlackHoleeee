@@ -16,6 +16,9 @@ Copies of the scripts that make a person in Blender. They run from the working f
 | `worker.sh` | works through a list of people one after the other |
 | `try.py`, `now.sh` | one garment on a grey head, in a few minutes |
 | `holdtest.py`, `stretch.py`, `armtest.py` | does everything stay whole in motion: cuffs, hems, raised arms |
-| `skintest.py`, `scalp.py` | only the picture of the skin; the colours of the head in numbers |
+| `skintest.py`, `scalp.py`, `seams.py` | only the picture of the skin; the colours of the head, and the jumps at the seams of the picture, in numbers |
+| `sides.py`, `strays.py`, `jumps.py` | weights in numbers: points on the wrong side of the body, pieces that drift apart, sudden changes |
+| `bust.py`, `headtest.py` | heads alone, before and after a change |
+| `nf.sh` | the second half of a figure into a private folder, to compare two ways |
 
 Then `../figure.sh` turns the person into the figure for Unreal. See `../PEOPLE.md`.

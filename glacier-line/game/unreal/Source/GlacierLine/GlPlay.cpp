@@ -197,6 +197,20 @@ struct UGlPlay::FInside
 	// the game
 	EKind Kind = EKind::None;
 	std::unique_ptr<gl::Session> Session;
+	FString LearnedWas;                               // what the rules know about the keys that the player knows
+	uint32 LessonsSeen = 0;
+	/// what the player has chosen goes into the rules, what he has learned about the keys comes out and into the settings file
+	void Teach()
+	{
+		FGlChoices& C = FGlChoices::Get();
+		gl::Likes Likes;
+		Likes.follow = C.bFollow;
+		Likes.shaking = FMath::Clamp(C.Shake, 0., 1.);
+		Session->likes(Likes);
+		if (Kind == EKind::Menu) return;
+		if (C.Learned != LearnedWas) { LearnedWas = C.Learned; Session->learned(TCHAR_TO_UTF8(*C.Learned)); LessonsSeen = Session->stage.teach.news; }
+		else if (Session->stage.teach.news != LessonsSeen) { LessonsSeen = Session->stage.teach.news; C.Learned = LearnedWas = GlCore::Text(Session->learned()); C.Save(); }
+	}
 	FGlStart Plan;                                    // what the player has chosen in the menu
 	bool bPlan = false, bAsked = false;               // it has not begun yet; the map that it needs has been ordered
 	TSet<int32> Guests;
@@ -416,6 +430,7 @@ struct UGlPlay::FInside
 		bPaused = false;
 		Played = Waited = 0;
 		Session = std::make_unique<gl::Session>(Valley, How);
+		LearnedWas = TEXT("?");
 		if (Kind == EKind::Host) for (const int32 Guest : Guests) Session->came(Guest);
 		Session->show(Now);
 		Now.words.black = 1;
@@ -657,6 +672,8 @@ struct UGlPlay::FInside
 
 		// a lone player stops the world. Whoever is in the menu, looks at another window or waits for the valley has no hands, but keeps the direction of view
 		const bool bAlone = Kind == EKind::Host && Guests.Num() == 0, bRests = bPaused || bClosed || Kind == EKind::Menu || !FPlatformApplicationMisc::IsThisApplicationForeground();
+		Teach();
+		Session->play.rail.shaking = FGlChoices::Get().Shake;       // the swaying of the carriages and the head that gives way; the shaking of blows is in GlPlayer.cpp
 		if (bRests) { gl::Hands Rest; Rest.yaw = Hands.yaw; Rest.pitch = Hands.pitch; Session->hands(Rest); } else Session->hands(Hands);
 		if (!(bPaused && bAlone) && !(bClosed && Kind == EKind::Host && (bAlone || !bStands))) { Session->step(Seconds); Played += Seconds; }
 		if (Kind != EKind::Menu) Post(*W);
@@ -836,6 +853,9 @@ FGlChoices& FGlChoices::Get()
 		Read(TEXT("Music"), C.Music, 0, 1);
 		Read(TEXT("Fov"), C.Fov, 50, 110);
 		Read(TEXT("Shake"), C.Shake, 0, 1);
+		Read(TEXT("Vibration"), C.Vibration, 0, 1);
+		GConfig->GetBool(ChoicesSection, TEXT("Follow"), C.bFollow, File);
+		GConfig->GetString(ChoicesSection, TEXT("Learned"), C.Learned, File);
 		GConfig->GetBool(ChoicesSection, TEXT("Invert"), C.bInvert, File);
 		GConfig->GetBool(ChoicesSection, TEXT("Subtitles"), C.bSubtitles, File);
 		GConfig->GetBool(ChoicesSection, TEXT("Instruments"), C.bInstruments, File);
@@ -857,6 +877,9 @@ void FGlChoices::Save()
 	Write(TEXT("Music"), Music);
 	Write(TEXT("Fov"), Fov);
 	Write(TEXT("Shake"), Shake);
+	Write(TEXT("Vibration"), Vibration);
+	GConfig->SetBool(ChoicesSection, TEXT("Follow"), bFollow, File);
+	GConfig->SetString(ChoicesSection, TEXT("Learned"), *Learned, File);
 	GConfig->SetBool(ChoicesSection, TEXT("Invert"), bInvert, File);
 	GConfig->SetBool(ChoicesSection, TEXT("Subtitles"), bSubtitles, File);
 	GConfig->SetBool(ChoicesSection, TEXT("Instruments"), bInstruments, File);

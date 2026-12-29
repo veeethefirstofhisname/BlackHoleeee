@@ -47,7 +47,7 @@ struct Drive {
     /// what the hands of a driver mean: forward and back with the same keys. ahead: -1 to 1, right: +1
     void drive(double ahead, double right, bool hand_brake, double dt) {
         const double g = clamp(ahead, -1, 1); steer_ = towards(steer_, clamp(right, -1, 1), dt * (std::abs(right) > .01 && right * steer_ >= 0 ? 3.2 : 6));
-        if (boat) { oars.gas = g; oars.steer = -steer_; oars.bail = hand_brake; return; }
+        if (boat) { oars.gas = g; oars.steer = -steer_; oars.bail = hand_brake ? 1 : 0; return; }
         const double v_ = speed(); hands.steer = -steer_; hands.hand_brake = hand_brake; hands.gas = hands.brake = 0; if (g > 0) { if (v_ < -1) hands.brake = g; else { hands.want_gear = 1; hands.gas = g; } } else if (g < 0) { if (v_ > 1) { hands.want_gear = 1; hands.brake = -g; } else { hands.want_gear = -1; hands.gas = -g * .6; } } else hands.want_gear = car->gear < 0 && v_ < .3 ? -1 : 1;
     }
     /// nobody inside: brakes on

@@ -1088,3 +1088,69 @@ cafe_2: There were twelve old men in here on Thursday. The noise!
 == hello_cafe_1_again
 cafe_2: We are still on the same coffee.
 -> end
+
+# ---- the last pull (core/gl_pull.h): Tomas at the hook and Beat in the cab call these out when it happens. call_<what>, or two that take turns: _1 _2
+
+== call_hook_5
+tomas: Five metres. Slowly now.
+-> end
+
+== call_hook_2
+tomas: Two. Let her come to you.
+-> end
+
+== call_hard_1
+tomas: Softer. She is forty tons lighter than you, but she is older.
+-> end
+
+== call_hard_2
+tomas: That was a knock, not a handshake. Again, and slower than you walk.
+-> end
+
+== call_start
+beat: Sand first. Then a little lever. I hold the brake until she pulls.
+-> end
+
+== call_wire
+beat: Here comes the wire. Take the lever back, or she spins.
+-> end
+
+== call_sand_1
+beat: Sand! Now!
+-> end
+
+== call_sand_2
+beat: She is spinning. Sand, and less lever.
+-> end
+
+== call_lever
+beat: Less lever. Let the wheels catch.
+-> end
+
+== call_roll_1
+beat: She is rolling!
+-> end
+
+== call_roll_2
+beat: Wrong way. That is the wrong way!
+-> end
+
+== call_held_1
+beat: Got her. One good hand is enough for the red button. Again.
+-> end
+
+== call_held_2
+beat: Breathe. She is standing. Sand, a third of the lever, and wait.
+-> end
+
+== call_good_1
+beat: That is it. That is it.
+-> end
+
+== call_good_2
+beat: Listen to her. She wants to go home.
+-> end
+
+== call_again
+tomas: She is old, but she can take a wall. We are back on the hook. Once more, and nobody writes this down.
+-> end

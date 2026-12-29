@@ -14,7 +14,7 @@ int main(int, char** v) {
         const Rim* w = nullptr; for (const RideSheet& s : ride_sheets()) if (s.model == car) w = rim(s);
         const auto places = cabin::places(car);
         for (const char* who : {"jonas", "mira", "tomas"}) for (std::size_t i = 0; i < places.size(); ++i) {
-            const cabin::Place& q = places[i]; body::Person p(body::Rig::from(j[who]), 3); body::Ask a; a.at = q.at; a.act = i ? Act::Sit : Act::Drive; a.doing = i ? "" : std::string(car) == "bus_body" ? "drive_bus" : "drive_car"; a.seat = q.seat; a.free = false;
+            const cabin::Place& q = places[i]; body::Person p(body::Rig::from(j[who]), 3); body::Ask a; a.at = q.at; a.act = i ? Act::Sit : Act::Drive; a.doing = i ? "" : std::string(car) == "bus_body" ? "drive_bus" : "drive_car"; a.seat = q.seat; a.free = false; for (const RideSheet& s : ride_sheets()) if (s.model == car && i < s.seats.size()) { a.feet_from = s.seats[i].feet_from; a.feet_to = s.seats[i].feet_to; a.feet_side = s.seats[i].feet_side; }
             if (!i) for (int s = 0; s < 2; ++s) { const double an = (s ? 1 : -1) * 1.2; V3 up = cross(V3(1, 0, 0), w->axis); if (up.z < 0) up = up * -1.; body::Hold& o = a.hold[s]; o.on = true; o.at = w->at + (V3(1, 0, 0) * std::sin(an) + up * std::cos(an)) * w->radius; o.along = V3(1, 0, 0) * std::cos(an) - up * std::sin(an); }
             for (int k = 0; k < 200; ++k) p.step(m, a, 1 / 60.);
             std::printf("%s %s %zu", car, who, i); const auto o = [&](const char* n, int bone) { const V3 x = p.pose.at[static_cast<std::size_t>(bone)] + q.at; std::printf(" %s %.4f %.4f %.4f", n, x.x, x.y, x.z); };

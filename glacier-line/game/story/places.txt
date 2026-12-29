@@ -48,6 +48,7 @@ lake_middle         spot     96,4240,0                               760   the m
 motor_cord          thing    in:motor_boat:0,-2.25,0.80           2.6   the cord of the motor | Pull the cord                                      new
 boathouse_slip      spot     96,4240,-0.4                            14    the slip of the old boathouse                                              new
 boathouse_lock      thing    95.93,4241.85,1.40                     2     the new padlock | Open the padlock
+slip_rope           thing    95.48,4241.12,0.34                     2     the wet rope on the slip | Look at the wet rope
 boathouse_room      spot     98.1,4249.0,1.0                        4     inside the boathouse
 fuel_tap            thing    92.55,4248.42,2.38                     1.5   the fuel tap of the generator | Open the fuel tap
 generator_crank     thing    93.55,4249.40,1.72                     1.4   the crank of the generator | Turn the crank
@@ -119,9 +120,9 @@ nonna_kitchen       spot     at:klara                                4     the k
 far_chapel          spot     -79,4241,13.5                           10    the small house on the other shore                                         new
 coach_seat_far      person   in:coach_4:0.52,1.855,1.02,0         2.0   the old man in the last coach
 bee_house           spot     -609,717,347.6                          10    the bee house beside the forest track                                      new
-band_room           spot     at:jetty                                8     the band on the pier
+band_room           spot     -168.40,2745.50,1.30                       8     the band on the pier
 grauholz_hotel      spot     -297.34,2783.65,2.70                   14    the hotel by the lake
-lake_boat           vehicle  -210,3300,0                             6     the small boat, in the middle of the lake
+lake_boat           vehicle  -210,3300,0                             6     [c4_chain] the small boat, in the middle of the lake
 mira_rosmarie       spot     -106,2717.1,+0.1                        5     the house beside the church
 
 # people of the story who stand or sit there by themselves (core/gl_company.h). Who sits has the feet here, the chair is 42 cm behind
@@ -169,7 +170,43 @@ demir               person   574.20,2013.40,3.00,41                     2.4   Ha
 aylin_letters       person   573.20,2013.55,3.00,52                     2.4   Aylin, with her father
 marta               person   -79.20,4241.20,+0.0,80                     2.6   Marta Iten
 rosa                person   -609.20,717.20,+0.0,119                    2.6   Rosa Moser, beside the bee house
-ueli                person   -158.80,2764.30,0.74,169                   2.4   Ueli, who was there in 1974
+ueli                person   -169.55,2745.20,1.31,176                   2.4   Ueli, who was there in 1974
 martin_hotel        person   -297.40,2781.50,+0.0,106                   2.4   Martin Grauholz, in front of his hotel
 rosmarie            person   -106.20,2718.10,+0.0,-110                  2.4   Rosmarie Abt
 mira_letters        person   -107.00,2719.30,+0.0,-140                  2.4   Mira, who has asked her a hundred questions already
+
+# the band: on the quay beside the landing stage, and at the end of the bridge
+band_1              person   -167.05,2745.00,1.31,184                   2     somebody of the band
+band_2              person   -168.30,2744.95,1.31,180                   2     somebody of the band
+band_3              person   -165.80,2745.15,1.31,192                   2     somebody of the band
+band_4              person   -170.90,2745.40,1.31,172                   2     somebody of the band
+band_5              person   -168.85,2745.85,1.30,178                   2     somebody of the band
+band_6              person   -167.63,2745.85,1.30,182                   2     somebody of the band
+band_7              person   -166.33,2745.90,1.30,186                   2     somebody of the band
+band_4_bridge       person   rail:-178.7:-2.70,-0.78,34                 2     somebody of the band
+band_1_bridge       person   rail:-180.0:-2.95,-0.78,38                 2     somebody of the band
+band_2_bridge       person   rail:-181.3:-2.85,-0.78,40                 2     somebody of the band
+band_3_bridge       person   rail:-182.6:-2.95,-0.78,44                 2     somebody of the band
+band_5_bridge       person   rail:-179.5:-4.25,-0.70,36                 2     somebody of the band
+ueli_bridge         person   rail:-180.8:-4.30,-0.69,40                 2     Ueli with his tuba, at the end of the bridge
+band_6_bridge       person   rail:-182.1:-4.20,-0.71,42                 2     somebody of the band
+band_7_bridge       person   rail:-183.5:-4.10,-0.72,46                 2     somebody of the band
+
+# --- where somebody begins to talk on a ride ("ride" in story.txt). Nobody has to go there
+ride_course         spot     rail:700                                60    the straight piece below the tunnel
+ride_potlid         spot     rail:2600                               40    before the great bend
+ride_paper          spot     rail:3380                               60    behind the great bend
+ride_dog            spot     road:east:98                            60    the road along the lake
+ride_demir          spot     road:east:960                           40    before the house of the Demir family
+ride_asked          spot     road:east:1150                          500   the road back
+ride_shoes          spot     road:east:380                           90    where one sees the lake again
+ride_bucket         spot     96,4240,0                               690   the second half of the lake
+ride_follows        spot     96,4240,0                               330   before the old boathouse
+ride_gear           spot     road:hill:150                           70    above the village
+ride_drinks         spot     road:gorge:900                          60    the road through the canyon
+ride_lent           spot     road:gorge:2050                         60    the upper canyon
+ride_gear_west      spot     road:west:350                           70    the same on the way over the forest track: behind the village
+ride_drinks_west    spot     road:ridge:3000                         60    on the ridge
+ride_lent_west      spot     road:forest:2300                        60    the upper forest track
+ride_oil            spot     rail:262                                8     behind the points of the siding
+ride_back           spot     rail:8                                  6     where the tunnel ends and the bridge begins

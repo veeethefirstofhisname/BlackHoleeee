@@ -1,5 +1,18 @@
 # the things of the story that move, come and go, their lamps and sounds (format: core/gl_things.h). Put together by tool/things.py from what the builders of the models wrote
 
+# --- along
+thing boathouse_boots
+  model story/along_boots
+  on world
+  at 96.0000 4247.5000 0.0000 0.0000 0.0000 -0.0000
+  shown talk c4_phone
+
+thing slip_rope
+  model story/quay_coil_0
+  on world
+  at 95.4800 4241.1200 0.2700 11.3000 0.0000 40.0000
+  shown talk c4_phone
+
 # --- boathouse
 thing boathouse_gate_w
   model story/boathouse_gate_w

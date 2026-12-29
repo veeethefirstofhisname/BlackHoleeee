@@ -44,8 +44,10 @@ struct Train {
     double pull = 0;              // acceleration now, for the camera and the passengers
     double wet = 0;               // 0 dry rail, 1 wet rail
     bool slipping = false;
+    double slime = 0, spin = 0; bool battery = false;                                      // only on the last pull out of the mountain: how slimy the rails are, 0 to 1; how far the wheels have broken loose, 0 to 1; no wire above, the motors live on the battery
 
     static constexpr double kPower = 2500e3, kStart = 200e3, kElectricBrake = 140e3, kTop = 100 / 3.6;
+    static constexpr double kBattery = 1.3 * .065 * 77500 * kGravity, kBatteryPower = 170e3, kSlide = .45;      // the battery gives 1.3 times what engine and mail carriage weigh on the slope: enough, but never quick. kSlide: what is left of the grip when the wheels spin
 
     double length() const { double s = 0; for (const auto& c : v) s += c.length; return s; }
     double mass() const { double s = 0; for (const auto& c : v) s += c.mass; return s; }
@@ -54,7 +56,7 @@ struct Train {
     Pose pose(const Line& l, std::size_t i) const { const double m = middle(i); return l.body(m + v[i].bogies / 2, m - v[i].bogies / 2); }
     int engine() const { for (std::size_t i = 0; i < v.size(); ++i) if (v[i].engine) return static_cast<int>(i); return -1; }
     /// highest force between wheel and rail (Curtius and Kniffler)
-    double grip() const { const double kmh = std::abs(speed) * 3.6; return (7.5 / (kmh + 44.0) + .161) * lerp(1.0, .62, wet) * (hands.sand ? 1.25 : 1.0); }
+    double grip() const { const double kmh = std::abs(speed) * 3.6; return (7.5 / (kmh + 44.0) + .161) * lerp(1.0, .62, wet) * (1 - .50 * slime) * (hands.sand ? 1.25 + .5 * slime : 1.0); }
 
     void step(const Line& l, double dt) {
         const int e = engine(); const double av = std::abs(speed), dir = sign(speed);
@@ -63,10 +65,13 @@ struct Train {
         double want = 0; slipping = false;
         if (e >= 0 && hands.reverser != 0) {
             const double grip_force = grip() * v[static_cast<std::size_t>(e)].mass * kGravity;
-            if (current_lever > 0) { want = current_lever * std::min(kStart, kPower / std::max(av, .5)) * hands.reverser; if (speed * hands.reverser > kTop) want = 0; }
+            if (current_lever > 0) { want = current_lever * (battery ? std::min(kBattery, kBatteryPower / std::max(av, .5)) : std::min(kStart, kPower / std::max(av, .5))) * hands.reverser; if (speed * hands.reverser > kTop) want = 0; }
             else if (current_lever < 0) want = current_lever * std::min(kElectricBrake, kPower / std::max(av, .5)) * soft(.6, 2.2, av) * (speed >= 0 ? 1.0 : -1.0);
-            if (std::abs(want) > grip_force) { want = sign(want) * grip_force * .82; slipping = true; }
+            if (slime > 0) {                                                                                                                             // wheels that have broken loose do not catch again before the lever comes back a good piece, or sand falls
+                const bool loose = std::abs(want) > grip_force * lerp(1, kSlide, spin) * (1 + .12 * spin); spin = towards(spin, loose ? 1 : 0, dt / (loose ? .9 : .45)); const double most = grip_force * lerp(1, kSlide, spin); if (std::abs(want) > most) want = sign(want) * most; slipping = spin > .06;
+            } else if (std::abs(want) > grip_force) { want = sign(want) * grip_force * .82; slipping = true; }
         }
+        if (slime <= 0 || std::abs(current_lever) < 1e-3) spin = 0;
         power = towards(power, want, dt * 90e3);
         // air: the pressure needs time to run through the pipe, letting go takes longer than braking
         const double demand = hands.emergency ? 1.0 : clamp(hands.air, 0.0, 1.0);

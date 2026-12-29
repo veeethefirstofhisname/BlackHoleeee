@@ -1,4 +1,4 @@
-#include "../gl_boat.h"
+#include "../gl_rides.h"
 #include "check.h"
 using namespace gl;
 static Body put(const Boat& b, double x, double y, double z, double turn) { Body q; q.turn = Quat::about({0, 0, 1}, turn); q.at = V3(x, y, z) + q.turn.turn(b.c.centre); return q; }
@@ -21,12 +21,16 @@ int main() {
         CHECK(v > (s.length > 5 ? 28 : 9) && v < 62, "%s runs %.0f km/h", s.model.c_str(), v); CHECK(yaw > 0, "%s turns the wrong way", s.model.c_str()); CHECK(r < 40, "%s circle %.0f m", s.model.c_str(), 2 * r); CHECK(most < 35, "%s leans %.0f", s.model.c_str(), most); CHECK(bow > -2 && bow < 14, "%s bow %.1f", s.model.c_str(), bow);
         h.steer = 0; h.gas = -1; for (int i = 0; i < 240 * 15; ++i) b.step(q, h, l, i * dt, dt); CHECK(dot(q.speed, q.turn.turn({1, 0, 0})) < -.5, "%s goes back", s.model.c_str());
     }
+    // four people in the small boats: on the quiet lake and in some wind nobody gets wet feet
+    for (const double wind : {.1, .4}) for (const auto& c : ride_sheets()) { if (c.kind != RideKind::Boat) continue; Boat b(c.boat); b.load = 75. * static_cast<double>(c.seats.size()); Lake l; l.wind = wind; Body q = put(b, 0, 0, -.12, .7); BoatHands h; double most = 0, water = 0; for (int i = 0; i < 240 * 90; ++i) { h.gas = i > 240 * 10 ? .7 : 0; b.step(q, h, l, i * dt, dt); if (i > 240 * 3) most = std::max(most, lean(q)); water = std::max(water, b.water); } std::printf("  %-10s with %zu people, wind %.1f: leans %.0f degrees, water %.0f kg\n", c.name.c_str(), c.seats.size(), wind, most, water); CHECK(!b.swamped && water < 60 && most < 30, "%s sinks with all its people", c.name.c_str()); }
+    // one minute across the waves of the storm, nobody at the engine, already forty kilos in the bilge: every hand that bails helps
+    { double left[3] = {0, 0, 0}; for (int hands = 0; hands < 3; ++hands) { Boat b(motor_boat()); b.load = 225; b.water = 400; Lake l; l.wind = .35; Body q = put(b, -40, 3300, -.2, .6); BoatHands h; h.bail = hands; for (int i = 0; i < 240 * 60; ++i) b.step(q, h, l, 500 + i * dt, dt); left[hands] = b.water; } std::printf("  water after one minute: %.0f kg, one bails %.0f, two bail %.0f\n", left[0], left[1], left[2]); CHECK(left[1] < left[0] - 200 && left[2] < std::max(left[1] - 100, 1.), "bailing: %.0f %.0f %.0f", left[0], left[1], left[2]); CHECK(left[0] > 300, "the water does not go by itself: %.0f", left[0]); }
     // the way over the lake in the storm: from the landing stage to the bay on the other side, a helmsman who takes the waves carefully
     const V3 from(-60, 2790, 0), to(100, 4150, 0);
     for (bool bail : {true, false}) for (double against : {0.0, 1.0, 2.2}) {
         Boat b(motor_boat()); b.load = 220; Lake l; l.wind = 1; l.heading = -kPi / 2 + against; Body q = put(b, from.x, from.y, -.2, std::atan2(to.y - from.y, to.x - from.x)); double t = 1000, most = 0, water = 0, slam = 0; int hits = 0; const double t0 = t;
         while (t - t0 < 900) {
-            const V3 g = q.turn.back(V3(to.x - q.at.x, to.y - q.at.y, 0)); const double e = std::atan2(g.y, g.x), v = dot(q.speed, q.turn.turn({1, 0, 0})); BoatHands h; h.steer = clamp(e * 2 - q.spin.z * .6, -1, 1); h.gas = clamp((5.2 - v) * .5 + .30, 0, 1); h.bail = bail; b.step(q, h, l, t, dt); t += dt; most = std::max(most, lean(q)); water = std::max(water, b.water); if (b.slam > .5 && slam <= .5) ++hits; slam = b.slam; if (std::hypot(to.x - q.at.x, to.y - q.at.y) < 12) break;
+            const V3 g = q.turn.back(V3(to.x - q.at.x, to.y - q.at.y, 0)); const double e = std::atan2(g.y, g.x), v = dot(q.speed, q.turn.turn({1, 0, 0})); BoatHands h; h.steer = clamp(e * 2 - q.spin.z * .6, -1, 1); h.gas = clamp((5.2 - v) * .5 + .30, 0, 1); h.bail = bail ? 1 : 0; b.step(q, h, l, t, dt); t += dt; most = std::max(most, lean(q)); water = std::max(water, b.water); if (b.slam > .5 && slam <= .5) ++hits; slam = b.slam; if (std::hypot(to.x - q.at.x, to.y - q.at.y) < 12) break;
         }
         std::printf("  over the lake in the storm (wind turned by %.1f, %s): %d:%02d, leans up to %.0f degrees, %d hard hits, at most %.0f kg water in the boat\n", against, bail ? "somebody bails" : "nobody bails", int(t - t0) / 60, int(t - t0) % 60, most, hits, water);
         CHECK(t - t0 < 600, "does not arrive"); CHECK(most < 50, "leans %.0f", most); CHECK(std::isfinite(q.at.x) && std::abs(q.at.z) < 4, "lost");

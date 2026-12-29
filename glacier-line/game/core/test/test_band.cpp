@@ -1,0 +1,79 @@
+// The brass band (gl_band.h): everything follows the notes, the hands are at the instruments, the mouthpieces at the lips, nothing goes through face, chest or cap; and in the valley all eight stand
+// where they should, on the ground, in nobody's way, begin and end with the music and go home in the rain.
+#include "actor.h"
+#include "check.h"
+#include "gl_body.h"
+#include "gl_json.h"
+#include <memory>
+using namespace gl;
+using band::Band;
+
+/// points of an instrument in its model, with their thickness: what must stay out of the player
+static std::vector<std::pair<V3, double>> shape(int part) {
+    std::vector<std::pair<V3, double>> o; const auto line = [&](V3 a, V3 b, double r, double r2, int n) { for (int i = 0; i <= n; ++i) o.emplace_back(lerp(a, b, i / static_cast<double>(n)), lerp(r, r2, i / static_cast<double>(n))); };
+    if (part == march::Trumpet || part == march::Trumpet2) { line({0, .05, 0}, {0, .40, 0}, .006, .006, 9); line({-.044, .105, -.037}, {-.044, .50, 0}, .010, .035, 9); }
+    else if (part == march::Clarinet) line({0, .05, 0}, {0, .66, 0}, .015, .035, 12);
+    else if (part == march::Trombone) { line({0, .06, 0}, {0, .70, 0}, .008, .008, 9); line({-.055, -.20, -.068}, {-.055, .70, -.068}, .010, .010, 14); line({-.205, -.20, .050}, {-.205, .35, .050}, .010, .10, 10); }
+    else if (part == march::Horn) { for (int i = 0; i < 16; ++i) { const double a = i * kPi / 8; o.emplace_back(V3(.005, .19 + .125 * std::cos(a), -.205 + .125 * std::sin(a)), .012); } line({.056, .224, -.334}, {.15, .123, -.334}, .03, .118, 6); }
+    else if (part == march::Tuba) { line({.012, .10, -.18}, {.008, .10, -.42}, .033, .041, 6); line({-.044, .10, -.556}, {-.152, .10, -.556}, .044, .050, 4); line({-.204, .10, -.42}, {-.268, .10, .292}, .053, .19, 14); }
+    else if (part == march::Snare) for (int i = 0; i < 24; ++i) o.emplace_back(V3(.188 * std::cos(i * kPi / 12), .188 * std::sin(i * kPi / 12), -.075), .0);
+    else for (int i = 0; i < 24; ++i) for (const double x : {-.13, 0., .13}) o.emplace_back(V3(x, .29 * std::cos(i * kPi / 12), .29 * std::sin(i * kPi / 12)), .0);
+    return o;
+}
+static double from_line(const V3& p, const V3& a, const V3& b) { const V3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / std::max(dot(d, d), 1e-9), 0, 1)); }
+/// how far a point is outside of the body (below 0: inside). The head: a ball for the skull with its cap, one for the jaw
+static double outside(const body::Bones& b, const V3& w, double r, const char*& what) {
+    using namespace body; double best = 9; const auto part = [&](const char* n, double d) { if (d - r < best) { best = d - r; what = n; } }; const auto at = [&](int i) { return b.at[static_cast<std::size_t>(i)]; };
+    part("head", length(w - at(b_head) - b.turn[b_head].turn({0, .025, .075})) - .088); part("neck", from_line(w, at(b_neck_01), at(b_head)) - .050); part("chest", from_line(w, at(b_spine_03), at(b_spine_05)) - .105); part("belly", from_line(w, at(b_pelvis), at(b_spine_03)) - .105); for (int s = 0; s < 2; ++s) part("shoulder", length(w - at(b_upperarm + s * kSide)) - .055);
+    for (int s = 0; s < 2; ++s) part("thigh", from_line(w, at(b_thigh + s * kSide), at(b_calf + s * kSide)) - .070); return best;
+}
+
+static void the_notes() {
+    for (int q = 0; q < march::kParts; ++q) { const march::Note* n = band::begin(q); CHECK(band::count(q) > 20, "part %d has %d notes", q, band::count(q)); for (int i = 0; i < band::count(q); ++i) { CHECK(n[i].from() < march::kLength && n[i].to() > n[i].from() && (!i || n[i].from() >= n[i - 1].from()), "part %d note %d", q, i); if (!band::drum(q) && (i == 0 || n[i].from() - n[i - 1].from() > .05)) { const band::Breath b = band::breath(q, n[i].from() + .01); CHECK(b.sounds && band::at_the_lips(q, n[i].from() + .01) && band::at_the_lips(q, n[i].from() - 1.2 < 0 ? n[i].from() - 1.2 + march::kLength : n[i].from() - 1.2), "part %d is at the lips at %.2f", q, n[i].from()); } } }
+    { const march::Note* n = band::begin(march::Trombone); double worst = 0, speed = 0; int moves = 0; for (int i = 0; i < band::count(march::Trombone); ++i) { worst = std::max(worst, std::abs(band::slide(n[i].from() + .001) - march::kSlide[n[i].hand])); worst = std::max(worst, std::abs(band::slide(n[i].from() - .02 < 0 ? 0 : n[i].from() + .02) - march::kSlide[n[i].hand])); moves += i && n[i].hand != n[i - 1].hand; } for (double t = 0; t < march::kLength; t += .005) speed = std::max(speed, std::abs(band::slide(t + .005 >= march::kLength ? t + .005 - march::kLength : t + .005) - band::slide(t)) / .005); std::printf("  slide: %d moves, %.1f mm off when a note begins, %.1f m/s at most\n", moves, worst * 1000, speed); CHECK(worst < .006, "the slide is %.1f mm off", worst * 1000); CHECK(speed < 9, "the slide shoots with %.1f m/s", speed); }
+    for (const int part : {march::Snare, march::BassDrum}) { const march::Note* n = band::begin(part); double late = 0; int same = 0; for (int i = 0; i < band::count(part); ++i) { const int side = part == march::Snare ? (i % 2 ? 0 : 1) : 1; double best = 9, at = 0; for (double k = -.04; k <= .04; k += .002) { const double t = std::fmod(n[i].from() + k + march::kLength, march::kLength), a = band::lifted(part, side, t, .45, .15); if (a < best) { best = a; at = k; } } late = std::max(late, std::abs(at)); same += best > .02; } std::printf("  part %d: strikes %.0f ms off\n", part, late * 1000); CHECK(late < .03 && !same, "part %d strikes %.0f ms off, %d do not reach the skin", part, late * 1000, same); }
+}
+
+struct Figures { body::Moves moves; Json sheet; bool read() { std::vector<std::uint8_t> b; std::string t, e; return load_file("moves.bin", b) && moves.read(b) && load_text("people.json", t) && Json::parse(t, sheet, e); } };
+static void the_hands(Figures& F, int only) {
+    const double dt = 1 / 60.; for (const band::Player& pl : band::players()) { if (only >= 0 && pl.part != only) continue; std::vector<std::pair<std::string, body::Rig>> rigs; if (F.sheet.has(pl.who)) rigs.emplace_back(pl.who, body::Rig::from(F.sheet[pl.who])); else { for (const char* n : pl.part == march::Trombone || pl.part == march::BassDrum ? std::vector<const char*>{"tomas", "amsler", "kobel"} : std::vector<const char*>{"tomas", "klara", "guest_4", "sepp"}) if (F.sheet.has(n)) rigs.emplace_back(n, body::Rig::from(F.sheet[n])); if (pl.part != march::Trombone && pl.part != march::Tuba && pl.part != march::BassDrum) rigs.emplace_back("small", body::Rig::make(1.62)); rigs.emplace_back("tall", body::Rig::make(1.86)); }
+        for (auto& r : rigs) { r.second.prepare(); body::Person q(r.second, 31000u + static_cast<std::uint32_t>(pl.part)); Drawn d; d.key = 20000; d.model = "people/" + r.first; d.act = "stand"; d.at = hands::stands({0, 0, 0}, 0); const hands::Upright u(d); Band::Held h; h.any = true; h.up = h.plays = h.took = 1; const std::vector<std::pair<V3, double>> body_ = shape(pl.part);
+            double off[2] = {0, 0}, when[2] = {0, 0}, lips = 0, deep = 9, foot = 0, still = 0; std::string where; V3 feet[2], before_; double tip = 0; int struck = 0;
+            for (double t = -5; t < march::kLength; t += dt) {
+                d.life = Life(); std::vector<Drawn> o; const double age = std::fmod(t + march::kLength, march::kLength); const bool up = band::drum(pl.part) || band::at_the_lips(pl.part, age); h.up = towards(h.up, up ? 1 : 0, dt / (up ? 1.15 : 1.5)); d.act_time = 100 + t; Band::dress(pl.part, h, age, 100 + t, 7, d, false, 2, Band::kKey, o); body::Ask a; a.at = u.at; a.yaw = u.yaw; a.act = Act::Stand; a.doing = d.life.doing.c_str(); a.looks = d.life.looks; a.look = u.point(d.life.look); a.free = d.life.free; for (std::size_t s = 0; s < 2; ++s) a.hold[s] = hands::hold(d.life.hold[s], d, q.pose);
+                const body::Bones before = q.pose; q.step(F.moves, a, dt); if (t < -1) continue; for (Drawn& x : o) x.at = hands::place(x, d, before); const Pose& c = o[0].at; const auto world = [&](const V3& v) { return u.out(v); };
+                for (int s = 0; s < 2; ++s) { const auto k = static_cast<std::size_t>(s); CHECK(a.hold[k].on, "%s holds with both hands", pl.who); const double e = length(world(body::held_point(r.second, q.pose, s)) - a.hold[k].at); if (e > off[s]) { off[s] = e; when[s] = t; } const V3 ft = q.pose.at[static_cast<std::size_t>(body::b_foot + s * body::kSide)]; if (t < -.95) feet[s] = ft; foot = std::max(foot, std::hypot(ft.x - feet[s].x, ft.y - feet[s].y)); }
+                if (!band::drum(pl.part) && h.up >= 1) lips = std::max(lips, length(world((q.pose.at[body::b_lip_up] + q.pose.at[body::b_lip_low]) * .5) - c.at)); for (const auto& m : body_) { const char* n = ""; const double x = outside(q.pose, u.own(from_ride(c, m.first)), m.second, n); if (x < deep) { deep = x; char w[80]; std::snprintf(w, sizeof w, "%s at (%.2f %.2f %.2f) %.1f s", n, m.first.x, m.first.y, m.first.z, t); where = w; } }
+                if (pl.part == march::Tuba && t > 71 && t < 84) { const V3 k = q.pose.at[body::b_head]; if (t < 71.02) before_ = k; still = std::max(still, length(k - before_)); }
+                if (pl.part == march::Snare && t > 0) for (std::size_t s = 1; s < 3; ++s) { const V3 e = to_ride(c, from_ride(o[s].at, {0, .300, 0})); tip = std::min(tip, e.z); struck += e.z < .012 && std::hypot(e.x, e.y) < .15; }
+            }
+            std::printf("  %-7s as %-8s hands %4.1f %4.1f cm (%.1f, %.1f s)  lips %.1f cm  clear %.1f cm (%s)  feet %.1f cm%s\n", pl.who, r.first.c_str(), off[0] * 100, off[1] * 100, when[0], when[1], lips * 100, deep * 100, where.c_str(), foot * 100, pl.part == march::Tuba ? (" long note: head " + std::to_string(still * 100) + " cm").c_str() : "");
+            CHECK(off[0] < .015 && off[1] < .015, "%s as %s: the hands miss by %.1f and %.1f cm", pl.who, r.first.c_str(), off[0] * 100, off[1] * 100); CHECK(lips < .01, "%s as %s: the mouthpiece is %.1f cm from the lips", pl.who, r.first.c_str(), lips * 100); CHECK(deep > -.004, "%s as %s goes %.1f cm into the %s", pl.who, r.first.c_str(), -deep * 100, where.c_str()); CHECK(foot < .02, "%s as %s: the feet slide %.1f cm", pl.who, r.first.c_str(), foot * 100); if (pl.part == march::Tuba) CHECK(still < .012, "the long note: the head moves %.1f cm", still * 100); if (pl.part == march::Snare) CHECK(tip > -.004 && struck > 50, "sticks: %.1f mm below the skin, %d", -tip * 1000, struck);
+        }
+    }
+}
+
+/// the plot as if these steps were done
+static void mark(Play& p, const std::vector<std::string>& lines) { std::istringstream f(p.plot.text()); std::ostringstream o; std::string l; while (std::getline(f, l)) { if (l.compare(0, 4, "run ") == 0 || l.compare(0, 5, "chat ") == 0 || l.compare(0, 5, "step ") == 0 || l.compare(0, 4, "cue ") == 0) continue; o << l << "\n"; if (l.compare(0, 9, "s chapter") == 0) for (const std::string& q : lines) o << q << "\n"; } CHECK(p.plot.from(o.str()), "the plot takes it"); }
+struct Seen { int people = 0, things = 0, held = 0, others = 0; double up = 0; };
+static Seen look(Session& s) { Show now; s.show(now); Seen o; for (const Drawn& d : now.things) if (d.key >= Band::kKey && d.key < Band::kKey + 2000) { ++o.things; } for (const Extra& e : s.stage.company.people) if (band::part_of(e.who) >= 0 && e.here && e.job && std::strncmp(e.job->where, "at ", 3) == 0) { ++o.people; const auto i = s.stage.players.by.find(e.who); if (i != s.stage.players.by.end() && i->second.any) { ++o.held; if (!band::drum(band::part_of(e.who))) o.up += i->second.up; } } return o; }
+static void stand(const Valley& v, Session& s, const char* what) {
+    std::vector<std::pair<std::string, V3>> all; for (const Extra& e : s.stage.company.people) if (e.here && e.s.ride < 0) all.emplace_back(e.who, Company::feet_of(s.play, e)); int n = 0; double close = 99; std::string who; for (const auto& a : all) if (band::part_of(a.first) >= 0) { ++n; const Touch t = v.world.down(a.second + V3(0, 0, 1), 3); CHECK(t.ok && std::abs(1 - t.t) < .06, "%s: %s is %.2f m above the ground", what, a.first.c_str(), t.ok ? t.t - 1 : 99.); for (const auto& b : all) if (a.first != b.first && length(a.second - b.second) < close) { close = length(a.second - b.second); who = a.first + " " + b.first; } }
+    std::printf("  %s: %d of the band, the nearest %.2f m (%s)\n", what, n, close, who.c_str()); CHECK(n == 8, "%s: %d of the band are there", what, n); CHECK(close > .6, "%s: %s are %.2f m from each other", what, who.c_str(), close);
+}
+
+int main(int argc, char** argv) {
+    the_notes(); Figures F; CHECK(F.read(), "moves.bin and people.json"); const bool valley = argc > 1 && std::string(argv[1]) == "valley"; const int only = argc > 1 && !valley ? std::atoi(argv[1]) : -1; if (!valley) the_hands(F, only); if (only >= 0) return done("band"); std::vector<std::string> err; const auto v = read_valley(load_file, err); CHECK(v != nullptr, "the valley"); if (!v) return done("band");
+    {   // the end of the great bridge
+        Session s(v, {"Jonas", true, "c7", ""}); Actor a(s); Play& p = s.play; a.wait(1); Seen o = look(s); CHECK(o.people == 0, "nobody of the band before the train is coupled"); mark(p, {"s done c7_beat", "s done c7_couple"}); p.black = 0; const Spot* e = v->places.find("nelly_bridge"); CHECK(e != nullptr, "nelly_bridge"); Stand t; t.at = e->at + V3(3, 6, 0); V3 g; if (p.ground(t.at, 3, g)) t.at = g; p.go(t); a.wait(4); o = look(s); stand(*v, s, "bridge");
+        CHECK(s.stage.score.band_plays && o.held == 8 && o.things >= 8, "they play: %d, %d of them, %d things", s.stage.score.band_plays, o.held, o.things); const double age = s.stage.score.band_age; a.wait(2); CHECK(std::abs(s.stage.score.band_age - age - 2) < .1 && std::abs(s.stage.players.age - s.stage.score.band_age) < .05, "the piece goes on");
+        const Spot *k = v->places.find("kobel"); if (k && e) { double near = 99; for (const Extra& x : s.stage.company.people) if (band::part_of(x.who) >= 0 && x.here) for (int i = 0; i <= 40; ++i) near = std::min(near, length(Company::feet_of(p, x) - lerp(p.world(Stand{}), e->at, 1.) - (k->at - e->at) * (i / 40.))); CHECK(near > 2, "the way from the engine to Nelly is free: %.1f m", near); }
+        CHECK(length(s.stage.score.band_at - band::middle(p, V3())) < .01, "one hears them where they stand"); p.on.insert("band stops"); a.wait(3); o = look(s); CHECK(!s.stage.score.band_plays && o.up < .01 && o.held == 8, "the band has stopped: %.2f", o.up);
+    }
+    {   // the open valley: with a letter that nobody has brought yet, with the notes, in the rain
+        Session s(v, {"Jonas", true, "", ""}); Actor a(s); Play& p = s.play; a.wait(1); p.weather.hour = 15; p.weather.rain = p.weather.storm = 0; const Spot* e = v->places.find("band_2"); CHECK(e != nullptr, "band_2"); if (!e) return done("band"); Stand t; t.at = e->at + V3(0, -7, 0); V3 g; if (p.ground(t.at, 2, g)) t.at = g; t.yaw = 0; p.go(t); a.wait(4); Seen o = look(s); stand(*v, s, "quay"); CHECK(!s.stage.score.band_plays && o.up < .01 && o.held == 8, "before the letter they wait: %.2f", o.up);
+        const Spot* j = v->places.find("jetty"); for (const Extra& x : s.stage.company.people) if (band::part_of(x.who) >= 0 && x.here && j) { const V3 w = Company::feet_of(p, x); CHECK(std::abs(w.x - j->at.x) > 2 || w.y < 2744, "%s stands in the way to the jetty", x.who.c_str()); }
+        mark(p, {"s done letter_l21"}); p.black = 0; a.wait(5); o = look(s); CHECK(s.stage.score.band_plays && o.up > 2, "afterwards they play: %d %.1f", s.stage.score.band_plays, o.up); p.weather.rain = .6; a.wait(.1); CHECK(!s.stage.score.band_plays, "not in the rain"); a.wait(3); o = look(s); CHECK(o.up < .01 && o.people >= 5, "in sight they stay: %d", o.people); a.h.yaw = kPi; a.wait(2); o = look(s); CHECK(o.people <= 1, "they go home when nobody looks: %d", o.people); p.weather.rain = 0; a.wait(1); o = look(s); CHECK(o.people == 8, "and come back: %d", o.people);
+    }
+    return done("band");
+}

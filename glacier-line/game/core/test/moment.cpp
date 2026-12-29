@@ -21,7 +21,7 @@ struct Cast {
         a.act = body::act_named(d.act); a.doing = l.doing.c_str(); a.looks = l.looks; a.look = point(l.look); a.says = l.says.c_str(); a.said_for = l.said_for; a.say_takes = l.say_takes; a.sounds = l.sounds.c_str(); a.listens = l.listens; a.mood = static_cast<body::Mood>(std::max(0, std::min(l.mood, 6)));
         for (std::size_t s = 0; s < 2; ++s) a.hold[s] = hands::hold(l.hold[s], d, q.pose);                                     // a place at the ear or under the arm rides on the head or the chest
         if (l.wheel) body::hold_wheel(a, point(l.hub), way(l.axis), l.rim / k, l.turned);
-        a.seat = l.seat / k; a.push = l.push; a.free = l.free;
+        a.seat = l.seat / k; a.feet_from = l.feet_from / k; a.feet_to = l.feet_to / k; a.feet_side = l.feet_side / k; a.push = l.push; a.free = l.free;
         if (l.uneven && d.on == 0) { V3 slope; for (std::size_t s = 0; s < 2; ++s) { V3 p = q.probe[s] * k; if (std::abs(p.x - d.at.at.x) + std::abs(p.y - d.at.at.y) > 1.5) p = d.at.at; const Touch t = v.world.down(V3(p.x, p.y, d.at.at.z + .6), 1.2); const bool firm = t.ok && t.n.z > .6; a.floor[s] = (firm ? d.at.at.z + .6 - t.t : d.at.at.z) / k; slope = slope + (firm ? t.n : V3(0, 0, 1)); } a.floor_up = unit(slope); a.uneven = true; }
     }
     void move(const Show& s, const Valley& v, double dt) { for (const Drawn& d : s.things) { const std::string n = who(d); if (n.empty()) continue; std::unique_ptr<body::Person>& q = living[d.key]; if (!q) q = std::make_unique<body::Person>(rig(n), static_cast<std::uint32_t>(d.key)); body::Ask a; ask(d, v, *q, a); q->step(moves, a, dt); } }
@@ -37,7 +37,8 @@ int main(int argc, char** argv) {
     std::vector<std::string> err; const auto v = read_valley(load_file, err); if (!v) return 1; for (const auto& e : err) std::printf("error %s\n", e.c_str());
     Cast cast; if (!cast.read()) { std::printf("no moves.bin or people.json\n"); return 1; }
     std::string chapter; for (int i = 2; i < argc; ++i) if (std::string(argv[i]).compare(0, 8, "chapter=") == 0) chapter = argv[i] + 8;
-    Session s(v, {"Jonas", true, chapter, ""}); Actor a(s); bool alive = false; double due = 0; Show now; const auto see = [&](double dt) { if (!alive) return; due += dt; if (due < 1 / 30. - 1e-6) return; s.show(now); cast.move(now, *v, due); due = 0; };
+    std::string saved; for (int i = 2; i < argc; ++i) if (std::string(argv[i]).compare(0, 6, "saved=") == 0) if (std::FILE* f = std::fopen(argv[i] + 6, "rb")) { char b[4096]; for (std::size_t n; (n = std::fread(b, 1, sizeof b, f)) > 0;) saved.append(b, n); std::fclose(f); }          // saved=FILE: goes on where that saved game stands (tale.cpp writes some with SAVES=FOLDER)
+    Session s(v, {"Jonas", true, chapter, saved}); Actor a(s); bool alive = false; double due = 0; Show now; const auto see = [&](double dt) { if (!alive) return; due += dt; if (due < 1 / 30. - 1e-6) return; s.show(now); cast.move(now, *v, due); due = 0; };
     a.other = see; a.wait(1.5);
     const auto numbers = [](const std::string& t) { std::vector<double> o; std::size_t i = 0; while (i < t.size()) { std::size_t e = t.find_first_of(",:", i); if (e == std::string::npos) e = t.size(); o.push_back(std::atof(t.substr(i, e - i).c_str())); i = e + 1; } return o; };
     const auto somewhere = [&](const std::string& n, V3& o) { if (s.stage.company.head(s.play, n, o)) return true; if (const Spot* q = v->places.find(n)) { o = a.at(*q); if (q->kind == SpotKind::Person) o.z += 1.5; return true; } const auto x = numbers(n); if (x.size() < 3) { std::printf("nobody and no place: %s\n", n.c_str()); return false; } o = V3(x[0], x[1], x[2]); return true; };

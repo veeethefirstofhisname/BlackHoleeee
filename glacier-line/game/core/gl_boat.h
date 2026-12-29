@@ -34,7 +34,7 @@ inline BoatSetup motor_boat() { BoatSetup b; b.model = "motor_boat"; return b; }
 /// the small wooden boats at the landing stage, with a little outboard motor
 inline BoatSetup dinghy() { BoatSetup b; b.model = "boat_a"; b.length = 4.32; b.beam = 1.52; b.side = .78; b.mass = 265; b.centre = {-.60, 0, .36}; b.inertia = {62, 330, 360}; b.thrust = 560; b.motor_depth = .30; b.top = 6.2; b.windage = 1.2; b.people = 2; return b; }
 
-struct BoatHands { double gas = 0, steer = 0; bool bail = false; };      // steer +1 left
+struct BoatHands { double gas = 0, steer = 0; int bail = 0; };      // steer +1 left; bail: how many people bail
 
 struct Boat {
     BoatSetup c; double steer = 0, thrust = 0, water = 0, rpm = 0, load = 0; V3 load_at;       // water: kilograms inside; load: people
@@ -81,7 +81,7 @@ struct Boat {
         push(place(load_at), V3(0, 0, -load * kGravity)); if (water > 0) { const V3 low = b.turn.back({0, 0, -1}); push(place({c.centre.x - clamp(-low.x * 6, -1.0, 1.0) * c.length * .22, clamp(low.y * 7, -1.0, 1.0) * c.beam * .30, .16}), V3(0, 0, -water * kGravity)); }
         const V3 a = l.air() - b.speed; push(U * (c.side * .5), a * (.5 * 1.2 * c.windage * length(a) * .8));
         // water inside: over the edge, and spray when the bow slams
-        const double hold = c.length * c.beam * c.side * 420; water = clamp(water + dt * (over * 900 + slam * l.wind * 13.0 - (h.bail ? 5.5 : 0) - (swamped ? 0 : .25)), 0.0, hold); if (water > hold * .62) swamped = true; else if (water < hold * .25) swamped = false;
+        const double hold = c.length * c.beam * c.side * 420; water = clamp(water + dt * (over * 900 + slam * l.wind * 13.0 - 5.5 * h.bail - (swamped ? 0 : .25)), 0.0, hold); if (water > hold * .62) swamped = true; else if (water < hold * .25) swamped = false;
         const double M = mass(); b.speed += force * (dt / M); b.at += b.speed * dt; const V3 q = b.turn.back(torque), o = b.turn.back(b.spin); const V3 I = c.inertia * (M / c.mass) * 1.25;                             // water moves with the hull
         const V3 e{(q.x - (I.z - I.y) * o.y * o.z) / I.x, (q.y - (I.x - I.z) * o.z * o.x) / I.y, (q.z - (I.y - I.x) * o.x * o.y) / I.z}; b.spin = b.turn.turn(o + e * dt); b.spin *= 1 - dt * (.25 + .9 * wet); b.turn.spin(b.spin, dt);
     }

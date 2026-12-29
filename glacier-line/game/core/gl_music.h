@@ -6,6 +6,7 @@
 #pragma once
 #include "gl_play.h"
 #include "gl_show.h"
+#include "gl_village.h"
 
 namespace gl {
 
@@ -23,7 +24,7 @@ struct Score {
     /// one piece that sounds now. level: how far it is faded in; as: its share of a pair that runs in the same bars (road and chase)
     struct Tune { std::string name; std::uint64_t key = 0; double age = 0, level = 0, goal = 1, up = 2, down = 4, volume = 0; bool dark = false; };
 
-    std::vector<Tune> tunes; double band = 0; V3 band_at;                                  // band: volume of the brass band, a sound in the world
+    std::vector<Tune> tunes; double band = 0; V3 band_at; bool band_plays = false; double band_age = 0;                                   // band: volume of the brass band, a sound in the world; plays: they are at it; age: seconds of the march that are over (gl_band.h)
 
     void move(const Play& p, double dt, bool speaking) {
         clock += dt; look(p, dt); quiet = speaking ? 0 : quiet + dt; hush = towards(hush, speaking ? 1 : 0, dt / (speaking ? .7 : 4.5));
@@ -46,7 +47,7 @@ struct Score {
 
 private:
     struct Wish { std::string piece; double left = 0; bool calm = false; };                // calm: waits until nobody speaks
-    double clock = 0, quiet = 99, hush = 0, lit = 0, sounded = 0, wait = 200, again = 0, drives = 0, rests = 0, band_age = 0, band_level = 0; std::uint64_t count = 1; unsigned version = ~0u; std::set<std::string> done; std::map<std::string, double> last; std::vector<Wish> wishes; std::string chapter, was_valley; int found = -1; bool first = true, ended = false; V3 eye; std::uint32_t dice = 20741;
+    double clock = 0, quiet = 99, hush = 0, lit = 0, sounded = 0, wait = 200, again = 0, drives = 0, rests = 0, band_level = 0; std::uint64_t count = 1; unsigned version = ~0u; std::set<std::string> done; std::map<std::string, double> last; std::vector<Wish> wishes; std::string chapter, was_valley; int found = -1; bool first = true, ended = false; V3 eye; std::uint32_t dice = 20741;
     double roll() { dice = dice * 1664525u + 1013904223u; return (dice >> 8) / 16777216.; }
     static bool pair(const Tune& t) { return t.name == "music_road" || t.name == "music_chase"; }
     Tune* find(const std::string& n) { for (Tune& t : tunes) if (t.name == n) return &t; return nullptr; }
@@ -118,9 +119,9 @@ private:
 
     /// the brass band of the village: at the end of the bridge until it stops to listen, and on the pier when it has its notes back
     void the_band(const Play& p, double dt) {
-        const bool bridge = chapter == "c7" && has("c7_couple") && !p.happened("band stops"), pier = chapter == "letters" && p.plot.used("band_room") && !p.plot.telling("letter_l21"); const Spot* const q = bridge || pier ? p.v->places.find(bridge ? "bridge_end" : "band_room") : nullptr;
-        const Spot* const s = q && (pier || band_level > 0 || length(q->at - eye) < 120 || (last.count("music_bridge") && !plays("music_bridge") && !find("music_bridge"))) ? q : nullptr;          // on the bridge they begin when they see the train come: until then the theme has the bridge for itself
-        if (s && band_level <= 0) { band_at = s->at + V3(0, 0, 1.4); band_age = 0; } band_level = towards(band_level, s ? 1 : 0, dt / (s ? 2. : 1.1)); band = towards(band, band_level * lit, kMost * dt); band_age += dt;
+        const bool bridge = chapter == "c7" && has("c7_couple") && !p.happened("band stops"), pier = chapter == "letters" && p.plot.used("band_room") && !p.plot.telling("letter_l21") && village::rehearses(p); double near = length((p.v->places.find("bridge_end") ? p.v->places.find("bridge_end")->at : eye) - eye); for (const Person& h : p.people) if (h.here && bridge && p.v->places.find("bridge_end")) near = std::min(near, length(p.v->places.find("bridge_end")->at - p.world(h.s))); const Spot* const q = bridge || pier ? p.v->places.find(bridge ? "bridge_end" : "band_room") : nullptr;
+        const Spot* const s = q && (pier || band_level > 0 || near < 120 || (last.count("music_bridge") && !plays("music_bridge") && !find("music_bridge"))) ? q : nullptr;          // on the bridge they begin when they see the train come: until then the theme has the bridge for itself
+        if (s && band_level <= 0) { band_at = s->at + V3(0, 0, 1.4); band_age = 0; } band_plays = s != nullptr; band_level = towards(band_level, s ? 1 : 0, dt / (s ? 2. : 1.1)); band = towards(band, band_level * lit, kMost * dt); band_age += dt;
     }
 };
 

@@ -67,7 +67,7 @@ def hold(G,pairs,poses,bend,four,stiff,say=print,rounds=4,reach=.030):
             on_arm=start[b][:,ARM].sum(1)>.5
             for sd in(False,True):                                                               # a cuff lies on the sleeve, never on the hem beside which it hangs
                 q=np.nonzero(small&(on_arm==sd))[0]; m=g['main'][on_arm[g['main']]==sd]
-                if len(q) and len(m)>2: d,j=cKDTree(g['v'][m]).query(g['v'][q],k=3); w=1/(d+.0005); W[q]=(W[m][j]*w[...,None]).sum(1)/w.sum(1)[:,None]
+                if len(q) and len(m)>2: d,j=cKDTree(g['v'][m]).query(g['v'][q],k=3); w=1/(d+.0005); o=d[:,0]<.06; W[q[o]]=((W[m][j]*w[...,None]).sum(1)/w.sum(1)[:,None])[o]            # a cuff whose sleeve is cut away below a jacket has no cloth of its own beside it: it keeps what it has, instead of taking it from the other arm
                 elif len(q): W[q]=start[b][q]
             g['W']=stiff(b,W/np.maximum(W.sum(1,keepdims=True),1e-9))
     return first,worst

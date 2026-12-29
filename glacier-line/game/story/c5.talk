@@ -4,11 +4,17 @@
 sepp: Are you the ones with the boat? That was the worst landing I have ever seen, and I have seen my brother in law.
 aylin: Sepp. We have to get up to the waterfall.
 sepp: The canyon road is closed. There is a silver car standing across it, and a man who says that it is for my own safety. I am sixty seven. Nobody has done anything for my safety since the army.
+-> big
+= rest
 you: You live up there. Did you ever see anything? Fifty years ago?
 sepp: Lights. Behind the water. I was seventeen. I went to the policeman, and he asked me how much I had been drinking. I had been drinking milk.
 sepp: The key is in it. You drive. I want to look out of the window and be right for once.
 do give jeep_key
 -> end
+= big
+mira: That man. How big is he?
+sepp: Like a cupboard. The boy of old Kobel. He came over the lake too, just before you, in worse weather and without a lamp. He has the lake in his boots, and he will not sit down.
+-> rest
 
 == c5_farm
 sepp: From here you walk. Through the meadow, past the bridge, down to the stream. And do not step on the green stones. The green ones are the bad ones.
@@ -37,4 +43,33 @@ sepp: The strip on the nail? That was my father's. In the spring of seventy four
 you: He was not paying for the hay. You had told the police about the lights.
 sepp: I was angry with my father for forty years, because he told me to be quiet. And he hung that thing up here, where I would see it every day. The stubborn old goat.
 do add traces 1; set trace_barn 1
+-> end
+
+# --- on the ride
+
+== c5_gear
+sepp: She likes the third gear. She does not like the second.
+mira: When did somebody last look at this car?
+sepp: In eighty eight. A young man with a list. He walked round it once, and then he went home.
+tomas: I can hear what was on the list.
+-> end
+
+== c5_drinks
+sepp: Do you know what the policeman wrote down? "The boy is seventeen, and he drinks."
+you: And after that?
+sepp: After that I was the one with the lights. At school, in the army, at my own wedding. My wife's father asked me if I still saw them.
+you: What did you say?
+sepp: I said no. He was paying for the food.
+sepp: That is the only part that I am ashamed of.
+-> end
+
+== c5_lent
+mira: Did he talk about it? Your grandfather?
+you: Never. In the evening he wound the kitchen clock, and then he looked at his wrist, where nothing was.
+tomas: He could have bought another watch.
+you: My grandmother wanted to give him one. He said that he had one. He had only lent it.
+-> end
+
+== c5_inlaw
+sepp: My brother in law drives like that. We eat without him now.
 -> end

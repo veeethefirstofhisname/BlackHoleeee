@@ -357,6 +357,9 @@ void FGlPerson::Show(const gl::Drawn& Now, const gl::View& Eye, const gl::Valley
 	}
 	if (L.wheel) gl::body::hold_wheel(A, Point(L.hub), Way3(L.axis), L.rim / Size, L.turned);
 	A.seat = L.seat / Size;
+	A.feet_from = L.feet_from / Size;
+	A.feet_to = L.feet_to / Size;
+	A.feet_side = L.feet_side / Size;
 	A.push = L.push;
 	A.free = L.free;
 

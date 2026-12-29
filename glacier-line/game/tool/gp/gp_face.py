@@ -165,3 +165,60 @@ FACE['band_6']=S(face=461,character=.50,smile=.16,lids=(3.85,-5.35),crease=2.1,l
 FACE['band_7']=S(face=472,character=.52,smile=.26,lids=(3.60,-5.25),crease=1.7,hood=.42,folds=1.0,sag=.50,lab=(60.5,16,16.5),blood=.95,shave=.40,stubble=.8,veins=.70,spots=12,cheeks=1.4,shape=O_(head__head_square=.35,head__head_fat_incr=.45,head__head_scale_horiz_incr=.15,cheek__CHEEK_volume_decr=0.,cheek__CHEEK_volume_incr=.40,neck__neck_scale_horiz_incr=.55,neck__neck_double_incr=.35,nose__nose_volume_incr=.35,nose__nose_scale_horiz_incr=.30,nose__nose_point_width_incr=.30,mouth__mouth_scale_horiz_incr=.15,ears__EAR_wing_decr=.30,ears__EAR_scale_incr=.25),
     hair=S(kind='short',top=.036,sides=.026,nape=.018,mel=.50,red=.10,grey=.78,n=42000,recede=.024,ahead=-.30,front_up=.30,sweep=.60,mess=.24,thin=.15),brows=BR(4.4,9.6,n=460,dark=.95),beard=S(mous=.0110,chin=.0240,mel=.54,red=.14,grey=.72,n=(3600,17000),low=.80))
 # ==== band: end
+# ==== portraits: begin
+# ------------------------------------------------------------------ faces set right by measure (tool/face_measure.py) and by eye. This stands last and overrules what is above; lids are final here
+# bones of the women, one by one: BASE is what most women share, the rest is her own
+PF_={'chin/chin-width-decr':.35,'chin/chin-bones-decr':.45,'chin/chin-jaw-drop-decr':.20,'nose/nose-scale-horiz-decr':.28,'nose/nose-scale-vert-decr':.20,'nose/nose-volume-decr':.12,'nose/nose-hump-decr':.10,'mouth/mouth-scale-horiz-incr':.25,'mouth/mouth-upperlip-volume-incr':.25,'mouth/mouth-lowerlip-volume-incr':.35,'mouth/mouth-upperlip-height-incr':.15,'eyes/x-eye-scale-incr':.32,'eyes/x-eye-trans-out':.15,'eyebrows/eyebrows-trans-up':.15,'eyebrows/eyebrows-trans-backward':.40,'neck/neck-scale-horiz-decr':.05,'neck/neck-scale-depth-decr':.10,'cheek/x-cheek-volume-incr':.20,'head/head-scale-horiz-decr':.10,'ears/x-ear-wing-decr':.55}
+PQ_=lambda *off,**k:{**{a:v for a,v in PF_.items() if a not in off},**{a.replace('__','/').replace('_','-').replace('EYE','x-eye').replace('CHEEK','x-cheek').replace('EAR','x-ear'):v for a,v in k.items()}}
+PS_={}
+PS_['mira']=(91,.35,PQ_(head__head_oval=.10,head__head_invertedtriangular=.14,head__head_age_decr=.10,head__head_scale_horiz_decr=.24,forehead__forehead_scale_vert_decr=.12,forehead__forehead_nubian_incr=.10,chin__chin_width_decr=.52,chin__chin_bones_decr=.62,chin__chin_jaw_drop_decr=.30,chin__chin_prominent_incr=.10,chin__chin_cleft_decr=.25,nose__nose_scale_vert_decr=.30,nose__nose_scale_horiz_decr=.40,nose__nose_volume_decr=.22,nose__nose_point_width_decr=.18,nose__nose_point_up=.24,mouth__mouth_scale_horiz_incr=.36,mouth__mouth_cupidsbow_incr=.35,mouth__mouth_upperlip_height_incr=.30,mouth__mouth_lowerlip_volume_incr=.30,mouth__mouth_trans_up=.28,eyes__EYE_scale_incr=.44,eyes__EYE_corner2_up=.18,cheek__CHEEK_volume_incr=.28,cheek__CHEEK_bones_incr=.15,ears__EAR_wing_decr=.60))
+# Aylin: broad high cheekbones, a clear jaw, a straight nose with a small hump, long dark eyes that rise a little outwards, a wide mouth
+PS_['aylin']=(48,.35,PQ_('nose/nose-hump-decr','cheek/x-cheek-volume-incr',head__head_diamond=.22,head__head_scale_horiz_decr=.22,head__head_scale_vert_incr=.05,chin__chin_bones_decr=.25,chin__chin_width_decr=.30,chin__chin_jaw_drop_decr=.0,chin__chin_prominent_incr=.18,nose__nose_scale_vert_decr=.0,nose__nose_hump_incr=.26,nose__nose_scale_horiz_decr=.22,nose__nose_point_down=.08,mouth__mouth_scale_horiz_incr=.42,mouth__mouth_upperlip_volume_incr=.35,eyes__EYE_corner2_up=.34,eyes__EYE_scale_incr=.34,eyebrows__eyebrows_trans_up=.0,eyebrows__eyebrows_trans_backward=.20,cheek__CHEEK_bones_incr=.42,cheek__CHEEK_volume_decr=.05,ears__EAR_wing_decr=.50))
+# Klara: round, soft, a short chin, full cheeks, a small round nose, a wide smile
+PS_['klara']=(27,.35,PQ_(head__head_round=.45,head__head_scale_horiz_decr=.12,head__head_scale_vert_incr=.22,head__head_fat_incr=.15,cheek__CHEEK_volume_incr=.42,cheek__CHEEK_bones_decr=.10,chin__chin_width_decr=.42,chin__chin_bones_decr=.55,chin__chin_prominent_decr=.15,neck__neck_double_incr=.12,neck__neck_scale_horiz_incr=.10,nose__nose_volume_decr=.0,nose__nose_point_width_incr=.30,nose__nose_scale_vert_decr=.28,mouth__mouth_scale_horiz_incr=.42,mouth__mouth_upperlip_volume_incr=.10,eyes__EYE_scale_incr=.22,eyes__EYE_corner2_down=.15,forehead__forehead_scale_vert_incr=.15,neck__neck_scale_horiz_decr=.0))
+# the conductor: a long oval, a high forehead, a fine straight nose, a soft jaw, arched brows
+PS_['conductor']=(103,.38,PQ_(head__head_oval=.45,head__head_scale_horiz_decr=.10,chin__chin_width_decr=.52,chin__chin_bones_decr=.70,chin__chin_jaw_drop_decr=.35,nose__nose_scale_vert_decr=.12,nose__nose_scale_horiz_decr=.42,nose__nose_point_width_decr=.25,nose__nose_curve_concave=.10,mouth__mouth_scale_horiz_incr=.15,mouth__mouth_upperlip_volume_incr=.15,mouth__mouth_lowerlip_volume_incr=.40,eyes__EYE_scale_incr=.36,eyebrows__eyebrows_angle_down=.12,eyebrows__eyebrows_trans_up=.30,cheek__CHEEK_bones_incr=.18,cheek__CHEEK_volume_incr=.10))
+# woman 1: a square jaw, flat cheeks, a longer nose with a slight bend, light deep eyes, narrow lips
+PS_['woman_1']=(72,.40,PQ_('cheek/x-cheek-volume-incr','nose/nose-hump-decr',head__head_square=.28,head__head_scale_horiz_decr=.05,cheek__CHEEK_volume_decr=.18,cheek__CHEEK_bones_incr=.22,chin__chin_width_decr=.10,chin__chin_bones_decr=.35,chin__chin_height_incr=.12,nose__nose_scale_vert_decr=.0,nose__nose_curve_convex=.25,nose__nose_volume_decr=.05,mouth__mouth_scale_horiz_incr=.40,mouth__mouth_upperlip_volume_incr=.0,mouth__mouth_lowerlip_volume_incr=.10,eyes__EYE_scale_incr=.22,eyes__EYE_trans_out=.32,eyebrows__eyebrows_trans_up=.0,eyebrows__eyebrows_trans_backward=.15))
+# what the numbers called wrong with the men: only these controls are changed, the rest of their bones stays
+PC_=lambda **k:{a.replace('__','/').replace('_','-').replace('EYE','x-eye').replace('CHEEK','x-cheek').replace('EAR','x-ear'):v for a,v in k.items()}
+PM_=dict(tomas=PC_(mouth__mouth_trans_down=.35,chin__chin_height_incr=.18,head__head_square=.18),
+ jonas=PC_(mouth__mouth_trans_down=.32,head__head_scale_horiz_decr=.42,head__head_scale_vert_decr=.18,head__head_scale_depth_decr=.30,mouth__mouth_lowerlip_height_decr=.30,chin__chin_height_incr=.25),
+ driver=PC_(chin__chin_width_incr=0.,chin__chin_bones_decr=.30,mouth__mouth_scale_horiz_incr=.32,mouth__mouth_trans_down=.15,chin__chin_height_incr=.15),
+ grauholz=PC_(mouth__mouth_trans_down=.35,chin__chin_bones_decr=.15),
+ kobel=PC_(chin__chin_width_incr=.08,head__head_square=.32,chin__chin_bones_decr=.22,mouth__mouth_trans_down=.32,neck__neck_scale_horiz_incr=.35),
+ sepp=PC_(mouth__mouth_trans_down=.20,neck__neck_scale_horiz_incr=0.),
+ ruedi=PC_(head__head_scale_horiz_decr=.05,head__head_scale_vert_incr=.25,chin__chin_height_incr=.42,mouth__mouth_trans_down=.35,mouth__mouth_scale_horiz_incr=.25,neck__neck_scale_horiz_decr=.20),
+ old_man=PC_(chin__chin_height_incr=.28,mouth__mouth_trans_down=.20,chin__chin_bones_decr=.15),
+ bus_driver=PC_(head__head_scale_horiz_decr=.28,chin__chin_height_incr=.20,mouth__mouth_trans_down=.28,chin__chin_bones_decr=.20),
+ guest_4=PC_(mouth__mouth_trans_down=.32,chin__chin_height_incr=.30,chin__chin_bones_decr=.20),
+ man_1=PC_(mouth__mouth_trans_down=.22,chin__chin_bones_decr=.25),
+ guest_2=PC_(nose__nose_scale_depth_incr=.25,mouth__mouth_trans_down=.12,mouth__mouth_lowerlip_volume_incr=.10,mouth__mouth_lowerlip_height_decr=.30,head__head_scale_horiz_decr=.25,chin__chin_width_incr=0.,chin__chin_bones_decr=.25),
+ luca=PC_(mouth__mouth_scale_horiz_decr=0.,mouth__mouth_scale_horiz_incr=.15,chin__chin_height_decr=.05,head__head_scale_horiz_decr=.30,mouth__mouth_trans_up=.12))
+# hair that is tied up but was not combed with a ruler: a hairline that wanders, roots that begin thinly, strands that came out in front of the ears
+PT_=lambda **k:S(**{**dict(kind='tied',style='bun',fuzz=1.3,wisps=22,loose=240,messy=1.4,front=-.003,line=dict(ragged=1.9,peak=-.001,temple=.6,scalp=.45),soft=(-.0035,.0140),crown=.005,lift=.014,pale=.5),**k})
+for w_,(f_,c_,s_) in PS_.items(): FACE[w_].update(face=f_,character=c_,shape=s_)
+for w_,s_ in PM_.items(): FACE[w_]['shape']={**FACE[w_]['shape'],**s_}
+FACE['mira'].update(lids=(4.25,-5.20),smile=.36,crease=2.6,lips=(57.,20.5,15.5),freckles=.75,blood=.62,lashes=1.35,
+    hair=PT_(mel=.61,red=.12,tie=(.004,.168,.062),slack=.0078,size=.034,front=-.0005,line=dict(ragged=2.2,peak=-.003,temple=.6,scalp=.45),soft=(-.0030,.0130),fuzz=1.2,wisps=24,loose=240,messy=1.15,part=(-.010,.7),crown=.003,lift=.014,pale=.7,bundle=.016,fly=1.1,frame=((1,60,.125,130,.6),(1,66,.085,70,.5),(-1,58,.110,110,.5),(-1,65,.140,90,.7))),
+    brows=BF(2.35,6.6,n=450,dark=1.12,warm=.25,start=12.5,span=41.,tail=.38,arch=.72))
+FACE['aylin'].update(lids=(4.35,-5.40),smile=.16,hair=PT_(style='braid',tail=.36,mel=.88,red=.10,tie=(0.,.178,.004),slack=.0065,part=(.004,.55),messy=1.1,frame=((1,56,.10,46,.6),(-1,56,.12,54,.6)),line=dict(ragged=1.8,peak=-.003,temple=.6,scalp=.45),crown=.004),
+    brows=BF(3.0,7.2,n=520,dark=1.05,warm=.2,card='eyebrow008',start=12.5,span=42.,tail=.45,arch=.60))
+FACE['klara'].update(lids=(4.25,-5.45),hood=.20,folds=1.0,blood=.72,hair=PT_(mel=.64,red=.24,grey=.14,tie=(0.,.182,.022),slack=.0095,size=.033,part=(-.018,.7),frame=((1,56,.12,60,.8),(-1,55,.09,45,.7))),
+    brows=BF(2.4,6.3,n=390,dark=1.20,warm=.2,start=13.5,span=38.,tail=.35,arch=.62))
+FACE['conductor'].update(lids=(4.30,-5.45),crease=2.4,folds=.8,hair=PT_(mel=.79,red=.15,tie=(0.,.176,.010),slack=.0075,size=.034,fuzz=.9,wisps=16,loose=140,messy=1.,part=(.022,.8),frame=((1,58,.075,34,.7),(-1,59,.06,26,.6))),
+    brows=BF(2.4,6.6,n=420,dark=1.12,warm=.2,start=13.5,span=38.,tail=.35,arch=.85))
+FACE['woman_1'].update(lids=(4.15,-5.45),smile=.20,hair=PT_(style='tail',tail=.17,mel=.36,red=.12,grey=.10,tie=(0.,.178,.030),slack=.008,part=(.014,.8),frame=((1,57,.09,40,.7),(-1,58,.11,50,.7)),line=dict(ragged=2.2,peak=.001,temple=.6,scalp=.4)),
+    brows=BF(2.5,6.2,n=420,dark=1.35,warm=.2,start=13.5,span=38.,tail=.30,arch=.55))
+# ==== portraits: end
+# ==== necks: begin
+# measured with tool/face_measure.py after the portraits: these women still had the necks of children (81 to 86 mm across, published mean 104), some a tiny mouth, a wide jaw or a wide head; brows of 29 mm
+PN_=dict(gina=PC_(neck__neck_scale_horiz_incr=.42,chin__chin_bones_decr=.75,chin__chin_width_decr=.30),vreni=PC_(neck__neck_scale_horiz_incr=.42,chin__chin_bones_decr=.80,chin__chin_width_decr=.30,mouth__mouth_scale_horiz_incr=.25),marta=PC_(neck__neck_scale_horiz_incr=.45,mouth__mouth_scale_horiz_incr=.28),
+ rosa=PC_(neck__neck_scale_horiz_incr=.34,chin__chin_bones_decr=.50),rosmarie=PC_(neck__neck_scale_horiz_incr=.46,mouth__mouth_scale_horiz_incr=.60),villager_2=PC_(neck__neck_scale_horiz_incr=.32),villager_4=PC_(neck__neck_scale_horiz_incr=.36,chin__chin_bones_decr=.45),
+ villager_5=PC_(neck__neck_scale_horiz_incr=.34,head__head_scale_horiz_decr=.48,mouth__mouth_scale_horiz_incr=.50),villager_8=PC_(neck__neck_scale_horiz_incr=.46),guest_1=PC_(neck__neck_scale_horiz_incr=.38,mouth__mouth_scale_horiz_incr=.30,chin__chin_bones_decr=.50),
+ guest_3=PC_(neck__neck_scale_horiz_incr=.44,mouth__mouth_scale_horiz_incr=.70,head__head_scale_horiz_decr=.40,head__head_scale_vert_incr=.15))
+for w_,s_ in PN_.items():
+    if w_ not in FACE: continue
+    d_={**FACE[w_]['shape'],**s_}; [d_.pop(k_.replace('-incr','-decr') if k_.endswith('-incr') else k_.replace('-decr','-incr'),None) for k_ in s_]; FACE[w_]['shape']=d_
+    if FACE[w_].get('brows') is not None and w_ not in('villager_5',): FACE[w_]['brows']=S(**{**FACE[w_]['brows'],'start':13.,'span':38.})
+# ==== necks: end

@@ -16,9 +16,9 @@ c1_timetable  002 glad  003 surprised  004 surprised  005 surprised
 # chapter 2
 c2_martin  001 glad  002 worried  003 angry  004 glad  007 surprised  008 sad  009 angry  010 glad  011 glad  012 glad
 c2_map  001 tired  003 surprised  005 surprised  006 surprised  009 glad  010 sad  011 glad
-c2_photo  001 surprised  003 surprised  004 worried  005 glad
+c2_photo  001 surprised  003 surprised  004 worried  005 glad  006 surprised  007 glad
 c2_match  001 glad  002 sad  003 surprised  005 surprised  009 sad  010 angry  011 glad
-c2_klara  001 tired  003 glad  005 surprised  008 worried  009 glad  010 glad
+c2_klara  001 tired  003 glad  005 surprised  008 worried  009 glad  010 glad  011 surprised
 c2_nelly  001 glad  003 surprised  007 glad  008 surprised  009 worried  011 sad  012 worried  013 surprised  014 glad
 c2_bells  003 surprised  004 glad
 c2_deed  001 tired  002 surprised  003 surprised  004 worried
@@ -36,11 +36,11 @@ c4_middle  001 worried  002 worried  003 worried
 c4_land  002 tired  004 surprised
 c4_light  001 glad  002 surprised
 c4_sheet  001 glad  002 surprised  003 surprised  005 worried  006 sad  007 glad  008 surprised
-c4_phone  002 surprised
+c4_phone  002 surprised  012 sad  013 angry  014 glad  015 angry  016 worried
 c4_receipt  001 glad  002 glad
 
 # chapter 5
-c5_sepp  001 glad  002 worried  003 angry  005 angry  006 glad
+c5_sepp  001 glad  002 worried  003 angry  005 angry  006 glad  007 worried  008 angry
 c5_farm  005 glad  006 glad
 c5_behind  001 surprised  002 surprised  003 surprised  004 worried  005 surprised
 c5_barn  002 surprised  003 sad
@@ -52,7 +52,7 @@ c6_brake  002 surprised  003 angry  004 surprised  005 glad
 c6_letters  001 surprised  002 sad  003 sad  004 glad
 c6_paylist  001 surprised  002 surprised  005 surprised  006 angry  007 surprised
 c6_lunchbox  001 surprised  002 surprised  003 angry
-c6_wall  001 sad  002 sad  003 sad  004 sad  005 surprised  008 surprised  009 surprised  010 sad  011 sad
+c6_wall  001 sad  002 sad  003 sad  004 sad  005 surprised  006 surprised  007 surprised  008 surprised  009 surprised  010 sad  011 sad  012 surprised  016 glad
 c6_radio  002 worried  004 glad  006 worried
 
 # chapter 7
@@ -60,7 +60,7 @@ c7_beat  001 glad  002 sad  003 worried  004 worried  005 worried  006 sad  007 
 c7_couple  001 glad  002 glad  003 glad
 c7_bridge  001 surprised  002 worried  003 sad  004 glad
 c7_kobel  001 angry  004 sad  005 sad  007 sad  008 sad
-c7_decide  001 glad  002 sad  003 glad  004 surprised  005 sad  006 glad  007 worried  011 glad  012 angry  013 angry  014 sad  015 glad  017 angry  018 sad  019 glad  020 surprised  021 surprised  022 glad  023 sad  025 sad  027 glad  028 sad  029 sad  030 sad  031 sad  032 sad  033 sad  034 sad  035 glad  036 worried  037 glad  038 glad
+c7_decide  001 glad  002 sad  003 glad  004 surprised  005 sad  006 glad  007 worried  011 glad  012 angry  013 angry  014 sad  015 glad  017 angry  018 sad  019 glad  020 surprised  021 surprised  022 glad  023 sad  025 sad  027 glad  028 sad  029 sad  030 sad  031 sad  032 sad  033 sad  034 sad  035 glad  036 worried  037 glad  038 glad  039 worried  040 angry  041 worried  042 sad  043 sad  044 worried  045 surprised
 c7_watch  002 glad  003 glad  004 glad
 
 # people answer (village.talk)
@@ -303,3 +303,44 @@ hello_cafe_1_4  001 glad
 hello_cafe_1_5  001 calm  002 glad
 hello_cafe_1_6  001 surprised
 hello_cafe_1_again  001 calm
+
+# --- on the rides, and the loose ends that are tied up
+c1_course  003 glad  004 worried  005 glad  006 sad
+c1_potlid  001 glad  002 surprised  003 glad  004 glad  006 glad
+c1_paper  003 glad  004 tired  005 surprised  006 glad
+c1_hard  001 tired
+c1_harder  001 angry
+c1_stands  001 tired
+c3_dog  001 surprised  003 surprised  004 sad  005 glad
+c3_demir  001 glad  003 angry
+c3_asked  001 worried  002 glad  003 sad
+c3_shoes  001 surprised  002 surprised  003 sad  005 sad
+c3_ditch  001 worried
+c3_list  001 worried
+c3_break  001 surprised
+c4_bucket  001 worried  003 tired  004 glad  005 surprised
+c4_follows  001 worried  002 glad
+c4_dark  001 worried  002 worried  003 worried
+c4_rope  001 surprised  002 worried  003 worried
+c5_gear  002 worried  003 glad  004 worried
+c5_drinks  001 angry  003 tired  005 glad  006 sad
+c5_lent  001 sad  002 sad  003 surprised  004 sad
+c5_inlaw  001 worried
+c7_oil  001 surprised  002 sad  003 sad
+c7_back  001 sad  003 worried  004 glad
+call_hook_5  001 calm
+call_hook_2  001 calm
+call_hard_1  001 worried
+call_hard_2  001 surprised
+call_start  001 calm
+call_wire  001 worried
+call_sand_1  001 worried
+call_sand_2  001 worried
+call_lever  001 calm
+call_roll_1  001 worried
+call_roll_2  001 angry
+call_held_1  001 calm
+call_held_2  001 tired
+call_good_1  001 glad
+call_good_2  001 glad
+call_again  001 tired

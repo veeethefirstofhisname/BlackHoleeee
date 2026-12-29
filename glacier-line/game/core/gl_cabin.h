@@ -77,8 +77,8 @@ inline std::vector<Gear> show(const std::string& model, const Panel& p) { std::v
 
 /// where people sit, measured with the bodies of the game (tool/st_cars_sit.py). number: as in the ride sheets; the extra places of the rear benches follow after them
 inline std::vector<Place> places(const std::string& model) {
-    if (model.compare(0, 6, "coupe_") == 0) return {{{-.42, -.14, .215}, .08, .845, .09}, {{.40, -.14, .215}, .08, .845, .09}, {{-.34, -.92, .235}, .15, .90, .03}, {{.34, -.92, .235}, .15, .90, .03}};
-    if (model == "jeep_body") return {{{-.38, -.30, .585}, .18, .935, .11}, {{.38, -.30, .585}, .18, .935, .11}, {{-.32, -1.24, .585}, .30, 1.10, .03}, {{.32, -1.24, .585}, .30, 1.10, .03}, {{0, -1.24, .585}, .30, 1.10, .03}};
+    if (model.compare(0, 6, "coupe_") == 0) return {{{-.42, -.14, .215}, .08, .845, .09}, {{.40, -.14, .215}, .08, .845, .09}, {{-.34, -.92, .235}, .15, .90, .03}, {{.305, -.92, .235}, .15, .90, .03}};
+    if (model == "jeep_body") return {{{-.38, -.30, .585}, .18, .935, .11}, {{.38, -.30, .585}, .18, .935, .11}, {{-.405, -1.24, .585}, .30, 1.10, .03}, {{.405, -1.24, .585}, .30, 1.10, .03}, {{0, -1.24, .585}, .30, 1.10, .03}};
     if (model == "bus_body") { std::vector<Place> o{{{-.55, 3.10, .64}, .40, 1.19, -.05}}; for (const V3& p : make::bus_seats()) o.push_back({p, .46, 1.24, .03}); return o; }
     return {};
 }

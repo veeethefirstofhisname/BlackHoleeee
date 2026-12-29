@@ -28,13 +28,17 @@ struct Walker {
     double radius = .26, height = 1.78, eye = 1.66, step = .42, down = .45, steep = std::cos(51 * kPi / 180);
     V3 at, speed; bool ground = false, swims = false, crouched = false, blocked = false; Ground kind = Ground::Rock; V3 normal{0, 0, 1}; double fell = 0, top = -1e18, depth = 0, walked = 0, view = 0; bool view_set = false;
 
+    double bent = 0;                                        // 0 upright, 1 crouching, on the way in between: only for the eyes
+
     double tall() const { return crouched ? 1.18 : height; }
     /// where the eyes are: follows stairs softly
-    double eyes() const { return view + (crouched ? 1.05 : eye); }
+    double eyes() const { return view + lerp(eye, 1.05, bent < .2 ? bent * bent / .32 : bent > .8 ? 1 - (1 - bent) * (1 - bent) / .32 : (bent - .1) / .8); }
+    static constexpr double kCrouch = .36;                  // seconds from upright to crouching. Faster than this the eye would jump
 
     void move(const Hull& h, const WalkHands& w, double dt, const Waters& water = {}) {
         const int n = std::max(1, static_cast<int>(std::ceil(std::max(dt / .02, (length(speed) + 3) * dt / .09)))); for (int i = 0; i < n; ++i) small(h, w, dt / n, water, i == 0);
-        if (!view_set || std::abs(view - at.z) > 1.2) { view = at.z; view_set = true; } else view += (at.z - view) * (1 - std::exp(-dt / (ground ? .07 : .015)));
+        bent = view_set ? towards(bent, crouched ? 1 : 0, dt / kCrouch) : crouched ? 1 : 0;
+        if (!view_set || std::abs(view - at.z) > 1.2) { view = at.z; view_set = true; } else { const double way = (at.z - view) * (1 - std::exp(-dt / (ground ? .07 : .015))), most = (1.5 + .45 * std::hypot(speed.x, speed.y)) * dt; view += ground ? clamp(way, -most, most) : way; }      // down a ledge of half a metre the feet go at once, the eyes not
     }
 private:
     void small(const Hull& h, const WalkHands& w, double dt, const Waters& water, bool first) {
@@ -99,6 +103,21 @@ private:
     }
     static constexpr double kTouch = .02;                   // so deep the hair may be in the ceiling
     bool held = false; double pressed = 0, duck = 0;       // seconds: how long the head has been in the way, how long he still ducks because of it
+};
+
+/// The own head while walking: a little up and down with every step, half as much to the side over two steps, and into the knees after a jump. phase counts steps, at every whole number a foot comes down (Play::steps plays the sound then), and there the head is lowest.
+struct Gait {
+    double phase = 0, size = 0, dip = 0, sinks = 0;                                       // size: metres up and down; dip: metres into the knees, sinks: how fast that grows
+    static double high(double speed) { return speed < 1.55 ? .012 * clamp(speed / 1.55, 0, 1) : lerp(.012, .025, clamp((speed - 1.55) / 2.95, 0, 1)); }
+    /// way: metres since the last picture; stride: metres of one step; part: how much of the running step is over, 0 to 1; want: size that fits now
+    void move(double way, double stride, double part, double want, double dt) {
+        phase += way / stride; phase += std::remainder(part - phase, 1.) * (1 - std::exp(-dt / .12)); phase = std::fmod(phase + 2, 2.); size += (want - size) * (1 - std::exp(-dt / .18));
+        const double w = 15, x = dip, u = sinks + w * x, k = std::exp(-w * dt); dip = (x + u * dt) * k; sinks = (sinks - w * u * dt) * k; if (std::abs(dip) + std::abs(sinks) < 1e-5) dip = sinks = 0;      // a spring that comes to rest without swinging
+    }
+    /// fell: metres. Not quite half of the speed goes into the knees: 3 cm at least, 4 cm after a jump, 10 cm at most
+    void land(double fell) { sinks += clamp(.42 * std::sqrt(2 * kGravity * std::max(fell, 0.)), 1.25, 4); }
+    /// where the eye is besides its usual place; yaw: where it looks
+    V3 eye(double yaw) const { const double side = .5 * size * std::sin(kPi * phase); return {std::cos(yaw) * side, -std::sin(yaw) * side, -size * std::cos(2 * kPi * phase) - dip}; }
 };
 
 }  // namespace gl

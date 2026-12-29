@@ -6,7 +6,7 @@ sys.dont_write_bytecode=True; HERE=os.path.dirname(os.path.abspath(__file__)); H
 import numpy as np,cv2,meshoptimizer
 from scipy.spatial import cKDTree
 from fg_lib import *
-import fg_rig as rg,fg_hair as fh,fg_fbx as fx,fg_order,fg_worn,glm
+import fg_rig as rg,fg_hair as fh,fg_fbx as fx,fg_order,fg_worn,fg_folds,fg_skin,glm
 from fg_rig import IX,NAMES,smooth
 t0=time.time(); say=lambda *x:print('%5.0f s'%(time.time()-t0),*x,flush=True); who,folder=sys.argv[1:3]; opt=dict(x.split('=',1) for x in sys.argv[3:]); OUT=opt.get('out',B+'/game/people'); PKG=opt.get('pkg',B+'/game/pkg/people'); DATA=opt.get('data',H+'/data/people.json'); PROOF=opt.get('proof',B+'/out/people'); DETAIL=float(opt.get('detail',1)); [os.makedirs(p,exist_ok=True) for p in(OUT,PKG,PROOF)]
 ORDER='skin eyes lashes mouth hair brows cloth_1 cloth_2 cloth_3 cloth_4 glasses things'.split(); D=np.load(folder+'/raw.npz'); I=json.load(open(folder+'/raw.json')); J=I['joints']; keys=[k[:-2] for k in D.files if k.endswith('|v')]; RIG=len(J)>100; turn=rg.ahead(J) if RIG else -1.; flip=np.array([turn,turn,1.]); rnd=np.random.default_rng(sum(map(ord,who)))
@@ -126,6 +126,10 @@ for k in cloth:                                                                 
     if RIG: seen|=under_arms(k,dict(M,f=f),lit)
     f=f[seen];          # what is worn underneath stays whole, and around the hips everything stays: whoever sits down shows what the shirt covered
     src[k]=only(M,f); say(k,I['slots'][k].get('names',''),n0,'faces, open or never seen',n0-len(f))
+FOLD=None
+if RIG and cloth and opt.get('folds','1')!='0':                                          # folds in the clothes: the outermost cloth moves, the rest is painted further below
+    try: FOLD=fg_folds.Folds(who,fg_folds.garments(D,I,dict(raw,flip=flip),P,fg_folds.wardrobe(who),who),P,sum(map(ord,who))); fg_folds.lay(FOLD,src,LIT,D,say,[int(p) for p,x in I['parts'].items() if 'shoe' in x or 'sock' in x])
+    except Exception as e: import traceback; traceback.print_exc(); say('NO FOLDS:',repr(e)[:300]); FOLD=None
 share=np.array([math.sqrt(len(src[k]['f']))*max(I['slots'][k].get('area',.3),.06)**.35 for k in cloth]) if cloth else np.zeros(0); share=share/max(share.sum(),1e-9)*float(opt.get('sewn',110000))*DETAIL          # layers lie a millimetre apart: flat triangles longer than a centimetre would cut through each other
 def fewer(M,n,under):
     """one slot made simpler; what is worn underneath needs next to nothing"""
@@ -274,16 +278,20 @@ def real(x): h=len(x); return ((ok_ if h==len(ok_) else cv2.resize(ok_*255,(h,h)
 def complexion(im,M,on):
     """the picture of the skin is dark and red under the hair, as if somebody had painted hair on it. Real skin there never sees the sun: as light as the forehead, a little paler. And ears that are redder than the cheeks look like a cold"""
     v,uv=M['v'],M['uv']; e=(P['eye_l']+P['eye_r'])/2; q=v-e; ax=np.abs(q[:,0]); at_=lambda m:np.median(im[np.clip(((1-uv[m,1])*S).astype(int),0,S-1),np.clip((uv[m,0]*S).astype(int),0,S-1)],0); fore=(ax<.030)&(q[:,2]>.034)&(q[:,2]<.056)&(q[:,1]>-.02); cheek=(ax>.030)&(ax<.050)&(q[:,2]<-.030)&(q[:,2]>-.058)&(q[:,1]>-.032)
-    if fore.sum()<9 or cheek.sum()<9: say('no forehead or cheek found: scalp and ears stay as they are'); return
+    if fore.sum()<9 or cheek.sum()<9: say('no forehead or cheek found: scalp and ears stay as they are'); return False
     F_,K_=at_(fore),at_(cheek); roots=[X[:,0] for kd,X,R,C,L in HAIR if kd=='hair']
     if roots:
-        X=np.concatenate(roots); d=on.shade(X); d*=max(1.,9000/len(X))**1.2; dm=np.quantile(d[d>.05],.6) if (d>.05).any() else 1.; a=cv2.resize(1-np.exp(-d/max(dm,.25)*2.2),(S,S),interpolation=cv2.INTER_LINEAR); a=smooth(.06,.50,a).astype(np.float32); hd=M['f'][(q[M['f']][...,2]>.045).all(1)]; A_=lambda x:np.linalg.norm(np.cross(x[:,1]-x[:,0],x[:,2]-x[:,0]),axis=1).sum(); U3=np.c_[uv,np.zeros(len(uv))]; mm=math.sqrt(A_(U3[hd])/max(A_(v[hd]),1e-9))*S/1000 if len(hd) else 1.; r_=max(2,int(round(20*mm))); ball=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*r+1,2*r+1)); b=cv2.erode(cv2.dilate(a,ball(r_)),ball(max(1,int(r_*.70)))); a=np.maximum(a,cv2.GaussianBlur(b,(0,0),max(1.,2.5*mm)))          # thin hair: between the few roots as well, and a little beyond the hairline
+        X=np.concatenate(roots); d=on.shade(X); d*=max(1.,9000/len(X))**1.2; dm=np.quantile(d[d>.05],.6) if (d>.05).any() else 1.; a=cv2.resize(1-np.exp(-d/max(dm,.25)*2.2),(S,S),interpolation=cv2.INTER_LINEAR); a=smooth(.06,.50,a).astype(np.float32); hd=M['f'][(q[M['f']][...,2]>.045).all(1)]; A_=lambda x:np.linalg.norm(np.cross(x[:,1]-x[:,0],x[:,2]-x[:,0]),axis=1).sum(); U3=np.c_[uv,np.zeros(len(uv))]; mm=math.sqrt(A_(U3[hd])/max(A_(v[hd]),1e-9))*S/1000 if len(hd) else 1.
+        # everything from here on is counted at the points of the skin, in space: the picture is cut into pieces, and pieces that lie side by side there are not neighbours on the head
+        _,wk=np.unique(np.round(v*1e5),axis=0,return_inverse=True); wk=wk.reshape(-1); nw=int(wk.max())+1; cn=np.bincount(wk,minlength=nw); mean=lambda x:np.bincount(wk,x,minlength=nw)/cn; pv=lambda x:mean(x[np.clip(((1-uv[:,1])*S).astype(int),0,S-1),np.clip((uv[:,0]*S).astype(int),0,S-1)].astype(np.float64)); Q=np.stack([mean(v[:,i]) for i in range(3)],1); fw=wk[M['f']]; fn=np.cross(Q[fw[:,1]]-Q[fw[:,0]],Q[fw[:,2]]-Q[fw[:,0]]); N=np.stack([np.bincount(fw.ravel(),np.repeat(fn[:,i],3),minlength=nw) for i in range(3)],1); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-15); hz=np.nonzero(Q[:,2]>e[2]-.17)[0]; t_=cKDTree(np.c_[Q,N*.012][hz])
+        def grow(x,r,top):                                                               # the largest (or smallest) number within r metres
+            o=x.copy(); o[hz]=[(x[hz[j]].max() if top else x[hz[j]].min()) if j else x[hz[i]] for i,j in enumerate(t_.query_ball_point(t_.data,r))]; return o
+        av=pv(a); av=np.maximum(av,grow(grow(av,.020,True),.014,False))                    # thin hair: between the few roots as well, and a little beyond the hairline
         dome=smooth(.055,.075,q[:,2]+.9*np.maximum(-q[:,1]-.035,0))                       # the crown and the sides of the head. Whoever has lost his hair there still has it on the photograph of the skin: brown from above
         for sd in(-1,1):
             z=(v[:,0]*sd>.04)&(q[:,2]>-.060)&(q[:,2]<.035)&(q[:,1]<-.040)&(q[:,1]>-.130)
             if z.sum()>=20: xm=np.quantile(ax[z],.995); c0=np.median(q[z&(ax>xm-.006)][:,1:],0); r=np.hypot(q[:,1]-c0[0],q[:,2]-c0[1]); n_=(v[:,0]*sd>.04)&(r>.044)&(r<.060); sd_=np.median(ax[n_]) if n_.any() else xm-.02; dome*=1-smooth(sd_-.001,sd_+.003,ax)*(1-smooth(.040,.050,r))*(v[:,0]*sd>.04)          # not the ears
-        lw=np.array([.30,.59,.11],np.float32); o_=okc.astype(np.float32); lum=np.min([cv2.GaussianBlur((im[...,:3]@lw)*o_,(0,0),g_)/np.maximum(cv2.GaussianBlur(o_,(0,0),g_),1e-3) for g_ in(max(1.5,3.*mm),max(.8,1.1*mm))],0); b,m2=spread(uv,M['f'],dome,S); b=np.clip(margin(b,m2,8),0,1); b=b[...,0] if b.ndim==3 else b
-        b=b*smooth(.97,.86,lum/max(float(F_@lw),1e-3)); say('scalp without hair, painted dark on the photograph: %.1f %% of the picture'%(100*float((b>np.maximum(a,.5)).mean()))); a=np.maximum(a,cv2.GaussianBlur(b.astype(np.float32),(0,0),max(1.,1.5*mm)))[...,None]
+        lw=np.array([.30,.59,.11],np.float32); o_=okc.astype(np.float32); lum=np.min([cv2.GaussianBlur((im[...,:3]@lw)*o_,(0,0),g_)/np.maximum(cv2.GaussianBlur(o_,(0,0),g_),1e-3) for g_ in(max(1.5,3.*mm),max(.8,1.1*mm))],0); bv=mean(dome)*smooth(.97,.86,pv(lum)/max(float(F_@lw),1e-3)); say('scalp without hair, painted dark on the photograph: %.1f %% of the points of the head'%(100*float((bv>np.maximum(av,.5))[hz].mean()))); av=np.maximum(av,bv); a,m2=spread(uv,M['f'],av[wk],S); a=np.clip(margin(a,m2,8),0,1); a=(a if a.ndim==3 else a[...,None])[...,:1].astype(np.float32)
         g=cv2.GaussianBlur(rnd.normal(0,1,(S,S)).astype(np.float32),(0,0),1.3); g=1+.030*g[...,None]/max(float(g.std()),1e-6); im[...,:3]=im[...,:3]*(1-a)+a*g*(F_*np.array([.985,1.0,1.015])).astype(np.float32)
     w=np.zeros(len(v))
     for sd in(-1,1):
@@ -292,7 +300,24 @@ def complexion(im,M,on):
         xm=np.quantile(ax[z],.995); c0=np.median(q[z&(ax>xm-.006)][:,1:],0); r=np.hypot(q[:,1]-c0[0],q[:,2]-c0[1]); near=(v[:,0]*sd>.04)&(r>.044)&(r<.060); side=np.median(ax[near]) if near.any() else xm-.02; w=np.maximum(w,smooth(side+.0010,side+.0060,ax)*(1-smooth(.036,.046,r))*(v[:,0]*sd>.04))
     if (w>.8).sum()>20:
         E_=at_(w>.8); k=np.clip(K_*np.array([.985,.945,.92])/np.maximum(E_,1e-3),.85,1.35); b,mm=spread(uv,M['f'],w,S); b=np.clip(margin(b,mm,8)[...,:1],0,1); im[...,:3]*=1+(k-1).astype(np.float32)*b.astype(np.float32); say('ears',(E_*255).astype(int).tolist(),'cheek',(K_*255).astype(int).tolist(),'taken by',k.round(2).tolist())
-    np.clip(im,0,1,out=im)
+    np.clip(im,0,1,out=im); return float(F_@np.array([.30,.59,.11]))<.46
+def even(im,M,ok):
+    """the photograph of a dark skin was taken with lamps: arms and chest far lighter than face and hands, with stains of shade. There the wide colour comes from face and hands, stains of a finger's width nearly go, everything finer stays"""
+    v,uv=M['v'],M['uv']; e=(P['eye_l']+P['eye_r'])/2; q=v-e; at_=lambda m:np.median(im[np.clip(((1-uv[m,1])*S).astype(int),0,S-1),np.clip((uv[m,0]*S).astype(int),0,S-1)],0); ax=np.abs(q[:,0]); face=((ax>.028)&(ax<.052)&(q[:,2]<-.026)&(q[:,2]>-.050)&(q[:,1]>-.036))|((ax<.030)&(q[:,2]>.030)&(q[:,2]<.052)&(q[:,1]>-.02))
+    if face.sum()<9: return
+    F_=at_(face); w=smooth(-.128,-.150,q[:,2]); goal=np.tile(F_,(len(v),1)); hands=np.zeros(len(v),bool)
+    for s in('_l','_r'):
+        a,b,c_=P['upperarm'+s],P['lowerarm'+s],P['hand'+s]; d=(c_-b)/np.linalg.norm(c_-b); t=(v-b)@d; r=np.linalg.norm(v-b-np.outer(t,d),axis=1); L=np.linalg.norm(c_-b); m=(t>-.02)&(r<.085)&(np.sign(v[:,0])==np.sign(c_[0])); back=(t>L+.02)&(t<L+.085)&(r<.075)&(np.sign(v[:,0])==np.sign(c_[0])); hands|=back
+        if back.sum()<9: continue
+        H_=at_(back); k=np.clip(t/L,0,1)[:,None]; inner=np.clip(-(v-b-np.outer(t,d))[:,0]*np.sign(c_[0])/.04,-1,1)[:,None]; goal[m]=((F_*(1-k)+H_*k)*(1+.05*inner))[m]; w[(t>L-.035)&(r<.10)&(np.sign(v[:,0])==np.sign(c_[0]))]*=(1-smooth(L-.035,L+.004,t))[(t>L-.035)&(r<.10)&(np.sign(v[:,0])==np.sign(c_[0]))]
+    w*=smooth(P['pelvis'][2]-.25,P['pelvis'][2]-.10,v[:,2])+hands*0.; f=M['f']; A_=lambda x:np.linalg.norm(np.cross(x[:,1]-x[:,0],x[:,2]-x[:,0]),axis=1).sum(); U3=np.c_[uv,np.zeros(len(uv))]; g=f[(w[f]>.5).all(1)]
+    if len(g)<50: return
+    mm=math.sqrt(A_(U3[g])/max(A_(v[g]),1e-9))*S/1000; o_=ok.astype(np.float32); B=lambda s:cv2.GaussianBlur(im*o_[...,None],(0,0),max(.8,s*mm))/np.maximum(cv2.GaussianBlur(o_,(0,0),max(.8,s*mm)),1e-3)[...,None]; a,b=B(2.6),B(30.); wm,m2=spread(uv,f,w,S); wm=np.clip(margin(wm,m2,8)[...,:1],0,1).astype(np.float32); lw=np.array([.30,.59,.11],np.float32); z=(wm[...,0]>.8)&(o_>0); st=float(np.std(np.log(np.maximum(a[z]@lw,.01)/np.maximum(b[z]@lw,.01)))); off=float(np.log(np.median(im[z]@lw)/float(F_@lw)))
+    say('arms and chest: stains %.3f, lighter than the face by %.2f (%.2f px per mm)'%(st,off,mm))
+    if float(F_@lw)>.46: return                                                          # a light skin reddens and pales by itself: that belongs to it
+    gm=np.zeros((S,S,3),np.float32)
+    for k in range(3): x,m2=spread(uv,f,goal[:,k],S); gm[...,k]=margin(x,m2,8)[...,0]
+    r_=(im@lw)[...,None]/np.maximum(a@lw,.02)[...,None]; new=gm*r_**.70*(im/np.maximum(a,.02)/np.maximum(r_,.05))**.30*(a/np.maximum(b,.02))**.22; im[...]=im*(1-wm)+np.clip(new,0,1)*wm; say('arms and chest have the colour of face and hands now')
 def wardrobe():
     """garment -> the cloth it is made of, from the wardrobe (gp_wear.py)"""
     d=dict(tee='jersey',shirt='linen',jacket='twill',pants='twill',knit='knit',fleece='fleece',blazer='suiting'); o={}
@@ -301,18 +326,22 @@ def wardrobe():
     except Exception as e: say('nothing known about the cloth:',repr(e)[:160])
     return o
 STUFF=wardrobe()
-def tint(im,a,c):
-    a=.65*a.astype(np.float32)
+def tint(im,a,c,m=.65):
+    a=m*a.astype(np.float32)
     for q in range(3): im[...,q]*=1-a; im[...,q]+=float(c[q])*a
 for k in ORDER:
     if k not in T or k in('eyes','hair','brows','lashes'): continue
-    G=T[k]; x=np.ascontiguousarray(picture(k+'_n')); ok_=baked(x); x=cv2.GaussianBlur(margin(x,ok_,6,(32768,32768,32768)),(0,0),.6); own=G['f'][G['own']] if 'own' in G else G['f']; nm,m=tangent_map(G['uv'],own,G['n'],G['t'],x,flip=turn<0); del x; S=nm.shape[0]; px=max(8,S//170); nm=margin(nm,m,px,(128,128,255)); nm=cv2.addWeighted(nm,.52,cv2.GaussianBlur(nm,(0,0),S/512),.48,0) if k=='skin' else nm; c=picture(k+'_c').copy(); okc=real(c); assert okc.mean()>.01,'the picture of '+k+' is empty'
+    G=T[k]; x=np.ascontiguousarray(picture(k+'_n')); ok_=baked(x); x=cv2.GaussianBlur(margin(x,ok_,6,(32768,32768,32768)),(0,0),.6); hollow=fg_folds.paint(FOLD,k,x,source(k),D,flip,spread) if FOLD is not None and k.startswith('cloth_') else None; own=G['f'][G['own']] if 'own' in G else G['f']; nm,m=tangent_map(G['uv'],own,G['n'],G['t'],x,flip=turn<0); del x; S=nm.shape[0]; px=max(8,S//170); nm=margin(nm,m,px,(128,128,255)); nm=cv2.addWeighted(nm,.52,cv2.GaussianBlur(nm,(0,0),S/512),.48,0) if k=='skin' else nm; c=picture(k+'_c').copy(); okc=real(c); assert okc.mean()>.01,'the picture of '+k+' is empty'
     if k=='skin':
         im=c.astype(np.float32)/255.; M=source('skin'); on=fh.Onskin(M['v'],M['f'],M['uv'],S)
-        if RIG: complexion(im,M,on)
+        dark_=bool(RIG) and complexion(im,M,on); RIG and even(im,M,okc)
+        if RIG: im[...]=fg_skin.temples(im,M['v'],M['f'],M['uv'],(P['eye_l']+P['eye_r'])/2,say)          # the photographs are pale around the ears
         for kd,X,R,C,L in HAIR:                                                          # shade of the roots, then the roots themselves
             cc=srgb(C[:,0]).mean(0) if kd!='hair' else srgb(np.clip(C.mean(1)*1.12,0,1)).mean(0); cc=cc*.65+cc.mean()*.35 if kd=='hair' and np.median(L)<.0075 else cc          # the skin between the locks has nearly their colour: no dark gaps
-            if kd=='hair': d=on.shade(X[:,0]); d*=max(1.,9000/len(X))**1.2; dm=np.quantile(d[d>.05],.6) if (d>.05).any() else 1.; a=cv2.resize(1-np.exp(-d/max(dm,.25)*1.5),(S,S),interpolation=cv2.INTER_LINEAR)*.93; tint(im,a,cc)
+            if kd=='hair':
+                d=on.shade(X[:,0]); d*=max(1.,9000/len(X))**1.2; dm=np.quantile(d[d>.05],.6) if (d>.05).any() else 1.; a=cv2.resize(1-np.exp(-d/max(dm,.25)*1.5),(S,S),interpolation=cv2.INTER_LINEAR)*.93
+                if dark_ and np.median(L)<.02: g_=cv2.GaussianBlur(rnd.normal(0,1,(S,S)).astype(np.float32),(0,0),.9); a=1-(1-np.clip(a,0,.999))**(3.2+.9*g_/max(float(g_.std()),1e-6)); tint(im,np.clip(a,0,1),cc*.9,.94)          # short dark hair on dark skin: no light skin between the hairs, a fine grain instead
+                else: tint(im,a,cc)
             elif kd=='beard': d=on.shade(X[:,0],.0030); dm=np.quantile(d[d>.05],.5) if (d>.05).any() else 1.; a=cv2.resize(1-np.exp(-(d/max(dm,.15))*1.1),(S,S),interpolation=cv2.INTER_LINEAR)*.80; tint(im,a,cc)
             elif kd=='brows': d=on.shade(X[:,1],.0009); a=cv2.resize(1-np.exp(-d*.42),(S,S),interpolation=cv2.INTER_LINEAR)*.38; tint(im,a,cc)
             far_=.0035 if kd=='hair' else .012 if kd=='brows' else .0016; g=rnd.permutation(len(X))[:26000 if kd!='brows' else 4000]; u=np.minimum(1,far_/np.maximum(L[g],1e-4)); t=np.linspace(0,1,5)[None]*u[:,None]*(X.shape[1]-1); i=np.minimum(t.astype(int),X.shape[1]-2); w=(t-i)[...,None]; r_=np.arange(len(g))[:,None]; Y=X[g][r_,i]*(1-w)+X[g][r_,i+1]*w; on.draw(im,Y,np.tile(np.array([1,1,.95,.8,.5])*.00004,(len(g),1)),np.clip(srgb(C[g].mean(1)),0,1),.55*(.4 if np.median(L)<.0075 else 1.) if kd=='hair' else .50 if kd=='brows' else .7)
@@ -320,7 +349,8 @@ for k in ORDER:
     if k.startswith('cloth_') and STUFF:                                                 # colour that has gone where the cloth rubs
         try: M=source(k); c=fg_worn.worn(who,k,c,M,D[k+'|part'][M['at']],I['parts'],STUFF,P,say)
         except Exception as e: say('NOT WORN',k,repr(e)[:200])
-    c=margin(c,okc,px); rg_=np.ascontiguousarray(picture(k+'_r')); h=rg_.shape[0]; rg_=margin(rg_,real(rg_),px); o,mm=spread(G['uv'],own,occ[k],h); o=margin(o,mm,px)[...,0]; orm=np.dstack([(np.clip(o,0,1)*255+.5).astype(np.uint8),rg_[...,1],rg_[...,2]])
+    if hollow is not None: q=cv2.resize(cv2.GaussianBlur(hollow,(0,0),1.),(c.shape[1],c.shape[0]),interpolation=cv2.INTER_LINEAR)[...,None]; c=np.clip(c*(1-.13*q)+.5,0,255).astype(np.uint8)          # what lies deep in a fold is darker
+    c=margin(c,okc,px); rg_=np.ascontiguousarray(picture(k+'_r')); h=rg_.shape[0]; rg_=margin(rg_,real(rg_),px); o,mm=spread(G['uv'],own,occ[k],h); o=margin(o,mm,px)[...,0]; o=o*(1-.34*cv2.resize(cv2.GaussianBlur(hollow,(0,0),1.),(h,h),interpolation=cv2.INTER_AREA)) if hollow is not None else o; orm=np.dstack([(np.clip(o,0,1)*255+.5).astype(np.uint8),rg_[...,1],rg_[...,2]])
     if k=='skin': th=D['skin|thick'].astype(float)[M['at']]; b,mm=spread(M['uv'],M['f'],np.exp(-th/.0065),h); orm[...,2]=(np.clip(margin(b,mm,px)[...,0],0,1)*255+.5).astype(np.uint8)
     al=picture(k+'_a') if I['slots'][k].get('alpha') and k=='glasses' else None
     if al is not None: c=np.dstack([c,cv2.resize(al,(S,S),interpolation=cv2.INTER_LINEAR)])

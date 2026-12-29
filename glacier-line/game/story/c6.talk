@@ -58,8 +58,12 @@ you: "15 February. Grauholz came himself. He says that I can choose."
 you: "My brother is eleven. What is there to choose."
 mira: He did not kill her. He sent her away.
 you: Here is her railway pass. Anna Rieder, twenty three. I know this face.
-* [slip>=2] That is Nelly. -> sure
-* She looks like somebody. -> think
+-> milk
+= milk
+if slip>=2 else pick
+you: With milk or without. She asks everybody.
+mira: She did not ask Ruedi.
+-> pick
 = think
 mira: Give it to me. Imagine her with white hair. Imagine her with a coffee pot.
 -> sure
@@ -69,6 +73,14 @@ you: She greased the door. She came up here, again and again. She brought me the
 tomas: Fifty years she has been looking up at this mountain. And nobody ever asked her why.
 do set know_anna 1
 -> end
+= pick
+mira: Whose face? Say it.
+* Klara. -> nearly
+* Nelly. -> sure
+* I do not know. -> think
+= nearly
+mira: Close. But fifty years too young.
+-> think
 
 == c6_radio
 radio: Grauholz site to everybody. We are starting. I repeat, we are starting now. The boss does not want to wait for the evening.

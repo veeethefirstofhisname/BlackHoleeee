@@ -53,17 +53,57 @@ martin: I will pay for your studies. Anywhere in the world. And you go home with
 = money
 martin: He built a valley with it.
 do set martin_admits 1
--> bye
+-> named
 = anna
 martin: I was eight years old. They told me that there had been an accident. I have been telling it ever since. One gets very good at it.
 do set martin_doubts 1
--> bye
+-> named
 = bye
 martin: The concrete comes at sunset. Between you and me, it can also come a little earlier. Drive carefully.
+-> end
+= named
+if martin_knows else nobody
+martin: Your grandfather was a stubborn man as well, Mr Steiner. Look what it got him.
+you: It got him a grandson.
+-> bye
+= nobody
+martin: This morning you told me that you were nobody. Stay nobody. It is cheaper.
+you: My name is Steiner.
+martin: Yes. I was afraid of that.
+do set martin_knows 1
+-> bye
+
+== c4_dark
+mira: The light is gone. Out on the lake.
+tomas: It is not gone. It is only switched off.
+aylin: Then I would like to be somewhere else when it is switched on again.
+-> end
+
+== c4_rope
+aylin: This rope was not here before. And it is wet.
+tomas: Boots. Up to the gate, and back to the water. Those are not feet, those are boats.
+mira: He stood here. While we were on the telephone.
 -> end
 
 == c4_receipt
 tomas: A tin full of receipts. "Four boats. Paid in cash, 9 March 1974." And round it a paper band, because why should one throw away a good band.
 mira: He could not even part with the wrapping. That is the thing with misers. They keep the evidence.
 do add traces 1; set trace_boats 1
+-> end
+
+# --- on the ride
+
+== c4_bucket
+mira: How long can one swim in this water?
+aylin: Long enough to be sorry. Keep bailing.
+tomas: I repair trains. A train has never done this to me.
+aylin: Sing something, Tomas. It helps.
+tomas: Against the waves?
+aylin: Against Mira.
+-> end
+
+== c4_follows
+mira: That light. When we turn, it turns.
+tomas: Perhaps somebody likes the way we steer.
+aylin: Nobody likes the way we steer.
 -> end

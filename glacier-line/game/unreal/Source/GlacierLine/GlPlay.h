@@ -29,6 +29,9 @@ struct FGlChoices
 	double Mouse = 1, Volume = 1, Music = .7, Fov = 78, Shake = 1;
 	bool bInvert = false, bSubtitles = true, bInstruments = true;
 	int32 Quality = 3;
+	double Vibration = 1;                              // of the gamepad
+	bool bFollow = true;                               // the view of a driver turns back to the road
+	FString Learned;                                   // which keys the player knows (gl::Teach::text). Written while he plays
 
 	/// the one and only, read from the file at the first call
 	static FGlChoices& Get();

@@ -29,7 +29,8 @@ inline const std::vector<Station>& stations() {
         {"mira", "mira", "letters", "", "", "at mira_letters", "stand"}, {"martin", "grauholz", "letters", "", "", "at martin_hotel", "stand"}, {"hess", "hess", "letters", "", "", "at hess", "sit"}, {"gina", "gina", "letters", "", "", "at gina", "stand"},
         {"frei", "frei", "letters", "", "", "at frei", "stand"}, {"amsler", "amsler", "letters", "", "", "at amsler", "stand"}, {"vreni", "vreni", "letters", "", "", "at vreni", "stand"}, {"vogt", "vogt", "letters", "", "", "at vogt", "stand"},
         {"bieri", "bieri", "letters", "", "", "at bieri", "stand"}, {"lauber", "lauber", "letters", "", "", "at lauber", "stand"}, {"aldo", "aldo", "letters", "", "", "at aldo", "stand"}, {"demir", "demir", "letters", "", "", "at demir", "stand"},
-        {"marta", "marta", "letters", "", "", "at marta", "stand"}, {"rosa", "rosa", "letters", "", "", "at rosa", "stand"}, {"ueli", "ueli", "letters", "", "", "at ueli", "stand"}, {"egli", "egli", "letters", "", "", "in lake_boat", "sit"},
+        {"marta", "marta", "letters", "", "", "at marta", "stand"}, {"rosa", "rosa", "letters", "", "", "at rosa", "stand"}, {"ueli", "ueli", "letters", "", "", "at ueli", "stand"}, {"ueli", "ueli", "c7", "c7_couple", "", "at ueli_bridge", "stand"},
+        {"band_1", "band_1", "letters", "", "", "at band_1", "stand"}, {"band_1", "band_1", "c7", "c7_couple", "", "at band_1_bridge", "stand"}, {"band_2", "band_2", "letters", "", "", "at band_2", "stand"}, {"band_2", "band_2", "c7", "c7_couple", "", "at band_2_bridge", "stand"}, {"band_3", "band_3", "letters", "", "", "at band_3", "stand"}, {"band_3", "band_3", "c7", "c7_couple", "", "at band_3_bridge", "stand"}, {"band_4", "band_4", "letters", "", "", "at band_4", "stand"}, {"band_4", "band_4", "c7", "c7_couple", "", "at band_4_bridge", "stand"}, {"band_5", "band_5", "letters", "", "", "at band_5", "stand"}, {"band_5", "band_5", "c7", "c7_couple", "", "at band_5_bridge", "stand"}, {"band_6", "band_6", "letters", "", "", "at band_6", "stand"}, {"band_6", "band_6", "c7", "c7_couple", "", "at band_6_bridge", "stand"}, {"band_7", "band_7", "letters", "", "", "at band_7", "stand"}, {"band_7", "band_7", "c7", "c7_couple", "", "at band_7_bridge", "stand"}, {"egli", "egli", "letters", "", "", "in lake_boat", "sit"},
         {"rosmarie", "rosmarie", "letters", "", "", "at rosmarie", "stand"},
         // guests on the platform in the morning, and half the village at the bridge in the evening
         {"crowd_1", "guest_1", "c2", "", "c2_photo", "at waiting_1", "stand"}, {"crowd_2", "guest_2", "c2", "", "c2_photo", "at waiting_2", "stand"}, {"crowd_3", "woman_1", "c2", "", "c2_photo", "at waiting_3", "stand"},
@@ -60,8 +61,8 @@ inline std::vector<Berth> berths(int r, const V3& near_to) {
     const auto seat = [&](std::size_t k) { const Seat& s = c.seats[k]; o.push_back({s.at, s.yaw, s.stands, s.door, static_cast<int>(k), seat_height(c, static_cast<int>(k))}); };
     const auto more = [&](const V3& at, double yaw, bool stands, std::size_t like, double high = -1) { o.push_back({at, yaw, stands, c.seats[like].door, -1, high < 0 ? seat_height(c, static_cast<int>(like)) : high}); };
     if (c.kind == RideKind::Engine) { if (near_to.y >= 0) { seat(1); seat(2); more({.92, 4.20, 1.36}, -.35, true, 1); more({.05, 3.35, 1.36}, 0, true, 1); more({-.05, 2.60, 1.36}, 0, true, 1); } else { seat(3); seat(4); more({0, -3.95, 1.36}, kPi, true, 3); more({.05, -3.20, 1.36}, kPi, true, 3); more({-.05, -2.50, 1.36}, kPi, true, 3); } return o; }
-    if (c.kind == RideKind::Boat) { more({-.34, .10, .16}, 0, false, 1); more({.34, .10, .16}, 0, false, 1); more({0, 1.0, .20}, 0, false, 2); return o; }
-    if (c.kind == RideKind::Car && c.name != "post_bus") { seat(1); if (c.model == "jeep_body") { more({-.32, -1.24, .585}, .06, false, 0, .30); more({.32, -1.24, .585}, -.06, false, 1, .30); more({0, -1.24, .585}, 0, false, 1, .30); } else { more({-.34, -.92, .235}, 0, false, 0, .15); more({.34, -.92, .235}, 0, false, 1, .15); } return o; }
+    if (c.kind == RideKind::Boat) { seat(1); seat(3); seat(2); return o; }
+    if (c.kind == RideKind::Car && c.name != "post_bus") { for (std::size_t k = 1; k < c.seats.size(); ++k) seat(k); return o; }
     std::vector<std::pair<double, std::size_t>> n; for (std::size_t k = c.kind == RideKind::Car ? 1 : 0; k < c.seats.size(); ++k) n.emplace_back(std::abs(c.seats[k].at.y - near_to.y) + .4 * std::abs(c.seats[k].at.x - near_to.x), k); std::sort(n.begin(), n.end()); for (std::size_t i = 0; i < n.size() && i < 12; ++i) seat(n[i].second); return o;
 }
 
@@ -114,7 +115,7 @@ struct Company {
     const Station* job(const Play& p, const std::string& who) const { const Station* j = job(p, who, reached); return j || telling.empty() || std::none_of(voices.begin(), voices.end(), [&](const Plot::Voice& v) { return v.others.count(who) > 0; }) ? j : job(p, who, p.plot.now()); }
     static const Station* job(const Play& p, const std::string& who, const StoryState& s) {
         for (const Person& q : p.people) if (q.here && q.role == who) return nullptr; const auto played = [&](const char* m) { return std::strncmp(m, "guest_", 6) == 0 && p.people[static_cast<std::size_t>(m[6] - '1' + 4)].here; }; const std::string c = p.plot.chapter().empty() ? "letters" : p.plot.chapter();
-        for (const Station& f : stations()) if (who == f.who && fits(f.chapters, c) && (!*f.from || holds(s, f.from)) && !(*f.until && holds(s, f.until))) return played(f.model) ? nullptr : &f; return nullptr;
+        for (const Station& f : stations()) if (who == f.who && fits(f.chapters, c) && (std::strncmp(f.where, "at band_", 8) != 0 || c != "letters" || village::rehearses(p)) && (!*f.from || holds(s, f.from)) && !(*f.until && holds(s, f.until))) return played(f.model) ? nullptr : &f; return nullptr;
     }
 
     // ------------------------------------------------------------------ once per picture
@@ -122,7 +123,7 @@ struct Company {
         if (people.empty()) for (const Station& f : stations()) { bool twice = false; for (const Extra& e : people) twice = twice || e.who == f.who; if (!twice) { Extra e; e.who = f.who; e.phase = 3.7 * static_cast<double>(people.size()); people.push_back(e); } }
         eye = view; now = p.clock; const Person& h = p.people[0]; if (!h.here) return; listen(p); reach(p); dark = p.black > .95 || !known;
         if (!known || (was.ride == h.s.ride ? length(h.s.at - was.at) > 2.5 + 30 * dt : length(p.world(h.s) - p.world(was)) > 6)) { path.clear(); settled = false; ++round; } known = true; was = h.s; trail(p, h.s, dt);
-        int n = 0; for (Extra& e : people) { e.job = job(p, e.who); if (e.job && std::strcmp(e.job->where, "with") == 0) ++n; } if (n != followers) { followers = n; ++round; }
+        int n = 0; for (Extra& e : people) { const Station* const before = e.job; e.job = job(p, e.who); if (!e.job && before && e.here && p.plot.chapter() == "letters" && std::strncmp(before->where, "at band_", 8) == 0 && seen(p, feet_of(p, e))) e.job = before; if (e.job && std::strcmp(e.job->where, "with") == 0) ++n; } if (n != followers) { followers = n; ++round; }
         chapter = p.plot.chapter(); post = nullptr; for (const Second& q : seconds()) { if (!open(p, q.step)) continue; const Spot *a = p.v->places.find(q.here), *b = p.v->places.find(q.there); if (!a || !b || a->planned || b->planned) continue; const V3 w = p.world(h.s), x = valley(p, ride_number(a->in), a->at), y = valley(p, ride_number(b->in), b->at); if (length(w - x) < 7 && length(w - x) <= length(w - y) + .01) { post = &q; break; } }
         int k = 0; for (Extra& e : people) {
             e.doing = ""; e.lamp = false; if (e.job && e.job_of != e.job->where) { e.job_of = e.job->where; e.stage = 0; e.wait = 0; if (std::strncmp(e.job->where, "walk:", 5) != 0) e.rove = village::Rover(); } if (!e.job) { if (e.here && (!seen(p, feet_of(p, e)) || (e.wait += dt) > 20)) { e.here = false; e.wait = 0; } continue; }
@@ -229,13 +230,16 @@ struct Company {
 
     // ------------------------------------------------------------------ in vehicles
     bool berth_free(const Play& p, const Extra& e, int r, const Berth& b) const {
+        if (keeps_free(p, e, r, b.at)) return false;
         for (const Person& q : p.people) if (q.here && q.s.ride == r && length(q.s.at - b.at) < .42) return false; if (b.seat >= 0 && Play::sheet(r).kind == RideKind::Coach && p.taken(r, b.seat)) return false; if (Play::sheet(r).kind == RideKind::Coach && r == 1 && length(b.at - V3(.52, 2.945, 1.02)) < .3 && e.who != "mira") return false;
         for (const Extra& o : people) if (&o != &e && o.here && ((o.s.ride == r && (o.sits || o.berth_in == r) && length(o.s.at - b.at) < .40) || (o.berth_in == r && length(o.to - b.at) < .40))) return false; return true;
     }
+    /// the back seat of somebody of the story, whose place in front a player has taken: the friends of the computer leave it to him
+    static bool keeps_free(const Play& p, const Extra& e, int r, const V3& at) { const mates::Kept* const k = mates::kept(p, r); if (!k || !e.job || std::strcmp(e.job->where, "with") != 0) return false; const auto& s = Play::sheet(r).seats; if (length(at - s[static_cast<std::size_t>(k->seat)].at) > .3) return false; for (const Person& q : p.people) if (q.here && q.s.ride == r && q.s.seat == 1) return true; return false; }
     /// gets into a vehicle: walks to its door first, if that is near
     void board(const Play& p, Extra& e, int r, double dt) {
         Pose c; if (r < 0 || !p.pose(r, c)) return; const Stand& h = p.people[0].s; std::vector<Berth> b = berths(r, h.ride == r ? h.at : V3()); if (b.empty()) return; const auto fits_ = [&](int i) { return i >= 0 && static_cast<std::size_t>(i) < b.size() && berth_free(p, e, r, b[static_cast<std::size_t>(i)]); };
-        if (e.berth_in == r && (e.sits || e.s.ride == r) && e.wait < 0) { for (const Person& q : p.people) if (q.here && q.s.ride == r && length(q.s.at - e.s.at) < .42) { e.berth_in = -1; break; } if (e.berth_in == r) return; }          // sits already, and nobody has taken the place
+        if (e.berth_in == r && (e.sits || e.s.ride == r) && e.wait < 0) { for (const Person& q : p.people) if (q.here && q.s.ride == r && length(q.s.at - e.s.at) < .42) { e.berth_in = -1; break; } if (keeps_free(p, e, r, e.s.at)) e.berth_in = -1; if (e.berth_in == r) return; }          // sits already, and nobody has taken the place
         const std::string in_ = "in " + Play::sheet(r).name; const bool mine = in_ == e.job->where, kept = !mine && std::any_of(people.begin(), people.end(), [&](const Extra& o) { return o.job && in_ == o.job->where; });
         int k = -1; for (int i = kept ? 1 : 0; i < static_cast<int>(b.size()) && k < 0; ++i) if (fits_(i)) k = i; if (k < 0) { if (e.s.ride < 0) halt(p, e, dt); else if (e.s.ride != r || e.sits) { V3 g; if (e.s.ride >= 0 && way_out(p, e, g)) put(p, e, -1, g, 0); } return; } const Berth& t = b[static_cast<std::size_t>(k)]; if (e.wait < 0) e.wait = 0; e.wait += dt; const V3 door = from_ride(c, t.door), me = feet_of(p, e); const double far = std::hypot(door.x - me.x, door.y - me.y);
         const bool in = e.s.ride == r || dark || p.speed(r) > .5 || e.wait > 7 || far < .8 || far > 16 || Play::sheet(r).kind == RideKind::Coach || (Play::sheet(r).kind == RideKind::Engine && e.s.ride >= 0) || !clear(p, me, V3(door.x, door.y, me.z)); if (!in) { change_ride(p, e, -1); walk(p, e, {door.x, door.y, me.z}, 1.6 + .4 * e.wait, dt); return; }
@@ -245,7 +249,8 @@ struct Company {
     void ride_along(const Play& p, Extra& e, int r, int k, double dt) {
         const Stand& h = p.people[0].s; Pose c; if (r < 0 || !p.pose(r, c)) return; if (std::strcmp(e.job->chapters, "letters") == 0) { board(p, e, r, dt); return; }          // the fisherman of the open valley belongs into his boat and goes with nobody
         if (!e.here && !dark) if (const Spot* q = p.v->places.find(e.who)) if (q->in.empty() && length(q->at - p.world(h)) < 60) put(p, e, -1, q->at, q->yaw);
-        if (h.ride == r || (e.here && e.s.ride < 0 && length(c.at - feet_of(p, e)) < 5)) board(p, e, r, dt); else if (!(e.here && e.s.ride == r)) follow(p, e, k, dt);
+        bool in = false; for (const Person& q : p.people) in = in || (q.here && q.s.ride == r);          // with several cars the first player may sit in another one
+        if (in || (e.here && e.s.ride < 0 && length(c.at - feet_of(p, e)) < 5)) board(p, e, r, dt); else if (!(e.here && e.s.ride == r)) follow(p, e, k, dt);
     }
     /// a place on the ground beside the vehicle in which one sits
     bool way_out(const Play& p, const Extra& e, V3& g) const { const int r = e.s.ride; const RideSheet& c = Play::sheet(r); int k = -1; double best = 1e9; for (std::size_t i = 0; i < c.seats.size(); ++i) { const double d = std::abs(c.seats[i].at.x - e.s.at.x) * 2 + std::abs(c.seats[i].at.y - e.s.at.y); if (d < best) { best = d; k = static_cast<int>(i); } } if (k < 0 || !p.beside(r, k, g)) return false; V3 q; for (int i = 0; i < 6 && crowded(p, &e, g, .6); ++i) if (p.free_place(g, i + 1, q) && !crowded(p, &e, q, .6)) { g = q; break; } return true; }

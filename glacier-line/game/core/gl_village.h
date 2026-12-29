@@ -275,6 +275,8 @@ inline const std::vector<Round>& rounds() {
     return all;
 }
 inline bool raining(const Play& p) { return p.weather.rain > .12 || p.weather.storm > .3; }
+/// the band of the village stands on the quay by day and when it is dry
+inline bool rehearses(const Play& p) { return p.weather.hour >= 9 && p.weather.hour < 20 && !raining(p); }
 /// the round of this name that fits the weather and the hour; nullptr: he is at home
 inline const Round* round(const std::string& name, bool rain, double hour) { for (const Round& r : rounds()) { const std::string n = r.tour->name; if ((n == name || (r.tour->rain && n == name + "_rain")) && (r.tour->rain != 0) == rain && hour >= r.tour->from && hour < r.tour->until) return &r; } return nullptr; }
 

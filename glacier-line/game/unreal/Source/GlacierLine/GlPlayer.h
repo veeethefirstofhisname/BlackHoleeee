@@ -58,11 +58,14 @@ private:
 	void Take(const TArray<uint8>& Piece, bool bSafe);
 	void ReadHands(UGlPlay& Play, float DeltaTime);
 	void FollowMouse(bool bWants);
+	/// the two motors of the gamepad, 0 to 1. The only place that knows how the engine wants it
+	void Rumble(double Low, double High);
 
 	FGlPieces Coming;
 	TArray<TArray<uint8>> Going;                      // pieces of safe parcels that wait for their turn
 	double Yaw = 0, Pitch = 0;                        // where the player looks, added up from mouse and stick, radians
 	bool bRuns = false;                               // the left stick was pressed: runs until it is let go
+	uint64 Heavy = 0, Light = 0;                      // the motors that run now, as the engine calls them
 	int32 Round = -1;                                 // the game that these belong to
 	int32 Mouse = -1;                                 // what the cursor does now: 1 free, 0 caught, -1 not set yet
 	FVector Eye = FVector::ZeroVector;                // where the camera was in the last picture

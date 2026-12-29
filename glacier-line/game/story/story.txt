@@ -61,6 +61,31 @@ extra c1_timetable
   need   c1_order
   on     use timetable_book
   do     say c1_timetable
+# on the ride
+ride c1_course
+  need   c1_wall
+  on     pass ride_course
+  do     say c1_course
+ride c1_potlid
+  need   c1_wall
+  on     pass ride_potlid
+  do     say c1_potlid
+ride c1_paper
+  need   c1_wall
+  on     pass ride_paper
+  do     say c1_paper
+ride c1_hard
+  need   c1_wall
+  on     brake loco
+  do     say c1_hard
+ride c1_harder
+  need   c1_wall c1_hard
+  on     brake loco
+  do     say c1_harder
+ride c1_stands
+  need   c1_wall
+  on     still loco 75
+  do     say c1_stands
 
 chapter c2 "The village" clock 8:10 weather morning at platform
 step c2_arrive
@@ -78,7 +103,7 @@ step c2_photo
   on     use photo_wall
   do     give photo_1974; say c2_photo; save church_door
 step c2_stand
-  goal   Stand where the photograph was taken and hold it up.
+  goal   Go back to the platform. Stand where the photograph was taken and hold it up.
   need   c2_photo
   on     match photo_spot
   do     say c2_match
@@ -133,6 +158,35 @@ extra c3_envelope
   need   c3_drive !c3_pickup
   on     use ruedi_drawer
   do     say c3_envelope
+# on the ride
+ride c3_dog
+  need   !c3_drive
+  on     pass ride_dog
+  do     say c3_dog
+ride c3_demir
+  need   !c3_drive
+  on     pass ride_demir
+  do     say c3_demir
+ride c3_asked
+  need   c3_escape
+  on     pass ride_asked
+  do     say c3_asked
+ride c3_shoes
+  need   c3_escape
+  on     pass ride_shoes
+  do     say c3_shoes
+ride c3_ditch
+  need   !c3_pickup
+  on     skid blue_car
+  do     say c3_ditch
+ride c3_list
+  need   c3_ditch
+  on     skid blue_car
+  do     say c3_list
+ride c3_break
+  need   !c3_drive
+  on     still blue_car 60
+  do     say c3_break
 
 chapter c4 "Across the water" clock 15:20 weather storm at jetty
 step c4_boats
@@ -150,7 +204,7 @@ step c4_aboard
   on     enter motor_boat
   do     save motor_boat; sound motor_starts
 step c4_middle
-  goal   Cross the lake to the old boathouse. Take the waves with the bow, and keep bailing.
+  goal   Cross the lake to the old boathouse. Take the waves with the bow, and hold {bail} to bail the water out.
   need   c4_aboard
   on     reach lake_middle
   do     boat motor_dies; say c4_middle
@@ -196,7 +250,7 @@ step c4_phone
   goal   The telephone is ringing.
   need   c4_sheet
   on     use boathouse_phone
-  do     say c4_phone
+  do     say c4_phone; say c4_dark
 step c4_leave
   goal   Back to the boat. The storm is moving on.
   need   c4_phone
@@ -207,6 +261,20 @@ extra c4_receipt
   need   c4_light
   on     use tin_box
   do     say c4_receipt
+extra c4_rope
+  goal   There is a wet rope on the slip. It was not there before.
+  need   c4_phone
+  on     use slip_rope
+  do     say c4_rope
+# on the ride
+ride c4_bucket
+  need   c4_restart !c4_land
+  on     pass ride_bucket
+  do     say c4_bucket
+ride c4_follows
+  need   c4_restart !c4_land
+  on     pass ride_follows
+  do     say c4_follows
 
 chapter c5 "Behind the waterfall" clock 17:30 weather clearing at river_mouth
 step c5_sepp
@@ -258,6 +326,23 @@ extra c5_barn
   need   c5_up
   on     use barn_nail
   do     say c5_barn
+# on the ride
+ride c5_gear
+  need   c5_sepp !c5_up
+  on     pass ride_gear|pass ride_gear_west
+  do     say c5_gear
+ride c5_drinks
+  need   c5_sepp !c5_up
+  on     pass ride_drinks|pass ride_drinks_west
+  do     say c5_drinks
+ride c5_lent
+  need   c5_sepp !c5_up
+  on     pass ride_lent|pass ride_lent_west
+  do     say c5_lent
+ride c5_inlaw
+  need   c5_sepp !c5_up
+  on     skid green_car
+  do     say c5_inlaw
 
 chapter c6 "The lost carriage" clock 18:40 weather inside at iron_door
 step c6_gallery
@@ -265,7 +350,7 @@ step c6_gallery
   on     start
   do     say c6_gallery
 step c6_follow
-  goal   Follow the old rails.
+  goal   Follow the old rails into the mountain.
   need   c6_gallery
   on     see mail_carriage
   do     light mail_1974; say c6_there; save siding_end
@@ -317,7 +402,7 @@ step c7_couple
   on     train coupled mail_carriage
   do     sound coupling; say c7_couple; save cab_seat
 step c7_out
-  goal   Pull the lost carriage out of the mountain and over the bridge. If the wheels slip, use the sand.
+  goal   Pull the lost carriage out of the mountain and over the bridge. Sand on, {sand}, then a little lever. If the wheels slip, less.
   need   c7_couple
   on     train at bridge_end
   do     band stops; say c7_bridge; save cab_seat
@@ -336,3 +421,12 @@ step c7_watch
   need   c7_decide
   on     use nelly_bridge
   do     say c7_watch
+# on the ride
+ride c7_oil
+  need   c7_couple !c7_out
+  on     pass ride_oil
+  do     say c7_oil
+ride c7_back
+  need   c7_couple !c7_out
+  on     pass ride_back
+  do     say c7_back

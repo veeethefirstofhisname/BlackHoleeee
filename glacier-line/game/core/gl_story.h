@@ -11,6 +11,7 @@
 //     two    20                                              two different people have to do it within 20 seconds (alone, a friend played by the computer helps)
 //     do     give watch; say c1_watch; set found 1; save coach_seat
 //   optional steps start with "extra" instead of "step"
+//   ride c1_potlid                                           what people say to each other while somebody drives: core/gl_ramble.h
 //
 // talk files
 //   == c1_watch                                              name of the conversation
@@ -45,7 +46,7 @@ struct StoryState {
 };
 
 struct Step { std::string id, goal; bool extra = false; std::vector<std::string> need, until, on, act; double two = 0; };
-struct Chapter { std::string id, title, weather, at; double clock = 0; std::vector<Step> steps; };
+struct Chapter { std::string id, title, weather, at; double clock = 0; std::vector<Step> steps, rides; };
 struct Line_ { std::string who, text, id; };                                                                    // id: number for subtitles and voices
 struct Answer { std::vector<std::string> need; std::string text, to, id; Line_ line; };                              // line: the answer once more, as the line that the player then says. Without a text it is something one does, such as (Hang up.)
 struct Spoken { double takes = 0; std::string sounds; };                                                         // a recorded voice: its seconds and what the mouth does (Speech::play in gl_body.h)
@@ -65,14 +66,15 @@ struct Story {
     // ------------------------------------------------------------------ reading
     static bool shares(const std::string& w, const char* k) { return w == k; }
     void read_story(const std::string& text) {
-        std::istringstream f(text); std::string raw; int n = 0;
+        std::istringstream f(text); std::string raw; int n = 0; bool on_ride = false;
         while (std::getline(f, raw)) {
             ++n; const std::string l = trim(raw); if (l.empty() || l[0] == '#') continue; const std::size_t b = l.find(' '); const std::string k = l.substr(0, b), r = b == std::string::npos ? "" : trim(l.substr(b));
             if (k == "chapter") { Chapter c; const std::size_t q = r.find('"'), e = r.find('"', q + 1); if (q == std::string::npos || e == std::string::npos) { errors.push_back("line " + std::to_string(n) + ": chapter without a title"); continue; } c.id = trim(r.substr(0, q)); c.title = r.substr(q + 1, e - q - 1); const auto w = words(r.substr(e + 1)); for (std::size_t i = 0; i + 1 < w.size(); i += 2) { if (w[i] == "clock") { const auto h = split(w[i + 1], ':'); c.clock = std::atof(h[0].c_str()) + (h.size() > 1 ? std::atof(h[1].c_str()) / 60 : 0); } else if (w[i] == "weather") c.weather = w[i + 1]; else if (w[i] == "at") c.at = w[i + 1]; else errors.push_back("line " + std::to_string(n) + ": what is " + w[i]); } chapters.push_back(c); }
             else if (chapters.empty()) errors.push_back("line " + std::to_string(n) + ": before the first chapter");
-            else if (k == "step" || k == "extra") { Step s; s.id = r; s.extra = k == "extra"; chapters.back().steps.push_back(s); }
-            else if (chapters.back().steps.empty()) errors.push_back("line " + std::to_string(n) + ": before the first step");
-            else { Step& s = chapters.back().steps.back(); if (k == "goal") s.goal = r; else if (k == "need") { for (auto& w : words(r)) s.need.push_back(w); } else if (k == "until") { for (auto& w : words(r)) s.until.push_back(w); } else if (k == "on") { for (auto& w : split(r, '|')) s.on.push_back(w); } else if (k == "do") { for (auto& w : split(r, ';')) if (!w.empty()) s.act.push_back(w); } else if (k == "two") s.two = std::atof(r.c_str()); else errors.push_back("line " + std::to_string(n) + ": what is " + k); }
+            else if (k == "ride") { on_ride = true; Step s; s.id = r; s.extra = true; chapters.back().rides.push_back(s); }
+            else if (k == "step" || k == "extra") { on_ride = false; Step s; s.id = r; s.extra = k == "extra"; chapters.back().steps.push_back(s); }
+            else if (chapters.back().steps.empty() && !on_ride) errors.push_back("line " + std::to_string(n) + ": before the first step");
+            else { Step& s = on_ride ? chapters.back().rides.back() : chapters.back().steps.back(); if (k == "goal") s.goal = r; else if (k == "need") { for (auto& w : words(r)) s.need.push_back(w); } else if (k == "until") { for (auto& w : words(r)) s.until.push_back(w); } else if (k == "on") { for (auto& w : split(r, '|')) s.on.push_back(w); } else if (k == "do") { for (auto& w : split(r, ';')) if (!w.empty()) s.act.push_back(w); } else if (k == "two") s.two = std::atof(r.c_str()); else errors.push_back("line " + std::to_string(n) + ": what is " + k); }
         }
     }
     /// NAME [with OTHER] "what one calls him before" ["his name" conditions]
@@ -81,7 +83,7 @@ struct Story {
         Neighbour n; if (w.size() == 3) n.with = w[2]; n.before = l.substr(q[0] + 1, q[1] - q[0] - 1); if (q.size() == 4) { n.name = l.substr(q[2] + 1, q[3] - q[2] - 1); n.known = words(l.substr(q[3] + 1)); } folk[w[0]] = n; return true;
     }
     /// small talk (village.talk) has its faces and voices in the same files; who has not read it does not miss it there
-    static bool chatter(const std::string& id) { return id.compare(0, 6, "hello_") == 0; }
+    static bool chatter(const std::string& id) { return id.compare(0, 6, "hello_") == 0 || id.compare(0, 5, "call_") == 0; }
     bool with_village() const { const auto i = talks.lower_bound("hello_"); return i != talks.end() && chatter(i->first); }
     /// the number of the line without the name behind it: .jonas (with his name in it), .mira .tomas .aylin (said by this friend)
     static std::string plain(const std::string& id) { const std::size_t e = id.rfind('.'); if (e == std::string::npos || id.find('.') == e) return id; for (const char* k : {".jonas", ".mira", ".tomas", ".aylin"}) if (id.compare(e, std::string::npos, k) == 0) return id.substr(0, e); return id; }

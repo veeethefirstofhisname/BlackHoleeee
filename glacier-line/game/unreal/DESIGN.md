@@ -215,6 +215,7 @@ public:
 - `Life.sounds` is what the mouth of a speaker does (a row of `voices.txt`); without it the mouth goes by the letters of `Life.says`.
 - `Life.hold`: what the two hands hold (an old letter, the hand lamp). The thing itself is drawn by the rules at its own place (keys from 60900 on, `story/letter_07`, `story/hand_lamp` with its glowing lens), and the hands go to it, never the other way round.
   What villagers hold (`core/gl_hands.h`: telephone, book, newspaper, cup, ball, rod, stick; models `story/hand_*`) has the keys 62000 + 4 x number of the person + 0 to 3 and stands in the list behind its person.
+  The brass band (`core/gl_band.h`, notes in `core/gl_march.h`, made by `tool/march.py` from the notes of the recording; models `story/band_*`, `tool/st_band.py`): seven people `band_1` to `band_7` and Ueli stand on the quay beside the landing stage and at the end of the great bridge. What they do follows from the second of the march that is heard (`Score::band_age`). Their instruments have the keys 64000 + 8 x number of the person + 0 to 7 and stand behind the person in the list too; one that is played rides on the middle of the lips (`Follow.bone` 3). A `Grip.along` that is twice as long as a direction says for certain which way round the hand is; the person does not bend after such a thing, and with three times the length stands still like a statue.
   `Grip::with` and `Drawn::with` say that a place rides on the head or the chest of the person `Drawn::whose`: `hands::hold` and `hands::place` bring it to the real bones. Without them a telephone may miss the ear by some centimetres, nothing else is wrong.
 - Macros: windows.h defines `near`, `far`, `small`, `interface`, `min`, `max`, `IN`, `OUT`; the engine defines `check`, `verify`, `PI`, `TEXT`. The headers in `core/` use some of these as names.
   Only `GlCore.h` includes them, with all these macros pushed away before and brought back afterwards. Everybody else includes `GlCore.h`, never a file of `core/` directly.
@@ -231,6 +232,29 @@ Whoever stands within 2.2 m of somebody of the village and looks at him (30 degr
 - Not spoken to: whoever drives, sits in a car or a boat, runs out of the way, is on the road, is just sitting down, or walks through the rain to the next roof (`Company::idle`, `village::idle`).
 - Several players: a guest asks the host (`Wish::Use` with the place `hello:gina`), everybody near reads and hears it, and the others can talk to other people meanwhile. Mira, Tomas and Aylin say hello with their own voices (`voice_hello_you_1_001_mira`); strangers who play along borrow one of the three.
 - Test: `core/test/run.sh hello`.
+
+### Friends in one car, and friends beside the driver (`core/gl_mates.h`)
+
+- **Seats.** Every car and boat has real seats for all its places (`gl_rides.h`): coupe 4, jeep 5, boats 4. Friends of the computer use the same ones (`berths` in `gl_company.h`) and move, or get out, when a player wants their place. `Seat::feet_from/feet_to` tells the body where the ankles have room; it goes through `Life` and `body::Ask` (`GlPerson.cpp` copies it).
+- **Kept seats** (`kept_seats`): while Ruedi (c3) or Sepp (c5) rides along, one back seat is his. `Play::taken` and `Play::grant` say no, the key says for whom it is.
+- **A second car** (`spares`, from four players on): the white car waits behind the blue one (with eight players the red one as well, because Ruedi needs a seat), the small boat at the jetty, the farm car beside the green one. It is only moved while nobody looks; the white car goes back into the traffic later. The flag `many` lets Klara say so (`c2.talk`).
+- **Ropes.** A boat at a jetty, a quay or a slip stays tied up while people get in, also with somebody at the tiller, and rocks on the waves meanwhile (`mates::tied_up`, `Machine::moored`). The first gas of the helmsman unties it (`mates::casts_off`), whether he is the host or a guest. Out on the lake and at a beach there is nothing to tie it to. The saved game has a line `tied NAME`; without it the boat of whoever saved is free. A parked car holds in the same way until its driver gives gas or brakes (`Machine::parked`).
+- **Chases and arrivals** ask only the people in the vehicle that carries the person of the story (`Plot::carrier`, `Plot::delivered`), not somebody who stayed behind.
+- **Hands beside the driver** (`MateHands`): engine seat 1 has sand and horn, seat 2 the emergency brake, in a boat everybody but the helmsman bails with Space. A guest sends one byte in the third form of `Kind::Mine`, only while he sits there; every message without it ends the work. The host adds it to the hands of the driver; the state carries the byte for everybody, because a guest at the tiller reckons his boat himself (`BoatHands::bail` counts people).
+
+### Talks on the rides (`core/gl_ramble.h`)
+`ride <id>` in `story/story.txt`: `need`, `on pass <place> | brake loco | skid blue_car | still loco 75`, `do say <id>`. No goal, no step waits for it, no key is taken. `Ramble::step` starts it on the host when everybody who has a line sits in the vehicle and nobody speaks; any other conversation breaks it off; no chat while an `escape` step is open. A guest gets it in the text of the plot (line `along`, unknown to older games, which skip it). It comes out of `Plot::voices()` like every other voice, so faces, lips and subtitles need nothing new. `core/test/test_along.cpp` drives every ride at three speeds: whoever adds or lengthens a talk runs it.
+
+### The other boat (`core/gl_lantern.h`)
+`Lantern` (in `Stage`): a boat with a lamp 260 m behind the motor boat, 60 m from the slip as soon as the telephone rings, then without its lamp and away to the river. Models `boat_b`, `story/hand_lamp` with its glow (twice its size), `people/kobel`.
+
+**The last pull** (`core/gl_pull.h`, `Railway::mountain`, `Play::shouts`): the mail carriage never has brakes (`compose`). Behind metre 281 of the siding the collector is down and the motors live on the battery
+(`Train::kBattery`, 1.3 times the weight on the slope). `Train::slime` makes the rails slippery, `spin` is how far the wheels have broken loose: they only catch again when the lever comes back or sand falls. The hook holds up to
+4.4 km/h (`kGentle`), above it the engine bounces off. Beat holds the brake after the hook has closed until the motors carry her (`firm`), pulls the emergency brake after 15 m the wrong way (`caught`), and if she reaches the end of the siding all stand
+coupled at the start again (`crashed`). What Beat and Tomas call out are conversations `call_...` of village.talk, begun by `Plot::call`: subtitles and voices like small talk, but no key belongs to them.
+
+**Swaying and knocking** (`core/gl_sway.h`): `sway()` moves the bodies out of metre and speed only, so it never travels over the net; bogies and wheels stay on the rails. `Stage::rails` plays `joint_1..5` (points and bridge ends: `joint_hard_1..2`)
+for every axle of the four bogies nearest to the ear; from 60 to 80 km/h the old loop `rail_joints` takes over. `Nod` is the head of whoever rides. All of it times `Railway::shaking`, the setting "Shaking" of this computer (set in GlPlay.cpp before every step).
 
 ## 8. The project
 
@@ -271,6 +295,15 @@ replicated except the player controllers, and these carry nothing but bytes.
 3. The camera manager asks `AGlPawn::CalcCamera`, which answers with `UGlPlay::Now().view`.
 4. The widgets of `GlHud` read `UGlPlay::Now().words` when they are painted.
 
+### Keys, lessons and the gamepad's motors (`core/gl_teach.h`, `core/gl_feel.h`)
+
+- The rules write a key as the name of its action, `{sand}`; `GlHud` turns it into the key of the device in the hand (`gl::teach::plain`, `pieces`). **One table**, `gl::teach::actions()`, holds the names for
+  keyboard and gamepad: hints, news, goals, lessons and the page Keys all read it. A new key: a line there, a field in `gl::Hands`, and `ReadHands`. The C++ table and `ReadHands` have to say the same.
+- Lessons: `Words::lesson`, drawn below the hint. `gl::Teach` counts what was done; `FGlChoices::Learned` keeps it in the settings file. Each lesson goes after two uses, or after two long showings.
+- `Session::likes` gives the rules what they need of the settings (view follows the road, shaking). `Show::feel` is what the motors do, `AGlPlayerController::Rumble` the only place that talks to the engine about it.
+  A new blow: play its sound and write its name into `Shudder::blows()`.
+- The own head when walking (`gl::Gait`) is part of `Show::view`, so nothing of it is done in Unreal. Others never see it.
+
 ### Interfaces between the files (the owner may add more, these stay as they are)
 
 ```cpp
@@ -295,7 +328,7 @@ enum class EGlState : uint8 { Reading, Menu, Joining, Playing };                
 struct FGlStart { FString Chapter; FString Slot; bool bFriends = false; FString Address; };                    // Slot: a saved game; bFriends: others may join; Address: join somebody ("" = play here)
 struct FGlSaved { FString Slot, Title; FDateTime When; };
 /// what the player has chosen in the settings, kept in GameUserSettings.ini
-struct FGlChoices { FString Name; double Mouse = 1, Volume = 1, Music = .7, Fov = 78, Shake = 1; bool bInvert = false, bSubtitles = true, bInstruments = true; int32 Quality = 3; static FGlChoices& Get(); void Save(); void Apply(); };
+struct FGlChoices { FString Name; double Mouse = 1, Volume = 1, Music = .7, Fov = 78, Shake = 1; bool bInvert = false, bSubtitles = true, bInstruments = true; int32 Quality = 3; double Vibration = 1; bool bFollow = true; FString Learned; static FGlChoices& Get(); void Save(); void Apply(); };
 class UGlPlay : public UGameInstanceSubsystem, public FTickableGameObject {
 public:
     static UGlPlay* Get(const UObject* Near);                                       // null in the editor when no game runs

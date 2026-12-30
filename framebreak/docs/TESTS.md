@@ -108,5 +108,6 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 - Fingers and thumbs are solved against the real handle, for each fighter's own hands.
 - The Ronin has a proper two-handed guard, with a close guard he folds into when someone steps inside the sword. The second light cut, the launcher, the ink crescent, the counter thrust, the opening draw and the sheathing were staged again.
 - His blade had been curving the wrong way, like a sickle. Its edge is now on the outside of the curve, and the scabbard fits it.
+- The sword got no soft light, because it had been inside out when its shadows were baked, and thin edges carried broken surface directions. Both are repaired (`occlusion.py`, `tools/retex.mjs`).
 - His ponytail no longer flips over the top of his head.
 - The other three went through the same solver.

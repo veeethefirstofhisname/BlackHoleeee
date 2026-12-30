@@ -16,7 +16,7 @@ export const scale = n => SCALE[Math.min(n, SCALE.length - 1)]
 
 export const RULES = {
   hp: 1000, meter: 100, guard: 100, juggle: 6, gravity: 25, jump: 8.4, airDrift: 1.9,
-  ring: 5.0, lip: .28, drop: -1.15, parry: 6, throwEscape: 12, walls: [[.70, 2.44]], rounds: 2, time: 60 * 60
+  ring: 5.6, lip: .28, drop: -1.15, parry: 6, throwEscape: 12, walls: [[.70, 2.44]], rounds: 2, time: 60 * 60
 }
 
 /** Chains shared by everyone; `into` lists what a successful hit may cancel into. */

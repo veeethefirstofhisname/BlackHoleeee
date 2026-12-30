@@ -2,12 +2,12 @@ import { hit, move, chain } from './common.js'
 const B = ['tip', 'mid', 'guard'], c = { fx: 'ink', r: .09 }
 const SP = ['special', 'dash_slash', 'counter', 'super_start']
 export default {
-  id: 'ronin', name: 'The Ronin', style: 'Ink and patience', weight: 1.0, radius: .26, res: { name: 'Ink', max: 90, start: 90, regen: .16 },
+  id: 'ronin', name: 'The Ronin', style: 'Ink and patience', weight: 1.0, tough: .98, radius: .26, res: { name: 'Ink', max: 90, start: 90, regen: .16 },
   moves: {
-    light_1: move('light_1', [hit([6, 10], B, 36, { ...c, stun: 17, block: 12, push: 1.5, level: 'high' })], { warp: { from: 1, to: 6, max: .18 }, cancel: chain(9, 21, ['light_2', 'low', ...SP]) }),
-    light_2: move('light_2', [hit([7, 11], B, 40, { ...c, stun: 21, block: 14, push: 1.4, level: 'mid' })], { warp: { from: 1, to: 7, max: .18 }, cancel: chain(10, 24, ['light_3', 'heavy', 'sweep', ...SP]) }),
+    light_1: move('light_1', [hit([6, 10], B, 36, { ...c, stun: 19, block: 12, push: 1.5, level: 'high' })], { warp: { from: 1, to: 6, max: .18 }, cancel: chain(9, 21, ['light_2', 'low', ...SP]) }),
+    light_2: move('light_2', [hit([7, 12], B, 40, { ...c, r: .12, stun: 28, block: 14, push: 1.4, level: 'mid' })], { warp: { from: 1, to: 7, max: .18 }, cancel: chain(10, 24, ['light_3', 'heavy', 'sweep', ...SP]) }),
     light_3: move('light_3', [hit([14, 19], B, 66, { ...c, r: .12, stun: 24, block: 17, push: 2.2, level: 'mid', stop: 4 })], { warp: { from: 6, to: 14, max: .3 }, spawn: [{ at: 18, kind: 'stroke' }], cost: { res: 12 }, name: 'Brush blade', cancel: chain(24, 36, ['super_start'], 'hit') }),
-    low: move('low', [hit([9, 12], B, 38, { ...c, stun: 18, block: 13, push: 1.3, level: 'low' })], { crouch: true, cancel: chain(11, 22, ['launcher', ...SP]) }),
+    low: move('low', [hit([9, 12], B, 38, { ...c, stun: 27, block: 13, push: 1.3, level: 'low' })], { crouch: true, cancel: chain(11, 22, ['launcher', ...SP]) }),
     heavy: move('heavy', [hit([17, 22], B, 112, { ...c, r: .12, stun: 30, block: 19, push: 3.6, level: 'over', stop: 6, guard: 36, stagger: true })], { track: 13, warp: { from: 9, to: 17, max: .35 }, cancel: chain(21, 36, SP, 'hit') }),
     launcher: move('launcher', [hit([15, 20], B, 78, { ...c, r: .12, stun: 44, block: 17, push: .9, lift: 8.0, level: 'mid', stop: 5 })], { track: 10, warp: { from: 4, to: 15, max: .3 }, cancel: chain(19, 36, ['jump', 'super_start'], 'hit') }),
     sweep: move('sweep', [hit([13, 20], B, 70, { ...c, r: .11, stun: 30, block: 18, push: 1.6, lift: 2.6, level: 'low', stop: 4, kd: true })], { track: 9 }),

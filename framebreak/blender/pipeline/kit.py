@@ -17,6 +17,8 @@ def xform(o, loc=(0, 0, 0), y=None, z=None, scale=None):
     if y is not None or z is not None:
         y = np.array([0, 1., 0]) if y is None else unit(y)
         z = np.array([0, 0, 1.]) if z is None else np.asarray(z, float)
+        if np.linalg.norm(np.cross(y, z)) < 1e-4 * max(np.linalg.norm(z), 1e-9):      # parallel axes: any perpendicular will do
+            z = np.array([0, -1., 0]) if abs(y[1]) < .9 else np.array([1., 0, 0])
         x = unit(np.cross(y, z))
         zz = np.cross(x, y)
         M = Matrix([[x[0], y[0], zz[0], 0], [x[1], y[1], zz[1], 0], [x[2], y[2], zz[2], 0], [0, 0, 0, 1]])

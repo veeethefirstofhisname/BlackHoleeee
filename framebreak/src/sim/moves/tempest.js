@@ -2,16 +2,16 @@ import { hit, move, chain } from './common.js'
 const L = ['palm_l', 'hand_l'], R = ['palm_r', 'hand_r'], B = [...L, ...R], c = { fx: 'water', r: .17 }
 const SP = ['special', 'phase', 'counter', 'super_start']
 export default {
-  id: 'tempest', name: 'The Tempest', style: 'Water follows the hand', weight: .90, radius: .24, res: { name: 'Water', max: 100, start: 100, regen: .22 },
+  id: 'tempest', name: 'The Tempest', style: 'Water follows the hand', weight: .92, tough: 1.24, radius: .24, res: { name: 'Water', max: 100, start: 100, regen: .16 },
   moves: {
-    light_1: move('light_1', [hit([6, 9], L, 32, { ...c, stun: 17, block: 12, push: 1.5, level: 'high', reach: .16 })], { warp: { from: 1, to: 6, max: .2 }, cancel: chain(8, 19, ['light_2', 'low', ...SP]) }),
-    light_2: move('light_2', [hit([8, 13], R, 38, { ...c, stun: 21, block: 14, push: 1.5, level: 'mid', reach: .34 })], { warp: { from: 1, to: 8, max: .2 }, cancel: chain(11, 25, ['light_3', 'heavy', 'sweep', ...SP]) }),
+    light_1: move('light_1', [hit([6, 9], L, 32, { ...c, stun: 20, block: 12, push: 1.5, level: 'high', reach: .16 })], { warp: { from: 1, to: 6, max: .2 }, cancel: chain(8, 19, ['light_2', 'low', ...SP]) }),
+    light_2: move('light_2', [hit([8, 13], R, 38, { ...c, stun: 33, block: 14, push: 1.5, level: 'mid', reach: .34 })], { warp: { from: 1, to: 8, max: .2 }, cancel: chain(11, 25, ['light_3', 'heavy', 'sweep', ...SP]) }),
     light_3: move('light_3', [hit([20, 27], R, 70, { ...c, r: .20, stun: 26, block: 17, push: 3.2, level: 'over', stop: 4, reach: .85 })], { track: 16, warp: { from: 8, to: 20, max: .3 }, cost: { res: 14 }, name: 'Water whip', cancel: chain(26, 38, ['super_start'], 'hit') }),
-    low: move('low', [hit([8, 12], ['foot_l', 'knee_l'], 36, { ...c, r: .15, stun: 18, block: 13, push: 1.0, level: 'low' })], { crouch: true, cancel: chain(11, 21, ['launcher', ...SP]) }),
-    heavy: move('heavy', [hit([16, 22], B, 94, { ...c, r: .24, stun: 30, block: 20, push: 6.4, level: 'mid', stop: 5, guard: 34, reach: .35, stagger: true })], { track: 13, warp: { from: 9, to: 16, max: .4 }, cancel: chain(21, 36, SP, 'hit') }),
+    low: move('low', [hit([8, 12], ['foot_l', 'knee_l'], 36, { ...c, r: .15, stun: 28, block: 13, push: 1.0, level: 'low' })], { crouch: true, warp: { from: 1, to: 8, max: .3 }, cancel: chain(11, 21, ['launcher', ...SP]) }),
+    heavy: move('heavy', [hit([16, 22], B, 88, { ...c, r: .22, stun: 28, block: 20, push: 5.6, level: 'mid', stop: 5, guard: 34, reach: .35, stagger: true })], { track: 13, warp: { from: 9, to: 16, max: .4 }, cancel: chain(21, 36, SP, 'hit') }),
     launcher: move('launcher', [hit([15, 20], ['foot_r', 'knee_r'], 76, { ...c, r: .20, stun: 44, block: 17, push: .9, lift: 8.4, level: 'mid', stop: 5, name: 'Geyser kick' })], { track: 10, warp: { from: 4, to: 15, max: .35 }, cancel: chain(19, 34, ['jump', 'super_start'], 'hit') }),
     sweep: move('sweep', [hit([14, 21], ['foot_r', 'knee_r'], 64, { ...c, r: .19, stun: 30, block: 18, push: 1.4, lift: 2.6, level: 'low', stop: 4, kd: true })], { track: 8, name: 'Whirlpool' }),
-    vortex: move('vortex', [], { grab: { at: [8, 13], range: 1.45, dmg: 128, release: 40, push: 6.8, lift: 4.6, escape: false, path: [[0, 1.0, 0, 0], [18, .78, .10, .30], [30, .70, .35, 0], [40, .95, .35, 0]], spin: [18, 40, 2], hits: [[30, 40], [40, 88]] }, cost: { res: 25 }, name: 'Vortex throw' }),
+    vortex: move('vortex', [], { grab: { at: [8, 13], range: 1.40, dmg: 108, release: 40, push: 6.8, lift: 4.6, escape: false, path: [[0, 1.0, 0, 0], [18, .78, .10, .30], [30, .70, .35, 0], [40, .95, .35, 0]], spin: [18, 40, 2], hits: [[30, 34], [40, 74]] }, cost: { res: 25 }, name: 'Vortex throw' }),
     air_light: move('air_light', [hit([6, 11], R, 36, { ...c, stun: 20, block: 14, push: 1.3, lift: 3.6, level: 'over', reach: .3 })], { air: true, cancel: chain(9, 17, ['air_heavy', 'air_special'], 'hit') }),
     air_heavy: move('air_heavy', [hit([10, 26], ['foot_l', 'knee_l'], 80, { ...c, r: .19, stun: 30, block: 18, push: 2.0, lift: -5, level: 'over', stop: 5, kd: true, slam: true })], { air: true, float: [3, 11, .4], land: 12 }),
     air_special: move('air_special', [hit([16, 48], ['chest', 'pelvis', 'foot_l'], 86, { ...c, r: .30, stun: 32, block: 19, push: 2.4, lift: 2.5, level: 'over', stop: 5, kd: true, name: 'Droplet dive' })], { air: true, float: [1, 14, .15], dive: { at: 15, vy: -10.5, vf: 4.4 }, land: 22, landHit: { r: 1.15, dmg: 34, push: 2.5, lift: 2.2 }, cost: { res: 22 } }),

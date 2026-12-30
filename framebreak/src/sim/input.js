@@ -20,5 +20,7 @@ export class InputTrack {
   both(a, b, n = BUFFER) { return this.buffered(a, n) && this.buffered(b, n) && Math.abs(this.press[a] - this.press[b]) <= 3 }
   doubled(k, n = 14) { return this.hit(k) && this.press[k] - this.lastTap[k] <= n }
   eat(...ks) { for (const k of ks) this.press[k] = undefined }
+  /** Hit-stop: the clock is frozen, so buffered presses must not age. */
+  hold() { for (const k in this.press) if (this.press[k] !== undefined && this.press[k] < this.tick) this.press[k]++ }
   clear() { this.press = {}; this.lastTap = {} }
 }

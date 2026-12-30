@@ -80,6 +80,7 @@ export class Fighter {
     this.play(m.clip, { frame: opts.frame || 0, blend: chained ? 3 : undefined })
     if (!m.air) { this.vx *= .3; this.vz *= .3 }
     this.emit('move', { id, clip: m.clip, chained })
+    if (id === 'super_start') { this.foe.stop = max(this.foe.stop, 18); this.emit('flash', { pos: this.point('chest') }) }
     return true
   }
   pay(m) {
@@ -118,7 +119,7 @@ export class Fighter {
   // -- one tick ------------------------------------------------------------
   tick() {
     this.px = this.x; this.py = this.y; this.pz = this.z; this.pyaw = this.yaw; this.pf = this.f; this.panim = this.anim
-    if (this.stop > 0) { this.stop--; return }
+    if (this.stop > 0) { this.stop--; this.input.hold(); return }
     const w = this.world
     if (this.invulnWake > 0) this.invulnWake--
     if (this.guardDelay > 0) this.guardDelay--; else if (this.guard < RULES.guard && this.state !== 'block') this.guard = min(RULES.guard, this.guard + .35)
@@ -312,10 +313,12 @@ export class Fighter {
     if (w.behind) d = this.dist() + w.behind - (c.root[min(c.frames, w.to) * 2] - c.root[this.f * 2])
     else {
       let reach = 0
-      for (const n of m.hits[0].pts) { const p = this.pack.point(c, n, w.to, _p); if (p[0] > reach) reach = p[0] }
-      d = this.dist() - travel - reach - (m.hits[0].reach || 0) * .7 - foe.def.radius * .25
+      const pts = m.hits[0].pts[0] === 'tip' ? ['mid'] : m.hits[0].pts          // a blade wants its middle on target, not its point
+      for (const n of pts) { const p = this.pack.point(c, n, w.to, _p); if (p[0] > reach) reach = p[0] }
+      const [fx, fz] = this.fwd(), n = w.to - this.f, slide = STUNNED.has(foe.state) ? (foe.vx * fx + foe.vz * fz) / 60 * (1 - .885 ** n) / .115 + .07 : 0
+      d = this.dist() + slide - travel - reach - (m.hits[0].reach || 0) * .6 - foe.def.radius * .2
     }
-    this.warpLeft = { from: w.from, to: w.to, extra: clamp(d, w.min ?? -.18, w.max) }
+    this.warpLeft = { from: w.from, to: w.to, extra: clamp(d, w.min ?? 0, w.max) }
   }
 
   // -- volumes ---------------------------------------------------------------------
@@ -444,12 +447,12 @@ export class World {
       } else { f.vx -= nx * max(0, vn); f.vz -= nz * max(0, vn) }
       return
     }
-    if (thrown && r > R + .02) {
+    if (thrown && r > R + .02 && (f.state === 'launch' || vn > 2.4)) {
       f.state = 'ringout'; f.play('launched', { frame: 4, blend: 3 }); f.vx = nx * max(1.6, vn * .75); f.vz = nz * max(1.6, vn * .75); f.vy = max(f.vy, 1.6); f.y = max(f.y, .02); f.koed = true
       this.emit('ringout', { who: f.index, pos: [f.x, f.y, f.z], n: [nx, 0, nz] })
       this.finish('ring'); return
     }
-    if (!thrown) { f.x = nx * min(r, R - .12); f.z = nz * min(r, R - .12); f.vx -= nx * max(0, vn); f.vz -= nz * max(0, vn) }
+    if (!thrown || (f.state !== 'launch' && vn <= 2.4)) { f.x = nx * min(r, R - .12); f.z = nz * min(r, R - .12); f.vx -= nx * max(0, vn); f.vz -= nz * max(0, vn) }
   }
 
   // -- hits ---------------------------------------------------------------------------
@@ -565,12 +568,13 @@ export class World {
     d.hitDir = wrap(atan2(-dx, -dz) - d.yaw)
     if (abs(d.hitDir) < 1.9) d.yaw = atan2(-dx, -dz)
     this.damage(d, dmg, a)
-    this.gain(a, 3 + h.dmg * .075); this.gain(d, h.dmg * .05)
+    this.gain(a, 4 + h.dmg * .11); this.gain(d, h.dmg * .07)
     if (d.id === 'outlaw') d.res = min(100, d.res + dmg * .10)
     const w = d.def.weight
     d.vx = dx * push / w; d.vz = dz * push / w
     if (h.super && !proj) { this.pair(a, d, h.super); this.emit('hit', { ...base, dmg, combo: d.combo, counter, super: true }); return }
     if (air || lift > 0 || h.kd) {
+      d.vx *= .56; d.vz *= .56                                     // airborne bodies do not brake, so they start slower
       if (air) d.juggle += h.heavy ? 1.6 : 1
       d.state = 'launch'; d.play('launched', { frame: air ? 6 : 0, blend: 2 })
       d.y = max(d.y, .02)
@@ -587,7 +591,7 @@ export class World {
     if (d.koed) this.finish('ko')
   }
   damage(d, v, a, chip = false) {
-    v = Math.round(v)
+    v = Math.round(v * (d.def.tough || 1))
     d.comboDmg += v
     d.hp = max(chip ? 1 : 0, d.hp - v)
     if (d.id === 'hunter' && d.res > 0) {
@@ -643,7 +647,8 @@ export class World {
         // keep the pair on the stage
         const r = hypot(d.x, d.z), lim = RULES.ring - .35
         if (r > lim) { const k = (r - lim) / r; a.x -= d.x * k; a.z -= d.z * k; d.x -= d.x * k; d.z -= d.z * k }
-        for (const [t, dmg] of g.hits) if (t === f) {
+        for (const [t, dmg] of g.hits) if (t === f && q.last !== f) {
+          q.last = f
           d.combo++; const v = this.damage(d, dmg * max(.6, scale(q.combo0 || 0)), a); const big = dmg >= 100
           a.stop = d.stop = big ? 9 : 3
           this.emit('superhit', { a: a.index, d: d.index, pos: d.point(big ? 'chest' : 'head'), dir: [fx, 0, fz], dmg: v, big, n: g.hits.findIndex(h => h[0] === t), fx: a.def.moves.light_1.hits[0].fx, combo: d.combo })
@@ -664,7 +669,8 @@ export class World {
       d.yaw = atan2(a.x - d.x, a.z - d.z)
       if (g.spin && f > g.spin[0] && f < g.spin[1]) { const h = (f - g.spin[0]) / (g.spin[1] - g.spin[0]) * 2 * PI, R = .85, [fx, fz] = a.fwd(); d.x = a.x + R * sin(a.yaw + h); d.z = a.z + R * cos(a.yaw + h); d.yaw = wrap(a.yaw + h + PI) }
       if (L(2) > .12 && d.clipName !== 'launched') d.play('launched', { frame: 4, blend: 6 })
-      for (const [at, dmg] of g.hits) if (at === f) {
+      for (const [at, dmg] of g.hits) if (at === f && q.last !== f) {
+        q.last = f
         const v = this.damage(d, dmg, a); d.combo++
         a.stop = d.stop = at >= g.release - 2 ? 6 : 3
         this.emit('hit', { a: a.index, d: d.index, pos: d.point('chest'), dir: [...a.fwd()].reduce((o, q, i) => { o[i * 2] = q; return o }, [0, 0, 0]), dmg: v, heavy: dmg > 60, fx: a.def.moves.light_1.hits[0].fx, part: 'body', combo: d.combo, throw: true })
@@ -675,7 +681,7 @@ export class World {
   release(a, d, g) {
     const back = !g.super && g.path[g.path.length - 1][1] < 0, [fx, fz] = a.fwd(), s = back ? -1 : 1
     a.partner = d.partner = null; a.grab = null
-    d.state = 'launch'; d.play('launched', { frame: 8, blend: 3 }); d.vx = fx * g.push * s; d.vz = fz * g.push * s; d.vy = g.lift; d.y = max(d.y, .05); d.untouch = true
+    d.state = 'launch'; d.play('launched', { frame: 8, blend: 3 }); d.vx = fx * g.push * s * .6; d.vz = fz * g.push * s * .6; d.vy = g.lift; d.y = max(d.y, .05); d.untouch = true
     a.hitWhat = 'hit'
     this.emit('release', { a: a.index, d: d.index, super: !!g.super })
     if (d.koed) this.finish('ko')
@@ -695,7 +701,7 @@ export class World {
       p = { x: s[0], y: s[1], z: s[2], vx: fx * 10.5 / n, vz: fz * 10.5 / n, vy: 10.5 * sl / n, r: .17, h: 0, life: 200, home: false, ox: s[0], oz: s[2], oy: s[1], reach: 3.7, rec: { dmg: 78, stun: 26, block: 17, push: 3.2, lift: d.y > .3 ? 3.0 : 0, level: 'mid', stop: 5, heavy: true, fx: 'spark', guard: 26 } }
       a.arm = id
     } else if (kind === 'plates') { p = { x: a.x, y: a.y + 1.1, z: a.z, r: .1, h: 0, life: 30, back: 16, rec: { dmg: 30, stun: 20, block: 12, push: -2.2, lift: 0, level: 'mid', stop: 3, fx: 'spark', guard: 10 } }; a.platesOut = id }
-    else if (kind === 'lance') { const s = a.point('palm_r'); p = { x: s[0], y: s[1], z: s[2], len: 0, max: 3.5, r: .13, h: 0, life: 17, vx: fx * .001, vz: fz * .001, rec: { dmg: 74, stun: 26, block: 18, push: 4.4, lift: 0, level: 'mid', stop: 4, fx: 'water', guard: 24 } } }
+    else if (kind === 'lance') { const s = a.point('palm_r'); p = { x: s[0], y: s[1], z: s[2], len: 0, max: 3.5, r: .13, h: 0, life: 17, vx: fx * .001, vz: fz * .001, rec: { dmg: 60, stun: 25, block: 18, push: 4.0, lift: 0, level: 'mid', stop: 4, fx: 'water', guard: 24 } } }
     this.projectiles.push({ ...base, ...p })
     this.emit('cast', { kind, id, pos: [p.x, p.y, p.z], dir: [fx, 0, fz], who: a.index })
   }

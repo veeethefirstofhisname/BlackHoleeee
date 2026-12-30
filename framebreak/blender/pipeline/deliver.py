@@ -262,7 +262,7 @@ def guards(rig, o, name):
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context='VERTS')
         bm.to_mesh(c.data)
         bm.free()
-        c.display_type = 'WIRE'
+        c.display_type, c.hide_render = 'WIRE', True                      # on the object too: it may be appended without its collection
 
     def wrap(x, g, tag, below, gap):
         m = x.modifiers.new(f'{g} over {below}' + (' (lining)' if tag == 'in' else ''), 'SHRINKWRAP')

@@ -117,4 +117,5 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 - Sharp cloth showed tailoring faults that the blur had hidden. Belts had a step at each hip, where a missed measurement fell back to 10 cm. Robe and collars bulged through the sash, the Ronin's coat was crumpled down the back, and linings came through tight pleats. Belts now follow a taut outline, cloth that belongs under a belt goes under it, and folds lying on top of themselves are eased flat.
 - Loose cloth is baked without whatever it only hangs over, so a skirt no longer leaves its shadow printed on the trousers.
 - The game draws layers in dressing order, from trousers out to ribbons, so they stay in order in deep stances.
+- Blender has no such drawing order, so there the cloth itself had to be right: sleeves lie over bracers, the sash holds the collar, and in the Ronin's file Shrinkwrap modifiers keep the fallen sleeve outside the coat. The READ ME in each file had promised such modifiers before any existed; now it says what is there.
 - The Hunter's belly and rib plates were 1 mm apart and cut into each other when he bent. They now slide over one another.

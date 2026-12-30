@@ -1,123 +1,86 @@
 {
- "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
- "load": 5959,
- "bytes": {
-  "html": {
-   "files": 1,
-   "bytes": 1326
-  },
-  "css": {
-   "files": 1,
-   "bytes": 11473
-  },
-  "js": {
-   "files": 38,
-   "bytes": 2775864
-  },
-  "woff2": {
-   "files": 4,
-   "bytes": 117308
-  },
-  "webp": {
-   "files": 36,
-   "bytes": 9161788
-  },
-  "json": {
-   "files": 9,
-   "bytes": 164939
-  },
-  "glb": {
-   "files": 7,
-   "bytes": 28979504
-  },
-  "bin": {
-   "files": 4,
-   "bytes": 5952444
-  }
- },
- "fights": [
+ "pairs": [
   {
    "pair": "outlaw v ronin",
-   "mean": 0.74,
-   "p50": 0.7,
-   "p95": 1.2,
-   "p99": 1.8,
-   "max": 5,
-   "calls": 83,
-   "triangles": 1068178
+   "mean": 0.63,
+   "p50": 0.6,
+   "p95": 1,
+   "p99": 1.4,
+   "max": 5.9,
+   "calls": 86,
+   "triangles": 1058443
   },
   {
    "pair": "outlaw v hunter",
-   "mean": 0.31,
+   "mean": 0.29,
    "p50": 0.3,
    "p95": 0.5,
-   "p99": 0.8,
+   "p99": 0.7,
    "max": 1.7,
-   "calls": 88,
-   "triangles": 890398
+   "calls": 99,
+   "triangles": 955531
   },
   {
    "pair": "outlaw v tempest",
-   "mean": 0.55,
+   "mean": 0.5,
    "p50": 0.5,
-   "p95": 0.8,
-   "p99": 1,
-   "max": 1.8,
-   "calls": 90,
-   "triangles": 1075910
+   "p95": 0.7,
+   "p99": 0.9,
+   "max": 1.5,
+   "calls": 82,
+   "triangles": 1053656
   },
   {
    "pair": "ronin v hunter",
-   "mean": 0.52,
-   "p50": 0.5,
-   "p95": 0.8,
-   "p99": 1,
-   "max": 1.9,
-   "calls": 119,
-   "triangles": 1054448
+   "mean": 0.46,
+   "p50": 0.4,
+   "p95": 0.6,
+   "p99": 0.9,
+   "max": 2.1,
+   "calls": 128,
+   "triangles": 1047085
   },
   {
    "pair": "ronin v tempest",
-   "mean": 0.7,
+   "mean": 0.72,
    "p50": 0.7,
-   "p95": 1,
-   "p99": 1.3,
-   "max": 1.6,
-   "calls": 92,
-   "triangles": 1139030
+   "p95": 0.9,
+   "p99": 1.2,
+   "max": 1.4,
+   "calls": 81,
+   "triangles": 1074441
   },
   {
    "pair": "hunter v tempest",
-   "mean": 0.52,
-   "p50": 0.5,
-   "p95": 0.8,
+   "mean": 0.62,
+   "p50": 0.6,
+   "p95": 1,
    "p99": 1.2,
-   "max": 1.9,
-   "calls": 89,
-   "triangles": 923197
+   "max": 4.5,
+   "calls": 73,
+   "triangles": 932463
   }
  ],
- "scenes": {
-  "opening": {
-   "calls": 37,
-   "triangles": 742266
-  },
-  "menu": {
-   "calls": 25,
-   "triangles": 115354
-  },
-  "pick": {
-   "calls": 70,
-   "triangles": 791950
-  }
+ "load": 5964,
+ "opening": {
+  "calls": 37,
+  "triangles": 740597
+ },
+ "menu": {
+  "calls": 25,
+  "triangles": 115356
+ },
+ "pick": {
+  "calls": 70,
+  "triangles": 791952
  },
  "heap": {
-  "before": 221.5,
-  "after": 226.3
+  "before": 233.6,
+  "after": 238.4
  },
  "gpu": {
   "geometries": 115,
-  "textures": 256,
+  "textures": 253,
   "materialTexels": 197951040
  }
 }

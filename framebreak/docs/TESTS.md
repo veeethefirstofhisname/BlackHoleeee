@@ -1,12 +1,12 @@
 # Tests
 
-All 59 automated tests passed on the final code.
+All 60 automated tests passed on the final code.
 
 | Suite | Command | Tests |
 | --- | --- | ---: |
 | Simulation | `node --test test/sim.test.mjs` | 34 |
 | CPU and replay | `node --test test/ai.test.mjs` | 8 |
-| Shipped assets | `node --test test/assets.test.mjs` | 6 |
+| Shipped assets | `node --test test/assets.test.mjs` | 7 |
 | Browser | `node --test test/ui.test.mjs` | 9 |
 | Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 2 |
 
@@ -36,12 +36,25 @@ Also covered: throws and their escape, high and low guard, each fighter's own sy
 
 | | Clips | Distinct |
 | --- | ---: | ---: |
-| Outlaw | 44 | 44 |
-| Ronin | 45 | 44 |
-| Hunter | 45 | 44 |
-| Tempest | 47 | 46 |
+| Outlaw | 44 | 39 |
+| Ronin | 46 | 43 |
+| Hunter | 46 | 43 |
+| Tempest | 47 | 45 |
 
 Of these, 24 to 27 per fighter were posed individually. The rest are four walk cycles, an idle, and ten reactions and jumps that share one performance, solved separately for each body, weight and guard.
+
+## Arms and hands
+
+`blender/pipeline/anim/audit.py` reads the shipped clips, not the solver that made them, and checks both arms in every frame against what a person can do. Share of arm poses outside each limit, before and after the rebuild:
+
+| | Elbow over 148° | Wrist bent over 70° | Wrist tilted over 38° | Forearm rolled over 100° | Arm inside the body |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ronin | 3.6 → 0.0% | 48.1 → 0.0% | 78.0 → 0.2% | 12.5 → 0.6% | 38.4 → 0.1% |
+| Outlaw | 6.4 → 0.3% | 0.0 → 0.0% | 0.0 → 0.0% | 4.7 → 0.1% | 2.3 → 0.2% |
+| Hunter | 1.9 → 0.2% | 0.0 → 0.0% | 0.0 → 0.0% | 6.8 → 0.0% | 3.1 → 0.1% |
+| Tempest | 0.2 → 0.0% | 0.0 → 0.0% | 0.0 → 0.0% | 8.9 → 0.0% | 4.7 → 0.0% |
+
+It also follows the Ronin's blade. As each cut lands, the sharp edge points where the blade is going, within 31° in the worst case and under 20° in most. `assets.test.mjs` repeats the elbow and wrist part on every run.
 
 ## Balance
 
@@ -49,12 +62,12 @@ Of these, 24 to 27 per fighter were posed individually. The rest are four walk c
 
 | | v Ronin | v Hunter | v Tempest | Overall |
 | --- | ---: | ---: | ---: | ---: |
-| Outlaw | 33 : 31 | 31 : 33 | 36 : 28 | 52% |
-| Ronin | | 35 : 29 | 39 : 25 | 55% |
-| Hunter | | | 34 : 30 | 50% |
-| Tempest | | | | 43% |
+| Outlaw | 35 : 29 | 33 : 31 | 32 : 32 | 52% |
+| Ronin | | 31 : 33 | 41 : 23 | 53% |
+| Hunter | | | 26 : 38 | 47% |
+| Tempest | | | | 48% |
 
-Rounds last about 30 seconds. Roughly 40 to 45% end in a ring-out. This says how the CPU fares, not how people will.
+Ronin against Tempest is the lopsided pairing. Changing how much damage either takes did not even it out, so it comes from reach and timing. Rounds last about 30 seconds. Roughly 40 to 50% end in a ring-out. This says how the CPU fares, not how people will.
 
 ## Blender files
 
@@ -62,10 +75,10 @@ Rounds last about 30 seconds. Roughly 40 to 45% end in a ring-out. This says how
 
 | | Actions | Body joints, worst error | Cloth joints, worst error | Switching to IK moves joints |
 | --- | ---: | ---: | ---: | ---: |
-| Ronin | 45 | 0.76 mm | 4.2 mm | 0.0 mm |
-| Outlaw | 44 | 0.79 mm | 0.3 mm | 0.0 mm |
-| Hunter | 45 | 0.78 mm | 1.7 mm | 0.0 mm |
-| Tempest | 47 | 0.82 mm | 5.5 mm | 0.0 mm |
+| Ronin | 46 | 0.75 mm | 4.0 mm | 0.0 mm |
+| Outlaw | 44 | 0.82 mm | 0.2 mm | 0.0 mm |
+| Hunter | 46 | 0.79 mm | 1.7 mm | 0.0 mm |
+| Tempest | 47 | 0.81 mm | 5.5 mm | 0.0 mm |
 
 `from_blend.py --check` makes the trip back: every clip returns within 0.01° per joint.
 
@@ -89,3 +102,11 @@ Each pass looked at frames from real matches, listed what was wrong, and fixed i
 - Replay shots change side when the set is in the way.
 
 After pass 4 the tests gained checks for limb flips, walk height, model winding and missing sounds, so these faults cannot come back unnoticed.
+
+**Pass 5, arms and hands.** The first person to look at the cast sheet said the Ronin looked crippled, and the measurements agreed. His wrists were folded past what a wrist can do in half of all frames, his left forearm ran through his belly, and both thumbs stuck out. The robe had hidden it.
+- The arm solver now scores every way of holding the sword, with the best elbow for each, against the body, the elbow, the wrist and the forearm. Then it takes the best path through the whole clip.
+- Fingers and thumbs are solved against the real handle, for each fighter's own hands.
+- The Ronin has a proper two-handed guard, with a close guard he folds into when someone steps inside the sword. The second light cut, the launcher, the ink crescent, the counter thrust, the opening draw and the sheathing were staged again.
+- His blade had been curving the wrong way, like a sickle. Its edge is now on the outside of the curve, and the scabbard fits it.
+- His ponytail no longer flips over the top of his head.
+- The other three went through the same solver.

@@ -110,9 +110,9 @@ export class Chains {
   }
   /** Hair swings wide but never flips over the skull: each joint stays within an angle of its tailored direction from the root. */
   cone(c, u) {
-    const { P, O, T, S } = this, r = c.start * 3
+    const { P, O, T, S } = this, r = c.start * 3, wide = c.name.startsWith('lock') ? 34 : 62, more = c.name.startsWith('lock') ? 7 : 9      // short locks at the temples hang closer
     for (let j = 1; j < c.count; j++) {
-      const k = r + j * 3, lim = Math.cos((62 + 9 * j) * Math.PI / 180)
+      const k = r + j * 3, lim = Math.cos((wide + more * j) * Math.PI / 180)
       _a.set(P[k] - P[r], P[k + 1] - P[r + 1], P[k + 2] - P[r + 2]); _b.set(S[k] - S[r] + (T[k] - T[r] - S[k] + S[r]) * u, S[k + 1] - S[r + 1] + (T[k + 1] - T[r + 1] - S[k + 1] + S[r + 1]) * u, S[k + 2] - S[r + 2] + (T[k + 2] - T[r + 2] - S[k + 2] + S[r + 2]) * u)
       const m = _a.length(), l = _b.length(); if (m < 1e-5 || l < 1e-5) continue
       _b.multiplyScalar(1 / l); const x = _a.dot(_b); if (x >= lim * m) continue

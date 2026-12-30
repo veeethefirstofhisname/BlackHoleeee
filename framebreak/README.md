@@ -10,8 +10,8 @@ It runs in the browser from plain files. There is nothing to install and nothing
 
 | Film | What it shows |
 | --- | --- |
-| [gameplay.mp4](docs/media/gameplay.mp4) | One uncut round, Tempest v Outlaw |
-| [gameplay_2.mp4](docs/media/gameplay_2.mp4) | One uncut round, Ronin v Hunter |
+| [gameplay.mp4](docs/media/gameplay.mp4) | One uncut round, Ronin v Tempest |
+| [gameplay_2.mp4](docs/media/gameplay_2.mp4) | One uncut round, Outlaw v Hunter |
 | [opening.mp4](docs/media/opening.mp4) | The opening film and its cut into the menu |
 | [replay.mp4](docs/media/replay.mp4) | The first round again, through the replay cameras |
 | [rig_reel.mp4](docs/media/rig_reel.mp4) | Rigs, faces, planted feet and weapon paths |

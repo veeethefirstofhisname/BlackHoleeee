@@ -240,7 +240,7 @@ export class Show {
     v.world('pelvis', _c); const h = _c.y - y0; this.contact.put(_c.x, y0, _c.z, 1.5, 1.5, 0, .44 * clamp(1.5 - h * .72)); if (h < .55) { v.world('chest', _c); this.contact.put(_c.x, y0, _c.z, 1.1, 1.1, 0, .5) }
   }
   attach(v, f, dt, cam) {
-    const atk = f.state === 'attack' || f.clipName === 'victory' || f.clipName === 'entrance' || f.clipName === 'select', inv = dt > 1e-5 ? 1 / dt : 0, fast = (i, p, k) => { const s = v.last[i].distanceTo(p) * inv; v.last[i].copy(p); return s > k && s < 90 }
+    const hits = f.move?.hits, atk = (f.state === 'attack' && (!hits?.length || f.f <= hits[hits.length - 1].at[1] + 5)) || f.clipName === 'victory' || f.clipName === 'entrance' || f.clipName === 'select', inv = dt > 1e-5 ? 1 / dt : 0, fast = (i, p, k) => { const s = v.last[i].distanceTo(p) * inv; v.last[i].copy(p); return s > k && s < 90 }
     if (v.name === 'ronin') {
       const b = v.bones.weapon_r, [lo, hi] = v.meta.meta.blade; _a.set(0, lo, 0).applyMatrix4(b.matrixWorld); _b.set(0, hi + .02, 0).applyMatrix4(b.matrixWorld); const on = fast(0, _b, 5.5) && atk; v.trails[0].push(_a.lerp(_b, .52), _b, on); if (on && R() < .35) this.vfx.drips(_b.toArray(), 'ink', 1)
       const up = f.shieldUp; v.ensoK = damp(v.ensoK || 0, up ? 1 : 0, up ? 16 : 9, dt); v.ensoHit = max(0, (v.ensoHit || 0) - dt * 4)

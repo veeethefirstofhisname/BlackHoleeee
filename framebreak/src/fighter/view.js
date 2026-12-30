@@ -47,6 +47,7 @@ export class Puppet {
 }
 
 const GUARD = new Set(['idle', 'walk_f', 'walk_b', 'side_l', 'side_r', 'crouch'])
+const TAIL = new Set(['light_1', 'light_2', 'light_3', 'low', 'heavy', 'launcher', 'sweep', 'special', 'counter_hit', 'parry', 'land', 'dodge', 'wakeup', 'hit_high', 'hit_mid', 'hit_low', 'stagger'])
 export class FighterView {
   constructor(asset, { outline = true } = {}) {
     this.asset = asset; this.name = asset.name; this.pack = asset.pack; this.meta = asset.meta; this.medium = MEDIUM[asset.name]
@@ -140,7 +141,10 @@ export class FighterView {
   }
   // -- layered motion ----------------------------------------------------------------------------------------
   /** A blade held out in front would run through whoever steps inside it, so with distance the guard folds in: clip `near` goes from stance to close guard. */
-  fold(f, dt, gap) { const on = GUARD.has(f.clip.name); this.near = on ? damp(this.near || 0, gap === undefined ? 0 : 1 - smooth(1.1, 1.65, gap), 11, dt) : 0 }
+  fold(f, dt, gap) {
+    const c = f.clip, k = GUARD.has(c.name) ? 1 : TAIL.has(c.name) ? smooth(.5, .92, f.f / c.frames) : 0          // moves that end in the stance recover straight into the close guard
+    this.near = k ? damp(this.near || 0, gap === undefined ? 0 : k * (1 - smooth(1.12, 1.72, gap)), 12, dt) : 0
+  }
   folded(P) {
     const c = this.pack.clips.near; if (!this.near0) { this.near0 = new Pose(this.pack); this.near1 = new Pose(this.pack); sample(this.pack, c, 0, this.near0) }
     sample(this.pack, c, this.near * c.frames, this.near1); const a = this.near0.q, b = this.near1.q, q = P.q

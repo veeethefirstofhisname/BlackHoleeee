@@ -2,7 +2,7 @@ import { hit, move, chain } from './common.js'
 const L = ['palm_l', 'hand_l'], R = ['palm_r', 'hand_r'], B = [...L, ...R], c = { fx: 'water', r: .17 }
 const SP = ['special', 'phase', 'counter', 'super_start']
 export default {
-  id: 'tempest', name: 'The Tempest', style: 'Water follows the hand', weight: .92, tough: 1.17, radius: .24, res: { name: 'Water', max: 100, start: 100, regen: .16 },
+  id: 'tempest', name: 'The Tempest', style: 'Water follows the hand', weight: .92, tough: 1.14, radius: .24, res: { name: 'Water', max: 100, start: 100, regen: .16 },
   moves: {
     light_1: move('light_1', [hit([6, 9], L, 32, { ...c, stun: 20, block: 12, push: 1.5, level: 'high', reach: .16 })], { warp: { from: 1, to: 6, max: .2 }, cancel: chain(8, 19, ['light_2', 'low', ...SP]) }),
     light_2: move('light_2', [hit([8, 13], R, 38, { ...c, stun: 33, block: 14, push: 1.5, level: 'mid', reach: .34 })], { warp: { from: 1, to: 8, max: .2 }, cancel: chain(11, 25, ['light_3', 'heavy', 'sweep', ...SP]) }),

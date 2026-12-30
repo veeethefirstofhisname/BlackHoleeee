@@ -18,6 +18,7 @@ A key only lists the channels it changes; every channel interpolates on its own.
   gl, gr  grip name          fist open relax grip claw blade point
   face   {name: weight}
   air     0..1               releases the feet from the floor and the pelvis from leg reach
+  tuck    0..1               knees to chest: the feet follow the pelvis instead of the room (somersaults)
   anything else              extra scalar channels (ram_l, blade_r, ...)
 """
 import json
@@ -102,6 +103,69 @@ def slerp(a, b, t):
     return matrix(r / np.linalg.norm(r))
 
 
+def ramp(a, b, x):
+    """Smooth 0..1 as x goes from a to b (a may be larger than b)."""
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def across(v, n):
+    """Unit part of v square to n."""
+    p = v - n * float(v.dot(n))
+    m = np.linalg.norm(p)
+    return p / m if m > 1e-4 else unit(np.cross(n, UP if abs(n[2]) < .9 else LEFT))
+
+
+def angle(a, b, n):
+    """Signed angle from a to b about n, degrees. Both square to n."""
+    return math.degrees(math.atan2(float(np.cross(a, b).dot(n)), float(a.dot(b))))
+
+
+def wrap(a):
+    return (a + 180) % 360 - 180
+
+
+def settle(a, trust, loop, turn=0.0, lam=.35, mu=1.2):
+    """Smooth a wrapped angle track (degrees) over a whole clip.
+
+    Where the rule that made the angle is singular its trust is near zero, and the track there simply follows its
+    neighbours: a limb passing straight overhead swings through instead of flipping. Ends of one-shot clips stay exact,
+    so every clip still joins the next. turn: what a full loop adds to the angle when nothing else happens."""
+    a, w = np.asarray(a, float), np.clip(np.asarray(trust, float), .004, 1)
+    n = len(a)
+    u, r = np.empty(n), a[0]
+    for i in range(n):                                     # unwrap toward the last trustworthy value, not the last value
+        u[i] = r + wrap(a[i] - r)
+        r += (u[i] - r) * min(1.0, w[i] * 1.6)
+    if loop:
+        n -= 1
+        drift = u[n] - u[0]
+        t = np.arange(n) / n
+        b, w = u[:n] - drift * t, w[:n]
+        D1 = np.roll(np.eye(n), 1, 1) - np.eye(n)
+        D2 = np.roll(np.eye(n), 1, 1) + np.roll(np.eye(n), -1, 1) - 2 * np.eye(n)
+        x = np.linalg.solve(np.diag(w) + lam * D1.T @ D1 + mu * D2.T @ D2, w * b)
+        return np.append(x + drift * t, x[0] + drift)
+    w = w.copy()
+    w[0] = w[-1] = 1e5
+    D1 = np.diff(np.eye(n), axis=0)
+    D2 = np.diff(np.eye(n), 2, axis=0) if n > 2 else np.zeros((1, n))
+    return np.linalg.solve(np.diag(w) + lam * D1.T @ D1 + mu * D2.T @ D2, w * u)
+
+
+def glide(axis, d, trust, loop, extra=None):
+    """The same for a direction that must stay square to a moving axis: measured in a frame carried along the axis' path."""
+    n = len(axis)
+    ref = [d[0]]
+    for i in range(1, n):
+        ref.append(across(between(axis[i - 1], axis[i]) @ ref[-1], axis[i]))
+    a = np.array([angle(ref[i], d[i], axis[i]) for i in range(n)])
+    if extra is not None:
+        a = a + extra
+    x = settle(a, trust, loop)
+    return [across(rot(axis[i], x[i]) @ ref[i], axis[i]) for i in range(n)]
+
+
 # -- grips: (proximal, middle, tip) curl and splay for the four fingers; thumb (oppose, curl1, curl2)
 GRIPS = {
     'fist': ([82, 96, 62], 0.0, (34, 34, 52)),
@@ -151,9 +215,12 @@ class Rig:
                 self.splay[n, s] = math.degrees(math.atan2(-y[0], y[1]))
 
     # -- one frame --------------------------------------------------------
-    def solve(self, c):
-        """c: channel dict -> {bone: (R, p)}"""
-        O = {}
+    def solve(self, c, fix=None):
+        """c: channel dict -> {bone: (R, p)}
+
+        fix: limb rolls settled over the whole clip (see perform). What each rule wanted, and how far to trust it, goes to self.log."""
+        O, fix, log = {}, fix or {}, {}
+        self.log = log
         rf, rl = c['root']
         O['root'] = (self.rot['root'], V(rf, 0, rl))
         base = np.stack([LEFT, UP, FWD], 1)
@@ -191,6 +258,13 @@ class Rig:
                 top = a[2] + math.sqrt(max(m - d2, .01))
                 drop = min(drop, top - h[2])
             pel = pel + UP * drop * (1 - air)
+        tk = c.get('tuck', 0.0)
+        if tk > 0:
+            W = P @ base.T                                   # turns the room's axes into the pelvis' own
+            for s, S in (('l', 1), ('r', -1)):
+                a, R, T, Y = feet[s]
+                at = pel + P @ (hipoff[s] + np.array([S * .035, -.41, .35]) * self.reach[s])
+                feet[s] = (a + (at - a) * tk, slerp(R, W @ rot(LEFT, 46) @ self.foot0[s], tk), slerp(T, W @ rot(LEFT, 40) @ self.ball0[s], tk), Y)
         O['pelvis'] = (P, pel)
         Q = {'pelvis': P, 'spine_1': slerp(P, C, .30), 'spine_2': slerp(P, C, .68), 'chest': C}
         Q['neck'] = slerp(C, Hd, .42)
@@ -254,13 +328,20 @@ class Rig:
             n = v / max(d, 1e-6)
             T = a + n * d2
             ye = c['chest'][0] * .6 + c['pelvis'][0] * .4
-            H = rot(UP, ye)
+            over = ramp(-.1, -.7, C[2, 1])                    # upside down, elbows and hands answer to the chest, not to the room
+            H = slerp(rot(UP, ye), euler(*c['chest']), over) if over > 0 else rot(UP, ye)
             pole = H @ unit(V(-.42, -1.0, .52 * S))
             sv = c.get(s + 'e', 0.0)
             pole = rot(H @ FWD, -sv * S) @ pole
-            pole = between(H @ V(1, -.25, 0), n) @ pole if np.dot(n, H @ FWD) > -.6 else pole
-            p = pole - n * pole.dot(n)
-            p = unit(p) if np.linalg.norm(p) > 1e-4 else unit(np.cross(n, UP))
+            ref = H @ unit(V(1, -.25, 0))
+            k = float(n.dot(ref))
+            pa, pb = across(between(ref, n) @ pole, n), across(pole, n)      # elbow carried with the arm; elbow simply hanging, for an arm behind the back
+            back = ramp(-.35, -.75, k)
+            arc = angle(pa, pb, n)
+            p = across(rot(n, arc * back) @ pa, n)
+            sure = (1 - back) * ramp(.05, .5, 1 + k) + back * ramp(.02, .3, 1 - float(pole.dot(n)) ** 2)
+            log['arm_' + s] = (n, p, sure * (1 - 3.6 * back * (1 - back) * abs(arc) / 180))
+            p = across(fix['arm_' + s], n) if 'arm_' + s in fix else p
             x0 = (A * A - B * B + d2 * d2) / (2 * d2)
             e = a + n * x0 + p * math.sqrt(max(A * A - x0 * x0, 0))
             hinge = -unit(np.cross(n, p))
@@ -270,11 +351,17 @@ class Rig:
             O[f'upperarm_{s}'], O[f'lowerarm_{s}'] = (Ru, a), (Rf, e)
             # hand
             roll, bend, dev = c.get(s + 'w', (0, 0, 0))
-            H2 = rot(UP, ye * .5)
+            H2 = slerp(rot(UP, ye * .5), euler(*c['chest']), over) if over > 0 else rot(UP, ye * .5)
             fwd = H2 @ FWD
-            Tm = between(fwd, y2) if np.dot(fwd, y2) > -.92 else between(H2 @ -UP, y2) @ between(fwd, H2 @ -UP)
-            thumb = Tm @ (H2 @ UP)
-            palm = np.cross(y2, thumb) * -S                 # neutral: palm faces the midline
+            k = float(fwd.dot(y2))
+            ta = across(between(fwd, y2) @ (H2 @ UP), y2)
+            tb = across(between(H2 @ -UP, y2) @ between(fwd, H2 @ -UP) @ (H2 @ UP), y2)
+            back = ramp(-.6, -.92, k)
+            arc = angle(ta, tb, y2)
+            thumb = across(rot(y2, arc * back) @ ta, y2)
+            log['thumb_' + s] = (y2, thumb, ((1 - back) * ramp(.04, .4, 1 + k) + back * ramp(.04, .4, 1 + float((H2 @ -UP).dot(y2)))) * (1 - 3.6 * back * (1 - back) * abs(arc) / 180))
+            thumb = across(fix['thumb_' + s], y2) if 'thumb_' + s in fix else thumb
+            palm = np.cross(y2, thumb) * S                  # neutral: palm faces the midline
             zz = rot(y2, roll * S) @ palm
             Rh = frame(y2, zz)
             Rh = Rh @ rot([1, 0, 0], bend) @ rot([0, 0, 1], dev * S)
@@ -283,15 +370,25 @@ class Rig:
                     Rh = orient['r']
                 else:
                     Rl, t = orient['l']
-                    Rh = slerp(Rh, Rl, t) if t > 0 else Rh
+                    q = quat(Rh.T @ Rl)
+                    q = q if q[3] >= 0 else -q
+                    log['grip'] = (q, t)
+                    if t > 0:
+                        q = q * fix.get('grip', 1)
+                        m = float(np.linalg.norm(q[:3]))
+                        Rh = Rh @ rot(q[:3], 2 * math.degrees(math.atan2(m, q[3])) * t) if m > 1e-6 else Rl
             if self.lock_wrist:
                 aligned = frame(y2, Rh[:, 2])
                 Rh = slerp(Rh, aligned, self.lock_wrist)
             O[f'hand_{s}'] = (Rh, e + y2 * B)
             # twist helpers
             tw = self._twist(Rf, Rh, self.loc[f'lowerarm_twist_{s}'], f'hand_{s}')
+            log['fore_' + s] = (tw, ramp(178, 120, abs(tw)), float(n.dot(y2)))
+            tw = fix.get('fore_' + s, tw)
             O[f'lowerarm_twist_{s}'] = (Rf @ rot([0, 1, 0], tw * (1.0 if self.lock_wrist else .62)), e + Rf @ self.off[f'lowerarm_twist_{s}'])
             up = self._swing_twist(Rc.T @ Ru, self.loc[f'upperarm_{s}'])
+            log['up_' + s] = (up, ramp(178, 110, abs(up)))
+            up = fix.get('up_' + s, up)
             O[f'upperarm_twist_{s}'] = (Ru @ rot([0, 1, 0], -up * .62), a)
             self._fingers(O, s, Rh, c.get('g' + s, 'relax'))
 
@@ -302,15 +399,21 @@ class Rig:
             h = pp + pr @ hipoff[s]
             A, B = self.len[f'thigh_{s}'], self.len[f'calf_{s}']
             v = a - h
-            d = float(np.clip(np.linalg.norm(v), abs(A - B) + .02, (A + B) * .9992))
+            fold = math.sqrt(A * A + B * B - 2 * A * B * math.cos(math.radians(30)))      # a knee folds to about 150 degrees and no further
+            d = float(np.clip(np.linalg.norm(v), fold, (A + B) * .9992))
             n = unit(v)
             kn = c.get(s + 'k', 0.0)
             fy = c[s + 'f'][3]
             py = c['pelvis'][0]
             yaw = fy * .72 + py * .28 + S * (6 + kn)
-            pole = rot(UP, yaw) @ FWD
-            pole = between(-UP, n) @ pole
-            p = unit(pole - n * pole.dot(n))
+            M = rot(UP, yaw) @ base                          # columns: side, up, forward
+            tip = ramp(.7, .1, P[2, 1])                      # tumbling or lying down, knees answer to the pelvis
+            if tip > 0:
+                M = slerp(M, rot(P[:, 1], S * (6 + kn)) @ P, tip)
+            k0 = float(n.dot(-M[:, 1]))
+            p = across(between(-M[:, 1], n) @ M[:, 2], n)
+            log['leg_' + s] = (n, p, ramp(.04, .5, 1 + k0))
+            p = across(fix['leg_' + s], n) if 'leg_' + s in fix else p
             x0 = (A * A - B * B + d * d) / (2 * d)
             k = h + n * x0 + p * math.sqrt(max(A * A - x0 * x0, 0))
             a2 = h + n * d
@@ -320,6 +423,8 @@ class Rig:
             O[f'foot_{s}'] = (R, a2)
             O[f'ball_{s}'] = (T, a2 + R @ self.off[f'ball_{s}'])
             t = self._swing_twist(pr.T @ O[f'thigh_{s}'][0], self.loc[f'thigh_{s}'])
+            log['thigh_' + s] = (t, ramp(178, 110, abs(t)))
+            t = fix.get('thigh_' + s, t)
             O[f'thigh_twist_{s}'] = (O[f'thigh_{s}'][0] @ rot([0, 1, 0], -t * .5), h)
         # -- anything mechanical slides along its own axis
         for k in self.bones:
@@ -333,6 +438,62 @@ class Rig:
                 p = p + R[:, 1] * slide
             O[k] = (R, p)
         return O
+
+    def perform(self, clip):
+        """Solve a clip as one performance: [{bone: (R, p)}] with limb rolls that never flip, and the channels."""
+        ch = [clip.channels(i) for i in range(clip.frames + 1)]
+        fix = [{} for _ in ch]
+
+        def run():
+            O, L = [], []
+            for c, f in zip(ch, fix):
+                O.append(self.solve(c, f))
+                L.append(self.log)
+            return O, L
+
+        def steer(L, keys, extra=None):
+            for k in keys:
+                d = glide([q[k][0] for q in L], [q[k][1] for q in L], [q[k][2] for q in L], clip.loop, extra and extra[k])
+                for f, v in zip(fix, d):
+                    f[k] = v
+        _, first = run()
+        steer(first, ('arm_l', 'arm_r', 'leg_l', 'leg_r'))
+        # a forearm rolls about 80 degrees each way; past that a person lifts or drops the elbow instead
+        _, L = run()
+        share = {}
+        for s in 'lr':
+            tw = settle([q['fore_' + s][0] for q in L], [q['fore_' + s][1] for q in L], clip.loop)
+            share['arm_' + s] = np.array([math.copysign(min(58.0, max(0.0, abs(t) - 62) * .72), t) * max(0.0, q['fore_' + s][2]) for t, q in zip(tw, L)])
+        steer(first, ('arm_l', 'arm_r'), share)
+        _, L = run()
+        steer(L, ('thumb_l', 'thumb_r'))
+        _, L = run()
+        if 'grip' in L[0]:
+            t = np.array([q['grip'][1] for q in L])
+            live = (t > .001) & (t < .999)
+            i = 0
+            while i < len(L):                              # each time the hand travels: short way round at mid-travel, and stay on that side
+                if not live[i]:
+                    i += 1
+                    continue
+                j = i
+                while j + 1 < len(L) and live[j + 1]:
+                    j += 1
+                m = i + int(np.argmax((t * (1 - t))[i:j + 1]))
+                for step, stop in ((1, j + 1), (-1, i - 1)):
+                    sign, k = 1, m
+                    fix[m]['grip'] = 1
+                    while k + step != stop:
+                        sign *= 1 if float(L[k]['grip'][0] @ L[k + step]['grip'][0]) >= 0 else -1
+                        k += step
+                        fix[k]['grip'] = sign
+                i = j + 1
+            _, L = run()
+        for k in ('fore_l', 'fore_r', 'up_l', 'up_r', 'thigh_l', 'thigh_r'):
+            for f, v in zip(fix, settle([q[k][0] for q in L], [q[k][1] for q in L], clip.loop)):
+                f[k] = float(v)
+        O, self.logs = run()
+        return O, ch
 
     def _twist(self, Rf, Rh, rest, name):
         """Roll of the hand about the forearm relative to the bind pose, degrees."""
@@ -454,6 +615,9 @@ class Clip:
             for q in tr:                                    # a later key at the same frame replaces an earlier one
                 byt[q[0]] = q
             self.tracks[n] = [byt[t] for t in sorted(byt)]
+        tr = self.tracks.get('sword', [])
+        for a, b in zip(tr, tr[1:]):                        # blade roll takes the nearest equivalent angle, never a stray full turn
+            b[1][5] = a[1][5] + wrap(b[1][5] - a[1][5])
 
     def channels(self, t):
         c = {}

@@ -32,7 +32,7 @@ export function keyed(keys, frame, out) {
 
 export const SUPER = {
   outlaw: [[0, -.35, .62, 1.75, .45, 1.22, 0, 40, -5, .006], [26, .05, .50, 1.55, .50, 1.28, 0, 36, -3, .006], [54, .10, .52, 1.62, .55, 1.32, 0, 36, -2, .004], [54, 1.95, .40, 1.75, .38, 1.35, 0, 42, 6, .004], [78, 1.80, .36, 1.70, .42, 1.60, 0, 44, 5, 0], [84, 1.45, .30, 1.95, .42, 1.05, 0, 46, 2, 0], [130, 1.75, .60, 2.50, .60, .85, 0, 42, 0, 0]],
-  ronin: [[0, -.75, 1.05, 1.75, .72, 1.18, 0, 38, 4, .004], [26, -.45, .85, 1.95, .70, 1.15, 0, 38, 2, .003], [30, 2.25, .42, 1.75, .55, 1.20, 0, 40, -7, .003], [58, 2.00, .40, 1.95, .58, 1.18, 0, 40, -4, .003], [60, .58, .34, 2.75, .66, 1.18, 0, 44, 0, 0], [98, .62, .32, 3.05, .68, 1.32, 0, 46, 0, 0], [140, .66, .70, 3.40, .75, .95, 0, 42, 0, 0]],
+  ronin: [[0, -.55, .95, 2.45, .72, 1.22, 0, 40, 4, .003], [26, -.20, .78, 2.40, .70, 1.18, 0, 40, 2, .003], [30, 2.25, .42, 1.75, .55, 1.20, 0, 40, -7, .003], [58, 2.00, .40, 1.95, .58, 1.18, 0, 40, -4, .003], [60, .58, .34, 2.75, .66, 1.18, 0, 44, 0, 0], [98, .62, .32, 3.05, .68, 1.32, 0, 46, 0, 0], [140, .66, .70, 3.40, .75, .95, 0, 42, 0, 0]],
   hunter: [[0, -.70, .55, 1.65, .55, 1.20, 0, 40, -6, .005], [24, -.30, .48, 1.80, .55, 1.20, 0, 40, -3, .004], [28, 1.95, .52, 1.55, .42, 1.20, 0, 42, 6, .004], [56, 1.75, .46, 1.75, .45, 1.22, 0, 42, 4, .003], [60, .45, .32, 2.45, .50, 1.30, 0, 44, 0, 0], [92, .48, .30, 2.70, .52, 1.20, 0, 46, 0, 0], [130, .60, .75, 3.30, .75, 1.10, 0, 42, 0, 0]],
   tempest: [[0, -.60, .70, 1.75, .85, 1.25, 0, 40, 4, .005], [24, -.35, .52, 2.15, .95, 1.55, 0, 42, 2, .003], [30, .75, .28, 2.90, 1.05, 1.70, 0, 48, 0, 0], [84, 1.30, .30, 3.10, 1.10, 1.66, 0, 48, 0, 0], [94, 1.20, .28, 3.20, 1.25, 1.00, 0, 48, 0, 0], [140, 1.0, .80, 3.60, 1.05, .85, 0, 44, 0, 0]]
 }
@@ -45,8 +45,8 @@ export class Director {
     this.k = { x: 0, y: 0, vx: 0, vy: 0, f: 0, vf: 0, r: 0, vr: 0 }; this.trauma = 0; this.t = 0; this.rand = rng(9); this.shake = 1; this.side = 1
   }
   /** shot: (t, out, ctx) fills out.p, out.q, out.fov, out.roll, out.dof. blend 0 is a cut. */
-  play(shot, blend = 0, name = '') { this.grab(); this.shot = shot; this.name = name; this.st = 0; this.blendT = blend; this.blend = blend > 0 ? 0 : 1 }
-  release(blend = .55) { if (!this.shot) return; this.grab(); this.shot = null; this.name = ''; this.blendT = blend; this.blend = blend > 0 ? 0 : 1 }
+  play(shot, blend = 0, name = '') { this.grab(); this.orbit = false; this.shot = shot; this.name = name; this.st = 0; this.blendT = blend; this.blend = blend > 0 ? 0 : 1 }
+  release(blend = .55) { if (!this.shot) return; this.grab(); this.orbit = this.name === 'super' || this.name === 'windup'; if (this.orbit && blend) { const a = Math.atan2(this.p.x - this.q.x, this.p.z - this.q.z), d = Math.atan2(Math.sin(this.g.view - a), Math.cos(this.g.view - a)); blend += Math.abs(d) * .14 } this.shot = null; this.name = ''; this.blendT = blend; this.blend = blend > 0 ? 0 : 1 }
   grab() { const f = this.from; f.p.copy(this.p); f.q.copy(this.q); f.fov = this.fov; f.roll = this.roll; f.dof = this.dof }
   /** Impulse along the blow. Only meaningful impacts call this. */
   kick(dir, power, fov = 0) {
@@ -78,7 +78,7 @@ export class Director {
     o.roll = 0; o.dof = 0; o.focus = null; o.range = 3
     if (this.shot) { this.st += dt; if (this.shot(this.st, o, ctx) === false) { this.release(ctx.releaseBlend ?? .55) } }
     if (!this.shot) { o.p.copy(this.g.p); o.q.copy(this.g.q); o.fov = this.g.fov; o.roll = 0; o.dof = ctx.gameDof || 0 }
-    if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.blendT); const k = ease.inOutCubic(this.blend), f = this.from; this.p.lerpVectors(f.p, o.p, k); this.q.lerpVectors(f.q, o.q, k); this.fov = lerp(f.fov, o.fov, k); this.roll = lerp(f.roll, o.roll, k); this.dof = lerp(f.dof, o.dof, k) } else { this.p.copy(o.p); this.q.copy(o.q); this.fov = o.fov; this.roll = o.roll; this.dof = o.dof }
+    if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.blendT); const k = ease.inOutCubic(this.blend), f = this.from; this.q.lerpVectors(f.q, o.q, k); const a0 = Math.atan2(f.p.x - f.q.x, f.p.z - f.q.z), a1 = Math.atan2(o.p.x - o.q.x, o.p.z - o.q.z), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); if (Math.abs(da) > .9 && this.orbit) { const a = a0 + da * k, r = lerp(Math.hypot(f.p.x - f.q.x, f.p.z - f.q.z), Math.hypot(o.p.x - o.q.x, o.p.z - o.q.z), k) + .5 * Math.sin(Math.PI * k); this.p.set(this.q.x + Math.sin(a) * r, lerp(f.p.y, o.p.y, k), this.q.z + Math.cos(a) * r); fence(this.p, this.q) } else this.p.lerpVectors(f.p, o.p, k); this.fov = lerp(f.fov, o.fov, k); this.roll = lerp(f.roll, o.roll, k); this.dof = lerp(f.dof, o.dof, k) } else { this.p.copy(o.p); this.q.copy(o.q); this.fov = o.fov; this.roll = o.roll; this.dof = o.dof }
     // springy impulse, never a constant wobble
     const k = this.k, h = Math.min(dt, .033); for (const [a, v, s, c] of [['x', 'vx', 420, 22], ['y', 'vy', 420, 22], ['f', 'vf', 260, 20], ['r', 'vr', 300, 20]]) { k[v] += (-s * k[a] - c * k[v]) * h; k[a] += k[v] * h }
     this.trauma = Math.max(0, this.trauma - dt * 3.2); const tr = this.trauma ** 2 * this.shake, n = (s, f) => Math.sin(this.t * f + s) * Math.sin(this.t * f * .73 + s * 2.1)
@@ -92,16 +92,16 @@ export class Director {
     this.focus = o.focus ? cam.position.distanceTo(o.focus) : d; this.range = o.range
   }
   // -- authored shots ------------------------------------------------------------------------------------------
-  /** Basis of an attack: origin at the attacker, x along the blow, z toward the side the gameplay camera is on. */
-  frameOf(a, d) {
-    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), ox = Math.sin(this.g.view), oz = Math.cos(this.g.view); let sx = -fz, sz = fx; if (sx * ox + sz * oz < 0) { sx = -sx; sz = -sz }
+  /** Basis of an attack: origin at the attacker, x along the blow, z toward the open side of the stance, where chest and face are. All four lead with the left foot. */
+  frameOf(a) {
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), sx = -fz, sz = fx
     return { o: V(a.x, 0, a.z), fx, fz, sx, sz, at(x, y, z, out) { return out.set(this.o.x + fx * x + sx * z, y, this.o.z + fz * x + sz * z) } }
   }
   /** 0.3 s portrait while the super winds up. */
   windup(view, T = .30) {
     const f = this.frameOf(view); let hold = 0
     this.play((t, o) => {
-      hold = Math.min(1, t / T); const h = view.world('head', _c); f.at(.95 - .12 * hold, h.y - .10, .62, o.p); o.p.x += view.x - f.o.x; o.p.z += view.z - f.o.z; o.q.copy(h); o.q.y -= .05; o.fov = 30 - 5 * hold; o.roll = -4 * f.sx; o.dof = .010; o.focus = h; o.range = .9
+      hold = Math.min(1, t / T); const h = view.world('head', _c); f.at(.95 - .12 * hold, h.y - .10, .62, o.p); o.p.x += view.x - f.o.x; o.p.z += view.z - f.o.z; o.q.copy(h); o.q.y -= .05; o.fov = 30 - 5 * hold; o.roll = -4; o.dof = .010; o.focus = h; o.range = .9
       return t < T
     }, 0, 'windup')
   }
@@ -112,15 +112,15 @@ export class Director {
   ko(v, w) {
     const ang0 = this.g.view, s = this.rand() < .5 ? 1 : -1, tan = Math.tan(19 * D2R); let d = Math.min(5.4, this.p.distanceTo(V(v.x, 1, v.z))), h = null
     this.play((t, o, c) => { // both bodies stay in frame however high the last blow threw one of them
-      const x1 = w ? w.x : v.x, z1 = w ? w.z : v.z, y1 = w ? w.y : 0, sep = Math.hypot(v.x - x1, v.z - z1), top = Math.max(v.y, y1) + 1.35, lo = Math.min(v.y, y1, 0) + .1, need = clamp(Math.max((sep / 2 + 1.05) / (tan * this.cam.aspect), (top - lo + .75) / 2 / tan), 3.3, 7.2); d = damp(d, need, need > d ? 10 : 2.4, 1 / 60)
-      const k = w ? .44 : 0, a = ang0 + s * (.18 + .13 * t); _c.set(lerp(v.x, x1, k), (top + lo) / 2 - .12, lerp(v.z, z1, k)); h ||= _c.clone(); h.lerp(_c, .22); o.q.copy(h); o.p.set(h.x + Math.sin(a) * d, clamp(h.y - .35, .5, 1.5), h.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 38; o.dof = .002; o.range = 3; return t < 2.9 }, .16, 'ko')
+      const x1 = w ? w.x : v.x, z1 = w ? w.z : v.z, y1 = w ? w.y : 0, sep = Math.hypot(v.x - x1, v.z - z1), top = Math.max(v.y, y1) + 1.92, lo = Math.min(v.y, y1, 0) - .1, need = clamp(Math.max((sep / 2 + 1.05) / (tan * this.cam.aspect), (top - lo + .55) / 2 / tan), 3.4, 7.6); d = damp(d, need, need > d ? 10 : 2.4, 1 / 60)
+      const k = w ? .44 : 0, a = ang0 + s * (.18 + .13 * t); _c.set(lerp(v.x, x1, k), (top + lo) / 2 + .14, lerp(v.z, z1, k)); h ||= _c.clone(); h.lerp(_c, .22); o.q.copy(h); o.p.set(h.x + Math.sin(a) * d, clamp(h.y - .45, .5, 1.6), h.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 38; o.dof = .002; o.range = 3; return t < 2.9 }, .16, 'ko')
   }
   ringout(v, n) {
     this.play((t, o) => { const u = Math.min(1, t / 1.1), a = Math.atan2(n[0], n[2]) + .95, k = V(n[0] * 6.6, 0, n[2] * 6.6); _c.set(lerp(v.x, k.x, u * .3), Math.max(v.y + .55, -.75), lerp(v.z, k.z, u * .3)); o.q.copy(_c); o.p.set(n[0] * 4.9 + Math.sin(a) * 2.3, lerp(1.5, 1.05, u), n[2] * 4.9 + Math.cos(a) * 2.3); fence(o.p, o.q); o.fov = 46; o.dof = .002; return t < 2.9 }, .12, 'ringout')
   }
   victory(v, l) {
     const base = v.yaw, at = q => V(v.x + Math.sin(base + q * .62) * 2.6, 0, v.z + Math.cos(base + q * .62) * 2.6), near = q => { if (!l) return 9; const p = at(q), ux = v.x - p.x, uz = v.z - p.z, t = clamp(((l.x - p.x) * ux + (l.z - p.z) * uz) / (ux * ux + uz * uz)); return Math.hypot(l.x - p.x - ux * t, l.z - p.z - uz * t) - (Math.hypot(p.x, p.z) > reach(p.x, p.z) ? .6 : 0) }
-    const s = near(1) > near(-1) ? 1 : -1
+    const s = near(1) > near(-1) ? 1 : -1; this.side = s
     this.play((t, o) => { const a = base + s * (.62 - .10 * Math.min(t, 5)), d = 2.75 - .16 * Math.min(t, 4), c = v.world('chest', _c); o.q.set(v.x, lerp(1.12, c.y + .04, .4), v.z); o.p.set(v.x + Math.sin(a) * d, .92, v.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 36; o.dof = .006; o.focus = v.world('head', _b).clone(); o.range = 1.6; return true }, .5, 'victory')
   }
   /** Round one: crane down from the lamps to the fighters. Later rounds: a short push. */

@@ -26,7 +26,9 @@ Image.MAX_IMAGE_PIXELS = None
 HELP = '''FRAMEBREAK  %(name)s
 
 Every clip is an Action on "%(rig)s" at 60 fps. Pick one in the Dope Sheet's Action Editor and press play.
-Travel is on the root bone. Cloth, hair and cord bones stay at rest here: the game simulates them.
+Travel is on the root bone.
+CLOTH Cloth, hair and cord bones carry the motion the game's own solver gives them in each clip.
+      Delete or mute their channel groups to animate them by hand.
 
 IK    Object properties ik_arms and ik_legs blend from FK (0) to the controls (1).
       Run the text "snap_ik.py" first to drop the controls onto the current pose.
@@ -99,6 +101,46 @@ def read_pack(name):
         r['q'] /= np.linalg.norm(r['q'], axis=2, keepdims=True)
         out.append((c, r))
     return m, out
+
+
+def read_cloth(name):
+    """Bone rotations from the game's own cloth solver (node tools/clothbake.mjs <work>/cloth <fighter>)."""
+    f = WORK / 'cloth' / f'{name}.cloth.json'
+    if not f.exists():
+        return [], {}
+    m = json.loads(f.read_text())
+    raw = np.fromfile(f.with_suffix('.bin'), '<i2').astype(np.float64)
+    nb = len(m['bones'])
+    out = {}
+    for c in m['clips']:
+        n = (c['frames'] + 1) * nb * 4
+        q = raw[c['offset'] // 2:c['offset'] // 2 + n].reshape(-1, nb, 4)
+        out[c['name']] = q / np.linalg.norm(q, axis=2, keepdims=True)
+    return m['bones'], out
+
+
+def sparse(v, tol):
+    """Frames worth keeping so that straight lines between them stay within tol of the track (Douglas-Peucker)."""
+    n = len(v)
+    keep, todo = {0, n - 1}, [(0, n - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        t = np.arange(1, b - a)[:, None] / (b - a)
+        e = np.abs(v[a + 1:b] - (v[a] + (v[b] - v[a]) * t)).max(1)
+        i = int(e.argmax())
+        if e[i] > tol:
+            keep.add(a + 1 + i)
+            todo += [(a, a + 1 + i), (a + 1 + i, b)]
+    return np.array(sorted(keep))
+
+
+def put(act, ob, path, index, fr, v, group):
+    k = act.fcurve_ensure_for_datablock(ob, path, index=index, group_name=group).keyframe_points
+    k.add(len(fr))
+    k.foreach_set('co', np.stack([fr.astype(float), v], 1).ravel())
+    k.foreach_set('interpolation', np.full(len(fr), 1))
 
 
 def curve(act, ob, path, index, vals, group):
@@ -204,20 +246,29 @@ def fighter(name):
         P[n].rotation_mode = 'QUATERNION'
     rig.animation_data_create()
     ri = np.array([[*loc[n][0].conjugated()] for n in meta['bones']])          # w x y z
+    soft, cloth = read_cloth(name)
+    rc = []
+    for n in soft:
+        b = B[n]
+        rc.append([*(b.parent.matrix_local.inverted() @ b.matrix_local).to_quaternion().conjugated()])
+        P[n].rotation_mode = 'QUATERNION'
+    rc = np.array(rc)
+
+    def local(a, q):
+        """Rest-relative rotation, w x y z, with the sign kept steady over time."""
+        w = np.empty_like(q)
+        w[..., 0] = a[..., 0] * q[..., 0] - a[..., 1] * q[..., 1] - a[..., 2] * q[..., 2] - a[..., 3] * q[..., 3]
+        w[..., 1] = a[..., 0] * q[..., 1] + a[..., 1] * q[..., 0] + a[..., 2] * q[..., 3] - a[..., 3] * q[..., 2]
+        w[..., 2] = a[..., 0] * q[..., 2] - a[..., 1] * q[..., 3] + a[..., 2] * q[..., 0] + a[..., 3] * q[..., 1]
+        w[..., 3] = a[..., 0] * q[..., 3] + a[..., 1] * q[..., 2] - a[..., 2] * q[..., 1] + a[..., 3] * q[..., 0]
+        w[1:] *= np.cumprod(np.where((w[1:] * w[:-1]).sum(2, keepdims=True) < 0, -1.0, 1.0), 0)
+        return w
     for c, d in clips:
         act = bpy.data.actions.new(c['name'])
         act.use_fake_user = True
         rig.animation_data.action = act
         act.use_frame_range, act.frame_start, act.frame_end, act.use_cyclic = True, 0, c['frames'], bool(c.get('loop'))
-        q = d['q'][..., [3, 0, 1, 2]]
-        w = np.empty_like(q)
-        a, b = ri[None], q
-        w[..., 0] = a[..., 0] * b[..., 0] - a[..., 1] * b[..., 1] - a[..., 2] * b[..., 2] - a[..., 3] * b[..., 3]
-        w[..., 1] = a[..., 0] * b[..., 1] + a[..., 1] * b[..., 0] + a[..., 2] * b[..., 3] - a[..., 3] * b[..., 2]
-        w[..., 2] = a[..., 0] * b[..., 2] - a[..., 1] * b[..., 3] + a[..., 2] * b[..., 0] + a[..., 3] * b[..., 1]
-        w[..., 3] = a[..., 0] * b[..., 3] + a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1] + a[..., 3] * b[..., 0]
-        s = np.where((w[1:] * w[:-1]).sum(2, keepdims=True) < 0, -1.0, 1.0)
-        w[1:] *= np.cumprod(s, 0)
+        w = local(ri[None], d['q'][..., [3, 0, 1, 2]])
         for i, n in enumerate(meta['bones']):
             if n == 'root':
                 continue
@@ -232,6 +283,12 @@ def fighter(name):
             curve(act, rig, f'pose.bones["{n}"].location', 1, d['slide'][:, i], n)
         for i, n in enumerate(meta['face']):
             curve(act, rig, f'["face_{n}"]', 0, d['face'][:, i], 'Face')
+        if c['name'] in cloth:
+            w = local(rc[None], cloth[c['name']][..., [3, 0, 1, 2]])
+            for i, n in enumerate(soft):
+                fr = sparse(w[:, i], .0035)                  # about half a degree
+                for k in range(4):
+                    put(act, rig, f'pose.bones["{n}"].rotation_quaternion', k, fr, w[fr, i, k], n)
         for k, f in (c.get('marks') or {}).items():
             act.pose_markers.new(k).frame = int(f)
     rig.animation_data.action = bpy.data.actions['idle']

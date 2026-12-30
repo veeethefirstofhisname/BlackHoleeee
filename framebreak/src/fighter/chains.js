@@ -2,12 +2,15 @@
 import * as THREE from 'three'
 
 const B = (p, v = new THREE.Vector3()) => v.set(p[0], p[2], -p[1])          // Blender -> three
-const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _w = new THREE.Quaternion(), _p = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
+const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _w = new THREE.Quaternion(), _p = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 
 // how strongly each kind of piece holds its tailored shape against gravity (per 1/60 s, scaled by the exported stiffness)
 const HOLD = { skirt: .13, leg: 1.3, sleeve: .11, cord: .3, hair: .40 }
 const LEASH = { leg: .055, skirt: .55, sleeve: .34 }          // metres a joint may stray from the tailored pose, growing down the chain
 const PAD = { tempest: .052, ronin: .02 }
+const SLACK = { leg: .5, skirt: .88 }                    // cloth cannot stretch but it can crumple: a segment may shorten to this much of its length (behind a bent knee, for one)
+const BEND = Math.cos(75 * Math.PI / 180)            // furthest a cloth segment turns from its tailored direction
+const SOFT = .35, GRIP = .55           // how much of a cross link is corrected per pass; how much speed cloth loses while it rests on a body
 
 export class Chains {
   constructor(view) {
@@ -33,7 +36,7 @@ export class Chains {
       if (c.ring) (rings[c.ring] ||= []).push(o)
     }
     const F = n => new Float32Array(n)
-    this.P = F(this.n * 3); this.O = F(this.n * 3); this.T = F(this.n * 3); this.S = F(this.n * 3)
+    this.hit = new Uint8Array(this.n); this.P = F(this.n * 3); this.O = F(this.n * 3); this.T = F(this.n * 3); this.S = F(this.n * 3)
     // neighbours in a ring share loose cross links, so panels fold together instead of crossing
     this.links = []
     for (const k in rings) {
@@ -88,18 +91,22 @@ export class Chains {
         }
       }
     }
+    this.hit.fill(0)
     for (let it = 0; it < 3; it++) {
       for (const [a, b, l] of this.links) this.pull(a, b, l * .55, l * 1.12)
-      for (const c of this.chains) for (let j = 1; j < c.count; j++) this.dist(c.start + j - 1, c.start + j, c.len[j - 1], j === 1 ? 0 : .3)
+      for (const c of this.chains) for (let j = 1; j < c.count; j++) this.dist(c.start + j - 1, c.start + j, c.len[j - 1], j === 1 ? 0 : .3, SLACK[c.kind] || 1)
       this.collide(floor)
     }
+    for (let i = 0; i < this.n; i++) if (this.hit[i]) for (let a = i * 3; a < i * 3 + 3; a++) { const m = T[a] - S[a]; O[a] += (P[a] - O[a] - m * u) * GRIP }
     for (const c of this.chains) {
       const l = LEASH[c.kind]; if (!l) continue
       for (let j = 1; j < c.count; j++) { const k = (c.start + j) * 3, m = l * (c.kind === 'leg' ? .5 + j * .5 : j), t = a => S[k + a] + (T[k + a] - S[k + a]) * u, x = P[k] - t(0), y = P[k + 1] - t(1), z = P[k + 2] - t(2), d = Math.sqrt(x * x + y * y + z * z); if (d > m) { const e = m / d - 1; P[k] += x * e; P[k + 1] += y * e; P[k + 2] += z * e } }
     }
   }
-  dist(a, b, l, w) {
-    const P = this.P, i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, e = (d - l) / d
+  dist(a, b, l, w, slack) {
+    const P = this.P, i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6
+    if (d < l) { if (d > l * slack) return; l *= slack }
+    const e = (d - l) / d
     P[i] += x * e * w; P[i + 1] += y * e * w; P[i + 2] += z * e * w
     P[j] -= x * e * (1 - w); P[j + 1] -= y * e * (1 - w); P[j + 2] -= z * e * (1 - w)
   }
@@ -107,7 +114,7 @@ export class Chains {
     const P = this.P, i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6
     const l = d < lo ? lo : d > hi ? hi : 0
     if (!l) return
-    const e = (d - l) / d * .5
+    const e = (d - l) / d * .5 * SOFT                        // under-relaxed: a hem caught between its neighbour and a shin settles instead of flipping
     P[i] += x * e; P[i + 1] += y * e; P[i + 2] += z * e; P[j] -= x * e; P[j + 1] -= y * e; P[j + 2] -= z * e
   }
   collide(floor) {
@@ -119,14 +126,14 @@ export class Chains {
         const A = this.caps[q].A, B = this.caps[q].B, ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z
         let t = ((P[k] - A.x) * ux + (P[k + 1] - A.y) * uy + (P[k + 2] - A.z) * uz) / (ux * ux + uy * uy + uz * uz + 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t
         const x = P[k] - A.x - ux * t, y = P[k + 1] - A.y - uy * t, z = P[k + 2] - A.z - uz * t, d2 = x * x + y * y + z * z
-        if (d2 < r * r) { const d = Math.sqrt(d2) || 1e-6, e = (r - d) / d; P[k] += x * e; P[k + 1] += y * e; P[k + 2] += z * e }
+        if (d2 < r * r) { const d = Math.sqrt(d2) || 1e-6, e = (r - d) / d; P[k] += x * e; P[k + 1] += y * e; P[k + 2] += z * e; this.hit[n] = 1 }
       }
       const y0 = floor + .012 + c.radius * .4
       if (P[k + 1] < y0) { P[k + 1] = y0; this.O[k] += (P[k] - this.O[k]) * .5; this.O[k + 2] += (P[k + 2] - this.O[k + 2]) * .5 }
     }
   }
   solve() {
-    const P = this.P, rest = this.view.rest
+    const { P, T } = this, rest = this.view.rest
     for (const c of this.chains) {
       c.parentBone.matrixWorld.decompose(_d, _p, _c)
       c.list.forEach((b, i) => {
@@ -134,7 +141,14 @@ export class Chains {
         _w.multiplyQuaternions(_p, r.q)
         _a.copy(UP).applyQuaternion(_w)
         _b.set(P[k + 3] - P[k], P[k + 4] - P[k + 1], P[k + 5] - P[k + 2])
-        if (_b.lengthSq() < 1e-10) _b.copy(_a); else _b.normalize()
+        const d = _b.length()
+        if (d < 1e-5) _b.copy(_a); else _b.multiplyScalar(1 / d)
+        if (SLACK[c.kind]) {                                       // a crumpled segment has no direction of its own: lean on the tailored one, and never fold back past it
+          _e.set(T[k + 3] - T[k], T[k + 4] - T[k + 1], T[k + 5] - T[k + 2]); const t = _e.length(); if (t > 1e-4) _e.multiplyScalar(1 / t); else _e.copy(_a)
+          const u = Math.max(0, Math.min(1, (d / c.len[i] - .5) / .4)), w = u * u * (3 - 2 * u); _b.lerp(_e, 1 - w)
+          const x = _b.dot(_e), m = _b.length() || 1e-6; if (x < BEND * m) { _b.addScaledVector(_e, -x); const s = _b.length() || 1e-6; _b.multiplyScalar(Math.sqrt(1 - BEND * BEND) / s).addScaledVector(_e, BEND) }
+          _b.normalize()
+        }
         _q.setFromUnitVectors(_a, _b).multiply(_w)
         b.quaternion.copy(_r.copy(_p).invert().multiply(_q))
         _p.copy(_q)

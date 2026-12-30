@@ -27,9 +27,9 @@ const dirs = { side: [1, .18, 0], front: [0, .12, 1], back: [0, .15, -1], q: [.7
 const label = document.createElement('div')
 document.body.style.position = 'relative'
 tiles.forEach(([c, f], i) => {
-  sample(a.pack, c, f, v.pose); v.apply()
+  sample(a.pack, c, f, v.pose); v.apply(v.pose)
   const x = c.root[Math.min(f, c.n - 1) * 2], l = c.root[Math.min(f, c.n - 1) * 2 + 1]
-  v.group.position.set(l, 0, x)
+  v.group.position.set(l, 0, x); v.group.updateMatrixWorld(true); v.surface({ stop: 0, state: 'idle', yaw: 0, x: l, y: 0, z: x }, 1); v.chains.reset(); for (let k = 0; k < 40; k++) v.chains.step(1 / 60); v.pack.face.forEach((n, i) => v.morphs.forEach(([o, m]) => { if (m[i] >= 0) o.morphTargetInfluences[m[i]] = v.pose.f[i] }))
   const cx = q.has('follow') ? x : 0
   const t = new THREE.Vector3(0, +(q.get('h') || .98), cx)
   cam.position.set(...dirs).normalize().multiplyScalar(dist).add(t); cam.lookAt(t)

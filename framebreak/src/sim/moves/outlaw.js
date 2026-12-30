@@ -2,7 +2,7 @@ import { hit, move, chain } from './common.js'
 const L = ['fist_l', 'hand_l'], R = ['fist_r', 'hand_r'], B = [...L, ...R], c = { fx: 'clay' }
 const SP = ['special', 'counter', 'super_start']
 export default {
-  id: 'outlaw', name: 'The Outlaw', style: 'Pneumatic heavyweight', weight: 1.24, tough: .84, radius: .30, res: { name: 'Spring', max: 100, start: 0, regen: 0 },
+  id: 'outlaw', name: 'The Outlaw', style: 'Pneumatic heavyweight', weight: 1.24, tough: .82, radius: .30, res: { name: 'Spring', max: 100, start: 0, regen: 0 },
   walk: 1,
   moves: {
     light_1: move('light_1', [hit([6, 8], L, 34, { ...c, r: .17, stun: 17, block: 12, push: 1.6, level: 'high', stop: 2 })], { warp: { from: 1, to: 6, max: .22 }, cancel: chain(8, 19, ['light_2', 'low', ...SP]) }),

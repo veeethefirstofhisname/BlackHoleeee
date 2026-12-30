@@ -59,9 +59,8 @@ def bake(name, meta_path=None, only=None):
         q = np.zeros((N, len(rig.bones), 4))
         pel, root, sl = np.zeros((N, 3)), np.zeros((N, 2)), np.zeros((N, len(slides)))
         face, P = np.zeros((N, len(FACE))), np.zeros((N, len(pts), 3))
-        for i in range(N):
-            ch = c.channels(i)
-            O = rig.solve(ch)
+        frames, chans = rig.perform(c)
+        for i, (O, ch) in enumerate(zip(frames, chans)):
             rf, rl = ch['root']
             root[i] = rf, rl
             o = O['root'][1]

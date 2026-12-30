@@ -119,7 +119,9 @@ export class Show {
   ev_wall(e) { const [x, y, z] = e.pos; this.vfx.shed(this.medium(e.who), e.pos, e.n, .8); this.vfx.many(12, i => ({ x: x + e.n[0] * .1, y: y + R.gauss() * .3, z: z + e.n[2] * .1, vx: e.n[0] * 1.5 + R.gauss(), vy: R(), vz: e.n[2] * 1.5 + R.gauss(), s: .2, s1: .8, life: .6, spr: SPR.smoke + (i & 7), c: HUE.dust, a: .5, drag: 3 })); this.snd('wall', e.pos, 1); this.dir.kick([-e.n[0], 0, -e.n[2]], 2.0, 2.2); this.arena.jolt(x, z, 1) }
   ev_ringout(e) { const v = this.v(e.who); this.dir.ringout(v, e.n); { const f = V(-e.n[0], 0, -e.n[2]), l = V(f.z, 0, -f.x), o = V(e.n[0] * 7.0, 0, e.n[2] * 7.0); this.arena.aim({ lift: 0, p: (a, b, u, out = V()) => out.set(o.x + f.x * a + l.x * b, FLOOR_Y + u, o.z + f.z * a + l.z * b) }, { key: [.6, -2.0, 3.6, '#ffdcb4', 60], fill: [1.4, 2.2, 3.2, '#ffd2a0', 22], rimL: [-2.2, -1.2, 2.8, '#a9ceff', 46], rimR: [-2.0, 1.6, 2.6, '#a9ceff', 40] }, 5) } this.snd('ringout', e.pos, 1); this.slowmo(.45, .5) }
   ev_empty(e) { this.snd('empty', null, .5); this.game.hud?.empty?.(e.who) }
-  ev_flash(e) { const v = this.v(e.who); this.sup = { who: e.who, id: v.name, stage: 'windup' }; this.dir.windup(v); this.snd('super_start', e.pos, 1); this.snd('super_' + v.name, e.pos, .9); this.arena.setMood({ house: .20, spots: .55, sign: .35, bulbs: .25, chase: 1, rim: 1.5, key: 1.1, tint: { clay: [1.1, .86, .7], ink: [1, .85, .85], steel: [1.1, .82, .6], water: [.7, .95, 1.15] }[v.medium] }, .18); v.emote('grit', .7, .5); this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .2, s1: 2.6, life: .4, spr: SPR.ring, c: { clay: [2, 1, .5], ink: [1.5, .2, .2], steel: [3, 1.3, .3], water: [.6, 1.5, 2] }[v.medium], mode: 1 }) }
+  /** Swing the theatre spots round a fighter: key and fill on the side the camera is about to use (+1 is the fighter's left). */
+  spots(v, side, rate, look = {}) { const f = V(sin(v.yaw), 0, cos(v.yaw)), l = V(f.z, 0, -f.x), x = v.x, z = v.z; this.arena.aim({ lift: 0, p: (a, b, u, out = V()) => out.set(x + f.x * a + l.x * b, u, z + f.z * a + l.z * b) }, { key: [1.9, side * 3.1, 3.3, '#ffdcb6', 92], fill: [3.1, side * 1.6, 1.5, '#ffcfa0', 26], rimL: [-1.6, -side * 2.4, 3.0, '#a9ceff', 88], rimR: [3.2, -side * 2.2, 2.8, '#ffb27a', 62], ...look }, rate) }
+  ev_flash(e) { const v = this.v(e.who); this.spots(v, -1, 14, { ink: {}, clay: { key: [2.1, -3.3, 3.3, '#ffe6cc', 60], fill: [3.1, -1.6, 1.5, '#ffd9b4', 16] }, steel: { key: [1.9, -3.1, 3.3, '#ffd2a0', 92], rimR: [3.2, 2.2, 2.8, '#ff8a3a', 90] }, water: { key: [1.9, -3.1, 3.3, '#e8f4ff', 86], rimL: [-1.6, 2.4, 3.0, '#5fc8ff', 100] } }[v.medium]); this.sup = { who: e.who, id: v.name, stage: 'windup' }; this.dir.windup(v); this.snd('super_start', e.pos, 1); this.snd('super_' + v.name, e.pos, .9); this.arena.setMood({ house: .20, spots: .55, sign: .35, bulbs: .25, chase: 1, rim: 1.5, key: 1.1, tint: { clay: [1.1, .86, .7], ink: [1, .85, .85], steel: [1.1, .82, .6], water: [.7, .95, 1.15] }[v.medium] }, .18); v.emote('grit', .7, .5); this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .2, s1: 2.6, life: .4, spr: SPR.ring, c: { clay: [2, 1, .5], ink: [1.5, .2, .2], steel: [3, 1.3, .3], water: [.6, 1.5, 2] }[v.medium], mode: 1 }) }
   ev_super(e) {
     const A = this.world.fighters[e.a], a = this.v(e.a), d = this.v(e.d); this.sup = { who: e.a, id: a.name, stage: 'on', dur: A.clip.frames }
     this.dir.super(a.name, a, d, () => A.clipName === 'super' ? A.f : 200); this.snd('super_hit', null, 1); this.game.hud?.title(e.name, a.name); this.dir.kick(null, 1, 2.4)
@@ -137,7 +139,7 @@ export class Show {
     if (a.name === 'outlaw') { const s = e.n % 2 ? 'l' : 'r'; const h = f.point('hand_' + s); this.vfx.steam(h, [-dx, .3, -dz], big ? 16 : 5, big ? 1.6 : .8); this.snd('piston', e.pos, .7, 1 + e.n * .03) }
     this.game.hud?.hit(e)
   }
-  ev_release(e) { if (e.super) { this.after(.42, () => { if (this.dir.name === 'super') this.dir.release(.6); this.sup = null; this.look.mono = 0; this.arena.setMood({}, .5) }) } else this.snd('throw', null, .8) }
+  ev_release(e) { if (e.super) { this.after(.42, () => { if (this.dir.name === 'super') this.dir.release(.6); this.sup = null; this.look.mono = 0; this.arena.setMood({}, .5); if (this.world.phase === 'fight') this.arena.aim(null, null, 5) }) } else this.snd('throw', null, .8) }
   ev_plate(e) { const v = this.v(e.who); this.loosen(v, e.stage); this.snd('plate', e.pos, .9); this.vfx.shed('steel', e.pos, [0, .6, 0], .6) }
   /** Armour stages: pick matching pieces, let them fall for good. */
   loosen(v, stage) {
@@ -178,13 +180,15 @@ export class Show {
     }
   }
   ev_whiff() { }
+  /** The wind-up missed or was guarded: hand camera and light back to the fight. */
+  lapse() { const s = this.sup; if (!s || s.stage !== 'windup') return; const f = this.world.fighters[s.who]; if (f.clipName !== 'super_start' && f.clipName !== 'super') { this.sup = null; this.arena.setMood({}, .4); this.arena.aim(null, null, 6) } }
   ev_round(e) { this.arena.aim(null); const tr = this.world.rules.training; this.dir.cut(); if (!tr) this.dir.intro(this.world.round === 1); this.look.mono = 0; this.sup = null; this.arena.setMood({}, .3); for (const v of this.views) { v.fresh = false; v.chains.reset(); v.scarf && (v.scarf.fresh = true); v.trails.forEach(t => t.clear()); for (const p of v.mod?.plates || []) { p.lost = false; p.mode = null; p.rigid.visible = false; p.mesh.visible = true } v.u.uGrime.value *= .5 } if (tr) this.game.hud?.reset(); else { this.game.hud?.round(this.world.round, this.world); this.snd('round', null, .8) } }
   ev_reset() { }
   ev_fight() { this.game.hud?.fight(); this.snd('bell', null, .9) }
   ev_ko(e) {
     const w = e.winner; this.game.hud?.ko(e); this.look.mono = 0; if (e.why !== 'ko' || !this.sup) this.sup = null; if (e.why === 'ko') { const v = this.v(w === null ? 0 : 1 - w), o = w === null ? null : this.v(w); this.slowmo(.18, .75); this.dir.ko(v, o); this.snd('ko', null, 1); this.arena.setMood({ house: .45, spots: 1.05, chase: 1, bulbs: 1.4 }, .3) } else if (e.why === 'time') this.snd('bell', null, 1)
   }
-  ev_pose(e) { this.arena.aim(null, null, 6); this.dir.victory(this.v(e.who), this.v(1 - e.who)); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
+  ev_pose(e) { const v = this.v(e.who); this.dir.victory(v, this.v(1 - e.who)); this.spots(v, this.dir.side, 7, { key: [2.6, this.dir.side * 2.3, 2.9, '#ffe2c0', 66], fill: [2.7, -this.dir.side * 2.0, 1.9, '#ffd2a8', 18], rimL: [-2.0, -1.8, 2.8, '#a9ceff', 60], rimR: [-2.0, 1.8, 2.8, '#a9ceff', 60] }); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
   ev_match(e) { this.game.onMatch?.(e) }
   ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } if (e.id === 'dash_slash') this.after(.22, () => { }) }
   // -- projectiles as objects -------------------------------------------------------------------------------------------------------
@@ -225,7 +229,7 @@ export class Show {
     this.views.forEach((v, i) => { const f = w.fighters[i], o = this.views[1 - i]; const L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam); v.update(f, alpha, simDt, { lookAt: L, floor: f.state === 'ringout' ? FLOOR_Y : 0 }); this.attach(v, f, simDt, cam); this.shadow(v) })
     this.contact.end()
     for (const p of w.projectiles) { const o = this.proj.get(p.id); if (!o) continue; const px = p.px ?? p.x, py = p.py ?? p.y, pz = p.pz ?? p.z; o.update(p, lerp(px, p.x, alpha), lerp(py, p.y, alpha), lerp(pz, p.z, alpha), simDt, w) }
-    if (this.sup?.stage === 'on') this.dressSuper(simDt); else for (const v of this.views) v.dragon?.hide()
+    this.lapse(); if (this.sup?.stage === 'on') this.dressSuper(simDt); else for (const v of this.views) v.dragon?.hide()
     if (this.sup?.id === 'ronin' && this.sup.stage === 'on') { const m = (A.x + B.x) / 2, n = (A.z + B.z) / 2; this.pc ||= [m, n]; this.pc[0] = damp(this.pc[0], m, 6, dt); this.pc[1] = damp(this.pc[1], n, 6, dt); this.paper.set(this.look.monoW, ...this.pc) } else { this.pc = null; this.paper.set(this.look.monoW) }
     this.look.monoW = damp(this.look.monoW, this.look.mono, this.look.mono ? 30 : 7, dt)
   }

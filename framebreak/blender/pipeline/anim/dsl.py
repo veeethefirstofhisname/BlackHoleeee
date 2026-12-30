@@ -92,7 +92,7 @@ class Book:
                     w = x + duty / 2 + e
                     u = lift * math.sin(math.pi * r) ** 1.15
                     p = heel * (1 - r) ** 1.5 * .9 + toe * r ** 3 if df >= 0 else heel * .5 * (1 - r)
-                k[s + 'f'] = (f0 + df * (w - t - .5 * 0) - df * .5, l0 + dl * (w - t) - dl * .5 + cross * math.sin(math.pi * max(0, (q - duty) / (1 - duty))) * (1 if s == 'l' else -1), u0 + u, yaw, p0 * .3 + p)
+                k[s + 'f'] = (f0 + df * (w - t), l0 + dl * (w - t) + cross * math.sin(math.pi * max(0, (q - duty) / (1 - duty))) * (1 if s == 'l' else -1), u0 + u, yaw, p0 * .3 + p)
             a = 2 * math.pi * t
             k['hip'] = tuple(np.add(B['hip'], (0, bob * math.cos(2 * a) - bob * .6, sway * math.sin(a))))
             k['pelvis'] = tuple(np.add(B['pelvis'], (twist * math.sin(a), lean[0] * .5, lean[1] * .5 + 1.5 * math.sin(a))))
@@ -212,9 +212,10 @@ class Book:
         self.rise, self.fallp = r, f
         self.add('jump', 24, [
             (3, dict(hip=(.02, S['hip'][1] - .20, 0), chest=(S['chest'][0], S['chest'][1] + 22, 0), lh=tuple(np.add(S['lh'], (-.18, -.26, .06))), rh=tuple(np.add(S['rh'], (-.20, -.24, -.06))))),
-            (7, dict(hip=(.02, .07, 0), chest=(S['chest'][0], -6, 0), head=(0, -14, 0), lf=(.14, .10, .02, 0, 58), rf=(-.18, -.12, .03, -20, 62), air=1, lh=tuple(np.add(r['lh'], (.06, .16, 0))), rh=tuple(np.add(r['rh'], (.06, .16, 0)))), '!'),
+            (7, dict(hip=(.02, .07, 0), chest=(S['chest'][0], -6, 0), head=(0, -14, 0), lf=(.14, .10, .02, 0, 58), rf=(-.18, -.12, .03, -20, 62), air=1, lh=(tuple(np.add(r['lh'], (.06, .16, 0))), ''), rh=(tuple(np.add(r['rh'], (.06, .16, 0))), '')), '!'),
             (15, {k: v for k, v in r.items() if k not in ('root', 'face')})], end=mix(r, hip=(0, .03, 0)), lead=0, blend=2)
         self.add('fall', 40, [(12, {k: v for k, v in f.items() if k not in ('root',)}), (26, dict(lh=tuple(np.add(f['lh'], (.02, .05, .03))), rh=tuple(np.add(f['rh'], (.02, .05, -.03)))))], start=r, end=f, lead=0, blend=6)
         self.add('land', 16, [
-            (3, dict(hip=(.0, S['hip'][1] - .24, 0), pelvis=tuple(np.add(S['pelvis'], (0, 12, 0))), chest=(S['chest'][0], S['chest'][1] + 24, 0), head=(0, 12, 0), lh=tuple(np.add(S['lh'], (.02, -.22, .12))), rh=tuple(np.add(S['rh'], (.02, -.20, -.12))), lk=10, rk=12), '!'),
+            (3, dict(hip=(.0, S['hip'][1] - .24, 0), pelvis=tuple(np.add(S['pelvis'], (0, 12, 0))), chest=(S['chest'][0], S['chest'][1] + 24, 0), head=(0, 12, 0), lk=10, rk=12), '!'),
+            (6, dict(lh=tuple(np.add(S['lh'], (.02, -.22, .12))), rh=tuple(np.add(S['rh'], (.02, -.20, -.12))))),           # the arms come down after the knees
             (9, dict(hip=(.0, S['hip'][1] - .06, 0)))], start=mix(S, lh=f['lh'], rh=f['rh'], hip=(0, S['hip'][1] - .06, 0)), lead=0, blend=2)

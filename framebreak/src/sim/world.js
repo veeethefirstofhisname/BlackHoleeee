@@ -326,7 +326,7 @@ export class Fighter {
     else {
       let reach = 0
       const pts = m.hits[0].pts[0] === 'tip' ? ['mid'] : m.hits[0].pts          // a blade wants its middle on target, not its point
-      for (const n of pts) { const p = this.pack.point(c, n, w.to, _p); if (p[0] > reach) reach = p[0] }
+      for (const n of pts) { let r = this.pack.point(c, n, w.to, _p)[0]; if (n.startsWith('tip_')) r = (r + this.pack.point(c, n.replace('tip', 'mid'), w.to, _p)[0]) / 2; if (r > reach) reach = r }
       const [fx, fz] = this.fwd(), n = w.to - this.f, slide = STUNNED.has(foe.state) ? (foe.vx * fx + foe.vz * fz) / 60 * (1 - .885 ** n) / .115 + .07 : 0
       d = this.dist() + slide - travel - reach - (m.hits[0].reach || 0) * .6 - foe.def.radius * .2
     }

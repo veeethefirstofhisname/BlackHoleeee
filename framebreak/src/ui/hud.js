@@ -29,7 +29,7 @@ export class Hud {
   title(text, id) { this.title_ = { text, id, t: 1.5 }; this.say(text) }
   round(n) { this.reset(); this.big = { a: `TAKE ${n}`, t: 0, T: 1.15, s: .5 }; this.say(`Take ${n}`) }
   fight() { this.big = { a: 'ACTION', t: 0, T: .75, s: 1, hot: true }; this.say('Action') }
-  ko(e) { const why = e.why === 'ring' ? 'OUT OF FRAME' : e.why === 'time' ? 'OUT OF FILM' : e.winner === null ? 'BOTH DOWN' : e.perfect ? 'ONE TAKE' : 'CUT'; this.big = { a: why, t: 0, T: 1.7, s: why.length > 4 ? .72 : 1.05, hot: true, y: .25 }; this.say(e.winner === null ? 'Double knock-out' : `${this.names?.[e.winner] || ''} takes the round`) }
+  ko(e) { const why = e.why === 'ring' ? 'OUT OF FRAME' : e.why === 'time' ? 'OUT OF FILM' : e.winner === null ? 'BOTH DOWN' : e.perfect ? 'ONE TAKE' : 'CUT'; this.big = { a: why, t: 0, T: 1.7, s: why.length > 4 ? .72 : 1.05, hot: true, y: .80 }; this.say(e.winner === null ? 'Double knock-out' : `${this.names?.[e.winner] || ''} takes the round`) }
   empty(i) { this.s[i].empty = 1 }
   say(t) { this.live.textContent = t }
   // -- drawing ------------------------------------------------------------------------------------------------------

@@ -103,7 +103,7 @@ export function dress(mat, kind, medium, per) {
 
 export function fighterUniforms() {
   return {
-    uHit: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uHitDir: { value: [new THREE.Vector4(0, 0, 0, .2), new THREE.Vector4(0, 0, 0, .2)] },
+    uHit: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uHitDir: { value: [new THREE.Vector4(0, 0, 0, .2), new THREE.Vector4(0, 0, 0, .2)] },
     uSquash: { value: 0 }, uPhase: { value: 0 }, uGrime: { value: 0 }, uSkip: { value: 0 }, uGlow: { value: 1 }, uWet: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }
   }
 }

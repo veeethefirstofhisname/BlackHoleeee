@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>FRAMEBREAK arena test</title>
+<style>html,body{margin:0;background:#111}canvas{display:block}#c{position:fixed;left:-9999px}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+// Workshop stills: ?v=px,py,pz,tx,ty,tz,fov;... &mood={"house":.5} &w=800&h=450&cols=2 &film=menu &who=outlaw,ronin (idle at their benches)
+import { boot } from '../src/game/boot.js'
+import { Film } from '../src/ui/film.js'
+import { Stations } from '../src/game/stations.js'
+const P = new URLSearchParams(location.search), g = (k, d) => P.get(k) ?? d, W = +g('w', 800), H = +g('h', 450), V = g('v', '0,1.6,7.6,0,1.2,0,31').split(';').map(s => s.split(',').map(Number)), cols = +g('cols', 2)
+const who = g('who', '').split(',').filter(Boolean), game = await boot({ canvas: document.getElementById('c'), base: '..', quality: g('q', 'high'), fighters: who.length ? ['outlaw', 'ronin', 'hunter', 'tempest'] : [], size: [W, H] })
+await Promise.all(['100px Anton', '24px "Special Elite"'].map(f => document.fonts.load(f)))
+const film = new Film(game.arena); if (g('film')) film.set(g('film'), { menu: { sel: 1, items: ['VERSUS', 'VS CPU', 'TRAINING', 'REPLAYS'].map(label => ({ label, hint: 'Against the machine.' })) } })
+if (who.length) { game.stations = new Stations(game); game.stations.show(...who) }
+game.arena.setMood(JSON.parse(g('mood', '{}')), 0); if (g('aim')) game.arena.aim(game.stations.at[g('aim')])
+for (const s of g('stamp', '').split(';').filter(Boolean)) { const [k, x, z, sz, sp, st] = s.split(','); game.arena.boards.stamp(k, +x, +z, +sz, +sp, +st) }
+const out = document.getElementById('o'), rows = Math.ceil(V.length / cols); out.width = W * cols; out.height = H * rows; const c = out.getContext('2d')
+for (let i = 0; i < 30; i++) { film.update(1 / 20, i / 20); game.stations?.update(1 / 60, game.camera.position) }
+V.forEach(([a, b, d, x, y, z, f], i) => { game.dir.play((t, o) => { o.p.set(a, b, d); o.q.set(x, y, z); o.fov = f || 35 }, 0); for (let k = 0; k < 2; k++) game.frame(null, 1, 1 / 60, 1 / 60, k === 1 || i === 0); c.drawImage(game.pipe.renderer.domElement, (i % cols) * W, Math.floor(i / cols) * H, W, H) })
+document.title = 'ok ' + JSON.stringify(game.pipe.sceneInfo); window.done = true
+</script>

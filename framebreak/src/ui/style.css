@@ -1,0 +1,83 @@
+@font-face { font-family: Anton; src: url(../../assets/fonts/anton-latin-400-normal.woff2) format("woff2"); font-display: block }
+@font-face { font-family: "Special Elite"; src: url(../../assets/fonts/special-elite-latin-400-normal.woff2) format("woff2"); font-display: block }
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(../../assets/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); font-display: block }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(../../assets/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); font-display: block }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(../../assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-display: block }
+:root { --paper: #efe4cb; --ink: #1b1512; --red: #c8341f; --soft: #cbbda0 }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: #0a0808; color: var(--paper); overflow: hidden; font: 500 18px/1.35 "Barlow Condensed", sans-serif; -webkit-user-select: none; user-select: none; overscroll-behavior: none }
+#view { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none }
+#ui { position: fixed; inset: 0; pointer-events: none }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.hud { position: absolute; inset: 0; width: 100%; height: 100% }
+button { font: inherit; color: inherit }
+
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0a0808; transition: opacity .5s; z-index: 5 }
+#load.gone { opacity: 0; pointer-events: none }
+#load p { margin: 0; font: 20px "Special Elite", monospace; color: var(--soft) }
+#load .reel { width: 74px; height: 74px; border: 5px solid var(--paper); border-radius: 50%; position: relative; animation: turn 1.6s steps(12) infinite }
+#load .reel i { position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 -19px 0 1px var(--paper), 17px 10px 0 1px var(--paper), -17px 10px 0 1px var(--paper) }
+#load .strip { width: min(320px, 70vw); height: 12px; background: #241c18; border: 1px solid #4a3d33 }
+#load .strip b { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--paper) 0 17px, transparent 17px 20px) }
+@keyframes turn { to { transform: rotate(360deg) } }
+
+/* clapperboard: every overlay menu is written on one */
+.slate { position: absolute; left: clamp(18px, 6vw, 96px); top: 50%; width: min(440px, calc(100vw - 36px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 0 0 14px; background: #1d1a19; background-image: radial-gradient(120% 80% at 20% 10%, #2a2624, transparent 60%), repeating-linear-gradient(93deg, rgb(255 255 255 / .012) 0 2px, transparent 2px 7px); box-shadow: 0 24px 60px rgb(0 0 0 / .6), inset 0 0 0 2px #38312d; pointer-events: auto; transform: translateY(-50%) rotate(-1.1deg) translateX(-40px); opacity: 0; transition: transform .16s ease-out, opacity .12s }
+.slate.in { transform: translateY(-50%) rotate(-1.1deg); opacity: 1 }
+.slate[hidden] { display: none }
+.slate.wide { width: min(980px, calc(100vw - 36px)); left: 50%; transform: translate(-50%, -48%) }
+.slate.wide.in { transform: translate(-50%, -50%) }
+.slate .clap { height: 34px; background: repeating-linear-gradient(115deg, var(--paper) 0 34px, #171311 34px 68px); border-bottom: 3px solid #0d0b0a; transform-origin: 0 100% }
+.slate.in .clap { animation: clap .22s ease-in }
+@keyframes clap { 0% { transform: rotate(-9deg) } 70% { transform: rotate(0) } 82% { transform: rotate(-1.5deg) } }
+.slate header { padding: 16px 26px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 2px solid #453c36 }
+.slate h2 { margin: 0; font: 400 40px/1 Anton, sans-serif; letter-spacing: .01em }
+.slate header p { margin: 0; font: 16px "Special Elite", monospace; color: var(--soft); text-align: right }
+.slate ul { list-style: none; margin: 8px 0 0; padding: 0 14px }
+.slate li button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; text-align: left; background: none; border: 0; padding: 7px 12px; font: 600 25px/1.15 "Barlow Condensed", sans-serif; color: var(--soft); cursor: pointer; outline: 0; position: relative }
+.slate li button.on { color: #fff6e2 }
+.slate li button.on::before { content: ""; position: absolute; left: -2px; right: -2px; top: 3px; bottom: 3px; border: 3px solid var(--red); border-radius: 48% 52% 46% 54% / 60% 48% 56% 44%; transform: rotate(-.4deg); pointer-events: none }
+.slate li button:disabled { opacity: .35; cursor: default }
+.slate .val { color: var(--paper); font-weight: 500; white-space: nowrap }
+.slate footer { min-height: 1.4em; margin: 10px 26px 0; font: 16px/1.35 "Special Elite", monospace; color: var(--soft) }
+.slate .body { padding: 12px 26px 0; font-size: 19px; max-height: 58vh; overflow: auto; pointer-events: auto }
+.slate .body h3 { margin: 14px 0 6px; font: 400 22px/1 Anton, sans-serif; letter-spacing: .02em }
+.slate .body p { margin: 4px 0 8px; max-width: 70ch }
+.slate .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 34px }
+.slate table { border-collapse: collapse; width: 100% }
+.slate td, .slate th { padding: 3px 10px 3px 0; text-align: left; vertical-align: baseline; font-weight: 500 }
+.slate th { font: 15px "Special Elite", monospace; color: var(--soft) }
+.slate td:first-child { white-space: nowrap }
+kbd { font: 600 17px "Barlow Condensed", sans-serif; border: 1.5px solid #7a6d5d; border-bottom-width: 3px; padding: 0 7px 1px; border-radius: 3px; color: #fff6e2; background: #2b2522 }
+
+/* choosing a fighter */
+.pick { position: absolute; left: clamp(20px, 5vw, 84px); bottom: clamp(18px, 6vh, 64px); max-width: min(560px, 88vw); opacity: 0; transform: translateX(-18px); transition: opacity .14s, transform .2s ease-out; text-shadow: 0 1px 3px #000, 0 0 18px rgb(0 0 0 / .8) }
+.pick.in { opacity: 1; transform: none }
+.pick .who { font: 18px "Special Elite", monospace; color: #ffcf93; display: block; margin-bottom: 4px }
+.pick h1 { margin: 0; font: 400 clamp(50px, 9vw, 104px)/.92 Anton, sans-serif; letter-spacing: -.005em }
+.pick p { margin: 10px 0 0; font-size: 22px; line-height: 1.25 }
+.pick .made { font: 16px/1.4 "Special Elite", monospace; color: var(--soft); margin-top: 6px }
+.pick dl { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; gap: 2px 26px; margin: 12px 0 0 }
+.pick dl div { display: flex; gap: 8px; align-items: center }
+.pick dt { font: 600 16px "Barlow Condensed", sans-serif; color: var(--soft) } .pick dd { margin: 0; display: flex; gap: 3px }
+.pick dd i { width: 5px; height: 17px; background: rgb(239 228 203 / .22); transform: rotate(9deg) } .pick dd i.f { background: var(--red) }
+.keys { position: absolute; right: clamp(16px, 4vw, 60px); bottom: clamp(16px, 5vh, 48px); font-size: 18px; color: var(--paper); text-shadow: 0 1px 3px #000, 0 0 12px #000; display: flex; gap: 20px; flex-wrap: wrap; justify-content: flex-end; opacity: 0; transition: opacity .2s } .keys.in { opacity: 1 }
+.taken { position: absolute; left: clamp(20px, 5vw, 84px); top: clamp(18px, 5vh, 48px); padding: 5px 16px 3px; font: 20px "Special Elite", monospace; color: var(--ink); background: #e4d5ae; transform: rotate(-1.6deg); box-shadow: 0 3px 10px rgb(0 0 0 / .5) } .taken[hidden] { display: none }
+.gate { position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; font: clamp(19px, 2.4vw, 27px) "Special Elite", monospace; color: var(--paper); text-shadow: 0 0 16px #000; animation: breathe 2.4s ease-in-out infinite } .gate[hidden] { display: none }
+@keyframes breathe { 50% { opacity: .45 } }
+
+/* training sheet and replay strip */
+.sheet { position: absolute; right: 16px; top: 98px; width: clamp(150px, 17vw, 250px); font-size: clamp(13px, 1.25vw, 17px); line-height: 1.24; color: var(--paper); text-shadow: 0 1px 2px #000, 0 0 8px #000 } .sheet[hidden] { display: none }
+.sheet table { width: 100%; border-collapse: collapse } .sheet td { padding: 1px 0 } .sheet td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums } .sheet b { font: 400 22px Anton, sans-serif } .good { color: #a8e08a } .bad { color: #ff9a80 }
+.inputs { position: absolute; left: 16px; top: 98px; font: 600 18px/1.22 "Barlow Condensed", sans-serif; color: var(--paper); text-shadow: 0 1px 2px #000, 0 0 8px #000; font-variant-numeric: tabular-nums } .inputs[hidden] { display: none } .inputs div { display: flex; gap: 8px } .inputs span { min-width: 24px; text-align: right; color: var(--soft); font-weight: 500 }
+.toast { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); font: 19px "Special Elite", monospace; background: #e4d5ae; color: var(--ink); padding: 7px 18px 5px; box-shadow: 0 4px 16px rgb(0 0 0 / .5); opacity: 0; transition: opacity .2s } .toast.in { opacity: 1 }
+.menu-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+/* touch */
+.touch { position: absolute; inset: 0; pointer-events: none; display: none } .touch.in { display: block }
+.touch .pad, .touch .btns { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none }
+.touch .pad { left: max(14px, env(safe-area-inset-left)); width: 148px; height: 148px; border: 2px solid rgb(239 228 203 / .4); border-radius: 50%; background: rgb(20 16 14 / .28) } .touch .pad i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgb(239 228 203 / .55) }
+.touch .btns { right: max(10px, env(safe-area-inset-right)); width: 236px; height: 176px } .touch .btns button { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgb(239 228 203 / .5); background: rgb(20 16 14 / .42); font: 700 15px "Barlow Condensed", sans-serif; color: var(--paper); touch-action: none } .touch .btns button.dn { background: rgb(200 52 31 / .75) }
+.touch .stop { position: absolute; top: 60px; right: 12px; width: 44px; height: 44px; pointer-events: auto; background: rgb(20 16 14 / .4); border: 2px solid rgb(239 228 203 / .4); font: 700 15px "Barlow Condensed", sans-serif }
+@media (max-width: 720px), (max-height: 460px) { .pick p { font-size: 18px } .pick .made { display: none } .pick dl { gap: 2px 14px } .slate { left: 50%; width: min(440px, calc(100vw - 20px)); transform: translate(-50%, -46%) } .slate.in { transform: translate(-50%, -50%) } .slate li button { font-size: 22px; padding: 5px 10px } .slate h2 { font-size: 30px } .slate .clap { height: 20px } .sheet { width: 220px; font-size: 14px } .keys { display: none } }
+@media (prefers-reduced-motion: reduce) { .gate, #load .reel { animation: none } }

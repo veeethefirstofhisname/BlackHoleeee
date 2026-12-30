@@ -28,9 +28,9 @@ export class Pipeline {
   constructor(canvas, quality = 'high') {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false })
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-    this.look = { exposure: 1.0, bloom: .62, vignette: .85, grain: .045, sat: 1.04, contrast: 1.0, lift: 0, tint: new THREE.Color(1, 1, 1), bars: 0, flash: new THREE.Color(0, 0, 0), fade: 0, dof: 0, focus: 6, range: 3.2, ca: .0, mono: 0, ink: 0 }
+    this.look = { exposure: 1.22, bloom: .62, vignette: .85, grain: .045, sat: 1.04, contrast: 1.0, lift: 0, tint: new THREE.Color(1, 1, 1), bars: 0, flash: new THREE.Color(0, 0, 0), fade: 0, dof: 0, focus: 6, range: 3.2, ca: .0, mono: 0, ink: 0 }
     this.down = new Pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float first; ${LUMA}
       vec3 s(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb; return min(c, vec3(60.)); }
       void main(){
@@ -70,10 +70,10 @@ export class Pipeline {
         float v=dot(q*vec2(min(aspect,1.9)/1.6,1.),q*vec2(min(aspect,1.9)/1.6,1.)); c*=mix(1.,smoothstep(.72,.06,v),vignette);
         c = film(c);
         float l=luma(c); c=mix(vec3(l),c,sat);
+        c = pow(max(c,0.),vec3(1./2.2)); l=luma(c);
         c = (c-.5)*contrast+.5+lift;
         // cool shadows, warm highlights
-        c += mix(vec3(-.006,.002,.016),vec3(.014,.004,-.014),smoothstep(.05,.75,l))*(1.-abs(l*2.-1.)*.4);
-        c = pow(max(c,0.),vec3(1./2.2));
+        c += mix(vec3(-.010,.0,.016),vec3(.014,.004,-.014),smoothstep(.12,.72,l))*smoothstep(0.,.12,l);
         if(mono>0.){ float g=luma(c); vec3 p=mix(vec3(.05,.045,.05),vec3(.93,.89,.80),smoothstep(.22,.62,g)); c=mix(c,p,mono); }
         float n=h(gl_FragCoord.xy+fract(time*7.13)*517.)-.5; c += n*grain*(1.1-l);
         c = mix(c,vec3(1.),0.)+flash;

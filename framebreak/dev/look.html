@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>FRAMEBREAK look test</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+// Fighter surface test bench: ?f=ronin&clip=idle&t=10&yaw=20&cam=front|face|full&q=high&fx=phase|skip|dent
+import * as THREE from 'three'
+import { Pipeline } from '../src/render/pipeline.js'
+import { loadDetail, shared } from '../src/render/materials.js'
+import { FighterAsset, FighterView, Puppet } from '../src/fighter/view.js'
+const P = new URLSearchParams(location.search), g = (k, d) => P.get(k) ?? d, W = innerWidth, H = innerHeight
+const pipe = new Pipeline(document.getElementById('c'), g('q', 'high')); pipe.size(W, H, +g('dpr', 1), true)
+await loadDetail('../assets/textures/detail.webp')
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2420')
+const env = new THREE.PMREMGenerator(pipe.renderer), room = new THREE.Scene(); room.background = new THREE.Color(.10, .085, .075)
+for (const [x, y, z, c, s, r] of [[-4, 4, 4, '#ffd9ae', 16, 1.1], [5, 3.5, 3, '#ffe4c4', 7, 1.2], [3, 3, -6, '#9fc4ff', 12, 1.2], [-4, 3, -6, '#a9c9ff', 9, 1.2], [0, -5, 0, '#5a4636', .7, 4]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(s), toneMapped: false })); m.position.set(x, y, z); room.add(m) }
+scene.environment = env.fromScene(room, .02).texture; scene.environmentIntensity = 1
+const spot = (c, i, x, y, z, sh) => { const l = new THREE.SpotLight(c, i, 24, .5, .6, 1.6); l.position.set(x, y, z); l.target.position.set(0, .9, 0); if (sh) { l.castShadow = true; l.shadow.mapSize.setScalar(2048); l.shadow.bias = -.0002; l.shadow.normalBias = .012; l.shadow.camera.near = 2; l.shadow.radius = 3 } scene.add(l, l.target) }
+spot('#ffd2a0', 190, -4.6, 5.4, 6.6, true); spot('#ffdfc0', 50, 4.6, 5.4, 6.6); spot('#8fb8ff', 210, 4.6, 5.2, -7.6); spot('#9cc2ff', 160, -4.6, 5.2, -7.6)
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({ color: '#6b5443', roughness: .62 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor)
+const names = g('f', 'ronin').split(','), clips = g('clip', 'idle').split(','), ts = g('t', '10').split(','), views = []
+for (const [i, n] of names.entries()) {
+  const a = await FighterAsset.load(n, '../assets/fighters/'), v = new FighterView(a), p = new Puppet(a.pack); p.at((i - (names.length - 1) / 2) * +g('gap', 1.1), 0, +g('yaw', 20) * Math.PI / 180)
+  p.play(clips[i % clips.length], { blend: 0 }); scene.add(v.group); views.push([v, p, +ts[i % ts.length]])
+}
+const cam = new THREE.PerspectiveCamera(+g('fov', 28), W / H, .05, 60), look = new THREE.Vector3(0, 1.0, 0)
+const [cx, cy, cz, d] = { full: [0, 1.15, 0, 4.6], face: [0, 1.62, 0, 1.15], chest: [0, 1.3, 0, 1.9], hands: [0, .95, 0, 1.6], legs: [0, .5, 0, 2.2] }[g('cam', 'full')] || [0, 1.1, 0, 4.4]
+cam.position.set(Math.sin(+g('orbit', 0) * Math.PI / 180) * d, cy + +g('up', .1), Math.cos(+g('orbit', 0) * Math.PI / 180) * d); cam.lookAt(cx + +g('dx', 0), cy, cz)
+shared.res.value.set(pipe.W, pipe.H); shared.prev.value = pipe.prev.texture
+const target = new THREE.Vector3(...g('look', '0,1.5,6').split(',').map(Number))
+for (const [v, p, t] of views) {
+  for (let i = 0; i < t; i++) { p.tick(); v.update(p, 1, 1 / 60, { lookAt: target }); }
+  v.update(p, 1, 0, { lookAt: target })
+  if (g('fx') === 'dent') { v.struck([p.x + .1, 1.28, .12], [-.2, 0, -1], 1, 'body', true); v.update(p, 1, 1 / 30, { lookAt: target }) }
+  if (g('fx') === 'phase') v.u.uPhase.value = +g('amt', 1)
+  if (g('fx') === 'skip') v.u.uSkip.value = +g('amt', .8)
+}
+shared.boil.value = 3; shared.time.value = 2.2
+const t0 = performance.now(); pipe.render(scene, cam, 1); pipe.render(scene, cam, 1); pipe.renderer.getContext().finish()
+document.title = 'ok ' + Math.round(performance.now() - t0) + 'ms ' + JSON.stringify(pipe.sceneInfo)
+window.done = true
+</script>

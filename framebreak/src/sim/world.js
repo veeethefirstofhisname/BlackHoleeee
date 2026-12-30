@@ -146,8 +146,20 @@ export class Fighter {
       const { from, to, extra } = this.warpLeft
       if (this.f > from && this.f <= to) { const s = t => { t = clamp((t - from) / (to - from), 0, 1); return t * t * (3 - 2 * t) }; df += extra * (s(this.f) - s(this.f - 1)) }
     }
+    if (df > 0 && this.state === 'attack' && !this.move.air && !this.ghosting()) {               // a lunge stops at arm's length instead of stepping through the target
+      const foe = this.foe, room = this.dist() - this.room()
+      if (foe.y < .9 && abs(wrap(this.angleTo() - this.yaw)) < 1.2) df = min(df, max(0, room))
+    }
     const s = sin(this.yaw), k = cos(this.yaw)
     this.x += df * s + dl * k; this.z += df * k - dl * s
+  }
+  ghosting() { const g = this.move?.ghost; return this.partner !== null || this.move?.grab || (g && this.f >= g[0] - 2) }
+  /** Closest comfortable distance for the current strike: its own reach at contact, less a little bite. */
+  room() {
+    const m = this.move, h = m.hits[0], c = this.clip
+    if (!h) return this.def.radius + this.foe.def.radius
+    if (c.reach === undefined) { let r = 0; for (const n of h.pts[0] === 'tip' ? ['mid'] : h.pts) r = max(r, this.pack.point(c, n, h.at[0], _p)[0]); c.reach = r }
+    return max(this.def.radius + this.foe.def.radius, c.reach - .20)
   }
   physics() {
     const w = this.world, air = this.y > 0 || this.vy > 0
@@ -252,7 +264,7 @@ export class Fighter {
     this.timer++
     const i = this.input
     const go = this.timer > 22 || (this.timer > 3 && (i.now & ~(IN.DOWN)))
-    if (go && this.world.phase === 'fight') {
+    if (go && (this.world.phase === 'fight' || (this.world.phase === 'ko' && !this.koed))) {      // a winner who ended the round on their back still gets up
       this.combo = 0; this.comboDmg = 0; this.juggle = 0; this.used = {}
       this.state = 'wakeup'; this.play('wakeup'); this.invulnWake = this.clip.frames - 2; this.turn(9)
       const d = this.dirs(); this.wakeRoll = d.back ? -1 : d.fwd ? .6 : 0
@@ -393,7 +405,7 @@ export class World {
     } else if (this.phase === 'ko') {
       if (--this.phaseT <= 0) {
         if (this.over) { this.phase = 'over'; this.emit('match', { winner: this.winner }) } else { this.round++; this.newRound(false) }
-      } else if (this.phaseT === 150 && this.winner !== null) { const f = this.fighters[this.winner]; if (f.state === 'idle' || f.state === 'attack' || f.state === 'land') { f.state = 'win'; f.move = null; f.play('victory', { blend: 12 }); this.emit('pose', { who: f.index }) } else this.phaseT++ }
+      } else if (this.phaseT === 150 && this.winner !== null) { const f = this.fighters[this.winner]; if (f.state === 'idle' || f.state === 'attack' || f.state === 'land') { f.state = 'win'; f.move = null; f.play('victory', { blend: 12 }); this.emit('pose', { who: f.index }) } else if (++this.poseWait < 300) this.phaseT++ }
     }
   }
   finish(why) {
@@ -406,7 +418,7 @@ export class World {
     this.winner = w
     if (w !== null) this.fighters[w].wins++
     else { A.wins++; B.wins++ }
-    this.phase = 'ko'; this.phaseT = 270
+    this.phase = 'ko'; this.phaseT = 270; this.poseWait = 0
     const top = max(A.wins, B.wins)
     this.over = top >= RULES.rounds && A.wins !== B.wins || top > RULES.rounds
     this.emit('ko', { winner: w, why, over: this.over, perfect: w !== null && this.fighters[w].hp === RULES.hp })

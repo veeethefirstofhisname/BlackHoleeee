@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>FRAMEBREAK bout test</title>
+<style>html,body{margin:0;background:#111;overflow:auto}canvas{display:block}#c{position:fixed;left:-9999px}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script type="module">
+// Filmstrip of a real simulated fight: ?a=ronin&b=outlaw&t=100,120,140 (ticks to draw) &w=640&h=360&cols=3
+//   &do=L@10,L@20,H+S@40 scripts player one; &cpu=hard,hard lets the AI fight; &seed=3; &stub=1 skips the workshop
+import * as THREE from 'three'
+import { boot } from '../src/game/boot.js'
+import { Match } from '../src/sim/match.js'
+import { IN } from '../src/sim/input.js'
+import { Show } from '../src/game/show.js'
+const P = new URLSearchParams(location.search), g = (k, d) => P.get(k) ?? d, W = +g('w', 640), H = +g('h', 360), ts = g('t', '60').split(',').map(Number), cols = +g('cols', Math.min(3, ts.length))
+const ids = [g('a', 'ronin'), g('b', 'outlaw')], game = await boot({ canvas: document.getElementById('c'), base: '..', quality: g('q', 'high'), stub: g('stub', '0') === '1', fighters: [...new Set(ids)], size: [W, H] })
+const cpu = g('cpu', '').split(',').filter(Boolean), m = new Match(Object.fromEntries(Object.entries(game.assets).map(([k, a]) => [k, a.pack])), ids.map((id, i) => ({ id, cpu: cpu[i], dummy: !cpu[i] && i ? g('dummy', 'stand') : undefined })), { seed: +g('seed', 1), intro: g('intro', '0') === '1', training: g('training', cpu.length ? '0' : '1') === '1', infinite: true })
+const script = g('do', '').split(',').filter(Boolean).map(s => { const [k, t] = s.split('@'), [a, n] = t.split(':'); return { bits: k.split(/[+ ]/).reduce((b, q) => b | IN[{ f: 'RIGHT', b: 'LEFT', u: 'UP', d: 'DOWN' }[q] || q], 0), from: +a, to: +a + +(n || 4) } })
+const near = +g('gap', 0); if (near) { const [A, B] = m.world.fighters; A.x = A.px = -near / 2; B.x = B.px = near / 2 }
+const show = new Show(game).begin(m.world, game.assets); game.show = show
+const out = document.getElementById('o'), rows = Math.ceil(ts.length / cols); out.width = W * cols; out.height = H * rows; const c2 = out.getContext('2d'); c2.font = '13px monospace'
+const t0 = performance.now(), last = Math.max(...ts); let k = 0, acc = 0, tick = 0, tr = 0, tu = 0, nr = 0, nu = 0
+for (let fr = 0; tick < last && fr < 6000; fr++) {
+  const dt = 1 / 60, rate = show.rate(dt); acc += dt * rate; let stepped = false
+  while (acc >= 1 / 60 - 1e-9) { acc -= 1 / 60; const b = script.filter(s => tick >= s.from && tick < s.to).reduce((a, s) => a | s.bits, 0); const e = m.step([b, 0]); show.tick(e); tick++; stepped = true }
+  const q0 = performance.now(), dr = stepped && ts.includes(tick); game.frame(show, acc * 60, dt, dt * rate, dr); if (dr) { game.pipe.renderer.getContext().finish(); tr += performance.now() - q0; nr++ } else { tu += performance.now() - q0; nu++ }
+  if (stepped && ts.includes(tick)) { const i = ts.indexOf(tick); c2.drawImage(game.pipe.renderer.domElement, (i % cols) * W, Math.floor(i / cols) * H, W, H); const [A, B] = m.world.fighters; c2.fillStyle = '#fff'; c2.fillText(`${tick} ${A.clipName}:${A.f} | ${B.clipName}:${B.f} hp ${A.hp}/${B.hp}`, (i % cols) * W + 8, Math.floor(i / cols) * H + H - 8) }
+}
+document.title = `ok ${Math.round(performance.now() - t0)}ms draw ${Math.round(tr / nr)}ms x${nr} update ${(tu / nu).toFixed(1)}ms x${nu} ${JSON.stringify(game.pipe.sceneInfo)}`
+window.done = true
+</script>

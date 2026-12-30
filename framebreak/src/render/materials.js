@@ -18,7 +18,7 @@ export async function loadDetail(url) {
 const SCALE = [1, 11, 8, 5.5, 3.2, 16, 9, 11, 7, 6], POWER = [0, .55, .62, .50, .30, .34, .55, .50, .30, .35]
 
 const HEAD_V = `
-  attribute float _detail; varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
+  attribute float _detail; attribute float _over; varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
   uniform vec4 uHit[2]; uniform vec4 uHitDir[2]; uniform float uSquash; uniform float uPhase; uniform float time;
 `
 const BODY_V = `
@@ -43,7 +43,7 @@ const DETAIL = `
     int id=int(vDet+.5); const float S[10]=float[10](${SCALE.map(v => v.toFixed(2)).join(',')}); const float P[10]=float[10](${POWER.map(v => v.toFixed(2)).join(',')});
     float fadeD=1.-smoothstep(3.,11.,length(vViewPosition));
     dtl=texture(uDetail,vec3(vFab*S[id],float(id)));
-    vec2 dn=(dtl.xy*2.-1.)*P[id];
+    vec2 dn=(dtl.xy*2.-1.)*P[id]*(id==4?mix(.22,1.,metalnessFactor):1.);
     #ifdef CLAY
       // thumbprints that shift a hair on every exposure, the way a hand-moved puppet shimmers
       vec2 bo=vec2(hsh(vec2(uBoil,1.7)),hsh(vec2(uBoil,9.2)))*.05;
@@ -64,16 +64,17 @@ export function dress(mat, kind, medium, per) {
   const U = { ...per, uDetail: shared.detail, uBoil: shared.boil, time: shared.time, uPrev: shared.prev, uRes: shared.res, uMedium: { value: ['clay', 'ink', 'steel', 'water'].indexOf(medium) }, uDetailAmt: { value: kind === 'eye' ? 0 : 1 } }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD_V).replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\n#ifndef USE_LIGHTMAP\n attribute vec2 uv1;\n#endif').replace('#include <project_vertex>', BODY_V + '\n#include <project_vertex>')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD_V).replace('#include <project_vertex>', BODY_V + '\n#include <project_vertex>\n if(_over>.01){ vec4 q=mvPosition; q.z+=_over*.055; vec4 c=projectionMatrix*q; gl_Position.z=c.z/c.w*gl_Position.w; }')
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD_F)
     f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL)
     f = f.replace('#include <map_fragment>', `#include <map_fragment>
-      diffuseColor.rgb*=uTint;
+      ${kind === 'skin' || kind === 'eye' ? '' : 'diffuseColor.rgb*=uTint;'}
       ${kind === 'eye' ? '' : `{ float g=smoothstep(.62,.9,vns(vRest.xy*24.)*.6+vns(vRest.zy*61.)*.45+uGrime*.32-.16); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.34,.30)${kind === 'skin' ? '+vec3(.10,.004,.004)' : ''},g*uGrime*.8); }`}`)
     // skin: light wraps past the terminator and comes back red
     if (kind === 'skin') f = f.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
-        float ndl=dot(geometryNormal, directLight.direction); vec3 wrap=clamp((vec3(ndl)+vec3(.34,.13,.08))/(1.+vec3(.34,.13,.08)),0.,1.); wrap*=wrap*vec3(.55,.8,.9)+vec3(.45,.2,.1);
-        vec3 irradiance = mix(wrap, vec3(dotNL), .25) * directLight.color;`))
+        vec3 hard = dotNL * directLight.color;
+        float ndl=dot(geometryNormal, directLight.direction); vec3 wrap=clamp((vec3(ndl)+vec3(.30,.13,.09))/(1.+vec3(.30,.13,.09)),0.,1.); wrap*=wrap*vec3(.65,.8,.85)+vec3(.35,.2,.15);
+        vec3 irradiance = mix(wrap, vec3(dotNL), .35) * directLight.color;`).replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += hard * specularBRDF'))
     if (kind === 'cloth') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float fz=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.2); reflectedLight.indirectDiffuse += material.diffuseColor*fz*(.55+reflectedLight.directDiffuse*1.2); }`)
     if (kind === 'hair') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -81,7 +82,7 @@ export function dress(mat, kind, medium, per) {
     f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor*mix(1.,.45,uWet)+.0,.04,1.);')
     f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance*=uGlow;')
     f = f.replace('#include <opaque_fragment>', `
-      outgoingLight += uFlash.rgb*uFlash.a*(.35+.65*pow(1.-saturate(dot(normal,normalize(vViewPosition))),1.5));
+      outgoingLight += uFlash.rgb*uFlash.a*(.06+.94*pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.2));
       if(uSkip>.001){ // ink skip: the figure is only a few wet strokes for these frames
         float st=vns(vec2(vW.y*70.+uBoil*3.,dot(vW.xz,vec2(9.,7.))))*.7+vns(vW.xy*18.)*.4; if(st<uSkip*1.05) discard; outgoingLight=mix(outgoingLight,vec3(.012,.010,.013),smoothstep(0.,.5,uSkip)); }
       if(uPhase>.001){ // water phase: bend the room through the body
@@ -91,7 +92,7 @@ export function dress(mat, kind, medium, per) {
       #include <opaque_fragment>`)
     s.fragmentShader = f
   }
-  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb3'
+  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb5'
   return m
 }
 
@@ -108,7 +109,7 @@ export function inkHull(per, width = .0058) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, per, { uBoil: shared.boil, uWidth: { value: width } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float uBoil, uWidth, uSkip; uniform vec4 uHit[2]; uniform vec4 uHitDir[2];
+      attribute float _ink; uniform float uBoil, uWidth, uSkip; uniform vec4 uHit[2]; uniform vec4 uHitDir[2];
       float hx(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 nn=normal;')
       .replace('#include <skinnormal_vertex>', '')
@@ -116,11 +117,11 @@ export function inkHull(per, width = .0058) {
         #ifdef USE_SKINNING
           mat4 sm=mat4(0.); sm+=skinWeight.x*boneMatX; sm+=skinWeight.y*boneMatY; sm+=skinWeight.z*boneMatZ; sm+=skinWeight.w*boneMatW; sm=bindMatrixInverse*sm*bindMatrix; nn=mat3(sm)*nn;
         #endif
-        float v=hx(floor(position*13.)+floor(uBoil)); float w=uWidth*(.35+1.3*v*v)*(1.+uSkip*2.); 
+        float v=hx(floor(position*13.)+floor(uBoil)); float w=uWidth*_ink*(.35+1.3*v*v)*(1.+uSkip*2.); 
         { vec3 W=(modelMatrix*vec4(transformed,1.)).xyz; for(int i=0;i<2;i++){ float k=uHit[i].w; vec3 d=W-uHit[i].xyz; float r=uHitDir[i].w; float q=dot(d,d)/(r*r); W+=uHitDir[i].xyz*k*exp(-q*2.2)+normalize(d+1e-4)*k*.55*q*exp(-q*1.6);} transformed=transpose(mat3(modelMatrix))*(W-modelMatrix[3].xyz); }
         float dist=length((modelViewMatrix*vec4(transformed,1.)).xyz); transformed+=normalize(nn)*w*clamp(dist*.22,.35,1.8);
         #include <project_vertex>`)
   }
-  m.customProgramCacheKey = () => 'inkhull3'
+  m.customProgramCacheKey = () => 'inkhull4'
   return m
 }

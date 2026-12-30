@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FRAMEBREAK: Animation Fight Club</title>
+<meta name="description" content="Clay, ink, steel and water settle it on a workshop turntable. A 3D fighting game modelled, rigged and animated in Blender.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231b1512'/%3E%3Cpath d='M9 6h15v5H15v4h7v5h-7v7H9z' fill='%23e9dcbd'/%3E%3Ccircle cx='23' cy='24' r='3' fill='%23c22a17'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/ui/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="FRAMEBREAK, a 3D fighting game. Menus are also available as buttons."></canvas>
+<div id="ui"></div>
+<div id="load"><div class="reel" aria-hidden="true"><i></i></div><p id="loadline">Threading the projector</p><div class="strip" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
+<noscript>FRAMEBREAK needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

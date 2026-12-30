@@ -17,23 +17,25 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import bl
+import denoise
 import finish
 import garment as G
 import kit as K
 import pack
 from paths import ASSETS, WORK
 
-SIZE = {'shell': 2048, 'top': 1024, 'stage': 1024, 'scaffold': 2048, 'room': 2048, 'lamps': 512, 'st_outlaw': 2048, 'st_ronin': 2048, 'st_hunter': 2048, 'st_tempest': 2048}
-SPP = {'shell': 220, 'top': 260}
+SIZE = {'shell': 2048, 'top': 1024, 'stage': 2048, 'scaffold': 2048, 'room': 2048, 'lamps': 512, 'st_outlaw': 2048, 'st_ronin': 2048, 'st_hunter': 2048, 'st_tempest': 2048}
+SPP = {'shell': 24, 'top': 64}                              # low counts: every sheet is denoised afterwards
 LM = {'shell', 'top'}
 OUT = WORK / 'arena'
 OUT.mkdir(exist_ok=True)
 
 
-def load():
+def load(keys=False):
+    """The four theatre spots are real-time on the shell and stage top, so only fully baked props see them here."""
     bpy.ops.wm.open_mainfile(filepath=str(WORK / 'arena_raw.blend'))
-    for o in list(bpy.data.objects):                      # the four theatre spots are real-time
-        if o.type == 'LIGHT' and o.name.startswith('Key'):
+    for o in list(bpy.data.objects):
+        if not keys and o.type == 'LIGHT' and o.name.startswith('Key'):
             bpy.data.objects.remove(o)
 
 
@@ -41,7 +43,7 @@ def objects(g):
     return [o for o in bpy.data.objects if o.type == 'MESH' and o.get('group') == g and 'glow' not in o]
 
 
-def unwrap(o, px, limit=None):
+def unwrap(o, px, bay=1.6):
     """Atlas for a joined group: smart islands from the metric UVs, or a fresh projection where parts have none worth using."""
     me = o.data
     me.attributes.new('part', 'FLOAT', 'FACE')
@@ -61,14 +63,20 @@ def unwrap(o, px, limit=None):
     me.polygons.foreach_get('area', area)
     pid = np.repeat(np.arange(n), tot)
     isl = finish.islands(me, uv, li, np.zeros(len(li), int))
+    cen = np.empty(n * 3, np.float32)
+    me.polygons.foreach_get('center', cen)
+    cen = cen.reshape(-1, 3)
+    # long strips (stage rim, skirting, cable runs) would dictate the scale of the whole sheet, so cut them into bays
+    lo, hi = np.full((isl.max() + 1, 3), 1e9), np.full((isl.max() + 1, 3), -1e9)
+    np.minimum.at(lo, isl, cen), np.maximum.at(hi, isl, cen)
+    big = (hi - lo).max(1) > bay * 1.3
+    cell = np.floor((cen - lo[isl]) / bay).astype(int) @ np.array([1, 64, 4096]) + 1
+    isl = finish.islands(me, uv, li, np.where(big[isl], cell, 0)[pid])
     m = isl.max() + 1
     nxt = np.arange(len(li)) + 1
     nxt[start + tot - 1] = start
     a2 = np.abs(np.bincount(pid, uv[:, 0] * uv[nxt, 1] - uv[nxt, 0] * uv[:, 1]) / 2)
     k = np.sqrt(np.bincount(isl, area, m) / np.maximum(np.bincount(isl, a2, m), 1e-14))
-    cen = np.empty(n * 3, np.float32)
-    me.polygons.foreach_get('center', cen)
-    cen = cen.reshape(-1, 3)
     # texels where the camera goes: near the stage and near eye level
     d = np.hypot(cen[:, 0], cen[:, 1])
     w = np.clip(1.25 - .035 * np.maximum(0, d - 6), .55, 1.25) * np.where(cen[:, 2] > 3.6, .7, 1.0) * np.where(cen[:, 2] < -1.0, .8, 1.0)
@@ -95,7 +103,7 @@ def unwrap(o, px, limit=None):
 
 def bake(g):
     t0 = time.time()
-    load()
+    load(g not in LM)
     obs = objects(g)
     # remember which moving part every face belongs to before joining
     nodes = sorted({o.get('node') for o in obs if o.get('node')})
@@ -110,19 +118,30 @@ def bake(g):
     low = bl.join(obs, g)
     if g in LM and g != 'top':
         pass
-    unwrap(low, SIZE[g])
+    unwrap(low, SIZE[g], 40 if g in LM else 1.6)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
-    s.cycles.samples = SPP.get(g, 110)
+    spp = SPP.get(g, 16)
+    s.cycles.samples = spp
     s.cycles.use_denoising = False
-    s.cycles.max_bounces = 6
-    s.cycles.diffuse_bounces = 4
+    s.render.use_persistent_data = True                         # three bakes share one scene build
+    s.cycles.max_bounces = 5
+    s.cycles.diffuse_bounces = 3
+    s.cycles.glossy_bounces = 2
     s.cycles.sample_clamp_indirect = 4.0
     s.cycles.sample_clamp_direct = 12.0
     px = SIZE[g]
     img = bpy.data.images.new(g, px, px, alpha=False, float_buffer=True)
     img.generated_color = (0, 0, 0, 1)
     img.colorspace_settings.name = 'Linear Rec.709'
+
+    def grab(clear=True):
+        a = np.empty(px * px * 4, np.float32)
+        img.pixels.foreach_get(a)
+        if clear:
+            img.pixels.foreach_set(np.tile(np.array([0, 0, 0, 1], np.float32), px * px))
+            img.update()
+        return a.reshape(px, px, 4)[..., :3].copy()
     made = []
     for m in {m for m in low.data.materials if m}:
         N = bl.Nodes(m.node_tree)
@@ -148,16 +167,23 @@ def bake(g):
     b.use_selected_to_active = False
     b.view_from = 'ACTIVE_CAMERA'
     bl.activate(low)
+    s.cycles.samples = 3                                         # guides for the denoiser: surface colour and normal
+    b.use_pass_direct = b.use_pass_indirect = False
+    b.use_pass_color = True
+    bpy.ops.object.bake(type='DIFFUSE', use_clear=False)
+    alb = np.clip(grab(), 0, 1)
+    bpy.ops.object.bake(type='NORMAL', use_clear=False, normal_space='OBJECT')
+    nor = grab() * 2 - 1
+    print(f'  guides {time.time() - t0:.0f}s', flush=True)
+    s.cycles.samples = spp
+    b.use_pass_direct = b.use_pass_indirect = True
     if g in LM:
-        b.use_pass_direct = b.use_pass_indirect = True
         b.use_pass_color = False
         bpy.ops.object.bake(type='DIFFUSE', use_clear=False)
     else:
-        b.use_pass_direct = b.use_pass_indirect = b.use_pass_diffuse = b.use_pass_glossy = b.use_pass_transmission = b.use_pass_emit = True
+        b.use_pass_color = b.use_pass_diffuse = b.use_pass_glossy = b.use_pass_transmission = b.use_pass_emit = True
         bpy.ops.object.bake(type='COMBINED', use_clear=False)
-    a = np.empty(px * px * 4, np.float32)
-    img.pixels.foreach_get(a)
-    a = a.reshape(px, px, 4)[..., :3]
+    a = denoise.denoise(grab(False), None if g in LM else alb, None if g in LM else nor)
     np.save(OUT / f'{g}.npy', a.astype(np.float16))
     # hand the geometry on
     for m in [m for m in low.data.materials]:
@@ -172,7 +198,7 @@ def bake(g):
 
 
 def probe():
-    load()
+    load(True)
     s = bpy.context.scene
     keep = {'shell', 'room', 'scaffold', 'lamps', 'stage', 'top', 'st_outlaw', 'st_ronin', 'st_hunter', 'st_tempest'}
     c = bpy.data.cameras.new('Probe')

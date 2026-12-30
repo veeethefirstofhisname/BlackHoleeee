@@ -1,0 +1,18 @@
+{
+  "name": "framebreak-tools",
+  "private": true,
+  "type": "module",
+  "description": "Asset optimiser, test runner and capture tools for FRAMEBREAK. The game itself needs no install.",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "test": "node --test ../test/",
+    "optimize": "node optimize.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.2.0",
+    "@gltf-transform/extensions": "^4.2.0",
+    "@gltf-transform/functions": "^4.2.0",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}

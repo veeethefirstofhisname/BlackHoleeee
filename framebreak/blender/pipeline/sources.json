@@ -1,0 +1,16 @@
+{
+ "textures": {
+  "2k": ["rough_linen","hessian_230","hessian_380","poly_wool_herringbone","crepe_satin","crepe_georgette","brown_leather","fabric_leather_01","fabric_leather_02","leather_red_02","leather_white","denim_fabric_03","denim_fabric_05","denim_fabric","bi_stretch","scuba_suede","jogging_melange","cotton_jersey","caban","floral_jacquard",
+         "rusty_metal_02","metal_plate","metal_plate_02","blue_metal_plate","green_metal_rust","rusty_painted_metal","rust_coarse_01","corrugated_iron_03","painted_metal_shutter",
+         "old_wooden_floor_02","old_wood_floor","dark_wooden_planks","plank_flooring_04","worn_planks","plywood","rough_wood","black_painted_planks","painted_worn_brick","large_red_bricks","factory_brick","painted_brick","concrete_floor_worn_02","concrete_floor_painted","hangar_concrete_floor","garage_floor","clay_plaster","clay_floor_001"]
+ },
+ "models": {
+  "2k": ["filmstrip_projector_8mm","projector_screen","bench_vice_01","katana_stand_01","overhead_crane","marble_bust_01","chinese_screen_panels"],
+  "1k": ["drill_press_01","old_drill_press","tool_cart","metal_tool_chest","metal_toolbox","industrial_storage_cart","steel_frame_shelves_01","steel_frame_shelves_02","steel_frame_shelves_03","worn_metal_rack","wooden_display_shelves_01",
+         "desk_lamp_arm_01","hanging_industrial_lamp","caged_hanging_light","industrial_wall_lamp","industrial_caged_sconce","mounted_fluorescent_lights","flood_lights","portable_searchlight","ladder_sectioned_01","wooden_ladder_02","hand_truck","spray_paint_bottles_02",
+         "small_oil_can_01","chinese_tea_table","wooden_crate_02","wooden_crate_01","cardboard_box_01","metal_stool_02","wooden_stool_02","vintage_video_camera","Camera_01","vintage_radio_transceiver","boombox","horse_statue_01","stationery_supplies","screwdrivers_02","pliers","adjustable_wrench","vintage_hand_drill",
+         "handsaw_wood","standing_chalkboard_01","clipboard","power_box_01","modular_electric_cables","modular_industrial_pipes_01","modular_airduct_circular_01","rollershutter_door","propane_tank","portable_welding_cart","old_military_compressor","metal_trash_can","barrel_03","wooden_bucket_01","brass_pot_01","tea_set_01",
+         "wooden_table_02","painted_wooden_bench","metal_office_desk","WoodenTable_01","SchoolChair_01","television_02","retro_multimeter","industrial_microscope","wall_clock","korean_fire_extinguisher_01","ceramic_vase_03","ceramic_pot","antique_ceramic_vase_01","brass_vase_03","brass_goblets","chemistry_set","sledgehammer_01","pipe_wrench","cross_pein_hammer","wooden_hammer_01","bolt_cutters_01","industrial_pipe_lamp","medical_tape","cassette_player","wooden_bookshelf_worn","concrete_cat_statue","bull_head","horse_head","lion_head","planter_pot_clay","jug_01","measuring_tape_01","hand_plane_no4","plastic_crate_02","tire_pump","small_wooden_table_01","folding_wooden_stool","vintage_microscope","security_light","portable_generator"]
+ },
+ "hdris": {"2k": ["artist_workshop","abandoned_workshop_02","industrial_workshop_foundry","machine_shop_02","brown_photostudio_02"]}
+}

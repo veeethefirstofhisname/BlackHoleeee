@@ -64,8 +64,11 @@ def cut(o, point, normal, keep='neg', seam=False, region=None):
 
 def trim(o, planes, pred):
     """Insert clean edge loops along several planes, then delete the faces pred() selects."""
+    # only cut close to the opening: a plane run through the whole garment leaves slivers that crinkle in the solver
+    C = [np.array(p.center) for p in o.data.polygons if pred(np.array(p.center))]
+    lo, hi = (np.min(C, 0) - .045, np.max(C, 0) + .045) if C else (np.full(3, -9.), np.full(3, 9.))
     for p, n in planes:
-        cut(o, p, n, None, region=lambda c: pred(c) or _near(c, p, n))
+        cut(o, p, n, None, region=lambda c: pred(c) or _near(c, p, n) and (c > lo).all() and (c < hi).all())
     bm = bl.bm_edit(o)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if pred(np.array(f.calc_center_median()))], context='FACES')
     bl.bm_done(bm, o)
@@ -233,6 +236,230 @@ def unpoke(o, surf, clearance=.004, steps=2):
     return o
 
 
+def _iso(y):
+    """The nearest sequence that never decreases."""
+    v, w = [], []
+    for a in y:
+        v.append(float(a)), w.append(1)
+        while len(v) > 1 and v[-2] > v[-1]:
+            b, k = v.pop(), w.pop()
+            v[-1] = (v[-1] * w[-1] + b * k) / (w[-1] + k)
+            w[-1] += k
+    return np.repeat(v, w)
+
+
+def _ease(o, co, m, passes, rings=3):
+    """Laplacian flattening inside a soft mask m (0..1 per vertex)."""
+    e = np.array([tuple(q.vertices) for q in o.data.edges])
+    n = np.bincount(e.ravel(), minlength=len(co)).astype(float)[:, None]
+
+    def near(x):
+        a = np.zeros_like(x)
+        np.add.at(a, e[:, 0], x[e[:, 1]]), np.add.at(a, e[:, 1], x[e[:, 0]])
+        return a / np.maximum(n, 1)
+    m = m.astype(float)[:, None]
+    for _ in range(rings):
+        big = m.copy()
+        np.maximum.at(big, e[:, 0], m[e[:, 1]]), np.maximum.at(big, e[:, 1], m[e[:, 0]])
+        m = big
+    for _ in range(3):
+        m = .5 * m + .5 * near(m)
+    for _ in range(passes):
+        co = co + m * .8 * (near(co) - co)
+    return co
+
+
+def comb(o, axis, keep=.25, passes=40):
+    """A hanging panel may wave in and out but never double back on itself: the angle along every row is made to run one way."""
+    nu, nv = o['nu'], o['nv']
+    co = bl.coords(o)
+    c = co.reshape(nu, nv, 3) - [axis[0], axis[1], 0]
+    th = np.unwrap(np.arctan2(c[..., 0], -c[..., 1]), axis=0)
+    r = np.hypot(c[..., 0], c[..., 1])
+    s = np.sign((th[-1] - th[0]).mean())
+    base = np.arange(nu)[:, None] * (keep * np.abs(th[-1] - th[0]) / (nu - 1))[None]
+    t = np.stack([_iso(row) for row in (th * s - base).T], 1)
+    new = (t + base) * s
+    moved = np.abs(new - th) * r
+    P = np.stack([axis[0] + np.sin(new) * r, axis[1] - np.cos(new) * r, c[..., 2]], -1).reshape(-1, 3)
+    if (moved > .002).any():
+        P = _ease(o, P, (moved > .002).ravel(), passes)
+    bl.set_coords(o, P)
+    return int((moved > .002).sum())
+
+
+def unfold(o, gap=.008, passes=36, rounds=5):
+    """Ease cloth flat where the solver left it lying in a fold on top of itself."""
+    from mathutils.bvhtree import BVHTree
+    F = [tuple(p.vertices) for p in o.data.polygons]
+    of = [set() for _ in o.data.vertices]
+    for i, f in enumerate(F):
+        for v in f:
+            of[v].update(f)
+    first = None
+    for _ in range(rounds):
+        co, n = bl.coords(o), bl.normals(o)
+        T = BVHTree.FromPolygons([Vector(c) for c in co], F)
+        m = np.zeros(len(co), dtype=bool)
+        for i, (c, d) in enumerate(zip(co, n)):
+            for k in (1, -1):
+                v = Vector(d) * k
+                h = T.ray_cast(Vector(c) + v * 3e-4, v, gap)
+                if h[0] is not None and not of[i].intersection(F[h[2]]):
+                    m[i] = True
+                    m[list(F[h[2]])] = True
+        first = int(m.sum()) if first is None else first
+        if m.sum() < 4:
+            break
+        bl.set_coords(o, _ease(o, co, m, passes))
+    return first, int(m.sum())
+
+
+def soften(o, angle=55, passes=14, rounds=4):
+    """Round off pinched creases: any edge folded sharper than `angle` is eased together with its surroundings."""
+    first = 0
+    for k in range(rounds):
+        me = o.data
+        nrm = np.empty(len(me.polygons) * 3, dtype=np.float32)
+        me.polygons.foreach_get('normal', nrm)
+        nrm = nrm.reshape(-1, 3)
+        by = {}
+        for i, p in enumerate(me.polygons):
+            for e in p.edge_keys:
+                by.setdefault(e, []).append(i)
+        m = np.zeros(len(me.vertices), dtype=bool)
+        lim = math.cos(math.radians(angle))
+        for e, f in by.items():
+            if len(f) == 2 and nrm[f[0]] @ nrm[f[1]] < lim:
+                m[list(e)] = True
+        first = first or int(m.sum())
+        if not m.any():
+            break
+        bl.set_coords(o, _ease(o, bl.coords(o), m, passes, 2))
+    return first, int(m.sum())
+
+
+class Belts:
+    """What is wrapped round the waist: how far out its inner and outer faces are, at any height and direction."""
+
+    def __init__(self, objs, axis):
+        from mathutils.bvhtree import BVHTree
+        V, F = [], []
+        for o in objs:
+            k = len(V)
+            V += [v.co.copy() for v in o.data.vertices]
+            F += [tuple(q + k for q in p.vertices) for p in o.data.polygons]
+        self.tree, self.axis = BVHTree.FromPolygons(V, F), axis
+        z = [v.z for v in V]
+        self.z0, self.z1 = min(z), max(z)
+
+    def polar(self, co):
+        d = co[:, :2] - np.asarray(self.axis)[:2]
+        r = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-6)
+        return d / r[:, None], r
+
+    def _hit(self, d, z, outer):
+        """Widest outer (or narrowest inner) distance within a centimetre of this height, so coarse cloth clears a thin cord too."""
+        out = []
+        for q in (z - .010, z - .005, z, z + .005, z + .010):
+            a = Vector((self.axis[0], self.axis[1], min(max(q, self.z0 + .003), self.z1 - .003)))
+            v = Vector((d[0], d[1], 0))
+            h = self.tree.ray_cast(a + v * .8, -v, .8) if outer else self.tree.ray_cast(a, v, .8)
+            if h[0] is not None:
+                out.append(.8 - h[3] if outer else h[3])
+        return None if not out else max(out) if outer else min(out)
+
+    def under(self, o, clearance=.004, reach=.06, low=-1e9):
+        """Cloth the belts hold down stays inside them and eases back out above and below. low: leave everything beneath this height alone."""
+        return self._fit(o, clearance, reach, False, low)
+
+    def over(self, o, clearance=.003, reach=.03):
+        """Cloth that falls across the belts stays outside them."""
+        return self._fit(o, clearance, reach, True)
+
+    def _fit(self, o, clearance, reach, outer, low=-1e9):
+        co = bl.coords(o)
+        d, r = self.polar(co)
+        n = 0
+        for i in np.nonzero((co[:, 2] > max(low, self.z0 - reach)) & (co[:, 2] < self.z1 + reach))[0]:
+            z = min(max(co[i, 2], self.z0 + .003), self.z1 - .003)
+            h = self._hit(d[i], z, outer)
+            if h is None or r[i] > h + .05:                  # a hanging sleeve is at the same height but not at the waist
+                continue
+            away = max(0.0, abs(co[i, 2] - z) - .003)
+            lim = h + clearance - away if outer else h - clearance + away
+            if (r[i] < lim) if outer else (r[i] > lim):
+                co[i, :2] = np.asarray(self.axis)[:2] + d[i] * lim
+                n += 1
+        bl.set_coords(o, co)
+        return n
+
+    def lay(self, o, path, clearance=.006, half=.022):
+        """Shift a hanging ribbon outward, section by section, until it lies on top of everything here. Returns its new path."""
+        path = np.array(path, float)
+        need = np.zeros(len(path))
+        for i, p in enumerate(path):
+            for k in (-half, 0, half):
+                q = p + [k, 0, 0]
+                if self.z0 < q[2] < self.z1:
+                    d, r = self.polar(q[None])
+                    h = self._hit(d[0], q[2], True)
+                    if h is not None:
+                        need[i] = max(need[i], h + clearance - r[0])
+        s = need.copy()
+        for _ in range(12):
+            t = np.concatenate([s[:1], s, s[-1:]])
+            s = np.maximum(need, (t[:-2] + 2 * t[1:-1] + t[2:]) / 4)
+        out = unit(np.append((path[:, :2] - np.asarray(self.axis)[:2]).mean(0), 0))
+        co = bl.coords(o)
+        k = np.argsort(path[:, 2])
+        bl.set_coords(o, co + out * np.interp(co[:, 2], path[k, 2], s[k])[:, None])
+        return path + out * s[:, None]
+
+    def hold(self, co, W, Wb, fade=.04):
+        """Cloth under or across the belts moves with them, so the two never part."""
+        a = np.maximum(self.z0 - co[:, 2], co[:, 2] - self.z1)
+        g = 1 - np.clip(a / fade, 0, 1)
+        d, r = self.polar(co)
+        for i in np.nonzero(g > 0)[0]:                       # sleeves hang past the waist at the same height: they follow the arms, not the belt
+            h = self._hit(d[i], co[i, 2], True)
+            g[i] *= 0 if h is None else np.clip((h + .055 - r[i]) / .02, 0, 1)
+        g = (g * g * (3 - 2 * g))[:, None]
+        return W * (1 - g) + Wb * g
+
+
+def tuck(o, t=.002, rounds=3):
+    """After decimation a lining can stand proud of its own cloth in tight pleats: put it back behind. Needs the 'lining' flag from thicken()."""
+    from mathutils.bvhtree import BVHTree
+    a = o.data.attributes.get('lining')
+    if a is None:
+        return 0
+    L = np.empty(len(o.data.vertices), dtype=np.float32)
+    a.data.foreach_get('value', L)
+    idx = np.nonzero(L > .5)[0]
+    if not len(idx):
+        return 0
+    F = [tuple(p.vertices) for p in o.data.polygons if max(L[v] for v in p.vertices) < .5]
+    n = 0
+    for _ in range(rounds):
+        co = bl.coords(o)
+        T = BVHTree.FromPolygons([Vector(c) for c in co], F)
+        moved = 0
+        for i in idx:
+            loc, nn, _, dist = T.find_nearest(Vector(co[i]), .012)
+            if loc is None:
+                continue
+            s = (Vector(co[i]) - loc).dot(nn)
+            if s > -.55 * t and dist < .008:
+                co[i] -= np.array(nn) * min(.006, s + t)
+                moved += 1
+        bl.set_coords(o, co)
+        n = max(n, moved)
+        if not moved:
+            break
+    return n
+
+
 def thicken(o, t=.003, offset=-1, rim=True, inner_mat=0, rim_mat=0):
     m = o.modifiers.new('Solid', 'SOLIDIFY')
     m.thickness = t
@@ -241,7 +468,10 @@ def thicken(o, t=.003, offset=-1, rim=True, inner_mat=0, rim_mat=0):
     m.use_even_offset = False
     m.material_offset = inner_mat
     m.material_offset_rim = rim_mat
-    return bl.apply_modifiers(o)
+    n = len(o.data.vertices)
+    o = bl.apply_modifiers(o)                       # the inner shell is appended in the same vertex order: flag it, so later steps can tell a lining from its cloth
+    o.data.attributes.new('lining', 'FLOAT', 'POINT').data.foreach_set('value', (np.arange(len(o.data.vertices)) >= n).astype(np.float32))
+    return o
 
 
 def grid(name, P, closed_u=False, closed_v=False, uv=None, flip=False, mats=()):
@@ -372,23 +602,40 @@ def fix_normals(o):
     return o
 
 
-def around(surf, center, axis, ref, height, n=72, offset=.004, last=True, tilt=None, start=0, turns=1.0):
-    """Points where rays from an axis leave the body: a snug loop at `height` along the axis."""
+def around(surf, center, axis, ref, height, n=72, offset=.004, last=True, tilt=None, start=0, turns=1.0, taut=False, span=None):
+    """Points where rays from an axis leave the body: a snug loop at `height` along the axis.
+    taut: a belt under tension bridges hollows, so the loop follows the convex outline.
+    span: (low, high) heights a wide sash covers; every strip of it then shares one outline."""
     axis = unit(axis)
     x = unit(np.asarray(ref) - axis * np.dot(ref, axis))
     y = np.cross(axis, x)
-    P, N = [], []
-    for i in range(n):
-        a = start + 2 * np.pi * turns * i / n
-        d = x * math.cos(a) + y * math.sin(a)
-        c = np.asarray(center) + axis * (height(i / n) if callable(height) else height)
-        if tilt is not None:
-            c = c + axis * float(np.dot(tilt, d))
-        r = surf.ray(c, d, last=last)
-        r = r if r is not None else .1
-        P.append(c + d * (r + offset))
-        N.append(d)
-    return np.array(P), np.array(N)
+    A = start + 2 * np.pi * turns * np.arange(n) / n
+    N = np.cos(A)[:, None] * x + np.sin(A)[:, None] * y
+    C = np.array([np.asarray(center) + axis * ((height(i / n) if callable(height) else height) + (float(np.dot(tilt, d)) if tilt is not None else 0)) for i, d in enumerate(N)])
+    R = np.array([surf.ray(c, d, last=last) or np.nan for c, d in zip(C, N)])
+    gap = np.isnan(R)                                      # the surface may have a hole here: carry the outline across it
+    if gap.all():
+        R[:] = .1
+    elif gap.any():
+        k = np.arange(n)
+        R[gap] = np.interp(k[gap], np.concatenate([k[~gap] - n, k[~gap], k[~gap] + n]), np.tile(R[~gap], 3)) if abs(turns - 1) < 1e-6 else np.interp(k[gap], k[~gap], R[~gap])
+    if taut:
+        from scipy.spatial import ConvexHull
+        Q = np.stack([R * np.cos(A), R * np.sin(A)], 1)
+        eq = ConvexHull(Q).equations                       # n.x + d <= 0 inside
+        den = np.stack([np.cos(A), np.sin(A)], 1) @ eq[:, :2].T
+        R = np.min(np.where(den > 1e-6, -eq[:, 2] / np.where(den > 1e-6, den, 1), np.inf), 1)
+        if span:
+            wide = [np.hypot(*((q := around(surf, center, axis, ref, h, n, 0, last, None, start, turns, True)[0] - np.asarray(center)) @ np.stack([x, y], 1)).T) for h in np.linspace(*span, 5)]
+            R = .8 * np.max(wide, 0) + .2 * R
+    return C + N * (R + offset)[:, None], N
+
+
+def outline(surf, center, n=120):
+    """Radius of the taut outline round a point as a function of direction (radians, 0 = forward, towards the left): where cloth hung from a belt begins."""
+    P, _ = around(surf, center, UP, FWD, 0, n, 0, taut=True)
+    R = np.hypot(*(P - np.asarray(center))[:, :2].T)
+    return lambda a: float(np.interp(a, 2 * np.pi * np.arange(n) / n, R, period=2 * np.pi))
 
 
 def wrap(name, surf, p0, p1, turns, width, offset=.002, thick=.0022, seed=0, ref=FWD, mats=(), steps=30, cross=0.0, slack=.0015):

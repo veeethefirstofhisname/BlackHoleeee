@@ -46,6 +46,7 @@ if __name__ == '__main__':
     ap.add_argument('--samples', type=int, default=16)
     ap.add_argument('--res', type=int, nargs=2, default=(560, 700))
     ap.add_argument('--finish', action='store_true', help='bake and export the game asset')
+    ap.add_argument('--keep', default='', help='with --finish: groups whose last bake is still good, such as skin,eye,hair')
     ap.add_argument('--load', action='store_true', help='render the last built .blend instead of rebuilding')
     a = ap.parse_args()
     t = time.time()
@@ -59,7 +60,7 @@ if __name__ == '__main__':
     f = mod.build()
     if a.finish:
         import finish
-        finish.finish(f, **getattr(mod, 'FINISH', {}))
+        finish.finish(f, keep=a.keep.split(','), **getattr(mod, 'FINISH', {}))
         print('total', time.time() - t)
         sys.exit()
     f.bind_all()

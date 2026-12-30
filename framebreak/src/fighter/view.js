@@ -1,14 +1,12 @@
 // One on-screen fighter: loads the Blender export, plays clips, then layers gaze, blinks, recoil, cloth, dents and loose parts on top.
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { model } from '../render/model.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { ClipPack, Pose, sample, blend } from './clips.js'
 import { Chains } from './chains.js'
 import { dress, fighterUniforms, inkHull, shared } from '../render/materials.js'
 import { clamp, lerp, damp, smooth, rng } from '../core/math.js'
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export const MEDIUM = { outlaw: 'clay', ronin: 'ink', hunter: 'steel', tempest: 'water' }
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion()
 const _v = V(), _u = V(), _w = V(), _t = V(), _q = Q(), _r = Q(), _s = Q(), _p = Q(), ID = Q(), Z = new THREE.Vector3(0, 0, 1)
@@ -17,7 +15,7 @@ const SWAP = n => n.endsWith('_l') ? n.slice(0, -1) + 'r' : n.endsWith('_r') ? n
 export class FighterAsset {
   static async load(name, base = './assets/fighters/') {
     const a = new FighterAsset(); a.name = name
-    const [gltf, meta, pack] = await Promise.all([loader.loadAsync(base + name + '.glb'), fetch(base + name + '.json').then(r => r.json()), ClipPack.load(base + name)])
+    const [gltf, meta, pack] = await Promise.all([model(base + name + '.glb'), fetch(base + name + '.json').then(r => r.json()), ClipPack.load(base + name)])
     return Object.assign(a, { gltf, meta, pack })
   }
 }
@@ -76,12 +74,15 @@ export class FighterView {
   }
   materials(outline) {
     const kind = n => /_eye$/.test(n) ? 'eye' : /_skin$/.test(n) ? 'skin' : /_hair|lash/.test(n) ? 'hair' : /_gear|armor/.test(n) ? 'gear' : 'cloth'
-    this.hulls = []; const kinds = {}; for (const c of this.meta.chains) for (const b of c.bones) kinds[b] = c.kind
+    // dressing order: in deep stances layers of cloth pass through each other, so each is drawn a little nearer than what it is worn over
+    // (1 = 5.5 cm; _depth, in centimetres, comes with the model: linings behind their cloth, sleeves over wraps)
+    const rank = c => c.kind === 'skirt' ? { fold: 1.45, skirt_back: .6 }[c.ring] ?? 1 : c.kind === 'leg' ? .45 : /^ribbon/.test(c.name) ? .85 : /^gourd/.test(c.name) ? 1.25 : /^cord/.test(c.name) ? .6 : 0
+    this.hulls = []; const nearer = {}; for (const c of this.meta.chains) for (const b of c.bones) nearer[b] = rank(c)
     for (const [n, o] of Object.entries(this.meshes)) {
       const g = o.geometry
       if (!g.attributes._over) {                                                       // per-vertex hints, computed once per asset
-        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), sk = nm.map(b => kinds[b] === 'skirt' ? 1 : 0), wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
-        for (let i = 0; i < N; i++) { let a = 0, w = 0; for (let k = 0; k < 4; k++) { const j = SI.getComponent(i, k), q = SW.getComponent(i, k); a += sk[j] * q; w += wp[j] * q } over[i] = a; ink[i] = w > .5 ? .22 : 1 }
+        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), sk = nm.map(b => nearer[b] ?? 0), depth = g.attributes._depth, wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
+        for (let i = 0; i < N; i++) { let a = 0, w = 0; for (let k = 0; k < 4; k++) { const j = SI.getComponent(i, k), q = SW.getComponent(i, k); a += sk[j] * q; w += wp[j] * q } over[i] = a + (depth ? depth.getX(i) / 5.5 : 0); ink[i] = w > .5 ? .22 : 1 }
         g.setAttribute('_over', new THREE.BufferAttribute(over, 1)); g.setAttribute('_ink', new THREE.BufferAttribute(ink, 1))
       }
       o.material = dress(o.material, kind(n), this.medium, this.u)

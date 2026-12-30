@@ -1,7 +1,6 @@
 // The Ronin's ink dragon: a sculpted head leading a scaled ribbon of a body along one brush stroke in space.
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { model } from './model.js'
 import { SPR, HUE } from './vfx.js'
 import { shared } from './materials.js'
 import { clamp, lerp, smooth } from '../core/math.js'
@@ -12,7 +11,7 @@ const INK = `float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+3
 const PATH = [[-2.7, -.7, -.9], [-1.8, .7, -1.35], [-.2, 1.9, -1.55], [1.6, 2.25, -1.35], [2.75, 1.5, -.15], [2.35, .55, 1.00], [.70, .42, 1.30], [-.85, 1.35, .95], [-.20, 2.75, -.20], [.95, 3.15, -.25], [1.38, 1.25, 0], [1.42, -.9, 0], [1.5, -7.2, 0]]
 
 export class DragonAsset {
-  static async load(url) { const d = new DragonAsset(), g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) d.mesh = o }); d.root = g.scene; return d }
+  static async load(url) { const d = new DragonAsset(), g = await model(url); g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) d.mesh = o }); d.root = g.scene; return d }
   make(scene) { return new Dragon(this, scene) }
 }
 class Dragon {

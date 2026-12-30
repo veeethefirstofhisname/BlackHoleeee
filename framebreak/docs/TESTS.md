@@ -1,12 +1,12 @@
 # Tests
 
-All 60 automated tests passed on the final code.
+All 61 automated tests passed on the final code.
 
 | Suite | Command | Tests |
 | --- | --- | ---: |
 | Simulation | `node --test test/sim.test.mjs` | 34 |
 | CPU and replay | `node --test test/ai.test.mjs` | 8 |
-| Shipped assets | `node --test test/assets.test.mjs` | 7 |
+| Shipped assets | `node --test test/assets.test.mjs` | 8 |
 | Browser | `node --test test/ui.test.mjs` | 9 |
 | Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 2 |
 
@@ -75,10 +75,10 @@ Ronin against Tempest is the lopsided pairing. Changing how much damage either t
 
 | | Actions | Body joints, worst error | Cloth joints, worst error | Switching to IK moves joints |
 | --- | ---: | ---: | ---: | ---: |
-| Ronin | 46 | 0.75 mm | 4.0 mm | 0.0 mm |
+| Ronin | 46 | 0.75 mm | 3.3 mm | 0.0 mm |
 | Outlaw | 44 | 0.82 mm | 0.2 mm | 0.0 mm |
 | Hunter | 46 | 0.79 mm | 1.7 mm | 0.0 mm |
-| Tempest | 47 | 0.81 mm | 5.5 mm | 0.0 mm |
+| Tempest | 47 | 0.81 mm | 4.9 mm | 0.0 mm |
 
 `from_blend.py --check` makes the trip back: every clip returns within 0.01° per joint.
 
@@ -111,3 +111,10 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 - The sword got no soft light, because it had been inside out when its shadows were baked, and thin edges carried broken surface directions. Both are repaired (`occlusion.py`, `tools/retex.mjs`).
 - His ponytail no longer flips over the top of his head.
 - The other three went through the same solver.
+
+**Pass 6, costumes.** A dark patch on the Tempest's ribs led to a much bigger fault. On all four fighters the costume texture sheets were almost empty. A few slivers of cloth with no width had been scaled up to several metres, which squeezed everything visible into 0 to 2% of the sheet. The game had been showing average colours instead of cloth.
+- Every piece is now placed at its true size, and the costume sheets are 59 to 64% filled. Pieces that crossed over themselves when laid flat are cut apart. A new test fails if a sheet is nearly empty or two patches share texels, and it does fail on the old models (`tools/sheetuse.mjs`).
+- Sharp cloth showed tailoring faults that the blur had hidden. Belts had a step at each hip, where a missed measurement fell back to 10 cm. Robe and collars bulged through the sash, the Ronin's coat was crumpled down the back, and linings came through tight pleats. Belts now follow a taut outline, cloth that belongs under a belt goes under it, and folds lying on top of themselves are eased flat.
+- Loose cloth is baked without whatever it only hangs over, so a skirt no longer leaves its shadow printed on the trousers.
+- The game draws layers in dressing order, from trousers out to ribbons, so they stay in order in deep stances.
+- The Hunter's belly and rib plates were 1 mm apart and cut into each other when he bent. They now slide over one another.

@@ -2,7 +2,7 @@
 
 ## Made for this game
 
-The four fighters, their costumes, hair, weapons, rigs, face shapes and all 181 animation clips; the workshop, its turntable stage, the sign and the four benches; the effects, the ink dragon, the sound and the music. Everything was built from code, in Blender 5.3 and Python. No motion capture, no bought or downloaded characters, no recorded samples.
+The four fighters, their costumes, hair, weapons, rigs, face shapes and all 183 animation clips; the workshop, its turntable stage, the sign and the four benches; the effects, the ink dragon, the sound and the music. Everything was built from code, in Blender 5.3 and Python. No motion capture, no bought or downloaded characters, no recorded samples.
 
 The Outlaw, the Ronin, the Hunter and the Tempest are original characters.
 

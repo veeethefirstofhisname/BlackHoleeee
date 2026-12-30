@@ -56,6 +56,81 @@ def islands(me, uv, li, side):
     return np.unique(out, return_inverse=True)[1]
 
 
+def cells(tri, cell, lo, width):
+    """Flat ids of the grid cells whose centres lie inside a triangle fan (k,3,2)."""
+    out = []
+    for a, b, c in tri:
+        d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(d) < 1e-14:
+            continue
+        x0, x1 = min(a[0], b[0], c[0]), max(a[0], b[0], c[0])
+        y0, y1 = min(a[1], b[1], c[1]), max(a[1], b[1], c[1])
+        i = np.arange(math.ceil((x0 - lo[0]) / cell - .5), math.floor((x1 - lo[0]) / cell - .5) + 1)
+        j = np.arange(math.ceil((y0 - lo[1]) / cell - .5), math.floor((y1 - lo[1]) / cell - .5) + 1)
+        if not len(i) or not len(j):
+            continue
+        X, Y = np.meshgrid(lo[0] + (i + .5) * cell, lo[1] + (j + .5) * cell)
+        u = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d
+        v = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d
+        m = (u > 1e-9) & (v > 1e-9) & (u + v < 1 - 1e-9)
+        if m.any():
+            I, K = np.meshgrid(i, j)
+            out.append(K[m] * width + I[m])
+    return np.concatenate(out) if out else np.empty(0, int)
+
+
+def untangle(uv, li, start, tot, isl, cell=.0025):
+    """A pattern piece may cross over itself once it is laid flat. Cut such pieces: grow each chart face by face and leave out what would land on taken ground."""
+    import heapq
+    n = isl.max() + 1
+    out, nxt = isl.copy(), n
+    order = np.argsort(isl, kind='stable')
+    cut = np.searchsorted(isl[order], np.arange(n + 1))
+    made = 0
+    for i in range(n):
+        F = order[cut[i]:cut[i + 1]]
+        if len(F) < 8:
+            continue
+        P = [uv[start[f]:start[f] + tot[f]] for f in F]
+        lo, hi = np.min([p.min(0) for p in P], 0), np.max([p.max(0) for p in P], 0)
+        w = int((hi[0] - lo[0]) / cell) + 2
+        h = int((hi[1] - lo[1]) / cell) + 2
+        C = [cells([(p[0], p[k], p[k + 1]) for k in range(1, len(p) - 1)], cell, lo, w) for p in P]
+        cnt = np.bincount(np.concatenate(C), minlength=w * h) if any(len(c) for c in C) else np.zeros(1, int)
+        if (cnt > 1).sum() <= max(6, .003 * (cnt > 0).sum()):
+            continue
+        by = {}
+        for q, f in enumerate(F):
+            for v in li[start[f]:start[f] + tot[f]]:
+                by.setdefault(int(v), []).append(q)
+        mid = np.array([p.mean(0) for p in P])
+        size = np.array([len(c) for c in C])
+        left = np.ones(len(F), dtype=bool)
+        first = True
+        while left.any():
+            seed = int(np.argmax(np.where(left, size, -1)))
+            taken = np.zeros(w * h, dtype=bool)
+            heap, seen, chart = [(0.0, seed)], {seed}, []
+            while heap:
+                _, q = heapq.heappop(heap)
+                if len(C[q]) and taken[C[q]].sum() > .12 * len(C[q]):
+                    continue
+                taken[C[q]] = True
+                chart.append(q)
+                left[q] = False
+                for v in li[start[F[q]]:start[F[q]] + tot[F[q]]]:
+                    for r in by[int(v)]:
+                        if left[r] and r not in seen:
+                            seen.add(r)
+                            heapq.heappush(heap, (float(np.linalg.norm(mid[r] - mid[seed])), r))
+            if not first:
+                out[F[chart]] = nxt
+                nxt += 1
+            first = False
+        made += 1
+    return np.unique(out, return_inverse=True)[1].ravel(), made
+
+
 def atlas(o, factor, maxlen=.55, margin=.0035):
     """Pack an 'Atlas' UV layer from the metric layer. factor: per-polygon importance."""
     me = o.data
@@ -88,7 +163,12 @@ def atlas(o, factor, maxlen=.55, margin=.0035):
     p_of[isl] = part.astype(int)
     tot_a = np.bincount(isl, area, n)
     neg = face > tot_a * .5
-    for q in np.unique(p_of):
+    ln = np.empty(len(me.vertices), dtype=np.float32)
+    me.attributes['lining'].data.foreach_get('value', ln)
+    ln = np.bincount(pid, ln[li]) / tot > .99                   # the inside of a garment is seen in glimpses: fewer texels
+    lined = np.unique(p_of[isl[ln]])
+    factor = np.where(ln, factor * .5, factor)
+    for q in np.setdiff1d(np.unique(p_of), lined):
         g = np.nonzero(p_of == q)[0]
         for mm in np.unique(m_of[g]):
             h = g[m_of[g] == mm]
@@ -97,12 +177,18 @@ def atlas(o, factor, maxlen=.55, margin=.0035):
                 if .4 < big < 2.5:
                     factor = np.where(np.isin(isl, h[neg[h]]), factor * .4, factor)
     n = isl.max() + 1
-    k = np.sqrt(np.bincount(isl, area, n) / np.maximum(np.bincount(isl, a2, n), 1e-14))
+    # true size for every island, judged against the rest of its garment: a sliver with collapsed UVs must not be blown up to metres
+    A, U = np.bincount(isl, area, n), np.bincount(isl, a2, n)
+    whole = np.sqrt(np.bincount(p_of, A) / np.maximum(np.bincount(p_of, U), 1e-14))[p_of]
+    k = np.clip(np.sqrt(A / np.maximum(U, 1e-14)), whole / 2.5, whole * 2.5)
     k *= np.bincount(isl, factor * area, n) / np.maximum(np.bincount(isl, area, n), 1e-12)
     uv = uv * np.minimum(k, 1e3)[isl][pid][:, None]
     cen = cen * np.minimum(k, 1e3)[isl][:, None]
+    grown = np.minimum(k, 1e3)[isl]
+    isl, crossed = untangle(uv, li, start, tot, isl)
+    n = isl.max() + 1
     # chop ribbons longer than maxlen so they fit the sheet
-    maxlen = min(maxlen, .72 * math.sqrt(float((area * np.minimum(k, 1e3)[isl] ** 2 * a2 / np.maximum(area, 1e-12)).sum()) / .74))
+    maxlen = min(maxlen, .72 * math.sqrt(float((grown ** 2 * a2).sum()) / .74))
     for ax in (0, 1):
         lo = np.full(n, 1e9)
         np.minimum.at(lo, isl, cen[:, ax])
@@ -124,11 +210,19 @@ def atlas(o, factor, maxlen=.55, margin=.0035):
             break
         placed = again
     uv = pack.apply(uv, isl[pid], *placed[:-2])
-    print(f'    sheet use {placed[-1]:.0%}', flush=True)
+    print(f'    sheet use {placed[-1]:.0%}, {crossed} pieces crossed over themselves', flush=True)
+    assert placed[-1] > .25, f'{o.name}: the sheet is nearly empty, something in it is blown up'
     layer = me.uv_layers.new(name='Atlas')
     layer.data.foreach_set('uv', uv.astype(np.float32).ravel())
     me.uv_layers.active = layer
     return n
+
+
+def stamp(me):
+    """Fingerprint of a sheet's layout: a kept bake is only valid for the very same one."""
+    import hashlib
+    uv, _ = loops(me, 'Atlas')
+    return hashlib.sha1(np.round(uv * 8192).astype(np.int32).tobytes()).hexdigest()
 
 
 def decimate(o, ratio):
@@ -199,50 +293,91 @@ def restore(undo):
             t.nodes.remove(n)
 
 
-def bake(o, high, name, size, channels=('color', 'orm', 'normal'), samples=(3, 6, 4)):
+def pieces(o, names):
+    """One object per layer of a joined mesh, so a bake can switch neighbours on and off."""
+    lay = np.empty(len(o.data.polygons), dtype=np.float32)
+    o.data.attributes['layer'].data.foreach_get('value', lay)
+    lay = np.round(lay).astype(int)
+    out = {}
+    for u in np.unique(lay):
+        c = o.copy()
+        c.data = o.data.copy()
+        bl.link(c)
+        c.name = f'{o.name}_{names[u]}'
+        if (lay != u).any():
+            bm = bl.bm_edit(c)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[q for q in bm.faces if lay[q.index] != u], context='FACES')
+            bl.bm_done(bm, c)
+        out[names[u]] = c
+    return out
+
+
+def spill(path, flat=False):
+    """Give every empty texel the colour of its nearest neighbour, so smaller mip levels never mix in the background."""
+    from PIL import Image
+    from scipy import ndimage
+    a = np.asarray(Image.open(path).convert('RGBA')).copy()
+    if flat:                                                 # a ray that went through something thin points into the surface: call that flat
+        a[(a[..., 2] < 160) & (a[..., 3] > 0), :3] = (128, 128, 255)
+    empty = a[..., 3] < 128
+    if empty.any() and not empty.all():
+        y, x = ndimage.distance_transform_edt(empty, return_distances=False, return_indices=True)
+        a = a[y, x]
+    Image.fromarray(a[..., :3]).save(path)
+    return 1 - empty.mean()
+
+
+def bake(key, low, high, every, sees, name, size, channels=('color', 'orm', 'normal'), samples=(3, 6, 4)):
+    """low, high: layer -> object of this sheet; every: all baking pieces of the fighter; sees: layer -> other layers that may shade it."""
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
     s.cycles.use_denoising = False
-    s.render.bake.margin = max(4, size // 256)
-    s.render.bake.margin_type = 'EXTEND'
+    s.render.bake.margin = 0
     out = {}
-    mats = [m for m in o.data.materials if m]
+    mats = list({m.name: m for o in low.values() for m in o.data.materials if m}.values())
     jobs = list(zip(channels, samples))
     if 'orm' in channels:
-        jobs.append(('ao', 2))                       # soft occlusion only needs half resolution
+        jobs.append(('ao', 5))                       # soft occlusion only needs half resolution
     for ch, spp in jobs:
         t0 = time.time()
         px = size // 2 if ch == 'ao' else size
-        img = bpy.data.images.new(f'{name}_{ch}', px, px, alpha=False, float_buffer=False)
+        img = bpy.data.images.new(f'{name}_{ch}', px, px, alpha=True, float_buffer=False)
         img.colorspace_settings.name = 'sRGB' if ch in ('color', 'emit') else 'Non-Color'
-        img.generated_color = (.5, .5, 1, 1) if ch == 'normal' else (.05, .05, .05, 1)
+        img.generated_color = (.5, .5, 1, 0) if ch == 'normal' else (.05, .05, .05, 0)
         s.cycles.samples = spp
         undo = rewire(mats, ch, img)
-        for q in bpy.context.view_layer.objects:
-            q.select_set(False)
-        o.data.uv_layers.active = o.data.uv_layers['Atlas']
-        o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        b = s.render.bake
-        b.use_selected_to_active = False
-        if ch == 'normal' and high is not None:
-            high.hide_render = False
-            high.select_set(True)
-            b.use_selected_to_active = True
-            b.cage_extrusion, b.max_ray_distance = .0016, .0045
-            # the high copy carries the same materials: its image node must not be the target
-        bpy.ops.object.bake(type='NORMAL' if ch == 'normal' else 'EMIT', use_clear=False)
-        if high is not None:
-            high.hide_render = True
+        for lay, o in low.items():
+            seen = {lay, *sees.get(lay, ())}
+            for q in every:
+                q[1].hide_render = q[1] is not o and (ch == 'normal' or bool(sees) and q[0] not in seen)
+            for q in bpy.context.view_layer.objects:
+                q.select_set(False)
+            o.data.uv_layers.active = o.data.uv_layers['Atlas']
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            b = s.render.bake
+            h = high.get(lay) if ch == 'normal' else None
+            b.use_selected_to_active = h is not None
+            if h is not None:
+                h.hide_render = False
+                h.select_set(True)
+                b.cage_extrusion, b.max_ray_distance = .0016, .0045
+                # the high copy carries the same materials: its image node must not be the target
+            bpy.ops.object.bake(type='NORMAL' if ch == 'normal' else 'EMIT', use_clear=False)
+            if h is not None:
+                h.hide_render = True
         restore(undo)
         p = WORK / 'bake' / f'{name}_{ch}.png'
         p.parent.mkdir(exist_ok=True)
         img.filepath_raw = str(p)
         img.file_format = 'PNG'
         img.save()
+        bpy.data.images.remove(img)
+        full = spill(p, ch == 'normal')
         out[ch] = p
-        print(f'  baked {name}_{ch} {px}px {time.time() - t0:.1f}s', flush=True)
+        print(f'  baked {name}_{ch} {px}px {len(low)} layers, {full:.0%} covered, {time.time() - t0:.1f}s', flush=True)
     if 'ao' in out:
         from PIL import Image, ImageFilter
         ao = Image.open(out.pop('ao')).convert('L').filter(ImageFilter.GaussianBlur(.8)).resize((size, size), Image.BICUBIC)
@@ -282,12 +417,40 @@ def baked_material(name, maps, two_sided=False, alpha=None, **k):
     return m
 
 
-def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0):
-    """sizes: group -> px; ratios: name prefix -> keep fraction; factors: name prefix -> texel importance."""
+def depth(o, names, nearer):
+    """Centimetres by which the game draws each point nearer (+) or further away (-) than it is: a lining behind its own cloth,
+    a sleeve over the wraps beneath it. The glTF exporter carries attributes whose names start with an underscore."""
+    me = o.data
+    d = np.empty(len(me.vertices), dtype=np.float32)
+    me.attributes['lining'].data.foreach_get('value', d)
+    d *= -1.4
+    if nearer:
+        lay = np.empty(len(me.polygons), dtype=np.float32)
+        me.attributes['layer'].data.foreach_get('value', lay)
+        li = np.empty(len(me.loops), dtype=np.int32)
+        me.loops.foreach_get('vertex_index', li)
+        tot = np.empty(len(me.polygons), dtype=np.int32)
+        me.polygons.foreach_get('loop_total', tot)
+        of = np.zeros(len(me.vertices), dtype=int)
+        of[li] = np.repeat(np.round(lay).astype(int), tot)
+        for name, (cm, bones) in nearer.items():
+            g = {q.index for q in o.vertex_groups if q.name.startswith(bones)}
+            for i in np.nonzero(of == names.index(name))[0]:
+                d[i] += cm * sum(w.weight for w in me.vertices[int(i)].groups if w.group in g)
+    if np.abs(d).max(initial=0) > .01:
+        me.attributes.new('_depth', 'FLOAT', 'POINT').data.foreach_set('value', d)
+
+
+def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0, layers=None, sees=None, nearer=None, keep=()):
+    """sizes: group -> px; ratios: name prefix -> keep fraction; factors: name prefix -> texel importance.
+    layers: name prefix -> layer, sees: layer -> layers that may shade it. Loose cloth is baked without what it only hangs over,
+    so no shadow of a skirt stays printed on the trousers once the skirt swings away. keep: groups whose last bake is still good.
+    nearer: layer -> (centimetres, bone prefixes): cloth the game draws a little closer than it is, where it follows those bones."""
     t0 = time.time()
     name = f.name
     sizes = {'skin': 2048, 'outfit': 2048, 'gear': 1024, 'hair': 1024, 'eye': 512, 'hair_face': 256, **(sizes or {})}
-    ratios, factors = ratios or {}, factors or {}
+    ratios, factors, layers, sees = ratios or {}, factors or {}, layers or {}, sees or {}
+    layer_names = ['body', *sorted({*layers.values()} - {'body'})]
 
     def look(table, key, default=1.0):
         best = [k for k in table if key.startswith(k)]
@@ -307,12 +470,14 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             nid = nodes[p['node']]
         me.attributes.new('node', 'FLOAT', 'FACE').data.foreach_set('value', np.full(len(me.polygons), nid, dtype=np.float32))
         me.attributes.new('part', 'FLOAT', 'FACE').data.foreach_set('value', np.full(len(me.polygons), len(all_parts), dtype=np.float32))
+        me.attributes.new('layer', 'FLOAT', 'FACE').data.foreach_set('value', np.full(len(me.polygons), layer_names.index(look(layers, o.name, 'body')), dtype=np.float32))
         all_parts.append(o.name)
         fac = look(factors, o.name)
         a = me.attributes.new('importance', 'FLOAT', 'FACE')
         a.data.foreach_set('value', np.full(len(me.polygons), fac, dtype=np.float32))
-        if 'tone' not in me.attributes:
-            me.attributes.new('tone', 'FLOAT', 'POINT')
+        for q in ('tone', 'lining'):
+            if q not in me.attributes:
+                me.attributes.new(q, 'FLOAT', 'POINT')
         while len(me.uv_layers) > 1:
             me.uv_layers.remove(me.uv_layers[-1])
         if not me.uv_layers:
@@ -341,6 +506,9 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             high.hide_render = True
             for p in ps:
                 decimate(p['obj'], p['ratio'])
+                import garment
+                if n := garment.tuck(p['obj']):
+                    print(f"  {p['obj'].name}: {n} lining points put back behind the cloth", flush=True)
         if key == 'skin':                               # head gets most of the skin sheet
             o = next(p['obj'] for p in ps if p['obj'].name.endswith('_skin'))
             w = np.array([o.vertex_groups[v.groups[int(np.argmax([g.weight for g in v.groups]))].group].name for v in o.data.vertices])
@@ -370,6 +538,13 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             n = atlas(low, fac)
         print(f'  atlas {key}: {n} islands {time.time() - t1:.1f}s', flush=True)
     # hair and facial hair share one look but separate sheets; both small
+    split = {key: pieces(low, layer_names) for key, low, _ in all_low}
+    fine = {key: pieces(high, layer_names) if high is not None else {} for key, _, high in all_low}
+    every = [q for P in split.values() for q in P.items()]
+    for key, low, high in all_low:
+        low.hide_render = True
+        for h in fine[key].values():
+            h.hide_render = True
     for key, low, high in all_low:
         if key == 'lash_face':
             continue
@@ -377,7 +552,20 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
         ch = ('color', 'normal') if key == 'eye' else ('color', 'orm', 'normal')
         if f.meta.get('emissive') and key in f.meta['emissive']:
             ch = ch + ('emit',)
-        maps[key] = bake(low, high, f'{name}_{key}', px, ch, (3, 2, 3, 2))
+        done = {c: WORK / 'bake' / f'{name}_{key}_{c}.png' for c in ch}
+        mark, layout = WORK / 'bake' / f'{name}_{key}.layout', stamp(low.data)
+        if key in keep and all(q.exists() for q in done.values()) and mark.exists() and mark.read_text() == layout:
+            maps[key] = done
+            print(f'  kept {name}_{key}', flush=True)
+            continue
+        maps[key] = bake(key, split[key], fine[key], every, sees, f'{name}_{key}', px, ch, (3, 2, 3, 2))
+        mark.write_text(layout)
+    for q in [*(o for _, o in every), *(h for P in fine.values() for h in P.values())]:
+        me = q.data
+        bpy.data.objects.remove(q)
+        bpy.data.meshes.remove(me)
+    for key, low, high in all_low:
+        low.hide_render = False
     for key, low, high in all_low:
         if high is not None:
             bpy.data.objects.remove(high)
@@ -407,7 +595,8 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
         me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), dtype=np.int32))
         nid = np.empty(len(me.polygons), dtype=np.float32)
         me.attributes['node'].data.foreach_get('value', nid)
-        for a in ('importance', 'tone', 'along', 'part', 'node'):
+        depth(low, layer_names, nearer or {})
+        for a in ('importance', 'tone', 'along', 'part', 'layer', 'lining', 'node'):
             if a in me.attributes:
                 me.attributes.remove(me.attributes[a])
         result[key] = low

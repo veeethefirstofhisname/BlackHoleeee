@@ -21,6 +21,7 @@ FINISH = dict(
     sizes={'gear': 2048, 'outfit': 1024, 'eye': 256},
     ratios={'Suit': 1, 'P ': .22, 'M ': .27, 'Cable': .45, 'P phalanx': .3, 'M phalanx': .3, 'Visor': .5, 'Boot': .5, 'Core': .5},
     factors={'P face': 1.9, 'P crown': 1.5, 'P jaw': 1.7, 'P cheek': 1.7, 'P chest': 1.25, 'Visor': 1.6, 'M ': .75, 'P ': 1.0, 'Blade': 1.3, 'Cable': .5, 'Boot': .7},
+    layers={'Suit': 'suit', 'Boot': 'suit', 'Blade': 'blade', 'Cable': 'cable'}, sees={'body': ('suit',)}, nearer={'suit': (-1.2, ('',))},
 )
 
 
@@ -118,8 +119,8 @@ def build(preview=False):
         T(f'chest_{k}', a((ch - .055, 7), (ch - .085, 60), (top - .10, 70), (top - .02, 9)), 'white', 'chest', f'armor_chest_{k}', offset=.021, bulge=.010, res=(16, 18), thick=.007, bevel=.0024, shape=ridge(.22, .10, .004))
         T(f'chest vent {k}', a((ch - .005, 18), (ch - .012, 44), (ch + .020, 46), (ch + .028, 18)), 'dark', 'chest', f'armor_chest_{k}', offset=.0305, bulge=.002, res=(8, 12), thick=.004, bevel=.0012)
         T(f'collar {k}', a((top - .045, 11), (top - .105, 60), (top - .045, 66), (top + .015, 15)), 'orange', 'chest', None, offset=.0295, bulge=.003, res=(8, 18), thick=.006)
-        T(f'rib {k}', a((ch - .30, 62), (ch - .30, 112), (ch - .16, 112), (ch - .12, 66)), 'dark', 'spine_2', None, offset=.013, bulge=.004, thick=.005)
-        T(f'rib2 {k}', a((ch - .145, 68), (ch - .145, 118), (ch + .05, 116), (ch + .02, 78)), 'white', 'chest', f'armor_side_{k}', offset=.014, bulge=.005, thick=.005)
+        T(f'rib {k}', a((ch - .30, 62), (ch - .30, 112), (ch - .16, 112), (ch - .12, 66)), 'dark', 'spine_2', None, offset=.012, bulge=.004, thick=.005)
+        T(f'rib2 {k}', a((ch - .145, 68), (ch - .145, 118), (ch + .05, 116), (ch + .02, 78)), 'white', 'chest', f'armor_side_{k}', offset=.0205, bulge=.005, thick=.005)      # clear of the rib plate below when the chest turns
         T(f'back {k}', a((ch - .10, 124), (ch - .07, 171), (top - .035, 170), (top - .14, 122)), 'white', 'chest', f'armor_back_{k}', offset=.018, bulge=.008, res=(18, 16), thick=.007, shape=ridge(.7, .12, .005))
         T(f'lumbar {k}', a((.05, 128), (.03, 170), (ch - .17, 170), (ch - .20, 126)), 'dark', 'spine_1', None, offset=.012, bulge=.004, thick=.005)
     T('sternum', [(ch - .10, -5), (ch - .10, 5), (top - .06, 4), (top - .06, -4)], 'gun', 'chest', None, offset=.020, bulge=.004, res=(18, 6), thick=.010)
@@ -128,7 +129,7 @@ def build(preview=False):
     for i in range(n):
         a, b = .015 + (ch - .13) * i / n, .015 + (ch - .13) * (i + 1) / n
         w0, w1 = 30 + 5 * i, 33 + 5 * i
-        T(f'abdomen {i}', [(a, -w0), (a, w0), (b + .012, w1), (b + .012, -w1)], 'dark' if i % 2 else 'white', 'spine_1' if i < 2 else 'spine_2', None, offset=.0115 + .001 * (i % 2), bulge=.004, res=(8, 18), thick=.0045, shape=lambda u, v: -.004 * math.exp(-((v - .5) / .05) ** 2))
+        T(f'abdomen {i}', [(a, -w0), (a, w0), (b + .012, w1), (b + .012, -w1)], 'dark' if i % 2 else 'white', 'spine_1' if i < 2 else 'spine_2', None, offset=(.0095, .0143, .0215, .0263)[i], bulge=.004, res=(8, 18), thick=.0038, shape=lambda u, v: -.004 * math.exp(-((v - .5) / .05) ** 2))      # each lame slides over the one below when the torso bends
     # exposed frame below the chest plates
     for k, s in S.items():
         for i in range(5):
@@ -155,7 +156,7 @@ def build(preview=False):
         put(K.xform(K.cyl('M spine pin', .0055, .066, .001, 10), c - [0, .006, 0], [1, 0, 0]), 'brass', 'spine_1' if t < ch * .5 else ('spine_2' if t < ch else 'chest'))
     # pelvis
     plo, phi = np.array([0, j('pelvis')[1], j('thigh_l')[2] - .10]), np.array([0, j('pelvis')[1], j('spine_1')[2] + .01])
-    Pp, Nn = G.around(f.torso, phi, UP, FWD, -.012, 72, .009)
+    Pp, Nn = G.around(f.torso, phi, UP, FWD, -.012, 72, .009, taut=True)
     Pp = (np.roll(Pp, 1, 0) + 2 * Pp + np.roll(Pp, -1, 0)) / 4
     put(G.band('P belt', Pp, Nn, .034, .007, closed=True, bulge=.002), 'gun', 'pelvis')
     Q = lambda name, corners, mat, node=None, **k: put(G.plate('P ' + name, f.torso, plo, phi, FWD, corners, **k), mat, 'pelvis', node)

@@ -64,7 +64,7 @@ export function dress(mat, kind, medium, per) {
   const U = { ...per, uDetail: shared.detail, uBoil: shared.boil, time: shared.time, uPrev: shared.prev, uRes: shared.res, uMedium: { value: ['clay', 'ink', 'steel', 'water'].indexOf(medium) }, uDetailAmt: { value: kind === 'eye' ? 0 : 1 } }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD_V).replace('#include <project_vertex>', BODY_V + '\n#include <project_vertex>\n if(_over>.01){ vec4 q=mvPosition; q.z+=_over*.055; vec4 c=projectionMatrix*q; gl_Position.z=c.z/c.w*gl_Position.w; }')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD_V).replace('#include <project_vertex>', BODY_V + '\n#include <project_vertex>\n if(abs(_over)>.01){ vec4 q=mvPosition; q.z+=_over*.055; vec4 c=projectionMatrix*q; gl_Position.z=c.z/c.w*gl_Position.w; }')
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD_F)
     f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL)
     f = f.replace('#include <map_fragment>', `#include <map_fragment>

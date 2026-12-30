@@ -23,6 +23,11 @@ FINISH = dict(
     default_ratio=.6,
     ratios={'ronin_skin': 1, 'ronin_eye': .7, 'Hakama': .22, 'Robe': .22, 'Robe skirt': .34, 'Robe fold': .6, 'Tabi': .30, 'Sole': .30, 'loc': .62, 'bead': .8, 'ronin_teeth': .45, 'Collar': .7, 'Inner': .7, 'Obi': .6, 'Ito': .7, 'Saya': .8, 'rope': .5, 'Sageo': .6, 'Cord tail': .7},
     factors={'Hakama': .85, 'Robe': 1.1, 'Robe skirt': .85, 'Collar': 1.2, 'Katana blade': 1.6, 'Tsuba': 1.8, 'Saya': .9, 'bead': .8, 'ronin_teeth': .6, 'ronin_tongue': .15, 'Sarashi': .55, 'Forearm wrap': .5, 'Shin wrap': .42, 'Palm wrap': .6, 'Obi 0': .8, 'Obi 1': .8, 'Robe fold': .8, 'ronin_eye': 1.0},
+    layers={'Hakama': 'hakama', 'Robe skirt': 'skirt', 'Robe fold': 'fold', 'Robe': 'robe', 'Collar': 'robe', 'Inner collar': 'robe', 'Obi': 'obi', 'Knot': 'obi', 'Cord tail': 'cord', 'Forearm wrap L': 'arm',
+            'Shin wrap': 'feet', 'Tabi': 'feet', 'Sole': 'feet', 'rope': 'feet', 'loc': 'hair', 'sloc': 'hair', 'hair tie': 'hair', 'Saya': 'saya', 'Sageo': 'saya',
+            **{k: 'sword' for k in ('Katana', 'Habaki', 'Tsuba', 'Fuchi', 'Tsuka', 'Kashira', 'Ito', 'Menuki')}},
+    sees={'body': ('robe', 'obi', 'hair'), 'hair': ('body',), 'hakama': ('obi',), 'skirt': ('obi',), 'robe': ('obi',), 'obi': ('robe',)},
+    nearer={'robe': (1.7, ('lowerarm', 'hand', 'sleeve'))},
 )
 
 
@@ -189,9 +194,10 @@ def build(preview=False):
     # skirt of the robe, open in front, long behind
     def skirt(name, a0, a1, top, length, flare, nu, nv, off, rag, front=0.0, base=0.0):
         P = np.zeros((nu, nv, 3))
+        ring = G.outline(f.torso, [0, waist[1], top])
         for i, a in enumerate(np.radians(np.linspace(a0, a1, nu))):
             d = np.array([math.sin(a), -math.cos(a), 0])
-            r0 = (f.torso.ray([0, waist[1], top], d, last=True) or .15) + off
+            r0 = ring(a) + off
             for q, t in enumerate(np.linspace(0, 1, nv)):
                 L = length * (1 - front * max(0, math.cos(a)) ** 2) + rag(a) * t
                 z = top - L * t
@@ -201,7 +207,7 @@ def build(preview=False):
         o['nu'], o['nv'] = nu, nv
         o.data.flip_normals()
         return o
-    tails = skirt('Robe skirt', 38, 322, waist[2] + .015, .60, .16, 150, 44, .020, ragged(3, .035), front=.30, base=.05)
+    tails = skirt('Robe skirt', 38, 322, waist[2] + .015, .60, .105, 150, 44, .020, ragged(3, .035), front=.30, base=.05)
     fold = skirt('Robe fold', 188, 352, waist[2] + .085, .25, .055, 84, 18, .040, ragged(7, .03, 5), base=.03)
 
     body_c = G.collider(co, f.F, inflate=.009)
@@ -209,7 +215,7 @@ def build(preview=False):
     G.simulate(legs, 46, pin=lambda v: 1.0 if v[2] > waist[2] - .02 else 0.0, shrink=-.03, mass=.45, tension=22, bend=1.6, quality=6, distance=.005, gravity=.85)
     G.simulate(robe, 46, pin=lambda v: 1.0 if v[2] < waist[2] + .03 or (abs(np.dot(v - np.array([.052, 0, nk[2] + .03]), pn)) < .012) else 0.0, shrink=-.055, mass=.3, tension=16, bend=.5, quality=7, distance=.004, gravity=.8)
     hk = G.collider(bl.coords(legs), [tuple(p.vertices) for p in legs.data.polygons], 'HakamaCollider', .003)
-    G.simulate(tails, 40, pin=lambda v: 1.0 if v[2] > waist[2] - .005 else 0.0, shrink=-.02, mass=.32, tension=18, bend=.7, quality=6, distance=.005)
+    G.simulate(tails, 15, pin=lambda v: 1.0 if v[2] > waist[2] - .035 else 0.0, shrink=0, mass=.32, tension=18, bend=1.6, quality=7, distance=.005, gravity=.5)
     tc = G.collider(bl.coords(tails), [tuple(p.vertices) for p in tails.data.polygons], 'TailCollider', .003)
     G.simulate(fold, 34, pin=lambda v: 1.0 if v[2] > waist[2] + .072 else 0.0, shrink=-.03, mass=.3, tension=16, bend=.5, quality=6, distance=.006)
     for o in (body_c, hk, tc):
@@ -218,6 +224,9 @@ def build(preview=False):
     G.unpoke(legs, f.surf, .006)
     for o in (robe, legs, tails, fold):
         G.relax(o, 1, .3)
+    print('  eased', G.unfold(tails, .006), 'combed', G.comb(fold, waist), 'unfolded', G.unfold(robe), G.unfold(legs, .005))
+    print('  softened', G.soften(robe), [G.soften(o, 75) for o in (tails, fold, legs)])
+    G.unpoke(robe, f.surf, .0125)
 
     # Grid coordinates survive the simulation: used for chain weights
     def guv(o):
@@ -257,11 +266,15 @@ def build(preview=False):
     # obi: overlapping wraps, cord and hanging knot
     obis = []
     for k, (h, w, o, tilt) in enumerate([(-.022, .062, .024, .01), (.022, .066, .028, -.012), (.055, .040, .031, .016)]):
-        P, N = G.around(f.torso, waist + [0, 0, .012], UP, FWD, h, 80, o, tilt=(tilt, 0, 0))
+        P, N = G.around(f.torso, waist + [0, 0, .012], UP, FWD, h, 80, o, tilt=(tilt, 0, 0), taut=True)
         P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
         obis.append(G.band(f'Obi {k}', P, N, w, .006, closed=True, bulge=.003, segs=5))
-    P, N = G.around(f.torso, waist + [0, 0, .012], UP, FWD, .012, 90, .040, tilt=(-.004, .004, 0))
+    P, N = G.around(f.torso, waist + [0, 0, .012], UP, FWD, .012, 90, .040, tilt=(-.004, .004, 0), taut=True)
     cord = G.tube('Obi cord', P, .0062, 8, closed=True)
+    # robe, collars and coat skirt run under the sash; the fallen half of the robe hangs over sash and cord
+    belts = G.Belts(obis + [cord], waist)
+    girth = G.Belts(obis, waist)
+    print('  tucked in', [girth.under(o, c) for o, c in ((robe, .004), (collar, .002), (inner, .003), (tails, .002))], 'hung over', belts.over(fold))
     front = P[np.argmin(np.abs(P[:, 0] - .045) + P[:, 1])]
     knot = [G.tube('Knot a', G.catmull([front + [-.02, .0, .008], front + [-.004, -.016, .012], front + [.016, -.012, -.006], front + [.002, -.018, -.016], front + [-.016, -.012, -.004]], 26), .0068, 8),
             G.tube('Knot b', G.catmull([front + [.018, .0, .010], front + [.004, -.02, .002], front + [-.014, -.014, -.012]], 16), .0068, 8)]
@@ -351,11 +364,21 @@ def build(preview=False):
         loop.append(c0 + d * (min(r, .175) + .013))
     loop = np.array(loop)
     beads = []
+    over = [rig.Surface(bl.coords(o), [tuple(q.vertices) for q in o.data.polygons]) for o in (robe, collar, inner)]
+
+    def covered(p, r):
+        out = unit(np.array([p[0], p[1] - nk[1], .25]))
+        return any(s.ray(p, out, far=.08) is not None or abs(s.nearest(p[None])[3][0]) < .8 * r for s in over)
     for i, p in enumerate(loop):
         r = .0135 if i else .019
         b = K.lathe('bead', [(0.0018, -r)] + [(r * math.cos(t), r * math.sin(t)) for t in np.linspace(-1.35, 1.35, 7)] + [(.0018, r)], 10)
         d = unit(loop[(i + 1) % nb] - loop[i - 1])
-        beads.append(K.xform(b, p, d, [0, 0, 1]))
+        K.xform(b, p, d, [0, 0, 1])
+        if covered(p, r):                                    # half the string runs under the robe: no bead may press through it
+            bpy.data.objects.remove(b)
+        else:
+            beads.append(b)
+    print('  beads in sight', len(beads), 'of', nb)
     string = G.tube('bead string', G.catmull(loop, 90, True), .0022, 6, closed=True)
 
     # ---- hair -----------------------------------------------------------
@@ -460,11 +483,16 @@ def build(preview=False):
     saya = scabbard(m, saya_mouth, saya_axis)
 
     # ---- bones ----------------------------------------------------------
+    def held(o):
+        """How far down a panel the sash holds it: its bones start there."""
+        z = bl.coords(o).reshape(o['nu'], o['nv'], 3)[:, :, 2].mean(0)
+        return float(np.clip((z[0] - belts.z0) / (z[0] - z[-1]), 0, .8))
+
     def ring_joints(o, u, segs):
         nu, nv = o['nu'], o['nv']
         c = bl.coords(o).reshape(nu, nv, 3)
         i = int(round(u * (nu - 1)))
-        return [c[max(0, i - 1):i + 2, int(round(v * (nv - 1)))].mean(0) for v in np.linspace(0, 1, segs + 1)]
+        return [c[max(0, i - 1):i + 2, int(round(v * (nv - 1)))].mean(0) for v in np.linspace(held(o), 1, segs + 1)]
     us = np.linspace(.03, .97, 7)
     tail_ch = [f.chain(f'robe_{i + 1}', 'pelvis', ring_joints(tails, u, 4), kind='skirt', stiff=.10, damp=.90, radius=.018, gravity=1.0, ring='robe', order=i) for i, u in enumerate(us)]
     uf = [.18, .5, .82]
@@ -559,10 +587,13 @@ def build(preview=False):
     W = rig.smooth(W, faces(legs), 3, .4)
     simple(legs, 'hakama', W)
     u, v = guv(tails)
-    W = f.w_chain(u, v, tail_ch, us, f.w_body(bl.coords(tails), None))
+    strap = lambda n: f.w_rigid(n, 'spine_1') * .65 + f.w_rigid(n, 'pelvis') * .35
+    W = f.w_chain(u, v, tail_ch, us, f.w_body(bl.coords(tails), None), hold=held(tails))
+    W = belts.hold(bl.coords(tails), W, strap(len(W)), .02)
     cloth_part(tails, 'robe', rig.smooth(W, faces(tails), 3, .4), 'crimson')
     u, v = guv(fold)
-    W = f.w_chain(u, v, fold_ch, uf, f.w_body(bl.coords(fold), None))
+    W = f.w_chain(u, v, fold_ch, uf, f.w_body(bl.coords(fold), None), hold=held(fold))
+    W = belts.hold(bl.coords(fold), W, strap(len(W)), .02)
     cloth_part(fold, 'crimson', rig.smooth(W, faces(fold), 3, .4), 'robe')
     rc = bl.coords(robe)
     Wb = f.w_body(rc, faces(robe), 16)
@@ -570,9 +601,11 @@ def build(preview=False):
     ta = np.where((rc - el) @ fore > 0, 1 + (rc - el) @ fore / np.linalg.norm(wr - el), (rc - sh) @ arm / np.linalg.norm(el - sh))
     wc = f.w_chain(ta, np.clip((dist - .03) / .15, 0, 1), slv, [.55, 1.0, 1.42], Wb)
     g = np.clip((dist - .03) / .05, 0, 1)[:, None] * np.clip((ta - .3) / .3, 0, 1)[:, None] * (rc[:, :1] > sh[0])
-    cloth_part(robe, 'robe', rig.smooth(Wb * (1 - g) + wc * g, faces(robe), 4, .4), 'crimson')
+    cloth_part(robe, 'robe', girth.hold(rc, rig.smooth(Wb * (1 - g) + wc * g, faces(robe), 4, .4), strap(len(rc))), 'crimson')
 
-    simple(collar, 'robe', steps=6), simple(inner, 'crimson', steps=6)
+    for o, mt in ((collar, 'robe'), (inner, 'crimson')):
+        c = bl.coords(o)
+        simple(o, mt, girth.hold(c, f.w_body(c, faces(o), 6), strap(len(c))))
     wst = lambda o: f.w_rigid(len(o.data.vertices), 'spine_1') * .65 + f.w_rigid(len(o.data.vertices), 'pelvis') * .35
     for o, mt in zip(obis, ('obi', 'obi', 'robe')):
         simple(o, mt, wst(o))

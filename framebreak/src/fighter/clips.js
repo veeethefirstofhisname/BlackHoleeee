@@ -1,4 +1,5 @@
 // Clip pack reader. The same pack feeds the renderer (poses) and the simulation (root travel, strike points).
+import { bytes } from '../core/files.js'
 export class ClipPack {
   constructor(meta, buffer) {
     Object.assign(this, { fighter: meta.fighter, bones: meta.bones, slides: meta.slides, face: meta.face, points: meta.points })
@@ -18,7 +19,7 @@ export class ClipPack {
     }
   }
   static async load(url) {
-    const [m, b] = await Promise.all([fetch(url + '.anim.json').then(r => r.json()), fetch(url + '.anim.bin').then(r => r.arrayBuffer())])
+    const [m, b] = await Promise.all([fetch(url + '.anim.json').then(r => r.json()), bytes(url + '.anim.bin')])
     return new ClipPack(m, b)
   }
   get(name) {

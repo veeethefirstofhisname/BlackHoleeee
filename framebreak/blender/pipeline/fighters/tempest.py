@@ -23,6 +23,10 @@ FINISH = dict(
     default_ratio=.55,
     ratios={'tempest_skin': 1, 'tempest_eye': .7, 'Robe': .22, 'Skirt': .30, 'Trousers': .20, 'Shoe': .26, 'clump': .55, 'strand': .55, 'braid': .55, 'Collar': .6, 'Sash': .6, 'K ': .7, 'Ribbon': .7},
     factors={'Robe': 1.15, 'Skirt': .85, 'Trousers': .75, 'K ': 1.2, 'tempest_teeth': .6, 'tempest_tongue': .15, 'Arm wrap': .5, 'Ankle wrap': .5},
+    layers={'Trousers': 'trousers', 'Skirt front': 'front', 'Skirt back': 'back', 'Skirt left': 'left', 'Skirt right': 'right', 'Robe': 'robe', 'Collar': 'collar', 'Sash': 'sash', 'K clasp': 'sash', 'Ribbon': 'ribbon',
+            'Arm wrap': 'arms', 'K bracer': 'arms', 'K gourd': 'gourd', 'Ankle wrap': 'feet', 'Shoe': 'feet', 'clump': 'hair', 'strand': 'hair', 'braid': 'hair', 'K hair': 'hair'},
+    sees={'body': ('collar', 'hair'), 'hair': ('body',), 'front': ('sash',), 'back': ('sash',), 'left': ('sash',), 'right': ('sash',), 'robe': ('collar', 'sash'), 'collar': ('robe', 'body'), 'sash': ('robe',), 'arms': ('body',)},
+    nearer={'robe': (1.7, ('lowerarm', 'hand', 'sleeve')), 'collar': (.7, ('',)), 'sash': (1.4, ('',)), 'ribbon': (2.0, ('spine_1', 'pelvis'))},
 )
 
 
@@ -82,14 +86,14 @@ def build(preview=False):
         sleeve=silk('Tempest sleeve silk', '#0f2c60', '#2470ac', '#a4e4e6', .62, 1.32),
         skirt=silk('Tempest skirt silk', '#0b2049', '#1d5c9a', '#8fdbe2', .30, 1.12),
         pale=silk('Tempest pale silk', '#6fb1c4', '#a9d8de', '#eef6f2', .2, 1.4, waves=False, strokes=.28),
-        trousers=M.cloth('Tempest trousers', 'crepe_georgette', .3, '#8fa9b0', '#e6ece6', .8, dust='#6f7a78', dusty=.35, hem=(.05, .6), strokes=.34, ink='#23404f', gain=1.9, sheen=.4),
+        trousers=M.cloth('Tempest trousers', 'crepe_georgette', .3, '#6d868e', '#c2c9c0', .8, dust='#6f7a78', dusty=.35, hem=(.05, .6), strokes=.34, ink='#23404f', gain=1.55, sheen=.4),
         sash=silk('Tempest sash silk', '#0d6e78', '#2fa3a6', '#c8f0e6', .5, 1.3, waves=False),
         trim=M.cloth('Tempest silver braid', 'hessian_380', .05, '#7f8f98', '#e8eef0', .5, dusty=.05, strokes=.4, ink='#1c2a33', gain=1.5),
         silver=M.metal('Tempest silver', '#cfd6dc', '#6c7680', .24, .6),
         shell=M.flat('Tempest nacre', '#a9dfe0', .16, noise=.3, scale=22, coat=1.0),
         gourd=M.paint('Tempest gourd lacquer', '#123a63', '#8a6a3c', '#3a2a1a', .22, chips=.36, coat=.9, fade=.3),
         cord=M.cloth('Tempest cord', 'hessian_380', .05, '#0c5560', '#59c2c4', .75, dusty=.05, strokes=.3, gain=1.6),
-        linen=M.cloth('Tempest wraps', 'rough_linen', .2, '#8d9a98', '#e4e6da', .9, dust='#6f7a78', dusty=.3, hem=(0, 1), strokes=.36, ink='#2a4550', gain=1.35),
+        linen=M.cloth('Tempest wraps', 'rough_linen', .2, '#7f8c8a', '#cdd0c3', .9, dust='#6f7a78', dusty=.3, hem=(0, 1), strokes=.36, ink='#2a4550', gain=1.3),
         shoe=M.cloth('Tempest shoe', 'caban', .18, '#0c1c38', '#2c5078', .85, dusty=.35, hem=(0, .2), dust='#7d8378'),
         sole=M.flat('Tempest sole', '#20262b', .8, noise=.3, scale=60),
         hair=M.hair('Tempest hair', '#05060a', '#28303c', streak='#1d8f98', amount=.16, rough=.34, strands=900),
@@ -140,9 +144,14 @@ def build(preview=False):
         return c[2] > nk[2] + .008
     pl = [((s * .0, 0, vz), np.cross([s * .50, 0, 1.0], [0, 1, 0])) for s in (1, -1)] + [((0, 0, nk[2] + .008), (0, 0, 1))]
     G.trim(robe, pl, neckhole)
+    # set-in sleeves: a sewn line round each armhole, and everything beyond it is cut from the sleeve cloth
+    for s in (1, -1):
+        G.cut(robe, (s * .2, 0, 0), (1, 0, 0), None, seam=True, region=lambda c, s=s: c[0] * s > .1)
+    robe.data.polygons.foreach_set('material_index', [2 if abs(p.center[0]) > .2 else 0 for p in robe.data.polygons])
     G.unwrap(robe)
     G.subdivide(robe, 2)
     c = bl.coords(robe)
+    seam = (np.abs(c[:, 1] - SH['l'][0][1] - .012) < .011) & (np.abs(c[:, 0]) < .20) & (c[:, 2] < SH['l'][0][2] - .05)      # the side seams: narrow cells there crinkle in the solver
     out = c.copy()
     down = unit(np.array([0, .10, -1.]))
     for i, v in enumerate(c):
@@ -167,9 +176,10 @@ def build(preview=False):
 
     def skirt(name, a0, a1, top, length, flare, nu, nv, off, rag, base=0.0, pleats=0, lead=0.0):
         P = np.zeros((nu, nv, 3))
+        ring = G.outline(f.torso, [0, waist[1], top])
         for i, a in enumerate(np.radians(np.linspace(a0, a1, nu))):
             d = np.array([math.sin(a), -math.cos(a), 0])
-            r0 = (f.torso.ray([0, waist[1], top], d, last=True) or .13) + off
+            r0 = ring(a) + off
             edge = abs(2 * i / (nu - 1) - 1)
             for q, t in enumerate(np.linspace(0, 1, nv)):
                 L = length * (1 - lead * edge ** 2) + rag(a) * t
@@ -183,7 +193,7 @@ def build(preview=False):
     zero = lambda a: 0.0
     panels = {
         'front': skirt('Skirt front', -34, 34, top, .74, .10, 44, 42, .017, zero, .055, 6, -.10),
-        'back': skirt('Skirt back', 128, 232, top, .80, .22, 66, 44, .017, zero, .07, 9, .06),
+        'back': skirt('Skirt back', 128, 232, top, .80, .13, 66, 44, .017, zero, .07, 9, .06),
         'left': skirt('Skirt left', 26, 134, top - .004, .60, .17, 66, 36, .024, zero, .075, 9, .22),
         'right': skirt('Skirt right', 226, 334, top - .004, .60, .17, 66, 36, .024, zero, .075, 9, .22),
     }
@@ -192,8 +202,8 @@ def build(preview=False):
     col = lambda v: v[2] < waist[2] - .005 or (abs(v[0]) < .11 and v[2] > vz - .02 and abs(abs(v[0]) - max(0, v[2] - vz) * .50) < .014 and v[1] < j('chest')[1]) or v[2] > nk[2] - .012
     G.simulate(robe, 50, pin=lambda v: 1.0 if col(v) else 0.0, shrink=-.045, mass=.16, tension=9, bend=.12, shear=3, quality=7, distance=.004, gravity=.85)
     tcol = G.collider(bl.coords(tr), faces(tr), 'TrouserCollider', .003)
-    for n in ('front', 'back'):
-        G.simulate(panels[n], 38, pin=lambda v: 1.0 if v[2] > top - .014 else 0.0, shrink=-.02, mass=.18, tension=10, bend=.15, shear=3, quality=6, distance=.004)
+    G.simulate(panels['front'], 38, pin=lambda v: 1.0 if v[2] > top - .014 else 0.0, shrink=-.02, mass=.18, tension=10, bend=.15, shear=3, quality=6, distance=.004)
+    G.simulate(panels['back'], 15, pin=lambda v: 1.0 if v[2] > top - .050 else 0.0, shrink=0, mass=.18, tension=12, bend=.8, shear=4, quality=7, distance=.004, gravity=.5)
     pc = [G.collider(bl.coords(panels[n]), faces(panels[n]), 'PanelCollider', .003) for n in ('front', 'back')]
     for n in ('left', 'right'):
         G.simulate(panels[n], 38, pin=lambda v: 1.0 if v[2] > top - .020 else 0.0, shrink=-.02, mass=.18, tension=10, bend=.15, shear=3, quality=6, distance=.004)
@@ -244,13 +254,22 @@ def build(preview=False):
     # the tunic panel that closes the V under the crossover
     sashes = []
     for h, w, o, tilt, mt in ((-.032, .060, .021, .006, 'sash'), (.012, .064, .024, -.010, 'sash'), (.046, .030, .0265, .012, 'pale')):
-        P, N = G.around(f.torso, waist + [0, 0, .0], UP, FWD, h, 80, o, tilt=(tilt, .006, 0))
+        P, N = G.around(f.torso, waist + [0, 0, .0], UP, FWD, h, 80, o, tilt=(tilt, .006, 0), taut=True, span=(-.06, .06))
         for _ in range(3):
             P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
         sashes.append((G.band('Sash', P, N, w, .005, closed=True, bulge=.0035, segs=6), mt))
-    P, N = G.around(f.torso, waist, UP, FWD, .006, 90, .036, tilt=(0, .004, 0))
+    P, N = G.around(f.torso, waist, UP, FWD, .006, 90, .036, tilt=(0, .004, 0), taut=True, span=(-.06, .06))
     P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
     sashes.append((G.tube('Sash cord', P, .0048, 8, closed=True), 'cord'))
+    # everything the sash holds down runs under it
+    belts = G.Belts([o for o, _ in sashes[:3]], waist)
+    print('  eased', G.unfold(panels['back'], .006), 'combed', {n: G.comb(panels[n], waist) for n in ('front', 'left', 'right')}, 'unfolded', G.unfold(robe), G.unfold(tr, .006))
+    bl.set_coords(robe, G._ease(robe, bl.coords(robe), seam, 30, 1))
+    print('  softened', G.soften(robe), G.soften(tr, 50), [G.soften(o, 75) for o in panels.values()])
+    G.unpoke(robe, f.surf, .0055)
+    print('  tucked in', belts.under(robe, .005), [belts.under(q[0], .003) for q in extra], {n: belts.under(o, .0035 if n in ('front', 'back') else .002) for n, o in panels.items()})
+    hung = G.Belts(list(panels.values()), waist)
+    print('  trousers under sash and skirt', belts.under(tr, .007), hung.under(tr, .004, low=belts.z0 - .13))
     fr = P[np.argmin(P[:, 1])]
     # nacre clasp shaped like a breaking wave
     clasp = K.lathe('K clasp ring', [(.021, -.003), (.0275, -.003), (.029, 0), (.0275, .003), (.021, .003)], 34)
@@ -267,7 +286,7 @@ def build(preview=False):
         path = G.catmull([p0, p0 + [s * .020, .030, -.03], p0 + [s * .036, .045, -L * .33], p0 + [s * .050, .050, -L * .66], p0 + [s * .055, .046, -L]], 40)
         nn = np.tile(unit([s * .25, 1, 0]), (40, 1))
         r = G.band(f'Ribbon {i}', path, nn, w * np.linspace(.6, 1, 40), .0018, segs=3)
-        ribbons.append((r, path))
+        ribbons.append((r, hung.lay(r, path)))
     bow = []
     for s in (1, -1):
         q = G.catmull([bkp + [0, .010, .004], bkp + [s * .035, .030, .030], bkp + [s * .082, .030, .020], bkp + [s * .078, .028, -.018], bkp + [s * .030, .024, -.012], bkp + [0, .012, 0]], 30)
@@ -436,11 +455,16 @@ def build(preview=False):
         ears.append((G.tube('K ear ring', lobe + np.stack([0 * a + s * .002, .0048 * np.cos(a), .0048 * np.sin(a)], 1), .0009, 6, closed=True), 'silver'))
 
     # ---- bones ----------------------------------------------------------
+    def held(o):
+        """How far down a panel the sash holds it: its bones start there."""
+        z = bl.coords(o).reshape(o['nu'], o['nv'], 3)[:, :, 2].mean(0)
+        return float(np.clip((z[0] - belts.z0) / (z[0] - z[-1]), 0, .5))
+
     def joints(o, u, segs):
         nu, nv = o['nu'], o['nv']
         c = bl.coords(o).reshape(nu, nv, 3)
         i = int(round(u * (nu - 1)))
-        return [c[max(0, i - 1):i + 2, int(round(v * (nv - 1)))].mean(0) for v in np.linspace(0, 1, segs + 1)]
+        return [c[max(0, i - 1):i + 2, int(round(v * (nv - 1)))].mean(0) for v in np.linspace(held(o), 1, segs + 1)]
     ch = {}
     for n, us, segs in (('front', (.12, .88), 4), ('back', (.08, .5, .92), 4), ('left', (.08, .5, .92), 3), ('right', (.08, .5, .92), 3)):
         ch[n] = (us, [f.chain(f'skirt_{n}_{i + 1}', 'pelvis', joints(panels[n], u, segs), kind='skirt', stiff=.08, damp=.92, radius=.015, gravity=.9, ring='skirt_' + n, order=i) for i, u in enumerate(us)])
@@ -495,6 +519,8 @@ def build(preview=False):
             W = f.w_body(bl.coords(o), faces(o), steps)
         return f.add(o, group, W, detail)
 
+    strap = lambda n: f.w_rigid(n, 'spine_1') * .7 + f.w_rigid(n, 'pelvis') * .3
+
     def lined(o, mat, inner, W, t=.0018):
         o.data.materials.clear()
         o.data.materials.append(m[mat]), o.data.materials.append(m[inner])
@@ -506,7 +532,8 @@ def build(preview=False):
         nu, nv = o['nu'], o['nv']
         i = np.arange(nu * nv)
         us, cs = ch[n]
-        W = f.w_chain((i // nv) / (nu - 1), (i % nv) / (nv - 1), cs, us, f.w_body(bl.coords(o), None))
+        W = f.w_chain((i // nv) / (nu - 1), (i % nv) / (nv - 1), cs, us, f.w_body(bl.coords(o), None), hold=held(o))
+        W = belts.hold(bl.coords(o), W, strap(len(W)), .02)
         lined(o, 'skirt', 'pale', rig.smooth(W, faces(o), 3, .4))
     Wb = f.w_body(rc, faces(robe), 16)
     W = Wb.copy()
@@ -521,16 +548,15 @@ def build(preview=False):
         g = (np.clip((dist - .025) / .05, 0, 1) * np.clip((t - .85) / .2, 0, 1) * sel)[:, None]
         W = W * (1 - g) + wc * g
     # sleeves use their own dye run
+    cut_from = np.empty(len(robe.data.polygons), dtype=np.int32)
+    robe.data.polygons.foreach_get('material_index', cut_from)
     robe.data.materials.append(m['robe']), robe.data.materials.append(m['pale']), robe.data.materials.append(m['sleeve'])
     li = np.array([np.mean(rc[list(p.vertices), 0]) for p in robe.data.polygons])
     zi = np.array([np.mean(rc[list(p.vertices), 2]) for p in robe.data.polygons])
-    arms_f = np.array([max((np.dot(np.mean(rc[list(p.vertices)], 0) - SH[k][0], unit(SH[k][1] - SH[k][0])) / np.linalg.norm(SH[k][1] - SH[k][0])) if np.mean(rc[list(p.vertices), 0]) * s > .12 else -1 for k, s in (('l', 1), ('r', -1))) for p in robe.data.polygons])
-    robe.data.polygons.foreach_set('material_index', np.where(arms_f > .28, 2, 0).astype(np.int32))
-    W = rig.smooth(W, faces(robe), 4, .4)
-    mo = robe.modifiers.new('Solid', 'SOLIDIFY')
-    mo.thickness, mo.offset, mo.use_rim, mo.use_even_offset = .0018, -1, True, False
-    bl.apply_modifiers(robe)
+    robe.data.polygons.foreach_set('material_index', cut_from)
+    W = belts.hold(rc, rig.smooth(W, faces(robe), 4, .4), strap(len(rc)))
     n0 = len(rc)
+    G.thicken(robe, .0018, -1, True, 0, 0)
     pi = np.empty(len(robe.data.polygons), dtype=np.int32)
     robe.data.polygons.foreach_get('material_index', pi)
     inner = np.array([min(p.vertices) >= n0 for p in robe.data.polygons])

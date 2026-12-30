@@ -12,7 +12,7 @@
 - Local play only. There is no online mode.
 - Fighters do not mirror their stance. The Outlaw, Ronin and Tempest lead with the left foot, so on the right-hand side they show more back than chest. The camera leans to keep both readable.
 - Four or five rounds in ten between CPU fighters end in a ring-out. The CPU does not respect the open edge as much as a careful player would.
-- Cloth is solved with joint chains and capsules. In deep stances the Tempest's trousers can show through her split skirt, and wide sleeves can touch the body.
+- Cloth is solved with joint chains and capsules. It has no contact between cloth and cloth, so in fast turns a wide sleeve or a skirt panel can still pass through the body or another panel.
 - In the fastest changes of direction, a few frames long, a forearm can still turn further than a real one would. The numbers are in [TESTS.md](TESTS.md).
 - There is no spoken dialogue and no lip-sync.
 - One arena.

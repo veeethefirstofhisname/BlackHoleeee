@@ -1,7 +1,6 @@
 // The workshop at runtime: baked light sheets, a real-time lit stage whose boards take ink, water, clay and scorch marks, and props that react.
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { model } from './model.js'
 import { clamp, damp, lerp, rng } from '../core/math.js'
 import { shared } from './materials.js'
 
@@ -69,7 +68,7 @@ export class Arena {
     A.data = data; A.meta = data.meta; A.pipe = pipe
     const names = Object.keys(data.sheets), tiles = [...new Set(Object.values(data.tiles).filter(t => t.tex).map(t => t.tex))]
     const [gltf, far, chart, envt, sheets, tt] = await Promise.all([
-      step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'arena.glb')), step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'arena_far.glb')), step(tex(base + 'chart.webp', { mip: true })), step(tex(base + 'env.webp', { mip: false })),
+      step(model(base + 'arena.glb')), step(model(base + 'arena_far.glb')), step(tex(base + 'chart.webp', { mip: true })), step(tex(base + 'env.webp', { mip: false })),
       Promise.all(names.map(n => step(tex(base + `light_${n}.webp`)))), Promise.all(tiles.map(n => step(Promise.all([tex(base + n + '_c.webp', { srgb: true, repeat: true }), tex(base + n + '_n.webp', { repeat: true }), tex(base + n + '_a.webp', { repeat: true })]))))])
     A.sheets = Object.fromEntries(names.map((n, i) => [n, sheets[i]])); A.tiles = Object.fromEntries(tiles.map((n, i) => [n, tt[i]])); A.chart = chart
     A.build(gltf.scene, atlas, envt); A.distant(far.scene); return A

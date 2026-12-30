@@ -25,6 +25,7 @@ FINISH = dict(
     sizes={'gear': 2048}, default_ratio=.42,
     ratios={'Jacket': .24, 'Jeans': .22, 'Vest': .34, 'Boot': .24, 'Boot sole': .5, 'clump': .8, 'outlaw_teeth': 1, 'outlaw_skin': 1, 'outlaw_eye': .7, 'Collar': .4, 'Lapel': .35, 'Tape': .45, 'G ': .55, 'G spring': .5},
     factors={'Jacket': 1.15, 'Jeans': .85, 'Vest': .8, 'Patch': 1.5, 'Boot': .9, 'outlaw_teeth': .6, 'outlaw_tongue': .15, 'Tape': .5, 'G ram': 1.25, 'G block': 1.25},
+    layers={'Jeans': 'jeans', 'Patch': 'patch'}, sees={'body': ('jeans', 'patch'), 'patch': ()}, nearer={'patch': (.9, ('',))},
 )
 
 
@@ -422,8 +423,9 @@ def build(preview=False):
             hit = js.tree.ray_cast((x, .8, z), (0, -1, 0), 1.2)
             P[a, b] = [x, (hit[0][1] if hit[0] else .15) + .0022, z]
             uvs.append((.5 - .5 * (rr / R) * math.cos(th), .5 + .5 * (rr / R) * math.sin(th)))
+    lie = P[:, :, 1].copy()
     for _ in range(10):
-        P[1:-1, :, 1] = (P[1:-1, :, 1] * 2 + P[2:, :, 1] + P[:-2, :, 1]) / 4
+        P[1:-1, :, 1] = np.maximum((P[1:-1, :, 1] * 2 + P[2:, :, 1] + P[:-2, :, 1]) / 4, lie[1:-1])      # smooth, but never into the leather
     F = [(a * na + b, a * na + (b + 1) % na, (a + 1) * na + (b + 1) % na, (a + 1) * na + b) for a in range(nr - 1) for b in range(na)]
     patch = bl.mesh('Patch', P.reshape(-1, 3), F, np.array(uvs), F)
     if np.mean([p.normal[1] for p in patch.data.polygons]) < 0:
@@ -432,7 +434,7 @@ def build(preview=False):
     extra += [(patch, 'patch'), (rim, 'strap')]
 
     # ---- belt, chain ----------------------------------------------------
-    Pp, Nn = G.around(f.torso, waist + [0, 0, -.004], UP, FWD, -.018, 80, .016)
+    Pp, Nn = G.around(f.torso, waist + [0, 0, -.004], UP, FWD, -.018, 80, .016, taut=True)
     Pp = (np.roll(Pp, 1, 0) + 2 * Pp + np.roll(Pp, -1, 0)) / 4
     belt = G.band('Belt', Pp, Nn, .044, .006, closed=True, bulge=.0012)
     fr = Pp[np.argmin(np.abs(Pp[:, 0]) + Pp[:, 1])]

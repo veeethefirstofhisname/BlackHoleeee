@@ -75,13 +75,13 @@ export class FighterView {
   materials(outline) {
     const kind = n => /_eye$/.test(n) ? 'eye' : /_skin$/.test(n) ? 'skin' : /_hair|lash/.test(n) ? 'hair' : /_gear|armor/.test(n) ? 'gear' : 'cloth'
     // dressing order: in deep stances layers of cloth pass through each other, so each is drawn a little nearer than what it is worn over
-    // (1 = 5.5 cm; _depth, in centimetres, comes with the model: linings behind their cloth, sleeves over wraps)
+    // (1 = 5.5 cm; _depth, in centimetres, comes with the model: linings behind their cloth, sleeves over wraps; the body itself lies a little deeper than what covers it)
     const rank = c => c.kind === 'skirt' ? { fold: 1.45, skirt_back: .6 }[c.ring] ?? 1 : c.kind === 'leg' ? .45 : /^ribbon/.test(c.name) ? .85 : /^gourd/.test(c.name) ? 1.25 : /^cord/.test(c.name) ? .6 : 0
     this.hulls = []; const nearer = {}; for (const c of this.meta.chains) for (const b of c.bones) nearer[b] = rank(c)
     for (const [n, o] of Object.entries(this.meshes)) {
       const g = o.geometry
       if (!g.attributes._over) {                                                       // per-vertex hints, computed once per asset
-        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), sk = nm.map(b => nearer[b] ?? 0), depth = g.attributes._depth, wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
+        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), skin = kind(n) === 'skin', sk = nm.map(b => !skin ? nearer[b] ?? 0 : /^(pelvis|spine|chest)/.test(b) ? -.36 : /^(clavicle|upperarm)/.test(b) ? -.16 : 0), depth = g.attributes._depth, wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
         for (let i = 0; i < N; i++) { let a = 0, w = 0; for (let k = 0; k < 4; k++) { const j = SI.getComponent(i, k), q = SW.getComponent(i, k); a += sk[j] * q; w += wp[j] * q } over[i] = a + (depth ? depth.getX(i) / 5.5 : 0); ink[i] = w > .5 ? .22 : 1 }
         g.setAttribute('_over', new THREE.BufferAttribute(over, 1)); g.setAttribute('_ink', new THREE.BufferAttribute(ink, 1))
       }

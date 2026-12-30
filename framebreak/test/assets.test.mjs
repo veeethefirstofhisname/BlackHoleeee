@@ -24,3 +24,12 @@ test('limbs do not flip: no joint turns more than 125 degrees in one frame, no w
     for (const c of Object.values(p.clips)) for (const i of bones) for (let f = 1; f < c.n; f++) { const a = ((f - 1) * p.nb + i) * 4, b = (f * p.nb + i) * 4, d = c.q[a] * c.q[b] + c.q[a + 1] * c.q[b + 1] + c.q[a + 2] * c.q[b + 2] + c.q[a + 3] * c.q[b + 3], g = 2 * Math.acos(Math.min(1, Math.abs(d) / 32767 / 32767)) * 57.3; assert.ok(g < 125, `${n} ${c.name} frame ${f} ${p.bones[i]} turns ${g.toFixed(0)} degrees`) }
     for (const w of ['walk_f', 'walk_b', 'side_l', 'side_r']) { const c = p.get(w), y = Array.from({ length: c.n }, (_, i) => c.pelvis[i * 3 + 1]); assert.ok(Math.max(...y) - Math.min(...y) < .06, `${n} ${w} dips ${((Math.max(...y) - Math.min(...y)) * 100).toFixed(0)} cm`) } }
 })
+test('arms stay human: elbows, wrists and forearms within what a person can do', () => {
+  // angle between a bone's own axis and its parent's, straight from the shipped rotations: 0 is a straight arm or a straight wrist
+  const bend = (q, k) => { const x = q[k] / 32767, z = q[k + 2] / 32767; return Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (x * x + z * z)))) * 180 / Math.PI }
+  for (const [n, p] of Object.entries(packs)) for (const s of ['l', 'r']) {
+    const e = p.bones.indexOf('lowerarm_' + s), h = p.bones.indexOf('hand_' + s); let poses = 0, elbow = 0, wrist = 0, worst = [0, 0]
+    for (const c of Object.values(p.clips)) for (let f = 0; f < c.n; f++) { const a = bend(c.q, (f * p.nb + e) * 4), b = bend(c.q, (f * p.nb + h) * 4); poses++; if (a > 148) elbow++; if (b > 72) wrist++; worst = [Math.max(worst[0], a), Math.max(worst[1], b)] }
+    assert.ok(elbow / poses < .006, `${n} ${s}: elbow folds past 148 degrees in ${elbow} of ${poses} poses, worst ${worst[0].toFixed(0)}`); assert.ok(wrist / poses < .006, `${n} ${s}: wrist bends past 72 degrees in ${wrist} of ${poses} poses, worst ${worst[1].toFixed(0)}`)
+  }
+})

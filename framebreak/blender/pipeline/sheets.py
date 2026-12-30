@@ -29,7 +29,7 @@ FACE = dict(
     neutral={}, focus=dict(brow_down=.7, squint=.5, press=.35), rage=dict(brow_down=1, squint=.35, shout=.9, sneer=.55), pain=dict(grit=1, squint=.9, brow_worry=.8), shock=dict(wide=1, brow_up=.9, jaw=.55),
     smirk=dict(smile=.55, sneer=.25, brow_up=.2, squint=.2), worn=dict(brow_worry=.7, jaw=.2, blink_l=.45, blink_r=.45, frown=.4), out=dict(blink_l=1, blink_r=1, jaw=.22))
 POSES = dict(
-    outlaw=[('light_1', 6), ('light_3', 15), ('heavy', 16), ('sweep', 18), ('special', 21), ('air_heavy', 20), ('counter', 14), ('launched', 10)], ronin=[('light_1', 7), ('light_2', 9), ('heavy', 17), ('launcher', 17), ('sweep', 15), ('dash_slash', 19), ('counter', 22), ('victory', 24)],
+    outlaw=[('light_1', 6), ('light_3', 15), ('heavy', 16), ('sweep', 18), ('special', 21), ('air_heavy', 20), ('counter', 14), ('launched', 10)], ronin=[('light_1', 7), ('light_2', 9), ('heavy', 17), ('launcher', 17), ('sweep', 15), ('dash_slash', 19), ('counter', 22), ('victory', 78)],
     hunter=[('light_2', 8), ('light_3', 12), ('heavy', 17), ('launcher', 15), ('sweep', 16), ('special', 15), ('air_heavy', 20), ('entrance', 24)], tempest=[('light_2', 9), ('light_3', 21), ('heavy', 17), ('launcher', 16), ('sweep', 16), ('special', 20), ('counter', 14), ('super_start', 32)])
 CLOSE = dict(                                                # (label, bone, offset x y z, distance, bearing, height[, clip, frame])
     outlaw=[('Thumbprints pressed in the skin', 'head', (0, 0, .045), .62, 28, .02), ('Cracked leather, sewn patch', 'chest', (0, .05, -.02), 1.25, 160, .1), ('Spring ram and cooling fins', 'lowerarm_twist_l', (0, 0, .06), .86, 64, .05), ('Denim, knee guard, strapped boot', 'calf_l', (0, 0, -.12), .85, 30, .05)],
@@ -265,13 +265,13 @@ def cast():
     bl.reset()
     stage(TONE['cast'])
     F = []
-    for n, turn in (('outlaw', -30), ('ronin', -24), ('hunter', 22), ('tempest', 30)):
+    for n, turn in (('outlaw', -30), ('ronin', 34), ('hunter', 24), ('tempest', 30)):
         S = Set(n)
         S.pose('idle', 12, turn)
         F.append((NAMES[n].title(), S.freeze()))
         S.show(False)
     b = sheet('FRAMEBREAK', 'The cast at one scale', [strip('cast', F, spp=48, gap=.16)])
-    b.save(DST / 'cast.jpg', quality=92)
+    b.save((DST if float(os.environ.get('QUICK', 1)) >= 1 else TMP) / 'cast.jpg', quality=92)
     print('cast', b.size, flush=True)
 
 

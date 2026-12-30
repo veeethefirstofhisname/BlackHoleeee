@@ -29,6 +29,8 @@ def clips(rig):
     b.gait('walk_b', 38, (-.58, 0), order=('r', 'l'), lift=.016, duty=.62, bob=.005, twist=-2, arm=.006)
     b.gait('side_l', 32, (0, .58), order=('l', 'r'), lift=.02, duty=.57, bob=.005, twist=0, arm=.004)
     b.gait('side_r', 32, (0, -.58), order=('r', 'l'), lift=.02, duty=.57, bob=.005, twist=0, arm=.004)
+    # close guard (hasso): hilt drawn in by the right shoulder, blade upright. The view folds the guard toward this as the opponent comes inside sword length
+    A('near', 14, [], end=mix(S, sword=(.27, -.02, -.13, -10, 80, 4), chest=(-24, 3, 0), head=(-2, 3, 0)), lead=0, blend=0)
     A('dash_f', 22, [
         (3, dict(hip=(.0, -.20, 0), chest=(-30, 26, 0), sword=(.12, -.26, -.16, -20, 6, 20), rf=(-.28, -.13, 0, -50, 28))),
         (9, dict(root=(.62, 0), hip=(.12, -.23, 0), chest=(-34, 42, 0), pelvis=(-34, 26, 0), head=(0, 2, 0), sword=(-.02, -.28, -.26, -148, -8, 30), two=0, lh=(.10, -.18, .26), lf=(.40, .10, .04, 0, -6), rf=(-.58, -.10, 0, -20, 52), face=FOCUS), '!'),
@@ -80,8 +82,8 @@ def clips(rig):
         (33, dict(sword=(.38, -.39, .0, 4, -30, 2), chest=(-4, 44, 0), hip=(.18, -.29, 0))),
         (43, dict(sword=(.28, -.26, -.02, 6, 14, 4), chest=(-18, 18, 0), pelvis=(-26, 8, 0), hip=(.06, -.18, 0), root=(.38, 0), rf=(-.32, -.13, .015, -50, 18)))], end=mix(S, root=(.42, 0)), marks={'step': 16, 'whoosh': 16, 'slam': 21}, blend=3)
     A('launcher', 50, [                                       # from behind the right hip to the sky: pulls them off the floor
-        (6, dict(sword=(.08, -.42, -.22, -150, -34, 112), chest=(-54, 32, -6), pelvis=(-44, 16, 0), hip=(-.03, -.32, 0), lk=12, rk=12, rf=(-.28, -.14, 0, -52, 26), face=FOCUS)),
-        (13, dict(sword=(.26, -.50, -.12, -58, -44, 122), chest=(-36, 30, -2), hip=(.06, -.32, 0), root=(.10, 0), lf=(.40, .11, 0, -4, 0))),
+        (9, dict(sword=(.08, -.42, -.22, -150, -34, 112), chest=(-54, 32, -6), pelvis=(-44, 16, 0), hip=(-.03, -.32, 0), lk=12, rk=12, rf=(-.28, -.14, 0, -52, 26), face=FOCUS)),
+        (13, dict(sword=(.24, -.49, -.13, -78, -46, 120), chest=(-38, 30, -2), hip=(.06, -.32, 0), root=(.10, 0), lf=(.40, .11, 0, -4, 0))),
         (16, dict(sword=(.50, -.06, .02, 4, 12, 154), chest=(-12, 6, 2), pelvis=(-18, 0, 0), hip=(.15, -.12, 0), root=(.18, 0), rf=(-.30, -.13, 0, -46, 44), face=KIAI), 'l'),
         (18, dict(sword=(.38, .30, .08, 14, 68, 162), chest=(4, -14, 4), pelvis=(-12, -8, 0), hip=(.16, .0, 0), head=(0, -20, 0), lf=(.40, .11, 0, -4, 24), rf=(-.22, -.13, .02, -50, 56)), 'l'),
         (23, dict(sword=(.18, .46, .12, 28, 100, 160), chest=(10, -22, 5), hip=(.15, .03, 0), rf=(-.18, -.13, .05, -50, 60)), '!'),

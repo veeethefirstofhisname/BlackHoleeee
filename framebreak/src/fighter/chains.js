@@ -31,6 +31,10 @@ export class Chains {
       o.len = J.slice(1).map((j, i) => j.distanceTo(J[i]))
       o.reach = o.len.reduce((s, l) => s + l, 0)
       o.rest = J
+      if (c.kind === 'hair') {                                // which side of the head it grows from, in the head's own space
+        const h = this.caps.find(k => k.bone.name === c.parent), m = h ? h.R0.clone().lerp(h.R1, .5) : J[0].clone(); o.out = J[0].clone().sub(m).setY(0)
+        if (o.out.length() > .02) o.out.normalize().transformDirection(P); else o.out = null
+      }
       this.n += J.length
       this.chains.push(o)
       if (c.ring) (rings[c.ring] ||= []).push(o)
@@ -92,6 +96,7 @@ export class Chains {
       }
     }
     this.hit.fill(0)
+    for (const c of this.chains) if (c.kind === 'hair') this.cone(c, u)
     for (let it = 0; it < 3; it++) {
       for (const [a, b, l] of this.links) this.pull(a, b, l * .55, l * 1.12)
       for (const c of this.chains) for (let j = 1; j < c.count; j++) this.dist(c.start + j - 1, c.start + j, c.len[j - 1], j === 1 ? 0 : .3, SLACK[c.kind] || 1)
@@ -102,6 +107,21 @@ export class Chains {
       const l = LEASH[c.kind]; if (!l) continue
       for (let j = 1; j < c.count; j++) { const k = (c.start + j) * 3, m = l * (c.kind === 'leg' ? .5 + j * .5 : j), t = a => S[k + a] + (T[k + a] - S[k + a]) * u, x = P[k] - t(0), y = P[k + 1] - t(1), z = P[k + 2] - t(2), d = Math.sqrt(x * x + y * y + z * z); if (d > m) { const e = m / d - 1; P[k] += x * e; P[k + 1] += y * e; P[k + 2] += z * e } }
     }
+  }
+  /** Hair swings wide but never flips over the skull: each joint stays within an angle of its tailored direction from the root. */
+  cone(c, u) {
+    const { P, O, T, S } = this, r = c.start * 3
+    for (let j = 1; j < c.count; j++) {
+      const k = r + j * 3, lim = Math.cos((62 + 9 * j) * Math.PI / 180)
+      _a.set(P[k] - P[r], P[k + 1] - P[r + 1], P[k + 2] - P[r + 2]); _b.set(S[k] - S[r] + (T[k] - T[r] - S[k] + S[r]) * u, S[k + 1] - S[r + 1] + (T[k + 1] - T[r + 1] - S[k + 1] + S[r + 1]) * u, S[k + 2] - S[r + 2] + (T[k + 2] - T[r + 2] - S[k + 2] + S[r + 2]) * u)
+      const m = _a.length(), l = _b.length(); if (m < 1e-5 || l < 1e-5) continue
+      _b.multiplyScalar(1 / l); const x = _a.dot(_b); if (x >= lim * m) continue
+      _c.copy(_a).addScaledVector(_b, -x); const s = _c.length() || 1e-6; _c.multiplyScalar(Math.sqrt(1 - lim * lim) * m / s).addScaledVector(_b, lim * m)
+      const dx = _c.x - _a.x, dy = _c.y - _a.y, dz = _c.z - _a.z; P[k] += dx; P[k + 1] += dy; P[k + 2] += dz; O[k] += dx * .9; O[k + 1] += dy * .9; O[k + 2] += dz * .9
+    }
+    if (!c.out) return
+    _d.copy(c.out).transformDirection(c.parentBone.matrixWorld)                 // and it stays on its own side of the head
+    for (let j = 1; j < c.count; j++) { const k = r + j * 3, x = (P[k] - P[r]) * _d.x + (P[k + 1] - P[r + 1]) * _d.y + (P[k + 2] - P[r + 2]) * _d.z; if (x < 0) { P[k] -= _d.x * x; P[k + 1] -= _d.y * x; P[k + 2] -= _d.z * x; O[k] -= _d.x * x * .9; O[k + 1] -= _d.y * x * .9; O[k + 2] -= _d.z * x * .9 } }
   }
   dist(a, b, l, w, slack) {
     const P = this.P, i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6

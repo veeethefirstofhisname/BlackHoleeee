@@ -226,7 +226,7 @@ export class Show {
     this.t += dt; const w = this.world, [A, B] = w.fighters, cam = this.dir.cam.position
     for (let i = this.tasks.length - 1; i >= 0; i--) if ((this.tasks[i][0] -= dt) <= 0) this.tasks.splice(i, 1)[0][1]()
     this.contact.begin()
-    this.views.forEach((v, i) => { const f = w.fighters[i], o = this.views[1 - i]; const L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam); v.update(f, alpha, simDt, { lookAt: L, floor: f.state === 'ringout' ? FLOOR_Y : 0 }); this.attach(v, f, simDt, cam); this.shadow(v) })
+    this.views.forEach((v, i) => { const f = w.fighters[i], o = this.views[1 - i]; const L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam); v.update(f, alpha, simDt, { lookAt: L, gap: Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z), floor: f.state === 'ringout' ? FLOOR_Y : 0 }); this.attach(v, f, simDt, cam); this.shadow(v) })
     this.contact.end()
     for (const p of w.projectiles) { const o = this.proj.get(p.id); if (!o) continue; const px = p.px ?? p.x, py = p.py ?? p.y, pz = p.pz ?? p.z; o.update(p, lerp(px, p.x, alpha), lerp(py, p.y, alpha), lerp(pz, p.z, alpha), simDt, w) }
     this.lapse(); if (this.sup?.stage === 'on') this.dressSuper(simDt); else for (const v of this.views) v.dragon?.hide()

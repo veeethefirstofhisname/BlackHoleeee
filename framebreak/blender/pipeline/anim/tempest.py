@@ -126,6 +126,7 @@ def clips(rig):
     A('counter', 50, [(6, dict(lh=(.26, .20, .30), rh=(.20, -.30, -.20))), (12, {k: v for k, v in pool.items() if k != 'root'}), (36, dict(hip=(-.09, -.18, 0)))], marks={'water': 3}, blend=2)
     A('counter_hit', 50, [                                     # takes the force round and gives it back
         (6, dict(lh=(.20, .16, .30), rh=(.30, .04, .20), chest=(40, 4, 0), pelvis=(30, 2, 0), hip=(-.12, -.22, 0), face=RAPT)),
+        (10, dict(lh=(.24, .14, .26), rh=(.32, .03, .16), chest=(32, 6, 0), pelvis=(22, 3, 0), hip=(-.07, -.23, 0))),            # gathers, then lets go
         (13, dict(lh=(.56, .04, .06), rh=(.54, -.08, -.06), lw=(0, -70, 0), rw=(-20, -70, 0), chest=(-24, 16, 0), pelvis=(-20, 10, 0), hip=(.14, -.22, 0), root=(.20, 0), lf=(.44, .08, 0, 0, 0), rf=(-.38, -.12, 0, -24, 46), face=KIAI), 'l'),
         (26, dict(hip=(.12, -.21, 0))), (40, dict(lh=(.38, -.05, .10), rh=(.16, -.20, -.16), chest=(-22, 4, 0), hip=(-.04, -.14, 0), rf=(-.24, -.12, .02, -46, 10)))], start=pool, end=mix(S, root=(.24, 0)), marks={'water': 2, 'whoosh': 11}, blend=2)
     A('parry', 24, [(3, dict(lh=(.46, .10, -.08), lw=(50, -10, 0), chest=(-44, 0, 0), hip=(-.03, -.13, 0), gl='open', face=RAPT), '!'), (10, dict(lh=(.34, .02, .30), lw=(-30, -20, 0), chest=(-6, 2, 0)))], marks={'water': 1}, blend=2)

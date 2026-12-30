@@ -46,6 +46,7 @@ export class Puppet {
   point(name, frame = this.f) { const p = this.pack.point(this.clip, name, frame), s = Math.sin(this.yaw), c = Math.cos(this.yaw), l = this.mirror ? -p[2] : p[2]; return [this.x + p[0] * s + l * c, this.y + p[1], this.z + p[0] * c - l * s] }
 }
 
+const GUARD = new Set(['idle', 'walk_f', 'walk_b', 'side_l', 'side_r', 'crouch'])
 export class FighterView {
   constructor(asset, { outline = true } = {}) {
     this.asset = asset; this.name = asset.name; this.pack = asset.pack; this.meta = asset.meta; this.medium = MEDIUM[asset.name]
@@ -113,8 +114,10 @@ export class FighterView {
     const hurt = f.stop > 0 && (f.state === 'hit' || f.state === 'launch' || f.state === 'stagger' || f.state === 'block' || f.state === 'grabbed')
     if (f.stop > 0 && !hurt) { this.creep = Math.min(.55, (this.creep || 0) + dt * 5); fr = Math.min(f.clip.frames, fr + this.creep) } else this.creep = 0
     if (hurt) { if (!this.rattle) this.rattle = { t: 0, a: Math.min(.034, .008 + f.stop * .0036) * (f.state === 'block' ? .55 : 1) }; this.rattle.t += dt } else this.rattle = null
+    if (this.pack.clips.near) this.fold(f, dt, opts.gap)
     if (this.seen !== f.anim) { this.from.copy(this.cur); this.seen = f.anim; this.bt = 0; this.bl = this.fresh ? f.blend : 0; this.fresh = true }
     sample(this.pack, f.clip, fr, this.pose)
+    if (this.near > .004) this.folded(this.pose)
     let P = this.pose
     if (f.mirror) P = this.mirrored(this.pose, this.tmp)
     this.bt += dt * 60 * (f.stop > 0 ? .25 : 1)
@@ -136,6 +139,13 @@ export class FighterView {
     return this
   }
   // -- layered motion ----------------------------------------------------------------------------------------
+  /** A blade held out in front would run through whoever steps inside it, so with distance the guard folds in: clip `near` goes from stance to close guard. */
+  fold(f, dt, gap) { const on = GUARD.has(f.clip.name); this.near = on ? damp(this.near || 0, gap === undefined ? 0 : 1 - smooth(1.1, 1.65, gap), 11, dt) : 0 }
+  folded(P) {
+    const c = this.pack.clips.near; if (!this.near0) { this.near0 = new Pose(this.pack); this.near1 = new Pose(this.pack); sample(this.pack, c, 0, this.near0) }
+    sample(this.pack, c, this.near * c.frames, this.near1); const a = this.near0.q, b = this.near1.q, q = P.q
+    for (let i = 0; i < q.length; i += 4) { if (Math.abs(a[i] * b[i] + a[i + 1] * b[i + 1] + a[i + 2] * b[i + 2] + a[i + 3] * b[i + 3]) > .999999) continue; _q.set(q[i], q[i + 1], q[i + 2], q[i + 3]).multiply(_r.set(-a[i], -a[i + 1], -a[i + 2], a[i + 3])).multiply(_s.set(b[i], b[i + 1], b[i + 2], b[i + 3])); q[i] = _q.x; q[i + 1] = _q.y; q[i + 2] = _q.z; q[i + 3] = _q.w }
+  }
   recoil(dt, frozen) {
     const { p, v } = this.rec, h = Math.min(dt, .033) * (frozen ? .35 : 1)
     for (const k of ['x', 'y', 'z']) { v[k] += (-210 * p[k] - 17 * v[k]) * h; p[k] += v[k] * h }

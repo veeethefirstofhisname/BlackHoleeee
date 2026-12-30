@@ -29,6 +29,7 @@ def clips(rig):
     b.gait('walk_b', 32, (-.64, 0), order=('l', 'r'), lift=.045, duty=.56, bob=.008, twist=5, arm=.010)
     b.gait('side_l', 26, (0, .62), order=('l', 'r'), lift=.04, duty=.52, bob=.008, twist=0, arm=.008)
     b.gait('side_r', 26, (0, -.62), order=('r', 'l'), lift=.04, duty=.52, bob=.008, twist=0, arm=.008)
+    A('near', 14, [], end=mix(S, rh=(.22, .05, -.10), re=2, rw=(16, 0, 0), lh=(.10, -.16, .22), le=4), lead=0, blend=0)        # close guard: the front blade stands up instead of reaching out
     A('dash_f', 20, [
         (3, dict(hip=(.02, -.30, 0), chest=(14, 46, 0), pelvis=(20, 26, 0), lf=(-.36, .14, 0, 36, 44))),
         (8, dict(root=(.86, 0), hip=(.10, -.34, 0), chest=(6, 66, 0), pelvis=(10, 44, 0), head=(0, 2, 0), rh=(-.22, -.16, -.34), lh=(-.26, -.16, .34), rf=(.40, -.10, .05, 0, -4), lf=(-.62, .10, .02, 14, 64), face=LOCK), '!'),

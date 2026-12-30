@@ -2,7 +2,7 @@ import { hit, move, chain } from './common.js'
 const B = ['tip', 'mid', 'guard'], c = { fx: 'ink', r: .09 }
 const SP = ['special', 'dash_slash', 'counter', 'super_start']
 export default {
-  id: 'ronin', name: 'The Ronin', style: 'Ink and patience', weight: 1.0, tough: .94, radius: .26, res: { name: 'Ink', max: 90, start: 90, regen: .16 },
+  id: 'ronin', name: 'The Ronin', style: 'Ink and patience', weight: 1.0, tough: .97, radius: .26, res: { name: 'Ink', max: 90, start: 90, regen: .16 },
   moves: {
     light_1: move('light_1', [hit([6, 10], B, 36, { ...c, stun: 19, block: 12, push: 1.5, level: 'high' })], { warp: { from: 1, to: 6, max: .18 }, cancel: chain(9, 21, ['light_2', 'low', ...SP]) }),
     light_2: move('light_2', [hit([7, 12], B, 40, { ...c, r: .12, stun: 28, block: 14, push: 1.4, level: 'mid' })], { warp: { from: 1, to: 7, max: .18 }, cancel: chain(10, 24, ['light_3', 'heavy', 'sweep', ...SP]) }),

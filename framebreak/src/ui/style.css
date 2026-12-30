@@ -14,7 +14,7 @@ button { font: inherit; color: inherit }
 
 #load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0a0808; transition: opacity .5s; z-index: 5 }
 #load.gone { opacity: 0; pointer-events: none }
-#load p { margin: 0; font: 20px "Special Elite", monospace; color: var(--soft) }
+#load p { margin: 0; font: 20px "Special Elite", monospace; color: var(--soft); max-width: 36em; padding: 0 24px; text-align: center; text-wrap: balance }
 #load .reel { width: 74px; height: 74px; border: 5px solid var(--paper); border-radius: 50%; position: relative; animation: turn 1.6s steps(12) infinite }
 #load .reel i { position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 -19px 0 1px var(--paper), 17px 10px 0 1px var(--paper), -17px 10px 0 1px var(--paper) }
 #load .strip { width: min(320px, 70vw); height: 12px; background: #241c18; border: 1px solid #4a3d33 }

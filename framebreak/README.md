@@ -58,7 +58,7 @@ The next page load plays your version. Object properties `ik_arms` and `ik_legs`
 
 **A move.** Startup, damage, reach, cancels and combos are plain data in `src/sim/moves/`.
 
-**The models.** `blender/pipeline/fetch_sources.sh` downloads the CC0 inputs, `build.py <fighter>` builds and bakes a fighter, `anim/bake.py` writes the clips. This needs Blender 5 as a Python module (`pip install bpy`) and takes a while.
+**The models.** `blender/pipeline/fetch_sources.sh` downloads the CC0 inputs, `build.py <fighter>` builds and bakes a fighter, `anim/bake.py` writes the clips, and `anim/audit.py` checks every arm in them against human limits. After reshaping a body or a handle, run `anim/bodies.py` and `anim/hands.py` first: they measure what the arms and fingers have to work around. This needs Blender 5 as a Python module (`pip install bpy`) and takes a while.
 
 ## Reports
 

@@ -1,18 +1,25 @@
 // Frame-exact capture of the running game (not real time): node tools/capture.mjs out.mp4 "<query>" --secs 40 [--fps 60] [--size 1280x720] [--from 0] [--parts 3] [--setup "js"] [--page dev/reel.html] [--silent]
+//   --join puts finished parts together again without filming. Parts are only deleted once the film exists.
 //   Each part is its own browser that fast-forwards without drawing, so parts can run side by side; sound cues are logged and mixed by tools/sound/mixdown.py
 import { createRequire } from 'node:module'
 import { spawn, spawnSync } from 'node:child_process'
 import { writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 const require = createRequire(import.meta.url), here = fileURLToPath(import.meta.url), argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1] }
-const [out, query] = argv, fps = +opt('fps', 60), [W, H] = opt('size', '1280x720').split('x').map(Number), secs = +opt('secs', 30), from = +opt('from', 0), parts = +opt('parts', 3), part = opt('part', null), setup = opt('setup', ''), page = opt('page', 'index.html'), silent = argv.includes('--silent'), base = out.replace(/\.mp4$/, '')
+const [out, query] = argv, fps = +opt('fps', 60), [W, H] = opt('size', '1280x720').split('x').map(Number), secs = +opt('secs', 30), from = +opt('from', 0), parts = +opt('parts', 3), part = opt('part', null), setup = opt('setup', ''), page = opt('page', 'index.html'), silent = argv.includes('--silent'), base = resolve(out).replace(/\.mp4$/, '')
 if (part === null) {
-  const t0 = Date.now(), ok = await Promise.all(Array.from({ length: parts }, (_, i) => new Promise(r => { const c = spawn(process.execPath, [here, ...argv, '--part', String(i)], { stdio: 'inherit' }); c.on('exit', r) }))); if (ok.some(Boolean)) process.exit(1)
-  writeFileSync(base + '.txt', Array.from({ length: parts }, (_, i) => `file '${base}.p${i}.mp4'`).join('\n')); spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', base + '.txt', '-c', 'copy', base + '.v.mp4'], { stdio: 'inherit' })
-  if (silent) { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', base + '.v.mp4', '-c', 'copy', '-movflags', '+faststart', out], { stdio: 'inherit' }); for (let i = 0; i < parts; i++) for (const e of ['mp4', 'json']) rmSync(`${base}.p${i}.${e}`, { force: true }); for (const e of ['txt', 'v.mp4']) rmSync(`${base}.${e}`, { force: true }); console.log(out, `${secs}s @${fps}`, `${((Date.now() - t0) / 60000).toFixed(1)} min`); process.exit(r.status || 0) }
-  const log = Array.from({ length: parts }, (_, i) => JSON.parse(readFileSync(`${base}.p${i}.json`))); writeFileSync(base + '.cues.json', JSON.stringify({ secs, state: log[0].state, cues: log.flatMap(l => l.cues) }))
-  spawnSync(process.env.PY || 'python3', [fileURLToPath(new URL('./sound/mixdown.py', import.meta.url)), base + '.cues.json', base + '.wav'], { stdio: 'inherit' }); const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', base + '.v.mp4', '-i', base + '.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out], { stdio: 'inherit' })
-  for (let i = 0; i < parts; i++) for (const e of ['mp4', 'json']) rmSync(`${base}.p${i}.${e}`, { force: true }); for (const e of ['txt', 'v.mp4', 'wav']) rmSync(`${base}.${e}`, { force: true }); console.log(out, `${secs}s @${fps}`, `${((Date.now() - t0) / 60000).toFixed(1)} min`); process.exit(r.status || 0)
+  const t0 = Date.now(), all = Array.from({ length: parts }, (_, i) => i), must = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status) { console.log(`Error: ${cmd} failed, the parts are kept next to ${out}; fix it and run again with --join`); process.exit(1) } }, ffmpeg = (...a) => must('ffmpeg', ['-y', '-loglevel', 'error', ...a])
+  if (!argv.includes('--join')) { const ok = await Promise.all(all.map(i => new Promise(r => spawn(process.execPath, [here, ...argv, '--part', String(i)], { stdio: 'inherit' }).on('exit', r)))); if (ok.some(c => c !== 0)) process.exit(1) }
+  writeFileSync(base + '.txt', all.map(i => `file '${base}.p${i}.mp4'`).join('\n')); ffmpeg('-f', 'concat', '-safe', '0', '-i', base + '.txt', '-c', 'copy', base + '.v.mp4')
+  if (silent) ffmpeg('-i', base + '.v.mp4', '-c', 'copy', '-movflags', '+faststart', out)
+  else {
+    const log = all.map(i => JSON.parse(readFileSync(`${base}.p${i}.json`))); writeFileSync(base + '.cues.json', JSON.stringify({ secs, state: log[0].state, cues: log.flatMap(l => l.cues) }))
+    must(process.env.PY || 'python3', [fileURLToPath(new URL('./sound/mixdown.py', import.meta.url)), base + '.cues.json', base + '.wav'])
+    ffmpeg('-i', base + '.v.mp4', '-i', base + '.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out)
+  }
+  for (const i of all) for (const e of ['mp4', 'json']) rmSync(`${base}.p${i}.${e}`, { force: true }); for (const e of ['txt', 'v.mp4', 'wav', 'cues.json']) rmSync(`${base}.${e}`, { force: true })
+  console.log(out, `${secs}s @${fps}`, `${((Date.now() - t0) / 60000).toFixed(1)} min`); process.exit(0)
 }
 let chromium; try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('/usr/local/lib/node_modules/playwright')) }
 const N = Math.round(secs * fps), a = Math.floor(N * part / parts), z = Math.floor(N * (+part + 1) / parts), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H } })

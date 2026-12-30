@@ -441,10 +441,11 @@ def depth(o, names, nearer):
         me.attributes.new('_depth', 'FLOAT', 'POINT').data.foreach_set('value', d)
 
 
-def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0, layers=None, sees=None, nearer=None, keep=()):
+def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0, layers=None, sees=None, nearer=None, ease=(), keep=()):
     """sizes: group -> px; ratios: name prefix -> keep fraction; factors: name prefix -> texel importance.
     layers: name prefix -> layer, sees: layer -> layers that may shade it. Loose cloth is baked without what it only hangs over,
     so no shadow of a skirt stays printed on the trousers once the skirt swings away. keep: groups whose last bake is still good.
+    ease: single-layer cloth whose triangles may fold over each other when it is simplified; they are laid flat again.
     nearer: layer -> (centimetres, bone prefixes): cloth the game draws a little closer than it is, where it follows those bones."""
     t0 = time.time()
     name = f.name
@@ -507,6 +508,8 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             for p in ps:
                 decimate(p['obj'], p['ratio'])
                 import garment
+                if p['obj'].name.startswith(tuple(ease)) and ease:
+                    print(f"  {p['obj'].name}: folded triangles (before, after)", garment.soften(p['obj'], 85, 4, 8), flush=True)
                 if n := garment.tuck(p['obj']):
                     print(f"  {p['obj'].name}: {n} lining points put back behind the cloth", flush=True)
         if key == 'skin':                               # head gets most of the skin sheet

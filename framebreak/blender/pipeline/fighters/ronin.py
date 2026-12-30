@@ -23,6 +23,7 @@ FINISH = dict(
     default_ratio=.6,
     ratios={'ronin_skin': 1, 'ronin_eye': .7, 'Hakama': .22, 'Robe': .22, 'Robe skirt': .34, 'Robe fold': .6, 'Tabi': .30, 'Sole': .30, 'loc': .62, 'bead': .8, 'ronin_teeth': .45, 'Collar': .7, 'Inner': .7, 'Obi': .6, 'Ito': .7, 'Saya': .8, 'rope': .5, 'Sageo': .6, 'Cord tail': .7},
     factors={'Hakama': .85, 'Robe': 1.1, 'Robe skirt': .85, 'Collar': 1.2, 'Katana blade': 1.6, 'Tsuba': 1.8, 'Saya': .9, 'bead': .8, 'ronin_teeth': .6, 'ronin_tongue': .15, 'Sarashi': .55, 'Forearm wrap': .5, 'Shin wrap': .42, 'Palm wrap': .6, 'Obi 0': .8, 'Obi 1': .8, 'Robe fold': .8, 'ronin_eye': 1.0},
+    ease=('Hakama',),
     layers={'Hakama': 'hakama', 'Robe skirt': 'skirt', 'Robe fold': 'fold', 'Robe': 'robe', 'Collar': 'robe', 'Inner collar': 'robe', 'Obi': 'obi', 'Knot': 'obi', 'Cord tail': 'cord', 'Forearm wrap L': 'arm',
             'Shin wrap': 'feet', 'Tabi': 'feet', 'Sole': 'feet', 'rope': 'feet', 'loc': 'hair', 'sloc': 'hair', 'hair tie': 'hair', 'Saya': 'saya', 'Sageo': 'saya',
             **{k: 'sword' for k in ('Katana', 'Habaki', 'Tsuba', 'Fuchi', 'Tsuka', 'Kashira', 'Ito', 'Menuki')}},
@@ -225,7 +226,7 @@ def build(preview=False):
     for o in (robe, legs, tails, fold):
         G.relax(o, 1, .3)
     print('  eased', G.unfold(tails, .006), 'combed', G.comb(fold, waist), 'unfolded', G.unfold(robe), G.unfold(legs, .005))
-    print('  softened', G.soften(robe), [G.soften(o, 75) for o in (tails, fold, legs)])
+    print('  softened', G.soften(robe), [G.soften(o, 75) for o in (tails, fold)], G.soften(legs, 85))
     G.unpoke(robe, f.surf, .0125)
 
     # Grid coordinates survive the simulation: used for chain weights

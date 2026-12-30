@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from PIL import Image
@@ -30,7 +31,7 @@ Every clip is an Action on "%(rig)s" at 60 fps. Pick one in the Dope Sheet's Act
 Travel is on the root bone.
 CLOTH Cloth, hair and cord bones carry the motion the game's own solver gives them in each clip.
       Delete or mute their channel groups to animate them by hand.
-      Shrinkwrap modifiers on the costume keep skirts outside trousers; the hidden under_* objects are their targets.
+      %(guards)s
 
 IK    Object properties ik_arms and ik_legs blend from FK (0) to the controls (1).
       Run the text "snap_ik.py" first to drop the controls onto the current pose.
@@ -183,6 +184,109 @@ def curve(act, ob, path, index, vals, group):
     f.update()
 
 
+# what each garment is worn over, innermost first; the first word names the garment's bones, or the bones a plain garment follows
+WORN = {'ronin': (('fold', ('fold_',), ('skirt', 'hakama')),)}
+LAYERS = {'skirt': 'robe_', 'hakama': 'hakama_'}
+# tight pieces that disappear under a loose garment: layer beneath, garment above, and the rest height from which they are hidden
+TUCKED = {'ronin': (('wraps', ('calf', 'foot', 'ball'), 'hakama', .29),)}
+
+
+def guards(rig, o, name):
+    """Shrinkwrap modifiers that keep every hanging garment outside what it is worn over, whatever the pose.
+    Their targets are hidden copies of the layers beneath, called under_*, which follow the same rig."""
+    me = o.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float32)
+    me.vertices.foreach_get('co', co)
+    _, weld = np.unique(np.round(co.reshape(-1, 3), 5), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    par = np.arange(weld.max() + 1)
+
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    E = np.empty(len(me.edges) * 2, dtype=np.int32)
+    me.edges.foreach_get('vertices', E)
+    for a, b in weld[E.reshape(-1, 2)]:
+        par[find(a)] = find(b)
+    piece = np.array([find(w) for w in weld])
+    names = [g.name for g in o.vertex_groups]
+    W = np.zeros((n, len(names)), dtype=np.float32)
+    for v in me.vertices:
+        for g in v.groups:
+            W[v.index, g.group] = g.weight
+    on = lambda *pre: W[:, [i for i, g in enumerate(names) if g.startswith(pre)]].sum(1)
+    ids, inv = np.unique(piece, return_inverse=True)
+    share = lambda x: np.bincount(inv, x) / np.bincount(inv)
+    hang = {g: on(*bones) for g, bones, _ in WORN[name]}
+    part = {g: (share(h) > .1)[inv] for g, h in hang.items()}
+    for g, pre in LAYERS.items():
+        part.setdefault(g, (share(on(pre)) > .1)[inv])
+    depth = me.attributes.get('_depth')
+    d = np.zeros(n, dtype=np.float32)
+    if depth:
+        depth.data.foreach_get('value', d)
+    lining = d < -.9
+    # vertex groups first, so the hidden copies carry them too
+    groups = {}
+    for g, _, _ in WORN[name]:
+        w = np.round(np.clip((hang[g] - .15) / .45, 0, 1) * part[g], 2)
+        for tag, sel in (('out', ~lining), ('in', lining)):
+            v = np.nonzero(sel & (w > 0))[0]
+            if len(v):
+                q = groups[g, tag] = o.vertex_groups.new(name=f'guard_{g}_{tag}').name
+                for k in np.unique(w[v]):
+                    o.vertex_groups[q].add([int(i) for i in v[w[v] == k]], float(k), 'REPLACE')
+    z = co.reshape(-1, 3)[:, 2]
+    for g, bones, above, start in TUCKED.get(name, ()):
+        w = np.round(np.clip((z - start) / .05, 0, 1) * (share(on(*bones)) > .6)[inv], 2)
+        v = np.nonzero(w > 0)[0]
+        q = groups[g, 'in'] = o.vertex_groups.new(name=f'guard_{g}').name
+        for k in np.unique(w[v]):
+            o.vertex_groups[q].add([int(i) for i in v[w[v] == k]], float(k), 'REPLACE')
+    hidden = bpy.data.collections.new('Cloth guards')
+    bpy.context.scene.collection.children.link(hidden)
+    under = {}
+    for g in {b: 0 for _, _, beneath in WORN[name] for b in beneath}:      # the outer faces of each layer that something is worn over
+        c = under[g] = o.copy()
+        c.data = me.copy()
+        c.name = c.data.name = 'under_' + g
+        hidden.objects.link(c)
+        c.data.materials.clear()
+        keep = part[g] & ~lining
+        bm = bmesh.new()
+        bm.from_mesh(c.data)
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context='VERTS')
+        bm.to_mesh(c.data)
+        bm.free()
+        c.display_type = 'WIRE'
+
+    def wrap(x, g, tag, below, gap):
+        m = x.modifiers.new(f'{g} over {below}' + (' (lining)' if tag == 'in' else ''), 'SHRINKWRAP')
+        m.target, m.wrap_method, m.wrap_mode, m.offset = under[below], 'NEAREST_SURFACEPOINT', 'OUTSIDE', gap
+        m.vertex_group = groups[g, tag]
+        m.show_expanded = False
+    made = 0
+    for g, _, beneath in WORN[name]:
+        for b in beneath:
+            for tag, gap in (('out', .006), ('in', .0035)):
+                if (g, tag) in groups:
+                    wrap(o, g, tag, b, gap)
+                    made += 1
+            if g in under and (g, 'out') in groups:                      # its copy keeps the same distance, so what is worn over it does too
+                wrap(under[g], g, 'out', b, .006)
+    for g, _, above, _ in TUCKED.get(name, ()):
+        m = o.modifiers.new(f'{g} inside {above}', 'SHRINKWRAP')
+        m.target, m.wrap_method, m.wrap_mode, m.offset, m.vertex_group, m.show_expanded = under[above], 'NEAREST_SURFACEPOINT', 'INSIDE', .005, groups[g, 'in'], False
+        made += 1
+    hidden.hide_render = True
+    bpy.context.view_layer.layer_collection.children['Cloth guards'].hide_viewport = True
+    print(f'  {made} cloth guards over', {k: len(c.data.polygons) for k, c in under.items()}, 'points held', {f'{a} {b}': sum(1 for v in me.vertices if any(q.group == o.vertex_groups[n_].index for q in v.groups)) for (a, b), n_ in groups.items()}, flush=True)
+
+
 def fighter(name):
     t0 = time.time()
     bpy.ops.wm.open_mainfile(filepath=str(WORK / 'blend' / f'{name}.blend'))
@@ -317,12 +421,14 @@ def fighter(name):
     rig.animation_data.action = bpy.data.actions['idle']
     if hasattr(rig.animation_data, 'action_slot') and rig.animation_data.action_slot is None:
         rig.animation_data.action_slot = bpy.data.actions['idle'].slots[0]
-    for t, body in (('READ ME', HELP % dict(name=name.upper(), rig=rig.name)), ('snap_ik.py', SNAP)):
+    for t, body in (('READ ME', HELP % dict(name=name.upper(), rig=rig.name, guards='Shrinkwrap modifiers on the costume keep each garment outside what it is worn over;\n      the hidden under_* objects are their targets.' if name in WORN else 'In deep poses a skirt panel can cross a trouser leg here; the game hides that by drawing layers in dressing order.' if name == 'tempest' else 'This costume has no loose cloth.')), ('snap_ik.py', SNAP)):
         bpy.data.texts.new(t).write(body)
     sc.render.fps, sc.frame_start, sc.frame_end = 60, 0, bpy.data.actions['idle'].frame_range[1].__int__()
     bpy.ops.object.mode_set(mode='OBJECT')
     # a small lit set so the file opens ready to look at
     bl.studio() if hasattr(bl, 'studio') and len([o for o in bpy.data.objects if o.type == 'LIGHT']) == 0 else None
+    if name in WORN:
+        guards(rig, bpy.data.objects[f'{name}_outfit'], name)
     bpy.ops.outliner.orphans_purge(do_recursive=True)
     out = DST / f'{name}.blend'
     bpy.ops.wm.save_as_mainfile(filepath=str(out), compress=True)

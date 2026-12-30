@@ -8,10 +8,13 @@ Binary layout per clip (little endian):
   float32 face        [frames+1][k]          morph weights
   int16  points       [frames+1][p][3]       forward, up, left in millimetres (hit and hurt volumes)
 """
+import os
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 import importlib
 import json
 import math
 import sys
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from paths import ASSETS, WORK
 from anim.solver import Rig, quat, FWD, UP, LEFT
 
+JOBS = int(os.environ.get('JOBS', 4))
 FACE = ['blink_l', 'blink_r', 'wide', 'squint', 'brow_down', 'brow_up', 'brow_worry', 'jaw', 'shout', 'grit', 'sneer', 'smile', 'frown', 'press', 'blow']
 BODY = ['head', 'chest', 'pelvis', 'knee_l', 'knee_r', 'foot_l', 'foot_r', 'hand_l', 'hand_r', 'elbow_l', 'elbow_r']
 
@@ -56,6 +60,16 @@ def save(name, bones, slides, pts, info, blob):
     (out / f'{name}.anim.json').write_text(json.dumps(dict(fighter=name, rate=60, bones=bones, slides=slides, face=FACE, points=pts, clips=info), separators=(',', ':')))
 
 
+def _start(name, meta):
+    global _RIG, _CLIPS
+    _RIG = Rig(meta, getattr(importlib.import_module('anim.' + name), 'LOCK_WRIST', 0.0))
+    _CLIPS = importlib.import_module('anim.' + name).clips(_RIG)
+
+
+def _solve(i):
+    return _RIG.perform(_CLIPS[i])
+
+
 def bake(name, meta_path=None, only=None):
     mod = importlib.import_module('anim.' + name)
     meta = json.loads(Path(meta_path or WORK / 'glb' / f'{name}.json').read_text())
@@ -68,14 +82,16 @@ def bake(name, meta_path=None, only=None):
     slides = [b for b in rig.bones if b.startswith(('ram_', 'coil_', 'blade_'))]
     blob, info, off = [], [], 0
     issues = []
-    for c in clips:
-        if only and c.name not in only:
-            continue
+    clips = [c for c in clips if not only or c.name in only]
+    with Pool(JOBS, _start, (name, meta)) as pool:            # clips do not depend on each other: solve them side by side, long ones first
+        order = sorted(range(len(clips)), key=lambda i: -clips[i].frames)
+        solved = dict(zip(order, pool.imap(_solve, order, chunksize=1)))
+    for ci, c in enumerate(clips):
         N = c.frames + 1
         q = np.zeros((N, len(rig.bones), 4))
         pel, root, sl = np.zeros((N, 3)), np.zeros((N, 2)), np.zeros((N, len(slides)))
         face, P = np.zeros((N, len(FACE))), np.zeros((N, len(pts), 3))
-        frames, chans = rig.perform(c)
+        frames, chans = solved[ci]
         for i, (O, ch) in enumerate(zip(frames, chans)):
             rf, rl = ch['root']
             root[i] = rf, rl

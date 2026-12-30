@@ -67,7 +67,7 @@ def clips(rig):
     A('light_2', 27, [                                       # hook: elbow at shoulder height, heel turns out
         (3, dict(rh=(.02, .0, -.36), re=34, chest=(-52, 14, -4), pelvis=(-44, 8, 0), hip=(-.03, -.11, -.02), lh=(.26, .0, .13), ram_r=-.014)),
         (6, dict(rh=(.36, .035, -.42), re=80, rw=(74, 26, 0), chest=(-14, 15, -4), pelvis=(-16, 8, 0), hip=(.05, -.12, 0), rf=(-.22, -.16, 0, -30, 30)), ''),
-        (8, dict(rh=(.58, .045, -.06), re=86, chest=(30, 14, 0), pelvis=(14, 8, 0), hip=(.11, -.12, .01), head=(0, 8, 0), ram_r=.07, coil_r=.02, root=(.08, 0), rf=(-.20, -.16, 0, -6, 38), face=EFFORT), 'l'),
+        (8, dict(rh=(.59, .045, -.12), re=86, chest=(30, 14, 0), pelvis=(14, 8, 0), hip=(.11, -.12, .01), head=(0, 8, 0), ram_r=.07, coil_r=.02, root=(.08, 0), rf=(-.20, -.16, 0, -6, 38), face=EFFORT), 'l'),
         (12, dict(rh=(.40, .02, .24), re=78, chest=(52, 16, 5), pelvis=(26, 9, 2), hip=(.12, -.13, .03), ram_r=.03), '!'),
         (19, dict(rh=(.24, -.04, .02), re=30, rw=(34, 8, 0), chest=(8, 16, 0), pelvis=(-10, 8, 0), rf=(-.22, -.16, .015, -34, 18), ram_r=0, coil_r=0))], start=mix(S, lh=(.32, 0, .13), chest=(-34, 15, 0)), end=mix(S, root=(.12, 0)), marks={'whoosh': 5}, blend=3)
     upper = lambda t, dip, up: [

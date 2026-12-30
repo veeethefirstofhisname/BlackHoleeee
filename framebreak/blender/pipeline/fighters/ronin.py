@@ -500,7 +500,7 @@ def build(preview=False):
     hch = [f.chain(f'hair_{i + 1}', 'head', [tb + [x * .3, .0, 0], tb + [x * .8, .062, -.025], tb + [x * 1.0, .072, -.12], tb + [x * 1.1, .062, -.22], tb + [x * 1.15, .056, -.33]], kind='hair', stiff=.06, damp=.93, radius=.02, gravity=1.0, ring='hair', order=i) for i, x in enumerate((-.05, 0, .05))]
     sch = [f.chain(f'lock_{k}', 'head', [p[1], p[2], p[3], p[4]], kind='hair', stiff=.10, damp=.92, radius=.012, gravity=1.0) for k, p in (('l', side_locs[1][2]), ('r', side_locs[4][2]))]
     hR = f.sk['hand_r']
-    palm = hR['head'] + hR['rot'][:, 1] * .085 + hR['rot'][:, 2] * .030
+    palm = hR['head'] + hR['rot'][:, 1] * .085 + hR['rot'][:, 2] * .036
     # grip: blade runs across the palm, edge forward
     f.socket('weapon_r', 'hand_r', palm, unit(np.cross(hR['rot'][:, 1], hR['rot'][:, 2])), hR['rot'][:, 1], .2)
     f.socket('saya', 'pelvis', saya_mouth, saya_axis, UP, .3)
@@ -657,7 +657,7 @@ def katana(m):
     P = []
     for i, t in enumerate(np.linspace(0, 1, n)):
         y = y0 + L * t
-        z = -curve * 4 * (t * (1 - t)) - .002                  # sori: back curves away from the edge
+        z = curve * 4 * (t * (1 - t)) - .002                   # sori: the edge is on the outside of the curve
         w = .0155 * (1 - .22 * t)
         tip = np.clip((t - .945) / .055, 0, 1)
         th = .0035 * (1 - .35 * t) * (1 - tip * .75)

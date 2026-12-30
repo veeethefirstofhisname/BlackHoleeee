@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Clip contact sheet</title>
-<style>body{margin:0;background:#222;font:11px monospace;color:#eee}canvas{display:block}</style>
+<style>@font-face{font-family:BC;src:url(../assets/fonts/barlow-condensed-600.woff2)}body{margin:0;background:#1a1614;font:600 16px BC,'Barlow Condensed',sans-serif;color:#efe4cb;text-shadow:0 1px 2px #000}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three'
@@ -12,27 +12,30 @@ const v = new FighterView(a)
 const tiles = []
 for (const spec of (q.get('clips') || Object.keys(a.pack.clips).join(',')).split(',')) {
   const [cn, fr] = spec.split(':'); const c = a.pack.get(cn)
-  const list = fr ? fr.split('.').map(Number) : Array.from({ length: +(q.get('n') || cols) }, (_, i) => Math.round(i * c.frames / (+(q.get('n') || cols) - 1)))
-  for (const f of list) tiles.push([c, f])
+  const list = fr ? fr.split('.').map(Number) : q.has('at') ? q.get('at').split(',').map(u => Math.round(u * c.frames)) : Array.from({ length: +(q.get('n') || cols) }, (_, i) => Math.round(i * c.frames / (+(q.get('n') || cols) - 1)))
+  for (const f of list) for (const w of (q.get('views') || q.get('view') || 'side').split(',')) tiles.push([c, f, w])
 }
 const rows = Math.ceil(tiles.length / cols)
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(cols * tw, rows * th); document.body.append(r.domElement)
 r.autoClear = false; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.25
-const s = new THREE.Scene(); s.background = new THREE.Color('#3b3f45'); s.add(v.group)
+const s = new THREE.Scene(); s.background = new THREE.Color('#3a332d'); s.add(v.group)
 s.add(new THREE.HemisphereLight('#dfe8ff', '#7a6a58', 2.2)); const d = new THREE.DirectionalLight('#fff3e0', 3.2); d.position.set(2, 4, 3); s.add(d); const d2 = new THREE.DirectionalLight('#9cc0ff', 2); d2.position.set(-3, 3, -3); s.add(d2)
-const g = new THREE.GridHelper(8, 16, '#888', '#5a5f66'); s.add(g)
+const g = new THREE.GridHelper(8, 16, '#8a7a66', '#5b5045'); s.add(g)
 const cam = new THREE.PerspectiveCamera(24, tw / th, .1, 50)
 const view = q.get('view') || 'side', dist = +(q.get('dist') || 5.6)
-const dirs = { side: [1, .18, 0], front: [0, .12, 1], back: [0, .15, -1], q: [.75, .22, .75], sideL: [-1, .18, 0], top: [.01, 1, 0] }[view]
+const DIR = { side: [1, .18, 0], front: [0, .12, 1], back: [0, .15, -1], q: [.75, .22, .75], qr: [-.75, .22, .75], sideL: [-1, .18, 0], top: [.01, 1, 0] }
+for (const h of (q.get('hide') || '').split(',').filter(Boolean)) for (const n in v.meshes) if (n.includes(h)) { v.meshes[n].visible = false; v.hulls?.forEach(k => { if (k.name.includes(h)) k.visible = false }) }
 const label = document.createElement('div')
 document.body.style.position = 'relative'
-tiles.forEach(([c, f], i) => {
+tiles.forEach(([c, f, w], i) => {
   sample(a.pack, c, f, v.pose); v.apply(v.pose)
   const x = c.root[Math.min(f, c.n - 1) * 2], l = c.root[Math.min(f, c.n - 1) * 2 + 1]
   v.group.position.set(l, 0, x); v.group.updateMatrixWorld(true); v.surface({ stop: 0, state: 'idle', yaw: 0, x: l, y: 0, z: x }, 1); v.chains.reset(); for (let k = 0; k < 40; k++) v.chains.step(1 / 60); v.pack.face.forEach((n, i) => v.morphs.forEach(([o, m]) => { if (m[i] >= 0) o.morphTargetInfluences[m[i]] = v.pose.f[i] }))
   const cx = q.has('follow') ? x : 0
   const t = new THREE.Vector3(0, +(q.get('h') || .98), cx)
-  cam.position.set(...dirs).normalize().multiplyScalar(dist).add(t); cam.lookAt(t)
+  const on = (q.get('bone') || '').split(',').filter(Boolean)                 // aim at bones instead: bone=hand_l,hand_r
+  if (on.length) { t.set(0, 0, 0); v.group.updateMatrixWorld(true); for (const b of on) t.addScaledVector(new THREE.Vector3().setFromMatrixPosition(v.bones[b].matrixWorld), 1 / on.length) }
+  cam.position.set(...DIR[w]).normalize().multiplyScalar(dist).add(t); cam.lookAt(t)
   const X = (i % cols) * tw, Y = (rows - 1 - Math.floor(i / cols)) * th
   r.setViewport(X, Y, tw, th); r.setScissor(X, Y, tw, th); r.setScissorTest(true); r.clear(); r.render(s, cam)
   const e = document.createElement('div'); e.textContent = c.name + ' ' + f; e.style.cssText = `position:absolute;left:${X + 3}px;top:${Math.floor(i / cols) * th + 2}px`; document.body.append(e)

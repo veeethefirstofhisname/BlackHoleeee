@@ -1,5 +1,6 @@
 // Everything the game needs in memory before a frame can be drawn: renderer, workshop, effects, cameras, fighters.
 import * as THREE from 'three'
+import { lean } from '../render/lean.js'
 import { Pipeline } from '../render/pipeline.js'
 import { loadDetail, shared } from '../render/materials.js'
 import { Arena } from '../render/arena.js'
@@ -32,6 +33,8 @@ export async function boot({ canvas, base = '.', quality = 'high', stub = false,
   scene.add(arena.group); scene.environment = arena.env; scene.environmentIntensity = stub ? 1 : 1.9
   const vfx = new VFX(scene, atlas, ribbon, pipe.q.particles); vfx.arena = arena
   const assets = {}; await Promise.all(fighters.map(async n => { assets[n] = await step(FighterAsset.load(n, base + '/assets/fighters/'), 3) }))
+  const cast = Object.values(assets).map(a => a.gltf.scene), light = Object.values(arena.sheets || {}), tiles = Object.values(arena.tiles || {}).flat()
+  if (quality === 'low') { await lean(cast, 1024, 512); await lean(light, 1024); await lean(tiles, 512) } else if (quality === 'medium') await lean(cast, 2048, 1024)
   const dragon = fighters.includes('ronin') ? await DragonAsset.load(base + '/assets/fighters/dragon.glb') : null
   const dir = new Director(camera)
   const game = { pipe, scene, camera, arena, vfx, atlas, assets, dir, dragon, time: 0, audio: null, hud: null }

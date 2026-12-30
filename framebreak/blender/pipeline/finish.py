@@ -392,7 +392,7 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             N.set(p.inputs['Alpha'], t.outputs[1])
             N.set(p.inputs['Base Color'], t.outputs[0])
         else:
-            mat = baked_material(f'{name}_{key}', maps[key], two_sided=key in ('outfit', 'hair', 'hair_face') and not f.meta.get('rigid'))
+            mat = baked_material(f'{name}_{key}', maps[key], two_sided=key in ('hair', 'hair_face') or key == 'outfit' and not (f.meta.get('rigid') or name in ('ronin', 'tempest')))      # closed shells are drawn from one side, so no lining shows through
             # TEXCOORD_0 = Atlas, TEXCOORD_1 = Fabric (metres)
             au, _ = loops(me, 'Atlas')
             fu, _ = loops(me, 'Fabric')

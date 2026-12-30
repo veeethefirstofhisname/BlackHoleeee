@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
+
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -29,6 +30,7 @@ Every clip is an Action on "%(rig)s" at 60 fps. Pick one in the Dope Sheet's Act
 Travel is on the root bone.
 CLOTH Cloth, hair and cord bones carry the motion the game's own solver gives them in each clip.
       Delete or mute their channel groups to animate them by hand.
+      Shrinkwrap modifiers on the costume keep skirts outside trousers; the hidden under_* objects are their targets.
 
 IK    Object properties ik_arms and ik_legs blend from FK (0) to the controls (1).
       Run the text "snap_ik.py" first to drop the controls onto the current pose.
@@ -84,6 +86,25 @@ def pack_images(limit, qual=90):
         n += 1
         tot += q.stat().st_size
     print(f'  packed {n} textures, {tot / 1e6:.1f} MB')
+
+
+def cull(mat):
+    """Back faces of a closed garment vanish in Cycles too, as they do in the game."""
+    mat.use_backface_culling = True
+    t = mat.node_tree
+    out = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL')
+    src = out.inputs['Surface'].links[0].from_socket
+    g, clear, mix = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeBsdfTransparent'), t.nodes.new('ShaderNodeMixShader')
+    for n, dx, dy in ((g, -420, 260), (clear, -420, 60), (mix, -180, 160)):
+        n.location = out.location.x + dx, out.location.y + dy
+    # the camera sees front faces only; shadows are cast by back faces only, so a lining never darkens its own outer layer
+    path, sub, ab = t.nodes.new('ShaderNodeLightPath'), t.nodes.new('ShaderNodeMath'), t.nodes.new('ShaderNodeMath')
+    sub.operation, ab.operation = 'SUBTRACT', 'ABSOLUTE'
+    for n, dx, dy in ((path, -640, 460), (sub, -420, 420), (ab, -300, 340)):
+        n.location = out.location.x + dx, out.location.y + dy
+    t.links.new(g.outputs['Backfacing'], sub.inputs[0]), t.links.new(path.outputs['Is Shadow Ray'], sub.inputs[1])
+    t.links.new(sub.outputs[0], ab.inputs[0]), t.links.new(ab.outputs[0], mix.inputs[0])
+    t.links.new(src, mix.inputs[1]), t.links.new(clear.outputs[0], mix.inputs[2]), t.links.new(mix.outputs[0], out.inputs['Surface'])
 
 
 def read_pack(name):
@@ -225,6 +246,8 @@ def fighter(name):
                 b.color.palette = pal
     arm.display_type = 'OCTAHEDRAL'
     rig.show_in_front = True
+    if name in ('ronin', 'tempest'):
+        cull(bpy.data.materials[f'{name}_outfit'])
     # shapes follow the rig's face properties
     keys = 0
     for o in bpy.data.objects:

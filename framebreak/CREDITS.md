@@ -1,0 +1,27 @@
+# Credits
+
+## Made for this game
+
+The four fighters, their costumes, hair, weapons, rigs, face shapes and all 181 animation clips; the workshop, its turntable stage, the sign and the four benches; the effects, the ink dragon, the sound and the music. Everything was built from code, in Blender 5.3 and Python. No motion capture, no bought or downloaded characters, no recorded samples.
+
+The Outlaw, the Ronin, the Hunter and the Tempest are original characters.
+
+## Building blocks
+
+| What | Used for | Licence |
+| --- | --- | --- |
+| [MakeHuman](https://static.makehumancommunity.org/) base mesh, body and face targets | starting point for the fighters' bodies | CC0 |
+| [Poly Haven](https://polyhaven.com) models, textures and one light environment | benches, tools, furniture, surfaces, reflections | CC0 |
+| [three.js](https://threejs.org) 0.188 | rendering | MIT |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | compressing models | MIT |
+| [Anton](https://fonts.google.com/specimen/Anton), [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) | titles, interface | SIL Open Font License 1.1 |
+| [Special Elite](https://fonts.google.com/specimen/Special+Elite) | slate and typewritten labels | Apache 2.0 |
+| [Intel Open Image Denoise](https://www.openimagedenoise.org) | cleaning the baked lighting | Apache 2.0 |
+
+Every Poly Haven asset with its author is listed in [docs/ASSETS.md](docs/ASSETS.md). Font licence texts are in `assets/fonts/licenses/`.
+
+## Studied, not used
+
+[Nightglass Kestrel](https://github.com/kevintngo/nightglass-kestrel) by Kevin Ngo (MIT) was built and measured to learn how its clips carry weight. None of its models, clips or code are in this game. The notes are in [docs/RESEARCH.md](docs/RESEARCH.md).
+
+The brief named published games and characters as inspiration for tone. Nothing was copied from any of them.

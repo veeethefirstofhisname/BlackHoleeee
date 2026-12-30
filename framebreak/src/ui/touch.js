@@ -10,5 +10,5 @@ export class Touch {
     this.el.querySelector('.stop').addEventListener('click', () => this.input.menu.push({ a: 'start', dev: 'touch' })); this.el.addEventListener('contextmenu', e => e.preventDefault())
   }
   push() { this.input.touch[0] = this.dir | this.btn }
-  update(g) { const on = this.has && g.s === 'fight' && !g.slate.open; if (on !== this.on) { this.on = on; this.el.classList.toggle('in', on); if (!on) { this.dir = this.btn = 0; this.push() } } }
+  update(g) { const on = this.has && g.s === 'fight' && !g.slate.open; if (on !== this.on) { this.on = on; this.el.classList.toggle('in', on); g.ui.classList.toggle('thumbs', on); if (!on) { this.dir = this.btn = 0; this.push() } } }
 }

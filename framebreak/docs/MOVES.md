@@ -6,7 +6,7 @@ Buttons: **L** light, **H** heavy, **S** special, **G** guard, **J** jump, **D**
 
 ## The Outlaw
 
-*Pneumatic heavyweight.* Weight 1.24, takes 84% damage, spring gauge 100.
+*Pneumatic heavyweight.* Weight 1.24, takes 87% damage, spring gauge 100.
 
 | Move | Input | Startup | Active | Recovery | Damage | Height | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -34,7 +34,7 @@ Buttons: **L** light, **H** heavy, **S** special, **G** guard, **J** jump, **D**
 
 ## The Ronin
 
-*Ink and patience.* Weight 1, takes 98% damage, ink gauge 90.
+*Ink and patience.* Weight 1, takes 94% damage, ink gauge 90.
 
 | Move | Input | Startup | Active | Recovery | Damage | Height | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -63,7 +63,7 @@ Buttons: **L** light, **H** heavy, **S** special, **G** guard, **J** jump, **D**
 
 ## The Hunter
 
-*Modular assassin.* Weight 0.98, takes 94% damage, armour gauge 100.
+*Modular assassin.* Weight 0.98, takes 108% damage, armour gauge 100.
 
 | Move | Input | Startup | Active | Recovery | Damage | Height | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -92,7 +92,7 @@ Buttons: **L** light, **H** heavy, **S** special, **G** guard, **J** jump, **D**
 
 ## The Tempest
 
-*Water follows the hand.* Weight 0.92, takes 117% damage, water gauge 100.
+*Water follows the hand.* Weight 0.92, takes 107% damage, water gauge 100.
 
 | Move | Input | Startup | Active | Recovery | Damage | Height | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |

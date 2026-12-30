@@ -22,7 +22,7 @@ function sheetMaterial(map, scale, gain) {
     uniforms: { map: { value: map }, scale: { value: scale }, gain: { value: gain }, fp: flashes.pos, fc: flashes.col }, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec2 vUv; varying vec3 vN, vW; uniform sampler2D map; uniform float scale; uniform vec3 gain; uniform vec3 fp[3]; uniform vec3 fc[3];
-      void main(){ vec3 c=texture2D(map,vUv).rgb; c*=c*scale; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 f=vec3(0.); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.);
+      void main(){ vec3 c=texture2D(map,vUv).rgb; c=c*c*c*scale; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 f=vec3(0.); vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.);
         for(int i=0;i<3;i++){ vec3 L=fp[i]-vW; float d=dot(L,L); f+=fc[i]*(.25+.75*max(0.,dot(N,L*inversesqrt(d+1e-4))))/(.35+d); }
         gl_FragColor=vec4(c*gain + (c/(l+.05))*smoothstep(0.,.12,l)*f*.16, 1.); }`
   })
@@ -78,7 +78,7 @@ export class Arena {
     this.group = new THREE.Group(); this.nodes = {}; this.gains = {}; this.glows = {}; this.rand = rng(5)
     this.boards = new Boards(r, atlas)
     // environment
-    const scale = data.env, eq = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { t: { value: envt }, s: { value: scale } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; uniform sampler2D t; uniform float s; void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)*.15915494+.5, .5-asin(clamp(n.y,-1.,1.))*.31830989); vec3 c=texture2D(t,u).rgb; gl_FragColor=vec4(c*c*s,1.); }' }))
+    const scale = data.env, eq = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { t: { value: envt }, s: { value: scale } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; uniform sampler2D t; uniform float s; void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)*.15915494+.5, .5-asin(clamp(n.y,-1.,1.))*.31830989); vec3 c=texture2D(t,u).rgb; gl_FragColor=vec4(c*c*c*s,1.); }' }))
     const es = new THREE.Scene(); es.add(eq); const pm = new THREE.PMREMGenerator(r); this.env = pm.fromScene(es, 0, .1, 40).texture; pm.dispose()
     // geometry
     const list = []; root.updateMatrixWorld(true); root.traverse(o => o.isMesh && list.push(o))
@@ -89,7 +89,7 @@ export class Arena {
       if (name.startsWith('glow_')) o.material = this.glow(name.slice(5))
       else if (name === 'shell' || name === 'top') { o.material = this.tiled(o.material.name.trim(), name); o.receiveShadow = true }
       else { this.gains[name] ||= V(1, 1, 1); o.material = (this.mats ||= {})[name] ||= sheetMaterial(this.sheets[name], data.sheets[name], this.gains[name]) }
-      if (node) { const g = this.nodes[node] ||= (() => { const n = new THREE.Group(); n.name = node; o.getWorldPosition(n.position); n.userData.home = n.position.clone(); this.group.add(n); n.updateMatrixWorld(); return n })(); g.attach(o) } else this.group.attach(o)
+      if (node) { const g = this.nodes[node] ||= (() => { const n = new THREE.Group(); n.name = node; n.position.copy(this.pivot(node)); n.userData.home = n.position.clone(); this.group.add(n); n.updateMatrixWorld(); return n })(); g.attach(o) } else this.group.attach(o)
     }
     this.lights(); this.swing(1); this.air(atlas)
     this.house = { v: 1, tint: V(1, 1, 1) }; this.mood = {}; this.spring = {}
@@ -97,6 +97,8 @@ export class Arena {
     this.spring.bag = { x: 0, z: 0, vx: 0, vz: 0, w: 3.1, d: .5 }
     this.t = 0; this.flick = 0; this.turn = 0; this.turnV = .035; this.setMood({ house: 1, spots: 1 }, 0)
   }
+  /** Where a moving part turns or hangs from (compression recentres meshes, so this comes from the Blender scene, not the node). */
+  pivot(n) { const m = this.meta, l = /^lamp_(\d)$/.exec(n), p = l ? [m.lamps[l[1] - 1][0], m.lamps[l[1] - 1][1], m.lamps[l[1] - 1][3]] : n === 'bag' ? m.bag : n.startsWith('paper') ? m.paper : n === 'water_ring' ? m.water_ring : [0, 0, 0]; return V(p[0], p[2], -p[1]) }
   split(o) { let n = o; while (n && !/^(shell|top|stage|scaffold|room|lamps|st_|glow_|screen)/.test(n.name)) n = n.parent; const m = /^([a-z_0-9]+?)(?:@([a-z]+(?:_?[a-z0-9])*))?(?:_\d+)?$/.exec(n.name.replace(/\.\d+$/, '')); let [a, b] = n.name.split('@'); return [a.replace(/_\d+$/, ''), b?.replace(/^(turntable|bag|water_ring|paper_[ab]|lamp_\d).*$/, '$1')] }
   glow(n) {
     if (this.glows[n]) return this.glows[n].mat
@@ -125,7 +127,7 @@ export class Arena {
       Object.assign(sh.uniforms, u)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uRep;').replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv*=uRep; vNormalMapUv*=uRep; vRoughnessMapUv*=uRep; vMetalnessMapUv*=uRep;\n#endif').replace('#include <project_vertex>', '#include <project_vertex>\n vWp=(modelMatrix*vec4(transformed,1.)).xyz;')
       let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uLs; uniform vec3 uGain; uniform sampler2D uChart, uMarks; uniform vec3 uFp[3], uFc[3]; vec4 marks=vec4(0.);')
-      f = f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/vec3 lightMapIrradiance = lightMapTexel\.rgb \* lightMapIntensity;/, `vec3 lightMapIrradiance = lightMapTexel.rgb*lightMapTexel.rgb*uLs*uGain*lightMapIntensity;
+      f = f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/vec3 lightMapIrradiance = lightMapTexel\.rgb \* lightMapIntensity;/, `vec3 lightMapIrradiance = lightMapTexel.rgb*lightMapTexel.rgb*lightMapTexel.rgb*uLs*uGain*lightMapIntensity;
         for(int i=0;i<3;i++){ vec3 L=uFp[i]-vWp; float d=dot(L,L); lightMapIrradiance+=uFc[i]*(.2+.8*max(0.,dot(inverseTransformDirection(normal,viewMatrix),L*inversesqrt(d+1e-4))))/(.35+d)*1.6; }`))
       if (top) {
         // cool rims should edge the fighters, not paint the boards blue
@@ -156,7 +158,7 @@ export class Arena {
   /** Swing the four theatre spots to a workstation (or back to the stage). at: { p(f, l, u) }, look: colours and balance. */
   aim(at, look, rate = 0) {
     if (!at) this.rigWant = this.stageRig
-    else { const L = { key: [2.5, -2.0, 3.3, '#ffd6ad', 74], fill: [2.7, 2.2, 2.0, '#ffd8b4', 16], rimL: [-1.9, -1.9, 2.9, '#a9ccff', 52], rimR: [-1.8, 1.9, 3.0, '#a9ccff', 58], ...look }; this.rigWant = ['key', 'fill', 'rimL', 'rimR'].map(n => ({ n, p: at.p(L[n][0], L[n][1], L[n][2]), q: at.p(0, 0, 1.15 + (at.lift || 0)), c: new THREE.Color(L[n][3]), k: L[n][4] })) }
+    else { const L = { key: [2.5, -2.0, 3.3, '#ffd6ad', 74], fill: [2.7, 2.2, 2.0, '#ffd8b4', 16], rimL: [-1.9, -1.9, 2.9, '#a9ccff', 52], rimR: [-1.8, 1.9, 3.0, '#a9ccff', 58], ...look }; this.rigWant = ['key', 'fill', 'rimL', 'rimR'].map(n => ({ n, p: at.p(L[n][0], L[n][1], L[n][2]), q: at.p(0, 0, 1.15 + (at.lift || 0)), c: new THREE.Color(L[n][3]), k: L[n][4] * 2.1 })) }
     this.rigRate = rate; if (!rate) this.swing(1)
   }
   swing(k) { this.rigNow.forEach((r, i) => { const w = this.rigWant[i], l = this[r.n]; r.p.lerp(w.p, k); r.q.lerp(w.q, k); r.c.lerp(w.c, k); r.k = lerp(r.k, w.k, k); l.position.copy(r.p); l.target.position.copy(r.q); l.color.copy(r.c); this.level[r.n] = r.k }) }
@@ -186,15 +188,15 @@ export class Arena {
     this.spotCones = [[-4.6, 5.4, 6.6, '#ffd3a4'], [4.6, 5.4, 6.6, '#ffd6ab'], [-4.6, 5.2, -7.6, '#8dbbff'], [4.6, 5.2, -7.6, '#8dbbff']].map(([x, y, z, c]) => cone(V(x, y, z), V(-x, .6 - y, -z), .2, 2.4, 6.5, c, .035))
   }
   /** Ease the whole room toward a lighting state. Values are multipliers on the lit look. */
-  setMood(m, time = .8) { this.want = { house: 1, tint: [1, 1, 1], spots: 1, key: 1, fill: 1, rim: 1, sign: 1, bulbs: 1, chase: 0, beam: .012, glow: 1, env: 1, st_outlaw: 1, st_ronin: 1, st_hunter: 1, st_tempest: 1, ...m }; this.moodT = time; if (!time) { this.mood = structuredClone(this.want); this.apply() } }
+  setMood(m, time = .8) { this.want = { house: 1, tint: [1, 1, 1], spots: 1, cones: 1, key: 1, fill: 1, rim: 1, sign: 1, bulbs: 1, chase: 0, beam: .012, glow: 1, env: 1, st_outlaw: 1, st_ronin: 1, st_hunter: 1, st_tempest: 1, ...m }; for (const k in this.mood || {}) if (!(k in this.want)) this.want[k] = 1; this.moodT = time; if (!time) { this.mood = structuredClone(this.want); this.apply() } }
   apply() {
     const m = this.mood, f = 1 + this.flick, put = (v, k) => v.set(m.tint[0] * k, m.tint[1] * k, m.tint[2] * k)
-    for (const g in this.gains) put(this.gains[g], m.house * (m[g] ?? 1) * (g === 'stage' || g === 'scaffold' || g === 'lamps' || g === 'top' ? .4 + .6 * m.spots * f : 1))
+    for (const g in this.gains) put(this.gains[g], m.house * (m[g] ?? 1) * (g === 'stage' || g === 'scaffold' || g === 'lamps' || g === 'top' ? (.4 + .6 * m.spots * f) * (g === 'scaffold' ? 1.75 : g === 'stage' ? 1.3 : 1) : 1))
     const L = this.level; this.key.intensity = L.key * m.spots * m.key * f; this.fill.intensity = L.fill * m.spots * m.fill * f; this.rimL.intensity = L.rimL * m.spots * m.rim; this.rimR.intensity = L.rimR * m.spots * m.rim
     for (const [n, g] of Object.entries(this.glows)) g.u.k.value = (/sign/.test(n) ? m.sign : /marquee|string|mini/.test(n) ? m.bulbs : /spot|lamp/.test(n) ? Math.max(.04, m.spots) * f : /dusk/.test(n) ? m.house : m.glow) * (m['g_' + n] ?? 1)
     this.glows.marquee && (this.glows.marquee.u.chase.value = m.chase); this.glows.signbulb && (this.glows.signbulb.u.chase.value = m.chase)
     this.beam.material.uniforms.k.value = m.beam; this.motes.material.uniforms.k.value = .10 + .5 * Math.min(1, m.spots) + m.beam * .8
-    this.lampCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f); this.spotCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f)
+    const cn = m.cones ?? 1; this.lampCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f * cn); this.spotCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f * cn)
   }
   flash(pos, color, intensity, time = .16) {
     const p = this.pt.reduce((a, b) => (a.t / a.T * a.i < b.t / b.T * b.i ? a : b)); p.l.position.set(...pos); p.c.set(color); p.i = intensity; p.t = p.T = time; p.l.color.copy(p.c)

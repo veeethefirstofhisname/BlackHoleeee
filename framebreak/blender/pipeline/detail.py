@@ -132,7 +132,7 @@ for k in range(4):                                          # 8-11 dry brush str
     cell(8 + k, np.asarray(Image.fromarray((np.clip(b.ink, 0, 1) * 255).astype(np.uint8)).resize((C, C), Image.LANCZOS)) / 255.0)
 for k in range(8):                                          # 12-19 smoke and dust
     n = noise(C, C, 90, 200 + k, 5)
-    cell(12 + k, np.clip((1 - rad * (1.0 + .25 * np.sin(ang * 3 + k))) * 1.5, 0, 1) ** 1.3 * np.clip((n - .22) * 2.0, 0, 1))
+    cell(12 + k, np.clip((1 - rad * (1.22 + .16 * np.sin(ang * 3 + k))) * 1.6, 0, 1) ** 1.3 * np.clip((n - .22) * 2.0, 0, 1))
 cell(20, np.exp(-(gy * 16) ** 2) * np.clip(1 - np.abs(gx), 0, 1) ** .7)                       # streak
 cell(21, np.exp(-(rad * 2.6) ** 2) + .6 * np.exp(-(rad * 9) ** 2))                            # soft glow
 cell(22, np.exp(-((rad - .80) * 15) ** 2) * (.7 + .3 * np.sin(ang * 5)))                      # ring
@@ -150,15 +150,27 @@ for k in range(4):                                          # 28-31 clay chips
     ImageDraw.Draw(im).polygon(P, fill=255)
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2))) / 255.0
     cell(28 + k, a * (.55 + .30 * gx * -1 + .30 * gy * -1 + .25 * noise(C, C, 26, 310 + k)))
-for k in range(4):                                          # 32-35 splash crowns
+for k in range(4):                                          # 32-35 splash crowns: a thrown sheet of water that tears into fingers
     r = np.random.default_rng(400 + k)
-    a = np.zeros((C, C))
-    for _ in range(38):
-        t, L, w = r.uniform(-2.9, -.24), r.uniform(.45, .96), r.uniform(.012, .034)
-        u = gx * math.cos(t) + (gy - .55) * math.sin(t)
-        v = -gx * math.sin(t) + (gy - .55) * math.cos(t)
-        a = np.maximum(a, np.exp(-(v / (w * (1.4 - u / L * .8 + 1e-3))) ** 2) * (u > 0) * np.clip((L - u) * 14, 0, 1) * .75)
-        a = np.maximum(a, np.exp(-(((gx - L * math.cos(t)) ** 2 + (gy - .55 - L * math.sin(t)) ** 2) / (w * 1.5) ** 2)))
+    bx, by = gx * 1.02, .86 - gy
+    th, rr = np.arctan2(bx, np.maximum(by, 1e-4)), np.hypot(bx, by) / 1.72
+    t = np.clip((th + 1.22) / 2.44, 0, 1)
+    tips = np.sort(np.linspace(.05, .95, 10) + r.uniform(-.035, .035, 10))
+    low = np.interp(t, np.linspace(0, 1, 9), r.uniform(.40, .58, 9)) * (1 - .30 * np.abs(2 * t - 1) ** 2.4)
+    hi = r.uniform(.10, .36, 10)
+    R = low + sum(h * np.exp(-((t - c) * 34) ** 2) for h, c in zip(hi, tips))
+    side = np.clip((1.22 - np.abs(th)) * 9, 0, 1) * (by > 0)
+    veil = np.clip((R - rr) * 26, 0, 1) * side
+    vein = .30 + .70 * np.clip(noise(C, C, 30, 410 + k, 3)[(np.clip(rr, 0, .99) * 90).astype(int), (t * 255).astype(int)] * 1.5 - .25, 0, 1)
+    a = veil * (.10 + .62 * np.clip(rr / R, 0, 1) ** 2.2) * vein * np.clip(rr * 9, 0, 1)
+    a = np.maximum(a, .95 * np.exp(-((rr - R) * 42) ** 2) * side)
+    for c, h in zip(tips, hi):
+        an = c * 2.44 - 1.22
+        for q in range(r.integers(1, 4)):
+            q = np.interp(c, t[-1], low[-1]) + h + .05 + .07 * q + r.uniform(0, .05)
+            x0, y0, w = math.sin(an) * q * 1.72 / 1.02, .86 - math.cos(an) * q * 1.72, r.uniform(.016, .042)
+            e = np.hypot(gx - x0, gy - y0) / w
+            a = np.maximum(a, np.clip((1 - e) * 5, 0, 1) * (.45 + .55 * np.exp(-((gx - x0 + w * .3) ** 2 + (gy - y0 + w * .3) ** 2) / (w * .45) ** 2)))
     cell(32 + k, a)
 crack = np.zeros((C, C))
 im = Image.new('L', (C * 2, C * 2), 0)

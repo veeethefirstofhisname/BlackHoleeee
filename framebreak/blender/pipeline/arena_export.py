@@ -25,10 +25,10 @@ FLAT = {'Set steel': ('#70747a', .45, .9), 'Set copper': ('#7d4a2d', .42, .9), '
 
 
 def encode(a, path, q, lossless=False):
-    """Linear HDR -> sqrt-encoded 8 bit plus one scale factor. Decoding is c*c*scale."""
+    """Linear HDR -> cube-root-encoded 8 bit plus one scale factor. Decoding is c*c*c*scale, which keeps steps small in dark corners."""
     a = np.maximum(np.nan_to_num(a.astype(np.float32)), 0)
     scale = float(max(np.quantile(a.max(2), .9992), .05))
-    b = np.sqrt(np.clip(a / scale, 0, 1)) * 255 + np.random.default_rng(1).uniform(-.5, .5, a.shape)
+    b = np.cbrt(np.clip(a / scale, 0, 1)) * 255 + np.random.default_rng(1).uniform(-.5, .5, a.shape)
     Image.fromarray(np.clip(b + .5, 0, 255).astype(np.uint8)[::-1]).save(path, quality=q, method=6, lossless=lossless, exact=True)
     return round(scale, 4)
 
@@ -97,7 +97,7 @@ def geometry(meta, tiles):
         nf = np.empty(len(me.polygons), np.float32)
         me.attributes['node'].data.foreach_get('value', nf)
         nf = nf.round().astype(int)
-        for a in [a.name for a in me.attributes if a.name in ('node', 'part')]:
+        for a in [a.name for a in me.attributes if a.name in ('node', 'part', 'own', 'oid')]:
             me.attributes.remove(me.attributes[a])
         import bmesh
         for i, nd in enumerate([''] + nodes):
@@ -151,7 +151,7 @@ def geometry(meta, tiles):
 def textures(tiles, sheets):
     for g in GROUPS:
         if (OUT / f'{g}.npy').exists():
-            sheets[g] = encode(np.load(OUT / f'{g}.npy'), DST / f'light_{g}.webp', 90 if g in LM else 86)
+            sheets[g] = encode(np.load(OUT / f'{g}.npy'), DST / f'light_{g}.webp', 92 if g in LM else 90)
     for t in tiles.values():
         if 'tex' not in t:
             continue

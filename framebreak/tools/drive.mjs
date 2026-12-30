@@ -1,5 +1,5 @@
 // Drives the real page frame by frame: node drive.mjs <out dir> <w> <h> <dpr> "<query>" step...
-//   steps: +N (advance N frames without drawing)  run:N  shot:name  key:Code  hold:Code:N  pad  eval:js  sheet:name:every:count
+//   steps: until:max:expression  +N (advance N frames without drawing)  run:N  shot:name  key:Code  hold:Code:N  pad  eval:js  sheet:name:every:count
 import { createRequire } from 'node:module'
 import { mkdirSync, writeFileSync } from 'node:fs'
 const require = createRequire(import.meta.url); let chromium
@@ -15,6 +15,7 @@ for (const s of steps) {
   if (k[0] === '+') await p.evaluate(n => adv(n, false), +k.slice(1)); else if (k === 'run') await p.evaluate(n => adv(n, true), +a[0])
   else if (k === 'shot') { await p.evaluate(() => adv(1, true)); await shot(a[0]) } else if (k === 'key') { await p.keyboard.press(a[0]) } else if (k === 'down') await p.keyboard.down(a[0]); else if (k === 'up') await p.keyboard.up(a[0])
   else if (k === 'hold') { await p.keyboard.down(a[0]); await p.evaluate(n => adv(n, false), +a[1]); await p.keyboard.up(a[0]) } else if (k === 'eval') console.log(JSON.stringify(await p.evaluate(a.join(':'))))
+  else if (k === 'until') console.log(k, a[0], await p.evaluate(([e, n]) => { const f = new Function('return ' + e); let i = 0; while (i < n && !f()) { adv(1, false); i++ } return i }, [a.slice(1).join(':'), +a[0]]), 'frames')
   else if (k === 'sheet') { const [n, every, count] = a; for (let i = 0; i < +count; i++) { await p.evaluate(e => adv(e, true), +every); await shot(`${n}_${String(i).padStart(3, '0')}`) } }
   if (process.env.V) console.log(s, Date.now() - t, 'ms')
 }

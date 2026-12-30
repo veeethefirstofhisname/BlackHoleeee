@@ -79,7 +79,7 @@ export function dress(mat, kind, medium, per) {
         { float fz=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.2); reflectedLight.indirectDiffuse += material.diffuseColor*fz*(.55+reflectedLight.directDiffuse*1.2); }`)
     if (kind === 'hair') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 q=dFdx(vViewPosition), p=dFdy(vViewPosition); vec2 a=dFdx(vFab), b=dFdy(vFab); vec3 T=normalize(q*b.y-p*a.y+1e-6); float th=dot(T,geometryViewDir); reflectedLight.indirectSpecular += vec3(.10,.10,.11)*pow(max(0.,1.-abs(th-.18)*1.6),18.)*(.4+dtl.b); }`)
-    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor*mix(1.,.45,uWet)+.0,.04,1.);')
+    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor*mix(1.,.58,uWet)+.0,.04,1.);')
     f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance*=uGlow;')
     f = f.replace('#include <opaque_fragment>', `
       outgoingLight += uFlash.rgb*uFlash.a*(.06+.94*pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.2));

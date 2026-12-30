@@ -74,7 +74,8 @@ export class Pipeline {
         c = (c-.5)*contrast+.5+lift;
         // cool shadows, warm highlights
         c += mix(vec3(-.010,.0,.016),vec3(.014,.004,-.014),smoothstep(.12,.72,l))*smoothstep(0.,.12,l);
-        if(mono>0.){ float g=luma(c); vec3 p=mix(vec3(.05,.045,.05),vec3(.93,.89,.80),smoothstep(.22,.62,g)); c=mix(c,p,mono); }
+        if(mono>0.){ // two inks on paper: black by luminance, vermilion wherever the picture was already red
+          float g=luma(c), red=smoothstep(.10,.26,c.r-max(c.g,c.b)*1.12)*smoothstep(.10,.30,c.r); vec3 p=mix(vec3(.045,.040,.048),vec3(.945,.905,.815),smoothstep(.26,.60,g)); p=mix(p,vec3(.70,.045,.05),red); c=mix(c,p,mono); }
         float n=h(gl_FragCoord.xy+fract(time*7.13)*517.)-.5; c += n*grain*(1.1-l);
         c = mix(c,vec3(1.),0.)+flash;
         float bar=bars*.5*max(0.,1.-aspect/2.39)*1.; if(vUv.y<bar||vUv.y>1.-bar) c=vec3(0.);

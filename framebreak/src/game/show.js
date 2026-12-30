@@ -37,11 +37,21 @@ export class Helix {
   dispose() { this.mesh.removeFromParent(); this.g.dispose() }
 }
 
+/** The world turned to paper: a curved sheet round the pair, hiding the workshop while Dragon Stroke plays. */
+class Paper {
+  constructor(scene) {
+    const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, toneMapped: false, transparent: true, depthWrite: true, uniforms: { k: { value: 0 }, c: { value: V() } }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: `varying vec3 w; uniform float k; uniform vec3 c; float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ vec3 d=w-c; float a=atan(d.x,d.z); vec2 u=abs(d.y)<.03?d.xz*1.7:vec2(a*5.,d.y*1.6); float t=n(u)*.5+n(u*2.7)*.3+n(u*9.)*.2; float edge=abs(d.y)<.03?length(d.xz)*.35:abs(a*.3); float cover=smoothstep(0.,.14,k*1.35-t*.9*.35-edge*.12); if(cover<.5) discard; float wash=smoothstep(.62,.9,n(u*.8+7.))*.10; gl_FragColor=vec4(vec3(.98,.93,.82)*(.92-.10*t-wash),1.); }` })
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(3.6, 40, 24), mat); const f = mat.clone(); f.uniforms = mat.uniforms; f.side = THREE.DoubleSide; const g = new THREE.CircleGeometry(3.6, 48); g.rotateX(-PI / 2); this.floor = new THREE.Mesh(g, f); this.floor.position.y = .003; this.g = new THREE.Group(); this.g.add(this.dome, this.floor); this.g.visible = false; this.u = mat.uniforms; this.floor.renderOrder = this.dome.renderOrder = 0; scene.add(this.g)
+  }
+  set(k, x, z) { this.g.visible = k > .02; this.u.k.value = k; if (x !== undefined) { this.g.position.set(x, 0, z); this.u.c.value.set(x, 0, z) } }
+}
+
 export class Show {
   constructor(game) {
     Object.assign(this, { game, scene: game.scene, arena: game.arena, vfx: game.vfx, dir: game.dir, audio: game.audio, pipe: game.pipe })
     this.views = []; this.slow = 0; this.slowK = 1; this.contact = new Contact(game.atlas); this.scene.add(this.contact.mesh); this.t = 0; this.proj = new Map(); this.sup = null; this.tasks = []
-    this.look = { mono: 0, monoW: 0 }
+    this.look = { mono: 0, monoW: 0 }; this.paper = new Paper(this.scene)
   }
   begin(world, assets) {
     this.end(); this.world = world
@@ -51,7 +61,7 @@ export class Show {
     for (const [i, f] of world.fighters.entries()) this.views[i].update(f, 1, 1 / 60, {})
     return this
   }
-  end() { for (const v of this.views) { v.trails?.forEach(t => this.vfx.drop(t)); v.scarf?.strip.mesh.removeFromParent(); v.enso?.dispose(); v.helix?.forEach(h => h.dispose()); v.tether?.removeFromParent(); v.dispose() } this.views = []; for (const p of this.proj.values()) p.dispose?.(); this.proj.clear(); this.tasks.length = 0; this.arena.setMood({}, .01); this.look.mono = 0 }
+  end() { for (const v of this.views) { v.trails?.forEach(t => this.vfx.drop(t)); v.scarf?.strip.mesh.removeFromParent(); v.enso?.dispose(); v.helix?.forEach(h => h.dispose()); v.tether?.removeFromParent(); v.dragon?.dispose(); v.sock?.removeFromParent(); v.fist?.removeFromParent(); for (const p of v.mod?.plates || []) p.rigid.removeFromParent(); v.dispose() } this.views = []; for (const p of this.proj.values()) p.dispose?.(); this.proj.clear(); this.tasks.length = 0; this.arena.setMood({}, .01); this.look.mono = 0 }
   rig(v) {
     v.trails = (TRAIL[v.name] || []).map(([k, c, l, r]) => this.vfx.trail(k, c, l, r)); v.tip = [V(), V()]; v.last = [V(), V()]
     if (v.name === 'tempest') { v.scarf = new WaterScarf(this.vfx); v.helix = [0, 1, 2].map(() => new Helix(this.vfx, 'water', HUE.foam, 90, 2.2, 1.6)) }
@@ -76,7 +86,7 @@ export class Show {
     const p = clamp(e.dmg / 118, .16, 1), a = this.world.fighters[e.a], d = this.world.fighters[e.d], dm = this.medium(e.d), heavy = e.heavy || e.dmg > 74, dir = e.dir
     this.vfx.contact(e.fx || 'clay', e.pos, dir, p, heavy, e.level === 'over' ? -.5 : e.t === 'launch' ? .7 : 0)
     this.vfx.shed(dm, e.pos, dir, p * (heavy ? 1 : .7)); this.v(e.d).struck(e.pos, dir, p, e.part, heavy)
-    if (dm === 'water') this.v(e.d).u.uWet.value = 1
+    if (dm === 'water') this.v(e.d).u.uWet.value = .55
     this.sound(e.fx, dm, p, heavy, e.pos)
     if (heavy || e.t === 'launch') this.dir.kick([dir[0], e.t === 'launch' ? -1.1 : .15, dir[2]], .8 + 1.3 * p, 1.1 + 1.6 * p); else this.dir.kick(dir, .22 + .5 * p, .25)
     if (heavy) { this.arena.jolt(e.pos[0], e.pos[2], .25 + .35 * p); this.ground(d, p) }
@@ -121,7 +131,7 @@ export class Show {
     this.sound(e.fx, dm, big ? 1 : p, big || p > .5, e.pos)
     if (big) { this.slowmo(.16, .15 + .12); this.dir.kick([e.dir[0], .5, e.dir[2]], 3, 4.5); this.arena.jolt(e.pos[0], e.pos[2], 1.2); this.vfx.slam(e.pos[0], e.pos[2], 1.2, a.medium); this.snd('slam', e.pos, 1) } else this.dir.kick(e.dir, .45 + .5 * p, .5)
     const [x, y, z] = e.pos, dx = e.dir[0], dz = e.dir[2]
-    if (a.name === 'ronin') { const A = [[1.1, .35], [-.9, .5], [.25, 1], [1, -.75]][e.n] || [1, 0]; this.vfx.slash('ink', [x, 1.25, z], [dx * A[0], A[1], dz * A[0]], big ? 4.6 : 3.1, big ? .95 : .55, big ? 1.1 : .75, .22, big ? .05 : .07); if (big) this.vfx.slash('ink', [x, 1.2, z], [dx, .8, dz], 3.8, .6, 1, -.2, .06) }
+    if (a.name === 'ronin') { const A = [[1.1, .35], [-.9, .5], [.25, 1], [1, -.75]][e.n] || [1, 0]; this.vfx.slash('ink', [x, 1.25, z], [dx * A[0], A[1], dz * A[0]], big ? 4.4 : 3.1, big ? .58 : .50, big ? 1.0 : .75, .22, big ? .05 : .07); if (big) this.vfx.slash('ink', [x, 1.2, z], [dx, .8, dz], 3.6, .40, .9, -.2, .06) }
     if (a.name === 'hunter') { for (const s of big ? [1, -1] : [e.n % 2 ? 1 : -1]) this.vfx.slash('steel', [x, 1.25, z], [dx, s * .8, dz], big ? 3.8 : 2.4, big ? .22 : .12, .34, .16, .04); if (big) { this.vfx.shed('steel', e.pos, e.dir, 1.6); this.vfx.light(e.pos, '#ff8c3a', 130, .3) } }
     if (a.name === 'tempest' && big) { this.vfx.shed('water', [x, .3, z], [0, 1, 0], 2.2); this.vfx.many(8, i => ({ x: x + R.gauss() * .3, y: .5, z: z + R.gauss() * .3, s: .5, s1: 2.4, life: .4 + R() * .2, spr: SPR.crown + (i & 3), rot: R.gauss() * .3, c: HUE.foam, mode: 3 })); this.arena.boards.stamp('water', x, z, 4.2, SPR.wet, 1) }
     if (a.name === 'outlaw') { const s = e.n % 2 ? 'l' : 'r'; const h = f.point('hand_' + s); this.vfx.steam(h, [-dx, .3, -dz], big ? 16 : 5, big ? 1.6 : .8); this.snd('piston', e.pos, .7, 1 + e.n * .03) }
@@ -172,9 +182,9 @@ export class Show {
   ev_reset() { }
   ev_fight() { this.game.hud?.fight(); this.snd('bell', null, .9) }
   ev_ko(e) {
-    const w = e.winner; this.game.hud?.ko(e); this.look.mono = 0; this.sup = null; if (e.why === 'ko') { const v = this.v(w === null ? 0 : 1 - w), o = w === null ? null : this.v(w); this.slowmo(.18, .75); this.dir.ko(v, o); this.snd('ko', null, 1); this.arena.setMood({ house: .45, spots: 1.05, chase: 1, bulbs: 1.4 }, .3) } else if (e.why === 'time') this.snd('bell', null, 1)
+    const w = e.winner; this.game.hud?.ko(e); this.look.mono = 0; if (e.why !== 'ko' || !this.sup) this.sup = null; if (e.why === 'ko') { const v = this.v(w === null ? 0 : 1 - w), o = w === null ? null : this.v(w); this.slowmo(.18, .75); this.dir.ko(v, o); this.snd('ko', null, 1); this.arena.setMood({ house: .45, spots: 1.05, chase: 1, bulbs: 1.4 }, .3) } else if (e.why === 'time') this.snd('bell', null, 1)
   }
-  ev_pose(e) { this.dir.victory(this.v(e.who)); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
+  ev_pose(e) { this.dir.victory(this.v(e.who), this.v(1 - e.who)); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
   ev_match(e) { this.game.onMatch?.(e) }
   ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } if (e.id === 'dash_slash') this.after(.22, () => { }) }
   // -- projectiles as objects -------------------------------------------------------------------------------------------------------
@@ -215,7 +225,8 @@ export class Show {
     this.views.forEach((v, i) => { const f = w.fighters[i], o = this.views[1 - i]; const L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam); v.update(f, alpha, simDt, { lookAt: L, floor: f.state === 'ringout' ? FLOOR_Y : 0 }); this.attach(v, f, simDt, cam); this.shadow(v) })
     this.contact.end()
     for (const p of w.projectiles) { const o = this.proj.get(p.id); if (!o) continue; const px = p.px ?? p.x, py = p.py ?? p.y, pz = p.pz ?? p.z; o.update(p, lerp(px, p.x, alpha), lerp(py, p.y, alpha), lerp(pz, p.z, alpha), simDt, w) }
-    if (this.sup?.stage === 'on') this.dressSuper(simDt)
+    if (this.sup?.stage === 'on') this.dressSuper(simDt); else for (const v of this.views) v.dragon?.hide()
+    if (this.sup?.id === 'ronin' && this.sup.stage === 'on') { const m = (A.x + B.x) / 2, n = (A.z + B.z) / 2; this.pc ||= [m, n]; this.pc[0] = damp(this.pc[0], m, 6, dt); this.pc[1] = damp(this.pc[1], n, 6, dt); this.paper.set(this.look.monoW, ...this.pc) } else { this.pc = null; this.paper.set(this.look.monoW) }
     this.look.monoW = damp(this.look.monoW, this.look.mono, this.look.mono ? 30 : 7, dt)
   }
   shadow(v) {
@@ -266,8 +277,8 @@ export class Show {
     if (s.id === 'tempest') {
       const up = smooth(10, 34, fr) * (1 - smooth(92, 98, fr)); a.helix.forEach((h, i) => h.draw((u, o) => { const an = u * 9 + this.t * (9 + i) + i * 2.09, r = (.42 + .30 * sin(u * PI) + .10 * i) * (.7 + .3 * up); return o.set(d.x + cos(an) * r, .04 + u * (d.y + 2.05) * up, d.z + sin(an) * r) }, u => (.05 + .055 * sin(PI * u)) * up, cam, up, 0, 5))
       if (up > .2 && dt) this.vfx.many(3, i => { const an = R() * 6.28; return { x: d.x + cos(an) * .7, y: R() * (d.y + 1.6), z: d.z + sin(an) * .7, vx: -sin(an) * 3.4, vy: 1.4, vz: cos(an) * 3.4, s: .02 + R() * .05, life: .5, spr: SPR.drop + (i & 3), c: HUE.foam, mode: 3, g: 3, st: .01 } }); this.arena.ringSpin = 6 * up
-    } else if (s.id === 'ronin') { a.dragon?.play(fr, a, d, cam, dt) } else if (s.id === 'hunter' && dt) {
-      for (const k of ['l', 'r']) { a.world('blade_tip_' + k, _c); this.vfx.many(1, i => ({ x: _c.x, y: _c.y, z: _c.z, vx: R.gauss(), vy: R() * 1.5, vz: R.gauss(), s: .010, life: .35, spr: SPR.streak, c: [7, 3, .8], mode: 1, g: 5, st: .03 })) } a.world('chest', _c); if (fr % 9 < 1) this.vfx.steam(_c.toArray(), [0, 1, 0], 3)
+    } else if (s.id === 'ronin') { a.dragon?.play(fr, a, d, cam, dt, this.vfx) } else if (s.id === 'hunter' && dt) {
+      for (const k of ['l', 'r']) { a.world('blade_tip_' + k, _c); this.vfx.many(1, i => ({ x: _c.x, y: _c.y, z: _c.z, vx: R.gauss(), vy: R() * 1.5, vz: R.gauss(), s: .010, life: .35, spr: SPR.streak, c: [7, 3, .8], mode: 1, g: 5, st: .03 })) } a.world('chest', _c); if (fr % 14 < 1) this.vfx.steam([_c.x - sin(a.yaw) * .3, _c.y, _c.z - cos(a.yaw) * .3], [-sin(a.yaw), .5, -cos(a.yaw)], 2, .7)
     } else if (s.id === 'outlaw' && dt && R() < .5) { a.world('chest', _c); this.vfx.many(1, i => ({ x: d.x + R.gauss() * .8, y: .05, z: d.z + R.gauss() * .8, vy: 1 + R(), s: .15, s1: .7, life: .7, spr: SPR.smoke + Math.floor(R() * 8), c: HUE.clay, a: .28 })) }
   }
 }

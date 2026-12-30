@@ -21,10 +21,10 @@ export function keyed(keys, frame, out) {
 }
 
 export const SUPER = {
-  outlaw: [[0, -.35, .62, 1.75, .45, 1.22, 0, 40, -5, .006], [26, .05, .50, 1.55, .50, 1.28, 0, 36, -3, .006], [54, .10, .52, 1.62, .55, 1.32, 0, 36, -2, .004], [54, 1.95, .42, .85, .25, 1.35, 0, 40, 6, .004], [78, 1.75, .38, .95, .35, 1.55, 0, 42, 5, 0], [84, 1.70, .30, 1.45, .30, 1.00, 0, 44, 2, 0], [130, 1.95, .55, 2.30, .55, .85, 0, 42, 0, 0]],
-  ronin: [[0, -.95, 1.15, 1.35, .75, 1.20, 0, 34, 4, .006], [26, -.70, .95, 1.55, .70, 1.18, 0, 34, 2, .004], [30, 2.55, .42, .90, .35, 1.22, 0, 36, -7, .004], [58, 2.30, .40, 1.15, .45, 1.20, 0, 36, -4, .004], [60, .50, .36, 2.65, .62, 1.15, 0, 40, 0, 0], [98, .55, .34, 2.95, .66, 1.25, 0, 42, 0, 0], [140, .60, .70, 3.40, .75, .95, 0, 40, 0, 0]],
-  hunter: [[0, -.70, .55, 1.55, .55, 1.20, 0, 38, -6, .006], [24, -.30, .48, 1.75, .55, 1.20, 0, 38, -3, .004], [28, 1.85, .55, -.95, .30, 1.20, 0, 40, 6, .004], [56, 1.75, .50, -1.15, .40, 1.22, 0, 40, 4, .004], [60, .40, .32, 2.35, .50, 1.30, 0, 42, 0, 0], [92, .45, .30, 2.60, .52, 1.20, 0, 44, 0, 0], [130, .55, .75, 3.30, .75, 1.10, 0, 40, 0, 0]],
-  tempest: [[0, -.60, .70, 1.65, .85, 1.25, 0, 38, 4, .006], [24, -.35, .52, 2.05, .95, 1.55, 0, 40, 2, .003], [30, .75, .28, 2.75, 1.05, 1.75, 0, 46, 0, 0], [84, 1.30, .30, 2.95, 1.10, 1.70, 0, 46, 0, 0], [94, 1.20, .28, 3.10, 1.25, 1.00, 0, 46, 0, 0], [140, 1.0, .80, 3.50, 1.05, .85, 0, 42, 0, 0]]
+  outlaw: [[0, -.35, .62, 1.75, .45, 1.22, 0, 40, -5, .006], [26, .05, .50, 1.55, .50, 1.28, 0, 36, -3, .006], [54, .10, .52, 1.62, .55, 1.32, 0, 36, -2, .004], [54, 1.95, .40, 1.75, .38, 1.35, 0, 42, 6, .004], [78, 1.80, .36, 1.70, .42, 1.60, 0, 44, 5, 0], [84, 1.45, .30, 1.95, .42, 1.05, 0, 46, 2, 0], [130, 1.75, .60, 2.50, .60, .85, 0, 42, 0, 0]],
+  ronin: [[0, -.75, 1.05, 1.75, .72, 1.18, 0, 38, 4, .004], [26, -.45, .85, 1.95, .70, 1.15, 0, 38, 2, .003], [30, 2.25, .42, 1.75, .55, 1.20, 0, 40, -7, .003], [58, 2.00, .40, 1.95, .58, 1.18, 0, 40, -4, .003], [60, .58, .34, 2.75, .66, 1.18, 0, 44, 0, 0], [98, .62, .32, 3.05, .68, 1.32, 0, 46, 0, 0], [140, .66, .70, 3.40, .75, .95, 0, 42, 0, 0]],
+  hunter: [[0, -.70, .55, 1.65, .55, 1.20, 0, 40, -6, .005], [24, -.30, .48, 1.80, .55, 1.20, 0, 40, -3, .004], [28, 1.95, .52, 1.55, .42, 1.20, 0, 42, 6, .004], [56, 1.75, .46, 1.75, .45, 1.22, 0, 42, 4, .003], [60, .45, .32, 2.45, .50, 1.30, 0, 44, 0, 0], [92, .48, .30, 2.70, .52, 1.20, 0, 46, 0, 0], [130, .60, .75, 3.30, .75, 1.10, 0, 42, 0, 0]],
+  tempest: [[0, -.60, .70, 1.75, .85, 1.25, 0, 40, 4, .005], [24, -.35, .52, 2.15, .95, 1.55, 0, 42, 2, .003], [30, .75, .28, 2.90, 1.05, 1.70, 0, 48, 0, 0], [84, 1.30, .30, 3.10, 1.10, 1.66, 0, 48, 0, 0], [94, 1.20, .28, 3.20, 1.25, 1.00, 0, 48, 0, 0], [140, 1.0, .80, 3.60, 1.05, .85, 0, 44, 0, 0]]
 }
 
 export class Director {
@@ -49,8 +49,9 @@ export class Director {
     const rx = Math.cos(g.view), rz = -Math.sin(g.view), ox = Math.sin(g.view), oz = Math.cos(g.view)
     const ax = A.x * rx + A.z * rz, bx = B.x * rx + B.z * rz, ad = A.x * ox + A.z * oz, bd = B.x * ox + B.z * oz, sep = Math.abs(ax - bx), hi = Math.max(A.y, B.y, 0), lo = Math.min(A.y, B.y, 0)
     const f0 = 31, hw = Math.tan(f0 * D2R / 2) * asp, vw = Math.tan(f0 * D2R / 2)
-    let need = Math.max((sep / 2 + .92) / hw, (hi - lo + 2.15) / 2 / vw) + Math.abs(ad - bd) * .35; need = clamp(need, 3.75, 9.4)
-    const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2, cd = (ad + bd) / 2, ty = 1.02 + hi * .42 + lo * .35
+    const top = hi + 1.98, bot = Math.min(lo, 0) - .12, spanY = (top - bot) / .84                       // the top eighth belongs to the HUD
+    let need = Math.max((sep / 2 + .92) / hw, spanY / 2 / vw) + Math.abs(ad - bd) * .35; need = clamp(need, 3.75, 9.4)
+    const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2, cd = (ad + bd) / 2, ty = Math.max(1.02 + lo * .35, hi > .02 ? top - spanY * .84 * .5 + (spanY * .08) - .06 : 0)
     g.d = snap ? need : damp(g.d, need, need > g.d ? 7.5 : 2.6, dt)
     _b.set(cx, ty, cz); if (snap) g.q.copy(_b); else g.q.lerp(_b, 1 - Math.exp(-(9 + 6 * Math.min(1, g.q.distanceTo(_b))) * dt))
     const h = 1.30 + (g.d - 3.7) * .085 + hi * .12
@@ -100,15 +101,18 @@ export class Director {
     this.play((t, o) => { const fr = clock(); keyed(keys, fr, k); f.o.set(a.x, 0, a.z); f.at(k[0], k[1], k[2], o.p); f.at(k[3], k[4] + Math.max(0, d.y) * .35, k[5], o.q); const r = Math.hypot(o.p.x, o.p.z), l = reach(o.p.x, o.p.z) + .1; if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = k[6]; o.roll = k[7] * (this.g.view > 0 ? 1 : 1); o.dof = k[8]; return true }, 0, 'super')
   }
   ko(v, w) {
-    const ang0 = this.g.view, s = this.rand() < .5 ? 1 : -1, d0 = this.p.distanceTo(V(v.x, 1, v.z))
-    this.play((t, o) => { const a = ang0 + s * (.25 + .16 * t), d = lerp(Math.min(4.4, d0), 3.3, ease.out(Math.min(1, t / 1.2))); _c.set(v.x, clamp(v.y + .9, .45, 2.2), v.z); if (w) _c.lerp(_a.set(w.x, .95, w.z), .30); o.q.copy(_c); o.p.set(_c.x + Math.sin(a) * d, .62 + .25 * t * .4, _c.z + Math.cos(a) * d); const r = Math.hypot(o.p.x, o.p.z), l = reach(o.p.x, o.p.z); if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = 38; o.dof = .003; o.range = 3; return t < 2.6 }, .16, 'ko')
+    const ang0 = this.g.view, s = this.rand() < .5 ? 1 : -1, tan = Math.tan(19 * D2R); let d = Math.min(5.4, this.p.distanceTo(V(v.x, 1, v.z))), h = null
+    this.play((t, o, c) => { // both bodies stay in frame however high the last blow threw one of them
+      const x1 = w ? w.x : v.x, z1 = w ? w.z : v.z, y1 = w ? w.y : 0, sep = Math.hypot(v.x - x1, v.z - z1), top = Math.max(v.y, y1) + 1.35, lo = Math.min(v.y, y1, 0) + .1, need = clamp(Math.max((sep / 2 + 1.05) / (tan * this.cam.aspect), (top - lo + .75) / 2 / tan), 3.3, 7.2); d = damp(d, need, need > d ? 10 : 2.4, 1 / 60)
+      const k = w ? .44 : 0, a = ang0 + s * (.18 + .13 * t); _c.set(lerp(v.x, x1, k), (top + lo) / 2 - .12, lerp(v.z, z1, k)); h ||= _c.clone(); h.lerp(_c, .22); o.q.copy(h); o.p.set(h.x + Math.sin(a) * d, clamp(h.y - .35, .5, 1.5), h.z + Math.cos(a) * d); fence(o.p); o.fov = 38; o.dof = .002; o.range = 3; return t < 2.9 }, .16, 'ko')
   }
   ringout(v, n) {
     this.play((t, o) => { _c.set(v.x, Math.max(v.y + .7, -.6), v.z); o.q.copy(_c); const a = Math.atan2(n[0], n[2]) + .75; o.p.set(n[0] * 5.0 + Math.sin(a) * 2.6, 1.9 - .3 * Math.min(1, t), n[2] * 5.0 + Math.cos(a) * 2.6); const r = Math.hypot(o.p.x, o.p.z), l = Math.min(7.6, reach(o.p.x, o.p.z) + 1.2); if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = 44; return t < 2.6 }, .12, 'ringout')
   }
-  victory(v) {
-    const base = v.yaw, s = Math.sin(this.g.view - base) >= 0 ? 1 : -1
-    this.play((t, o) => { const a = base + s * (.62 - .10 * t), d = 2.75 - .16 * Math.min(t, 4), c = v.world('chest', _c); o.q.set(v.x, lerp(1.12, c.y + .04, .4), v.z); o.p.set(v.x + Math.sin(a) * d, .78, v.z + Math.cos(a) * d); const r = Math.hypot(o.p.x, o.p.z), l = reach(o.p.x, o.p.z) + .15; if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = 36; o.dof = .006; o.focus = v.world('head', _b).clone(); o.range = 1.6; return true }, .5, 'victory')
+  victory(v, l) {
+    const base = v.yaw, at = q => V(v.x + Math.sin(base + q * .62) * 2.6, 0, v.z + Math.cos(base + q * .62) * 2.6), near = q => { if (!l) return 9; const p = at(q), ux = v.x - p.x, uz = v.z - p.z, t = clamp(((l.x - p.x) * ux + (l.z - p.z) * uz) / (ux * ux + uz * uz)); return Math.hypot(l.x - p.x - ux * t, l.z - p.z - uz * t) - (Math.hypot(p.x, p.z) > reach(p.x, p.z) ? .6 : 0) }
+    const s = near(1) > near(-1) ? 1 : -1
+    this.play((t, o) => { const a = base + s * (.62 - .10 * Math.min(t, 5)), d = 2.75 - .16 * Math.min(t, 4), c = v.world('chest', _c); o.q.set(v.x, lerp(1.12, c.y + .04, .4), v.z); o.p.set(v.x + Math.sin(a) * d, .92, v.z + Math.cos(a) * d); fence(o.p); o.fov = 36; o.dof = .006; o.focus = v.world('head', _b).clone(); o.range = 1.6; return true }, .5, 'victory')
   }
   /** Round one: crane down from the lamps to the fighters. Later rounds: a short push. */
   intro(first) {

@@ -6,6 +6,7 @@ import { Arena } from '../render/arena.js'
 import { VFX } from '../render/vfx.js'
 import { FighterAsset } from '../fighter/view.js'
 import { Director } from './camera.js'
+import { DragonAsset } from '../render/dragon.js'
 
 const texture = async (url, srgb) => { const t = await new THREE.TextureLoader().loadAsync(url); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; return t }
 
@@ -31,8 +32,9 @@ export async function boot({ canvas, base = '.', quality = 'high', stub = false,
   scene.add(arena.group); scene.environment = arena.env; scene.environmentIntensity = stub ? 1 : 1.9
   const vfx = new VFX(scene, atlas, ribbon, pipe.q.particles); vfx.arena = arena
   const assets = {}; await Promise.all(fighters.map(async n => { assets[n] = await step(FighterAsset.load(n, base + '/assets/fighters/'), 3) }))
+  const dragon = fighters.includes('ronin') ? await DragonAsset.load(base + '/assets/fighters/dragon.glb') : null
   const dir = new Director(camera)
-  const game = { pipe, scene, camera, arena, vfx, atlas, assets, dir, time: 0, audio: null, hud: null }
+  const game = { pipe, scene, camera, arena, vfx, atlas, assets, dir, dragon, time: 0, audio: null, hud: null }
   /** Advance and optionally draw one frame. alpha: position between ticks; dt: real seconds; simDt: slowed seconds. */
   game.frame = (show, alpha, dt, simDt, draw = true, ctx = {}) => {
     game.time += simDt; const u = shared; u.time.value = game.time; u.boil.value = Math.floor(game.time * 12) % 97; u.prev.value = pipe.prev.texture; u.res.value.set(pipe.W, pipe.H)

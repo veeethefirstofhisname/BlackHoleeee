@@ -1,0 +1,271 @@
+"""Write the files an animator opens: <fighter>.blend with rig, IK controls, face properties and every clip as an Action; arena.blend.
+
+usage: deliver.py <ronin|outlaw|hunter|tempest|arena> ...      -> framebreak/blender/scenes/*.blend, textures packed
+"""
+import io
+import json
+import math
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+from PIL import Image
+
+import bl
+from paths import ASSETS, WORK
+
+DST = ASSETS.parent / 'blender' / 'scenes'
+DST.mkdir(parents=True, exist_ok=True)
+bpy.context.preferences.filepaths.save_version = 0
+Image.MAX_IMAGE_PIXELS = None
+HELP = '''FRAMEBREAK  %(name)s
+
+Every clip is an Action on "%(rig)s" at 60 fps. Pick one in the Dope Sheet's Action Editor and press play.
+Travel is on the root bone. Cloth, hair and cord bones stay at rest here: the game simulates them.
+
+IK    Object properties ik_arms and ik_legs blend from FK (0) to the controls (1).
+      Run the text "snap_ik.py" first to drop the controls onto the current pose.
+FACE  Fifteen shapes live on the rig as custom properties (face_blink_l, face_jaw, ...) and drive the meshes.
+MARKS Pose markers carry the events the game reads (step, whoosh, slam ...).
+'''
+SNAP = '''# Drops the IK controls onto the current pose, so switching ik_arms / ik_legs to 1 does not move anything.
+import bpy
+o = next(q for q in bpy.context.scene.objects if q.type == 'ARMATURE')
+P = o.pose.bones
+bpy.context.view_layer.update()
+for s in 'lr':
+    for ctl, bone, lo in ((f'ik_hand_{s}', f'hand_{s}', f'lowerarm_{s}'), (f'ik_foot_{s}', f'foot_{s}', f'calf_{s}')):
+        m = P[bone].matrix.copy(); m.translation = P[lo].tail; P[ctl].matrix = m
+    for pole, up, lo, k in ((f'pole_elbow_{s}', f'upperarm_{s}', f'lowerarm_{s}', .45), (f'pole_knee_{s}', f'thigh_{s}', f'calf_{s}', .55)):
+        a, b, c = P[up].head, P[lo].head, P[lo].tail
+        mid = a + (c - a) * ((b - a).dot(c - a) / max((c - a).length_squared, 1e-9))
+        d = (b - mid)
+        d = d.normalized() if d.length > 1e-4 else P[lo].z_axis
+        m = P[pole].matrix.copy(); m.translation = b + d * k; P[pole].matrix = m
+    bpy.context.view_layer.update()
+'''
+
+
+def pack_images(limit, qual=90):
+    tmp = Path(tempfile.mkdtemp())
+    n = tot = 0
+    for img in list(bpy.data.images):
+        p = Path(bpy.path.abspath(img.filepath)) if img.filepath else None
+        if not img.users or img.source != 'FILE':
+            continue
+        if img.packed_file:
+            a = Image.open(io.BytesIO(bytes(img.packed_file.data)))
+        elif p and p.exists():
+            a = Image.open(p)
+        else:
+            print('  no source for', img.name)
+            continue
+        a = a.convert('RGBA' if a.mode in ('RGBA', 'LA', 'P') and a.convert('RGBA').getextrema()[3][0] < 255 else 'RGB') if a.mode not in ('I;16', 'I') else a.point(lambda v: v / 256).convert('RGB')
+        if max(a.size) > limit:
+            a = a.resize([max(1, round(s * limit / max(a.size))) for s in a.size], Image.LANCZOS)
+        q = tmp / f'{n}.webp'
+        a.save(q, quality=qual, method=4)
+        cs = img.colorspace_settings.name
+        if img.packed_file:
+            img.unpack(method='REMOVE')
+        img.filepath = str(q)
+        img.source = 'FILE'
+        img.reload()
+        img.colorspace_settings.name = cs
+        img.pack()
+        img.filepath = f'//textures/{Path(img.name).stem}.webp'
+        n += 1
+        tot += q.stat().st_size
+    print(f'  packed {n} textures, {tot / 1e6:.1f} MB')
+
+
+def read_pack(name):
+    m = json.loads((ASSETS / 'fighters' / f'{name}.anim.json').read_text())
+    b = (ASSETS / 'fighters' / f'{name}.anim.bin').read_bytes()
+    nb, ns, nf, np_ = len(m['bones']), len(m['slides']), len(m['face']), len(m['points'])
+    out = []
+    for c in m['clips']:
+        N, o, r = c['frames'] + 1, c['offset'], {}
+        for k, t, sh in (('q', '<i2', (N, nb, 4)), ('pelvis', '<f4', (N, 3)), ('root', '<f4', (N, 2)), ('slide', '<f4', (N, ns)), ('face', '<f4', (N, nf)), ('pts', '<i2', (N, np_, 3))):
+            cnt = int(np.prod(sh))
+            r[k] = np.frombuffer(b, t, cnt, o).reshape(sh).astype(np.float64)
+            o += cnt * int(t[-1])
+            o += -o & 3
+        r['q'] /= np.linalg.norm(r['q'], axis=2, keepdims=True)
+        out.append((c, r))
+    return m, out
+
+
+def curve(act, ob, path, index, vals, group):
+    """One channel; a channel that never changes keeps a single key."""
+    f = act.fcurve_ensure_for_datablock(ob, path, index=index, group_name=group)
+    v = np.asarray(vals, np.float64)
+    if np.ptp(v) < 1e-6:
+        fr, v = np.zeros(1), v[:1]
+    else:                                                  # drop keys that sit on the straight line between their neighbours
+        keep = np.ones(len(v), bool)
+        d = np.abs(v[1:-1] - (v[:-2] + v[2:]) / 2)
+        keep[1:-1] = (d > 1e-5) | (np.arange(1, len(v) - 1) % 6 == 0)
+        fr = np.nonzero(keep)[0].astype(float)
+        v = v[keep]
+    k = f.keyframe_points
+    k.add(len(fr))
+    k.foreach_set('co', np.stack([fr, v], 1).ravel())
+    k.foreach_set('interpolation', np.full(len(fr), 1))       # linear: the data is already 60 Hz
+    f.update()
+
+
+def fighter(name):
+    t0 = time.time()
+    bpy.ops.wm.open_mainfile(filepath=str(WORK / 'blend' / f'{name}.blend'))
+    sc = bpy.context.scene
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    pack_images(2048)
+    meta, clips = read_pack(name)
+    arm = rig.data
+    # controls ------------------------------------------------------------------------------------
+    bl.activate(rig)
+    bpy.ops.object.mode_set(mode='EDIT')
+    E = arm.edit_bones
+    for s in 'lr':
+        for ctl, src, lo in ((f'ik_hand_{s}', f'hand_{s}', f'lowerarm_{s}'), (f'ik_foot_{s}', f'foot_{s}', f'calf_{s}')):
+            b = E.new(ctl)
+            b.head = E[lo].tail
+            b.tail, b.roll = b.head + (E[src].tail - E[src].head), E[src].roll
+            b.parent, b.use_deform = E['root'], False
+        for ctl, up, src, d in ((f'pole_elbow_{s}', f'upperarm_{s}', f'lowerarm_{s}', .45), (f'pole_knee_{s}', f'thigh_{s}', f'calf_{s}', .55)):
+            b = E.new(ctl)                                   # in the plane of the limb, outside the bend
+            h, k, t = E[up].head, E[src].head, E[src].tail
+            mid = h + (t - h) * ((k - h).dot(t - h) / (t - h).length_squared)
+            b.head = k + (k - mid).normalized() * d
+            b.tail = b.head + Vector((0, 0, .08))
+            b.parent, b.use_deform = E['root'], False
+    bpy.ops.object.mode_set(mode='POSE')
+    rig['ik_arms'], rig['ik_legs'] = 0.0, 0.0
+    for k in ('ik_arms', 'ik_legs'):
+        rig.id_properties_ui(k).update(min=0.0, max=1.0, description='0 plays the Actions, 1 follows the IK controls')
+    for fn in meta['face']:
+        rig['face_' + fn] = 0.0
+        rig.id_properties_ui('face_' + fn).update(min=0.0, max=1.0)
+
+    def drive(con, prop):
+        d = con.driver_add('influence').driver
+        d.type = 'AVERAGE'
+        v = d.variables.new()
+        v.targets[0].id, v.targets[0].data_path = rig, f'["{prop}"]'
+    P = rig.pose.bones
+    for s in 'lr':
+        for lo, ctl, pole, prop, ang in ((f'lowerarm_{s}', f'ik_hand_{s}', f'pole_elbow_{s}', 'ik_arms', 0), (f'calf_{s}', f'ik_foot_{s}', f'pole_knee_{s}', 'ik_legs', 0)):
+            c = P[lo].constraints.new('IK')
+            c.target, c.subtarget, c.chain_count, c.use_tail = rig, ctl, 2, True
+            c.pole_target, c.pole_subtarget = rig, pole
+            c.pole_angle = math.radians(-90 if 'arm' in lo else 90)     # every limb hinges on its bones' X axis
+            drive(c, prop)
+        for b, ctl, prop in ((f'hand_{s}', f'ik_hand_{s}', 'ik_arms'), (f'foot_{s}', f'ik_foot_{s}', 'ik_legs')):
+            c = P[b].constraints.new('COPY_ROTATION')
+            c.target, c.subtarget = rig, ctl
+            drive(c, prop)
+    # tidy layers and colours
+    chain = {b for c in json.loads((ASSETS / 'fighters' / f'{name}.json').read_text())['chains'] for b in c['bones']}
+    for cn, sel, pal in (('Body', lambda n: n in meta['bones'] and not n.startswith(('ik_', 'pole_')), 'THEME04'), ('Cloth and hair', lambda n: n in chain, 'THEME09'), ('IK controls', lambda n: n.startswith(('ik_', 'pole_')), 'THEME01')):
+        c = arm.collections.get(cn) or arm.collections.new(cn)
+        for b in arm.bones:
+            if sel(b.name):
+                c.assign(b)
+                b.color.palette = pal
+    arm.display_type = 'OCTAHEDRAL'
+    rig.show_in_front = True
+    # shapes follow the rig's face properties
+    keys = 0
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.data.shape_keys:
+            for kb in o.data.shape_keys.key_blocks[1:]:
+                if 'face_' + kb.name in rig:
+                    d = kb.driver_add('value').driver
+                    d.type = 'AVERAGE'
+                    v = d.variables.new()
+                    v.targets[0].id, v.targets[0].data_path = rig, f'["face_{kb.name}"]'
+                    keys += 1
+    # clips -----------------------------------------------------------------------------------------
+    B = arm.bones
+    loc = {}
+    for n in meta['bones']:
+        b = B[n]
+        m = b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local.copy()
+        loc[n] = (m.to_quaternion(), m.to_translation())
+        P[n].rotation_mode = 'QUATERNION'
+    rig.animation_data_create()
+    ri = np.array([[*loc[n][0].conjugated()] for n in meta['bones']])          # w x y z
+    for c, d in clips:
+        act = bpy.data.actions.new(c['name'])
+        act.use_fake_user = True
+        rig.animation_data.action = act
+        act.use_frame_range, act.frame_start, act.frame_end, act.use_cyclic = True, 0, c['frames'], bool(c.get('loop'))
+        q = d['q'][..., [3, 0, 1, 2]]
+        w = np.empty_like(q)
+        a, b = ri[None], q
+        w[..., 0] = a[..., 0] * b[..., 0] - a[..., 1] * b[..., 1] - a[..., 2] * b[..., 2] - a[..., 3] * b[..., 3]
+        w[..., 1] = a[..., 0] * b[..., 1] + a[..., 1] * b[..., 0] + a[..., 2] * b[..., 3] - a[..., 3] * b[..., 2]
+        w[..., 2] = a[..., 0] * b[..., 2] - a[..., 1] * b[..., 3] + a[..., 2] * b[..., 0] + a[..., 3] * b[..., 1]
+        w[..., 3] = a[..., 0] * b[..., 3] + a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1] + a[..., 3] * b[..., 0]
+        s = np.where((w[1:] * w[:-1]).sum(2, keepdims=True) < 0, -1.0, 1.0)
+        w[1:] *= np.cumprod(s, 0)
+        for i, n in enumerate(meta['bones']):
+            if n == 'root':
+                continue
+            for k in range(4):
+                curve(act, rig, f'pose.bones["{n}"].rotation_quaternion', k, w[:, i, k], n)
+        rq, rt = loc['pelvis']
+        off = (d['pelvis'] - np.array(rt)) @ np.array(rq.to_matrix())
+        for k in range(3):
+            curve(act, rig, 'pose.bones["pelvis"].location', k, off[:, k], 'pelvis')
+        curve(act, rig, 'pose.bones["root"].location', 0, d['root'][:, 1], 'root'), curve(act, rig, 'pose.bones["root"].location', 2, d['root'][:, 0], 'root')
+        for i, n in enumerate(meta['slides']):
+            curve(act, rig, f'pose.bones["{n}"].location', 1, d['slide'][:, i], n)
+        for i, n in enumerate(meta['face']):
+            curve(act, rig, f'["face_{n}"]', 0, d['face'][:, i], 'Face')
+        for k, f in (c.get('marks') or {}).items():
+            act.pose_markers.new(k).frame = int(f)
+    rig.animation_data.action = bpy.data.actions['idle']
+    if hasattr(rig.animation_data, 'action_slot') and rig.animation_data.action_slot is None:
+        rig.animation_data.action_slot = bpy.data.actions['idle'].slots[0]
+    for t, body in (('READ ME', HELP % dict(name=name.upper(), rig=rig.name)), ('snap_ik.py', SNAP)):
+        bpy.data.texts.new(t).write(body)
+    sc.render.fps, sc.frame_start, sc.frame_end = 60, 0, bpy.data.actions['idle'].frame_range[1].__int__()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # a small lit set so the file opens ready to look at
+    bl.studio() if hasattr(bl, 'studio') and len([o for o in bpy.data.objects if o.type == 'LIGHT']) == 0 else None
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    out = DST / f'{name}.blend'
+    bpy.ops.wm.save_as_mainfile(filepath=str(out), compress=True)
+    print(f'{name}: {len(clips)} actions, {keys} driven shapes, {len(arm.bones)} bones, {out.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f}s', flush=True)
+
+
+def arena():
+    t0 = time.time()
+    bpy.ops.wm.open_mainfile(filepath=str(WORK / 'arena_raw.blend'))
+    pack_images(768, 80)
+    cols = {}
+    for o in list(bpy.data.objects):
+        g = o.get('group') or ('glow' if 'glow' in o else 'screen' if o.get('node') == 'screen' else 'lights' if o.type == 'LIGHT' else 'other')
+        c = cols.get(g) or cols.setdefault(g, bpy.data.collections.new(g))
+        if c.name not in bpy.context.scene.collection.children:
+            bpy.context.scene.collection.children.link(c)
+        for x in list(o.users_collection):
+            x.objects.unlink(o)
+        c.objects.link(o)
+    bpy.data.texts.new('READ ME').write('FRAMEBREAK workshop.\nCollections follow the bake groups. Objects with a "node" property move in the game (turntable, bag, lamp_1-5, paper_a/b, water_ring, screen).\nThe four "Key" spots are real-time lights in the game; everything else is baked by blender/pipeline/arena_bake.py.\n')
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    out = DST / 'arena.blend'
+    bpy.ops.wm.save_as_mainfile(filepath=str(out), compress=True)
+    print(f'arena: {len(bpy.data.objects)} objects, {out.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f}s', flush=True)
+
+
+if __name__ == '__main__':
+    for n in sys.argv[1:]:
+        arena() if n == 'arena' else fighter(n)

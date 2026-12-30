@@ -22,9 +22,9 @@ import finish
 import garment as G
 import kit as K
 import pack
-from paths import ASSETS, WORK
+from paths import ASSETS, PH, WORK
 
-SIZE = {'shell': 2048, 'top': 1024, 'stage': 2048, 'scaffold': 2048, 'room': 2048, 'lamps': 512, 'st_outlaw': 2048, 'st_ronin': 2048, 'st_hunter': 2048, 'st_tempest': 2048}
+SIZE = {'shell': 2048, 'top': 1024, 'stage': 2048, 'scaffold': 2048, 'room': 3072, 'lamps': 512, 'st_outlaw': 2048, 'st_ronin': 2048, 'st_hunter': 2048, 'st_tempest': 2048}
 SPP = {'shell': 24, 'top': 64}                              # low counts: every sheet is denoised afterwards
 LM = {'shell', 'top'}
 OUT = WORK / 'arena'
@@ -43,6 +43,18 @@ def objects(g):
     return [o for o in bpy.data.objects if o.type == 'MESH' and o.get('group') == g and 'glow' not in o]
 
 
+PROPS = {p.name for p in (PH / 'models').iterdir()} | {'clay', 'spare'}
+
+
+def tag(o, serial=[0]):
+    """Remember, per face, which object it came from and whether that object's own unwrap is worth keeping."""
+    serial[0] += 1
+    k = len(o.data.polygons)
+    keep = o.name.split('.')[0] in PROPS and k > 60
+    o.data.attributes.new('own', 'FLOAT', 'FACE').data.foreach_set('value', np.full(k, float(keep), np.float32))
+    o.data.attributes.new('oid', 'FLOAT', 'FACE').data.foreach_set('value', np.full(k, float(serial[0]), np.float32))
+
+
 def unwrap(o, px, bay=1.6):
     """Atlas for a joined group: smart islands from the metric UVs, or a fresh projection where parts have none worth using."""
     me = o.data
@@ -51,18 +63,29 @@ def unwrap(o, px, bay=1.6):
     if len(me.uv_layers) == 1:
         me.uv_layers.new(name='Work')
     me.uv_layers.active = me.uv_layers['Work']
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, area_weight=.0, correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    uv, li = finish.loops(me, 'Work')
     n = len(me.polygons)
+    own, oid = np.empty(n, np.float32), np.empty(n, np.float32)
+    me.attributes['own'].data.foreach_get('value', own), me.attributes['oid'].data.foreach_get('value', oid)
+    if (own < .5).any():
+        me.polygons.foreach_set('select', own < .5)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='FACE')
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, area_weight=.0, correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+    uv, li = finish.loops(me, 'Work')
+    if (own > .5).any():                                          # props arrive with a good unwrap: keep their islands, only repack them
+        base, _ = finish.loops(me, 'UVMap')
+        tl = np.empty(n, np.int32)
+        me.polygons.foreach_get('loop_total', tl)
+        k = np.repeat(own > .5, tl)
+        uv[k] = base[k]
     start, tot = np.empty(n, np.int32), np.empty(n, np.int32)
     me.polygons.foreach_get('loop_start', start), me.polygons.foreach_get('loop_total', tot)
     area = np.empty(n, np.float32)
     me.polygons.foreach_get('area', area)
     pid = np.repeat(np.arange(n), tot)
-    isl = finish.islands(me, uv, li, np.zeros(len(li), int))
+    apart = oid.astype(int)                                      # copies of one prop share coordinates, so keep objects apart
+    isl = finish.islands(me, uv, li, apart[pid] * 100000)
     cen = np.empty(n * 3, np.float32)
     me.polygons.foreach_get('center', cen)
     cen = cen.reshape(-1, 3)
@@ -71,7 +94,7 @@ def unwrap(o, px, bay=1.6):
     np.minimum.at(lo, isl, cen), np.maximum.at(hi, isl, cen)
     big = (hi - lo).max(1) > bay * 1.3
     cell = np.floor((cen - lo[isl]) / bay).astype(int) @ np.array([1, 64, 4096]) + 1
-    isl = finish.islands(me, uv, li, np.where(big[isl], cell, 0)[pid])
+    isl = finish.islands(me, uv, li, (apart * 100000 + np.where(big[isl], cell, 0))[pid])
     m = isl.max() + 1
     nxt = np.arange(len(li)) + 1
     nxt[start + tot - 1] = start
@@ -83,13 +106,20 @@ def unwrap(o, px, bay=1.6):
     iw = np.bincount(isl, w * area, m) / np.maximum(np.bincount(isl, area, m), 1e-12)
     small = np.sqrt(np.bincount(isl, area, m))
     iw *= np.clip(.05 / np.maximum(small, 1e-4), 1, 2.0)      # give little things a little extra
+    # an unwrap with collapsed or stretched faces would ask for far more sheet than the surface has: cap it by real size
+    e0, e1 = np.full((m, 2), 1e9), np.full((m, 2), -1e9)
+    np.minimum.at(e0, isl[pid], uv), np.maximum.at(e1, isl[pid], uv)
+    l3, h3, big3 = np.full((m, 3), 1e9), np.full((m, 3), -1e9), np.zeros(m)
+    np.minimum.at(l3, isl, cen), np.maximum.at(h3, isl, cen), np.maximum.at(big3, isl, area)
+    k = np.minimum(k, 1.25 * (np.linalg.norm(h3 - l3, axis=1) + 1.6 * np.sqrt(big3)) / np.maximum((e1 - e0).max(1), 1e-9))
     uv = uv * (np.minimum(k, 1e3) * iw)[isl][pid][:, None] + isl[pid][:, None] * np.array([[100.0, 0]])
     T, TI = [], []
     for q in range(1, int(tot.max()) - 1):
         ok = tot > q + 1
         T.append(np.stack([uv[start[ok]], uv[start[ok] + q], uv[start[ok] + q + 1]], 1)), TI.append(isl[ok])
     T, TI = np.concatenate(T), np.concatenate(TI)
-    cells = 700 if m > 600 else 520
+    cells = 900 if m > 6000 else 700 if m > 600 else 520
+    print(f'  {o.name}: packing {m} islands of {n} faces', flush=True)
     t0 = time.time()
     placed = pack.pack(T, TI, m, cells=cells, pad=1, fill=.62)
     again = pack.pack(T, TI, m, cells=cells, pad=1, fill=placed[-2])
@@ -115,6 +145,7 @@ def bake(g):
         o.data.uv_layers[0].name = 'UVMap'
         if o.modifiers:
             bl.apply_modifiers(o)
+        tag(o)
     low = bl.join(obs, g)
     if g in LM and g != 'top':
         pass

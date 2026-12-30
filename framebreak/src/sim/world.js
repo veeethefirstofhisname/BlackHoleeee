@@ -162,7 +162,7 @@ export class Fighter {
     return max(this.def.radius + this.foe.def.radius, c.reach - .20)
   }
   physics() {
-    const w = this.world, air = this.y > 0 || this.vy > 0
+    const w = this.world, air = this.y > 0 || this.vy > 0 || (this.state === 'ringout' && this.y > RULES.drop)       // past the rim there is no stage to stop the fall
     if (this.state === 'grabbed') return
     if (air) {
       let g = RULES.gravity
@@ -183,7 +183,7 @@ export class Fighter {
   }
   touchdown(v) {
     this.emit('land', { pos: [this.x, this.y, this.z], v, state: this.state })
-    if (this.state === 'ringout') { this.vx = this.vz = 0; return }
+    if (this.state === 'ringout') { this.vx *= .3; this.vz *= .3; if (this.clipName !== 'knockdown') this.play('knockdown', { blend: 2 }); return }
     if (this.state === 'launch') {
       if (this.bounce) { this.bounce = false; this.vy = min(4.6, -v * .42); this.y = .01; this.emit('bounce', { pos: [this.x, 0, this.z] }); return }
       this.state = 'down'; this.play('knockdown'); this.timer = 0; this.vx *= .45; this.vz *= .45; this.emit('slam', { pos: [this.x, 0, this.z], power: min(1, -v / 9) }); return

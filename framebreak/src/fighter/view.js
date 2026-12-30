@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { ClipPack, Pose, sample, blend } from './clips.js'
 import { Chains } from './chains.js'
-import { dress, fighterUniforms, inkHull } from '../render/materials.js'
+import { dress, fighterUniforms, inkHull, shared } from '../render/materials.js'
 import { clamp, lerp, damp, smooth, rng } from '../core/math.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -109,6 +109,10 @@ export class FighterView {
     const same = f.panim === f.anim
     let fr = f.f
     if (same) { let p = f.pf ?? f.f; if (f.clip.loop && p > f.f) p -= f.clip.frames; fr = p + (f.f - p) * a } else fr = Math.max(0, f.f - 1 + a)
+    // hit-stop: the striker keeps creeping through the blow, the struck body stops dead and rattles
+    const hurt = f.stop > 0 && (f.state === 'hit' || f.state === 'launch' || f.state === 'stagger' || f.state === 'block' || f.state === 'grabbed')
+    if (f.stop > 0 && !hurt) { this.creep = Math.min(.55, (this.creep || 0) + dt * 5); fr = Math.min(f.clip.frames, fr + this.creep) } else this.creep = 0
+    if (hurt) { if (!this.rattle) this.rattle = { t: 0, a: Math.min(.034, .008 + f.stop * .0036) * (f.state === 'block' ? .55 : 1) }; this.rattle.t += dt } else this.rattle = null
     if (this.seen !== f.anim) { this.from.copy(this.cur); this.seen = f.anim; this.bt = 0; this.bl = this.fresh ? f.blend : 0; this.fresh = true }
     sample(this.pack, f.clip, fr, this.pose)
     let P = this.pose
@@ -118,7 +122,8 @@ export class FighterView {
     if (w < 1) blend(this.from, P, w, this.cur); else this.cur.copy(P)
     let d = f.yaw - f.pyaw; d = Math.atan2(Math.sin(d), Math.cos(d))
     this.x = lerp(f.px, f.x, a); this.y = lerp(f.py, f.y, a); this.z = lerp(f.pz, f.z, a); this.yaw = f.pyaw + d * a
-    this.group.position.set(this.x, this.y, this.z); this.group.rotation.set(0, this.yaw, 0)
+    const rt = this.rattle ? this.rattle.a * Math.exp(-this.rattle.t * 11) * (Math.floor(this.rattle.t * 30) % 2 ? -1 : 1) : 0
+    this.group.position.set(this.x + Math.sin(this.yaw) * rt, this.y, this.z + Math.cos(this.yaw) * rt); this.group.rotation.set(0, this.yaw, 0)
     this.apply(this.cur)
     this.recoil(dt, f.stop > 0)
     this.group.updateMatrixWorld(true)
@@ -194,7 +199,7 @@ export class FighterView {
       if (h.bone && k !== 0) { _v.copy(h.local); h.bone.localToWorld(_v); u.uHit.value[i].set(_v.x, _v.y, _v.z, h.power * k); u.uHitDir.value[i].set(h.dir.x, h.dir.y, h.dir.z, h.r) } else u.uHit.value[i].w = 0
     })
     this.flash = Math.max(0, this.flash - dt * 7.5)
-    u.uFlash.value.w = this.flash * .35
+    u.uFlash.value.w = this.flash * .35 * shared.calm.value
     if (f.hp !== undefined) u.uGrime.value = damp(u.uGrime.value, clamp(1.05 - f.hp / 900, 0, 1), 3, dt)
     const phasing = f.clipName === 'phase' && f.f > 2 && f.f < 30, fr = f.f
     u.uPhase.value = damp(u.uPhase.value, phasing ? smooth(2, 7, fr) * (1 - smooth(23, 30, fr)) : 0, 26, dt)
@@ -223,7 +228,7 @@ export class FighterView {
       m.skeleton.update()
       src.forEach((i, k) => { m.getVertexPosition(i, _v); _v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); _v.toArray(pos, k * 3); skinNormal(m, i, _u); _u.applyMatrix3(nm.getNormalMatrix(_mm.multiplyMatrices(inv, m.matrixWorld))).normalize().toArray(nor, k * 3) })
       part.setAttribute('position', new THREE.BufferAttribute(pos, 3)); part.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
-      for (const k of ['uv', 'uv1', '_detail', '_over', 'color']) { const A = g.attributes[k]; if (!A) continue; const arr = new Float32Array(src.length * A.itemSize); src.forEach((i, j) => { for (let c = 0; c < A.itemSize; c++) arr[j * A.itemSize + c] = A.getComponent(i, c) }); part.setAttribute(k, new THREE.BufferAttribute(arr, A.itemSize)) }
+      for (const k of ['uv', 'uv1', '_detail', '_over', '_ink', 'color']) { const A = g.attributes[k]; if (!A) continue; const arr = new Float32Array(src.length * A.itemSize); src.forEach((i, j) => { for (let c = 0; c < A.itemSize; c++) arr[j * A.itemSize + c] = A.getComponent(i, c) }); part.setAttribute(k, new THREE.BufferAttribute(arr, A.itemSize)) }
       part.setIndex(idx)
       const M = new THREE.Mesh(part, m.material); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; fist.add(M)
       this.mod.arm.push({ mesh: m, full: g, less })

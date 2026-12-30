@@ -1,0 +1,422 @@
+[
+ {
+  "fighter": "ronin",
+  "move": "light_1",
+  "active": [
+   6,
+   10
+  ],
+  "peak_frame": 7,
+  "peak_speed": 36.2,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.86,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "ronin",
+  "move": "light_2",
+  "active": [
+   7,
+   12
+  ],
+  "peak_frame": 8,
+  "peak_speed": 33.8,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.91,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "ronin",
+  "move": "light_3",
+  "active": [
+   14,
+   19
+  ],
+  "peak_frame": 13,
+  "peak_speed": 54,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.77,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "ronin",
+  "move": "heavy",
+  "active": [
+   17,
+   22
+  ],
+  "peak_frame": 17,
+  "peak_speed": 51,
+  "point": "tip",
+  "hip_before": 0.97,
+  "hip_at_hit": 0.75,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "ronin",
+  "move": "launcher",
+  "active": [
+   15,
+   20
+  ],
+  "peak_frame": 17,
+  "peak_speed": 41.2,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.93,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "ronin",
+  "move": "sweep",
+  "active": [
+   13,
+   20
+  ],
+  "peak_frame": 18,
+  "peak_speed": 47.4,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.47,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "ronin",
+  "move": "special",
+  "active": [
+   18,
+   21
+  ],
+  "peak_frame": 18,
+  "peak_speed": 46.4,
+  "point": "tip",
+  "hip_before": 0.9,
+  "hip_at_hit": 0.86,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "ronin",
+  "move": "counter_hit",
+  "active": [
+   10,
+   15
+  ],
+  "peak_frame": 3,
+  "peak_speed": 22.6,
+  "point": "tip",
+  "hip_before": 0.83,
+  "hip_at_hit": 0.78,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "light_1",
+  "active": [
+   6,
+   8
+  ],
+  "peak_frame": 4,
+  "peak_speed": 23.7,
+  "point": "fist_l",
+  "hip_before": 0.98,
+  "hip_at_hit": 0.96,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "light_2",
+  "active": [
+   8,
+   11
+  ],
+  "peak_frame": 8,
+  "peak_speed": 19.9,
+  "point": "fist_r",
+  "hip_before": 0.98,
+  "hip_at_hit": 0.94,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "outlaw",
+  "move": "light_3",
+  "active": [
+   14,
+   18
+  ],
+  "peak_frame": 13,
+  "peak_speed": 29.5,
+  "point": "fist_l",
+  "hip_before": 1.08,
+  "hip_at_hit": 1.1,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "heavy",
+  "active": [
+   15,
+   19
+  ],
+  "peak_frame": 15,
+  "peak_speed": 31.9,
+  "point": "fist_r",
+  "hip_before": 0.98,
+  "hip_at_hit": 0.87,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "launcher",
+  "active": [
+   17,
+   21
+  ],
+  "peak_frame": 16,
+  "peak_speed": 29.6,
+  "point": "fist_l",
+  "hip_before": 1.08,
+  "hip_at_hit": 1.1,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "sweep",
+  "active": [
+   29,
+   33
+  ],
+  "peak_frame": 29,
+  "peak_speed": 40.9,
+  "point": "fist_r",
+  "hip_before": 0.98,
+  "hip_at_hit": 0.61,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "special",
+  "active": [
+   20,
+   26
+  ],
+  "peak_frame": 15,
+  "peak_speed": 26,
+  "point": "fist_r",
+  "hip_before": 0.98,
+  "hip_at_hit": 0.74,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "outlaw",
+  "move": "counter_hit",
+  "active": [
+   9,
+   14
+  ],
+  "peak_frame": 7,
+  "peak_speed": 14.9,
+  "point": "fist_l",
+  "hip_before": 0.91,
+  "hip_at_hit": 0.91,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "light_1",
+  "active": [
+   5,
+   7
+  ],
+  "peak_frame": 3,
+  "peak_speed": 20.4,
+  "point": "mid_r",
+  "hip_before": 0.82,
+  "hip_at_hit": 0.81,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "light_2",
+  "active": [
+   7,
+   11
+  ],
+  "peak_frame": 6,
+  "peak_speed": 27.4,
+  "point": "tip_l",
+  "hip_before": 0.82,
+  "hip_at_hit": 0.8,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "hunter",
+  "move": "light_3",
+  "active": [
+   11,
+   15
+  ],
+  "peak_frame": 9,
+  "peak_speed": 23.4,
+  "point": "tip_r",
+  "hip_before": 0.84,
+  "hip_at_hit": 0.76,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "heavy",
+  "active": [
+   16,
+   21
+  ],
+  "peak_frame": 14,
+  "peak_speed": 46.1,
+  "point": "tip_r",
+  "hip_before": 0.82,
+  "hip_at_hit": 0.66,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "launcher",
+  "active": [
+   14,
+   19
+  ],
+  "peak_frame": 13,
+  "peak_speed": 38.4,
+  "point": "tip_r",
+  "hip_before": 0.89,
+  "hip_at_hit": 1,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "sweep",
+  "active": [
+   25,
+   31
+  ],
+  "peak_frame": 23,
+  "peak_speed": 36.8,
+  "point": "tip_r",
+  "hip_before": 0.82,
+  "hip_at_hit": 0.48,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "hunter",
+  "move": "counter_hit",
+  "active": [
+   7,
+   13
+  ],
+  "peak_frame": 5,
+  "peak_speed": 33.3,
+  "point": "tip_r",
+  "hip_before": 0.76,
+  "hip_at_hit": 0.65,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "tempest",
+  "move": "light_1",
+  "active": [
+   6,
+   9
+  ],
+  "peak_frame": 4,
+  "peak_speed": 20.8,
+  "point": "palm_l",
+  "hip_before": 0.81,
+  "hip_at_hit": 0.8,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "tempest",
+  "move": "light_2",
+  "active": [
+   8,
+   13
+  ],
+  "peak_frame": 10,
+  "peak_speed": 16,
+  "point": "palm_r",
+  "hip_before": 0.81,
+  "hip_at_hit": 0.8,
+  "frames_to_settle_after_active": 1
+ },
+ {
+  "fighter": "tempest",
+  "move": "light_3",
+  "active": [
+   20,
+   27
+  ],
+  "peak_frame": 22,
+  "peak_speed": 17.6,
+  "point": "palm_r",
+  "hip_before": 0.81,
+  "hip_at_hit": 0.77,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "tempest",
+  "move": "heavy",
+  "active": [
+   16,
+   22
+  ],
+  "peak_frame": 14,
+  "peak_speed": 22.7,
+  "point": "palm_l",
+  "hip_before": 0.81,
+  "hip_at_hit": 0.71,
+  "frames_to_settle_after_active": 0
+ },
+ {
+  "fighter": "tempest",
+  "move": "launcher",
+  "active": [
+   15,
+   20
+  ],
+  "peak_frame": 16,
+  "peak_speed": 18,
+  "point": "foot_r",
+  "hip_before": 0.86,
+  "hip_at_hit": 0.9,
+  "frames_to_settle_after_active": 13
+ },
+ {
+  "fighter": "tempest",
+  "move": "sweep",
+  "active": [
+   14,
+   21
+  ],
+  "peak_frame": 18,
+  "peak_speed": 15.9,
+  "point": "knee_r",
+  "hip_before": 0.81,
+  "hip_at_hit": 0.37,
+  "frames_to_settle_after_active": 8
+ },
+ {
+  "fighter": "tempest",
+  "move": "counter_hit",
+  "active": [
+   13,
+   18
+  ],
+  "peak_frame": 11,
+  "peak_speed": 7.8,
+  "point": "palm_r",
+  "hip_before": 0.76,
+  "hip_at_hit": 0.71,
+  "frames_to_settle_after_active": 0
+ }
+]

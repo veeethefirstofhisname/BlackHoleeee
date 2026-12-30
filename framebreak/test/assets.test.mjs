@@ -1,0 +1,21 @@
+// Shipped assets: every clip the simulation and the show ask for exists, models are right side out, nothing is oversized.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { packs, names } from './util.js'
+import { FIGHTERS } from '../src/sim/moves/index.js'
+const root = fileURLToPath(new URL('..', import.meta.url))
+test('every move has its clip, active frames fall inside it, and strike points exist', () => {
+  for (const n of names) for (const [k, m] of Object.entries(FIGHTERS[n].moves)) { const c = packs[n].get(m.clip); for (const h of m.hits) { assert.ok(h.at[1] <= c.frames, `${n} ${k}`); for (const p of h.pts) assert.ok(p in packs[n].index, `${n} ${k} ${p}`) } if (m.cancel) assert.ok(m.cancel.to <= c.frames, `${n} ${k} cancel`) }
+})
+test('at least twenty distinct states per fighter, none a mirror of another', () => {
+  for (const n of names) { const p = packs[n], C = Object.values(p.clips), pick = c => Array.from({ length: 12 }, (_, i) => Math.round(i * (c.n - 1) / 11)); const f = C.map(c => pick(c).map(t => Array.from(c.q.subarray(t * p.nb * 4, (t + 1) * p.nb * 4)))); let distinct = 0; const sw = p.bones.map(b => p.bones.indexOf(b.endsWith('_l') ? b.slice(0, -1) + 'r' : b.endsWith('_r') ? b.slice(0, -1) + 'l' : b)); const body = p.bones.map((b, i) => i).filter(i => !/thumb|index|middle|ring|pinky|eye|ram|coil|blade|saya|weapon|root/.test(p.bones[i]) && sw[i] >= 0); const ang = (A, B, m) => { let s = 0, k = 0; for (let t = 0; t < 12; t++) for (const i of body) { const j = m ? sw[i] : i, a = i * 4, b = j * 4, x = A[t], y = B[t], d = m ? x[a] * y[b] - x[a + 1] * y[b + 1] - x[a + 2] * y[b + 2] + x[a + 3] * y[b + 3] : x[a] * y[b] + x[a + 1] * y[b + 1] + x[a + 2] * y[b + 2] + x[a + 3] * y[b + 3]; s += 2 * Math.acos(Math.min(1, Math.abs(d) / 32767 / 32767)); k++ } return s / k * 57.3 }
+    for (let i = 0; i < C.length; i++) { let min = 99; for (let j = 0; j < i; j++) min = Math.min(min, ang(f[i], f[j], false), ang(f[i], f[j], true)); if (min > 3.0) distinct++ } assert.ok(distinct >= 20, `${n}: ${distinct}`); console.log(`# ${n}: ${C.length} clips, ${distinct} differ from every earlier clip and its mirror by more than 3 degrees per joint`) }
+})
+test('models are right side out', { skip: !readdirSync(root + 'tools').includes('node_modules') }, () => { const r = spawnSync(process.execPath, ['tools/winding.mjs', ...[...names, 'dragon'].map(n => `assets/fighters/${n}.glb`)], { cwd: root, encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout) })
+test('every sound cue the game plays exists', () => {
+  const list = JSON.parse(readFileSync(root + 'assets/audio/sounds.json')), have = new Set(Object.values(list.files).flat().map(c => c.name.split('~')[0])), src = ['src/main.js', 'src/game/show.js', 'src/game/stations.js', 'src/ui/slate.js', 'src/game/training.js'].map(f => readFileSync(root + f, 'utf8')).join('\n'), want = new Set([...src.matchAll(/(?:snd|play|au|song|ambience)\('([a-z_0-9]+)'/g)].map(m => m[1]).filter(n => !['entrance', 'select', 'idle', 'jump', 'fall', 'land', 'walk_f'].includes(n) || have.has(n))); for (const n of want) if (!/_$/.test(n)) assert.ok(have.has(n), n); for (const f of names) for (const p of ['super_', 'charge_', 'win_']) assert.ok(have.has(p + f), p + f)
+})
+test('no file is too big to host', () => { const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.name === 'node_modules' ? [] : e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]); let t = 0; for (const f of walk(root + 'assets')) { const s = statSync(f).size; t += s; assert.ok(s < 25e6, f) } assert.ok(t < 60e6, `${(t / 1e6).toFixed(0)} MB`) })

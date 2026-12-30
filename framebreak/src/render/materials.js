@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 
 export const shared = {
-  detail: { value: null }, time: { value: 0 }, boil: { value: 0 }, prev: { value: null }, res: { value: new THREE.Vector2(1, 1) }, env: { value: null }
+  detail: { value: null }, time: { value: 0 }, boil: { value: 0 }, prev: { value: null }, res: { value: new THREE.Vector2(1, 1) }, env: { value: null }, calm: { value: 1 }          // calm: 1 full flashes, 0.2 reduced
 }
 export async function loadDetail(url) {
   const img = await createImageBitmap(await (await fetch(url)).blob())
@@ -18,11 +18,11 @@ export async function loadDetail(url) {
 const SCALE = [1, 11, 8, 5.5, 3.2, 16, 9, 11, 7, 6], POWER = [0, .55, .62, .50, .30, .34, .55, .50, .30, .35]
 
 const HEAD_V = `
-  attribute float _detail; attribute float _over; varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
+  attribute float _detail; attribute float _over; attribute float _ink; varying float vSteel; varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
   uniform vec4 uHit[2]; uniform vec4 uHitDir[2]; uniform float uSquash; uniform float uPhase; uniform float time;
 `
 const BODY_V = `
-  vDet=_detail; vFab=uv1; vRest=position;
+  vDet=_detail; vFab=uv1; vRest=position; vSteel=1.-step(.5,_ink);
   {
     mat3 mR=mat3(modelMatrix); vec3 w=(modelMatrix*vec4(transformed,1.)).xyz;
     // dents: push the surface away from the blow, bulge a ring around it so volume is roughly kept
@@ -32,7 +32,7 @@ const BODY_V = `
   }
 `
 const HEAD_F = `
-  varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
+  varying float vSteel; varying float vDet; varying vec2 vFab; varying vec3 vRest; varying vec3 vW;
   uniform sampler2DArray uDetail; uniform float uBoil, uDetailAmt, uPhase, uGrime, uSkip, uGlow, uWet, time; uniform vec3 uTint; uniform vec4 uFlash; uniform sampler2D uPrev; uniform vec2 uRes; uniform float uMedium;
   float hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float vns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+vec2(1.,1.)),f.x),f.y); }
@@ -75,12 +75,17 @@ export function dress(mat, kind, medium, per) {
         vec3 hard = dotNL * directLight.color;
         float ndl=dot(geometryNormal, directLight.direction); vec3 wrap=clamp((vec3(ndl)+vec3(.30,.13,.09))/(1.+vec3(.30,.13,.09)),0.,1.); wrap*=wrap*vec3(.65,.8,.85)+vec3(.35,.2,.15);
         vec3 irradiance = mix(wrap, vec3(dotNL), .35) * directLight.color;`).replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += hard * specularBRDF'))
+    // baked occlusion also closes deep places (mouth, collar) to the lamps, which cannot see into them
+    if (kind === 'skin' || kind === 'cloth') f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef USE_AOMAP\n { float dk=mix(' + (kind === 'skin' ? '.34' : '.45') + ',1.,smoothstep(' + (kind === 'skin' ? '.005,.09' : '.03,.42') + ',ambientOcclusion)); reflectedLight.directDiffuse*=dk; reflectedLight.directSpecular*=dk*dk; reflectedLight.indirectSpecular*=dk; }\n#endif')
     if (kind === 'cloth') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float fz=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),3.2); reflectedLight.indirectDiffuse += material.diffuseColor*fz*(.55+reflectedLight.directDiffuse*1.2); }`)
     if (kind === 'hair') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 q=dFdx(vViewPosition), p=dFdy(vViewPosition); vec2 a=dFdx(vFab), b=dFdy(vFab); vec3 T=normalize(q*b.y-p*a.y+1e-6); float th=dot(T,geometryViewDir); reflectedLight.indirectSpecular += vec3(.10,.10,.11)*pow(max(0.,1.-abs(th-.18)*1.6),18.)*(.4+dtl.b); }`)
     f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor*mix(1.,.58,uWet)+.0,.04,1.);')
     f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance*=uGlow;')
+    if (kind === 'gear') f = f.replace('#include <opaque_fragment>', `
+      if(vSteel>.5){ vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(normal)),viewMatrix); float box=smoothstep(.10,.42,R.y)*smoothstep(.98,.60,R.y)+.55*smoothstep(-.25,-.05,R.y)*smoothstep(.12,.0,R.y); outgoingLight+=metalnessFactor*vec3(.46,.50,.56)*(.16+box*.85)*(1.-.5*roughnessFactor); }        // a long soft box, so a blade never reads as a black stick in a dark room
+      #include <opaque_fragment>`)
     f = f.replace('#include <opaque_fragment>', `
       outgoingLight += uFlash.rgb*uFlash.a*(.06+.94*pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.2));
       if(uSkip>.001){ // ink skip: the figure is only a few wet strokes for these frames
@@ -92,7 +97,7 @@ export function dress(mat, kind, medium, per) {
       #include <opaque_fragment>`)
     s.fragmentShader = f
   }
-  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb5'
+  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb8'
   return m
 }
 

@@ -117,7 +117,7 @@ export class Show {
   ev_jump(e) { this.vfx.ringDust(e.pos[0], 0, e.pos[2], .3, .3); this.snd('jump', e.pos, .5) }
   ev_dash(e) { const f = this.world.fighters[e.who], m = this.medium(e.who); this.vfx.ringDust(e.pos[0], 0, e.pos[2], .35, .35); this.snd({ clay: 'dash', ink: 'dash_ink', steel: 'dash_steel', water: 'dash_water' }[m], e.pos, .6); if (m === 'water') this.arena.boards.stamp('water', e.pos[0], e.pos[2], .8, SPR.wet, .7) }
   ev_wall(e) { const [x, y, z] = e.pos; this.vfx.shed(this.medium(e.who), e.pos, e.n, .8); this.vfx.many(12, i => ({ x: x + e.n[0] * .1, y: y + R.gauss() * .3, z: z + e.n[2] * .1, vx: e.n[0] * 1.5 + R.gauss(), vy: R(), vz: e.n[2] * 1.5 + R.gauss(), s: .2, s1: .8, life: .6, spr: SPR.smoke + (i & 7), c: HUE.dust, a: .5, drag: 3 })); this.snd('wall', e.pos, 1); this.dir.kick([-e.n[0], 0, -e.n[2]], 2.0, 2.2); this.arena.jolt(x, z, 1) }
-  ev_ringout(e) { const v = this.v(e.who); this.dir.ringout(v, e.n); this.snd('ringout', e.pos, 1); this.slowmo(.45, .5) }
+  ev_ringout(e) { const v = this.v(e.who); this.dir.ringout(v, e.n); { const f = V(-e.n[0], 0, -e.n[2]), l = V(f.z, 0, -f.x), o = V(e.n[0] * 7.0, 0, e.n[2] * 7.0); this.arena.aim({ lift: 0, p: (a, b, u, out = V()) => out.set(o.x + f.x * a + l.x * b, FLOOR_Y + u, o.z + f.z * a + l.z * b) }, { key: [.6, -2.0, 3.6, '#ffdcb4', 60], fill: [1.4, 2.2, 3.2, '#ffd2a0', 22], rimL: [-2.2, -1.2, 2.8, '#a9ceff', 46], rimR: [-2.0, 1.6, 2.6, '#a9ceff', 40] }, 5) } this.snd('ringout', e.pos, 1); this.slowmo(.45, .5) }
   ev_empty(e) { this.snd('empty', null, .5); this.game.hud?.empty?.(e.who) }
   ev_flash(e) { const v = this.v(e.who); this.sup = { who: e.who, id: v.name, stage: 'windup' }; this.dir.windup(v); this.snd('super_start', e.pos, 1); this.snd('super_' + v.name, e.pos, .9); this.arena.setMood({ house: .20, spots: .55, sign: .35, bulbs: .25, chase: 1, rim: 1.5, key: 1.1, tint: { clay: [1.1, .86, .7], ink: [1, .85, .85], steel: [1.1, .82, .6], water: [.7, .95, 1.15] }[v.medium] }, .18); v.emote('grit', .7, .5); this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .2, s1: 2.6, life: .4, spr: SPR.ring, c: { clay: [2, 1, .5], ink: [1.5, .2, .2], steel: [3, 1.3, .3], water: [.6, 1.5, 2] }[v.medium], mode: 1 }) }
   ev_super(e) {
@@ -178,13 +178,13 @@ export class Show {
     }
   }
   ev_whiff() { }
-  ev_round(e) { const tr = this.world.rules.training; this.dir.cut(); if (!tr) this.dir.intro(this.world.round === 1); this.look.mono = 0; this.sup = null; this.arena.setMood({}, .3); for (const v of this.views) { v.fresh = false; v.chains.reset(); v.scarf && (v.scarf.fresh = true); v.trails.forEach(t => t.clear()); for (const p of v.mod?.plates || []) { p.lost = false; p.mode = null; p.rigid.visible = false; p.mesh.visible = true } v.u.uGrime.value *= .5 } if (tr) this.game.hud?.reset(); else { this.game.hud?.round(this.world.round, this.world); this.snd('round', null, .8) } }
+  ev_round(e) { this.arena.aim(null); const tr = this.world.rules.training; this.dir.cut(); if (!tr) this.dir.intro(this.world.round === 1); this.look.mono = 0; this.sup = null; this.arena.setMood({}, .3); for (const v of this.views) { v.fresh = false; v.chains.reset(); v.scarf && (v.scarf.fresh = true); v.trails.forEach(t => t.clear()); for (const p of v.mod?.plates || []) { p.lost = false; p.mode = null; p.rigid.visible = false; p.mesh.visible = true } v.u.uGrime.value *= .5 } if (tr) this.game.hud?.reset(); else { this.game.hud?.round(this.world.round, this.world); this.snd('round', null, .8) } }
   ev_reset() { }
   ev_fight() { this.game.hud?.fight(); this.snd('bell', null, .9) }
   ev_ko(e) {
     const w = e.winner; this.game.hud?.ko(e); this.look.mono = 0; if (e.why !== 'ko' || !this.sup) this.sup = null; if (e.why === 'ko') { const v = this.v(w === null ? 0 : 1 - w), o = w === null ? null : this.v(w); this.slowmo(.18, .75); this.dir.ko(v, o); this.snd('ko', null, 1); this.arena.setMood({ house: .45, spots: 1.05, chase: 1, bulbs: 1.4 }, .3) } else if (e.why === 'time') this.snd('bell', null, 1)
   }
-  ev_pose(e) { this.dir.victory(this.v(e.who), this.v(1 - e.who)); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
+  ev_pose(e) { this.arena.aim(null, null, 6); this.dir.victory(this.v(e.who), this.v(1 - e.who)); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
   ev_match(e) { this.game.onMatch?.(e) }
   ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } if (e.id === 'dash_slash') this.after(.22, () => { }) }
   // -- projectiles as objects -------------------------------------------------------------------------------------------------------
@@ -235,7 +235,7 @@ export class Show {
     v.world('pelvis', _c); const h = _c.y - y0; this.contact.put(_c.x, y0, _c.z, 1.5, 1.5, 0, .44 * clamp(1.5 - h * .72)); if (h < .55) { v.world('chest', _c); this.contact.put(_c.x, y0, _c.z, 1.1, 1.1, 0, .5) }
   }
   attach(v, f, dt, cam) {
-    const atk = f.state === 'attack' || f.state === 'grabbed' || f.clipName === 'victory' || f.clipName === 'entrance' || f.clipName === 'select', inv = dt > 1e-5 ? 1 / dt : 0, fast = (i, p, k) => { const s = v.last[i].distanceTo(p) * inv; v.last[i].copy(p); return s > k && s < 90 }
+    const atk = f.state === 'attack' || f.clipName === 'victory' || f.clipName === 'entrance' || f.clipName === 'select', inv = dt > 1e-5 ? 1 / dt : 0, fast = (i, p, k) => { const s = v.last[i].distanceTo(p) * inv; v.last[i].copy(p); return s > k && s < 90 }
     if (v.name === 'ronin') {
       const b = v.bones.weapon_r, [lo, hi] = v.meta.meta.blade; _a.set(0, lo, 0).applyMatrix4(b.matrixWorld); _b.set(0, hi + .02, 0).applyMatrix4(b.matrixWorld); const on = fast(0, _b, 5.5) && atk; v.trails[0].push(_a.lerp(_b, .52), _b, on); if (on && R() < .35) this.vfx.drips(_b.toArray(), 'ink', 1)
       const up = f.shieldUp; v.ensoK = damp(v.ensoK || 0, up ? 1 : 0, up ? 16 : 9, dt); v.ensoHit = max(0, (v.ensoHit || 0) - dt * 4)

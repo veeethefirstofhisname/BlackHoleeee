@@ -126,6 +126,9 @@ def fighter(name):
     sc = bpy.context.scene
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     pack_images(2048)
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and (k := bl.right_side_out(o)):
+            print(f'  {o.name}: {k} parts turned right side out')
     meta, clips = read_pack(name)
     arm = rig.data
     # controls ------------------------------------------------------------------------------------

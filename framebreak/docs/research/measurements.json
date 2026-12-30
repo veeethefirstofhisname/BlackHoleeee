@@ -1,0 +1,162 @@
+{
+ "greatsword": [
+  {
+   "contact": 49,
+   "peak_speed_frame": 45,
+   "peak_speed": 13.1,
+   "speed_at_contact": 1.5,
+   "pelvis_leads_chest_by": 0,
+   "hip_at_contact": 0.681,
+   "hip_highest_before": 0.858,
+   "frames_until_tip_is_slow": 0
+  },
+  {
+   "contact": 90,
+   "peak_speed_frame": 89,
+   "peak_speed": 45.6,
+   "speed_at_contact": 43.8,
+   "pelvis_leads_chest_by": 1,
+   "hip_at_contact": 0.84,
+   "hip_highest_before": 0.89,
+   "frames_until_tip_is_slow": null
+  },
+  {
+   "contact": 110,
+   "peak_speed_frame": 117,
+   "peak_speed": 51.3,
+   "speed_at_contact": 42.6,
+   "pelvis_leads_chest_by": 3,
+   "hip_at_contact": 0.741,
+   "hip_highest_before": 0.904,
+   "frames_until_tip_is_slow": 29
+  },
+  {
+   "contact": 159,
+   "peak_speed_frame": 158,
+   "peak_speed": 61.5,
+   "speed_at_contact": 43.1,
+   "pelvis_leads_chest_by": 3,
+   "hip_at_contact": 0.593,
+   "hip_highest_before": 1.209,
+   "frames_until_tip_is_slow": 2
+  }
+ ],
+ "spear": [
+  {
+   "contact": 50,
+   "peak_speed_frame": 57,
+   "peak_speed": 12.5,
+   "speed_at_contact": 4.7,
+   "pelvis_leads_chest_by": 1,
+   "hip_at_contact": 0.686,
+   "hip_highest_before": 0.799,
+   "frames_until_tip_is_slow": null
+  },
+  {
+   "contact": 65,
+   "peak_speed_frame": 74,
+   "peak_speed": 17.9,
+   "speed_at_contact": 6.8,
+   "pelvis_leads_chest_by": 0,
+   "hip_at_contact": 0.729,
+   "hip_highest_before": 0.799,
+   "frames_until_tip_is_slow": null
+  },
+  {
+   "contact": 148,
+   "peak_speed_frame": 147,
+   "peak_speed": 27.4,
+   "speed_at_contact": 24.9,
+   "pelvis_leads_chest_by": 5,
+   "hip_at_contact": 0.585,
+   "hip_highest_before": 0.985,
+   "frames_until_tip_is_slow": 6
+  }
+ ],
+ "daggers": [
+  {
+   "contact": 43,
+   "peak_speed_frame": 52,
+   "peak_speed": 9.1,
+   "speed_at_contact": 7.6,
+   "pelvis_leads_chest_by": 0,
+   "hip_at_contact": 0.56,
+   "hip_highest_before": 0.809,
+   "frames_until_tip_is_slow": null
+  },
+  {
+   "contact": 88,
+   "peak_speed_frame": 93,
+   "peak_speed": 18.8,
+   "speed_at_contact": 2.5,
+   "pelvis_leads_chest_by": -5,
+   "hip_at_contact": 0.735,
+   "hip_highest_before": 1.117,
+   "frames_until_tip_is_slow": null
+  },
+  {
+   "contact": 126,
+   "peak_speed_frame": 133,
+   "peak_speed": 14.0,
+   "speed_at_contact": 10.1,
+   "pelvis_leads_chest_by": -3,
+   "hip_at_contact": 1.34,
+   "hip_highest_before": 1.339,
+   "frames_until_tip_is_slow": 28
+  },
+  {
+   "contact": 149,
+   "peak_speed_frame": 146,
+   "peak_speed": 31.9,
+   "speed_at_contact": 13.0,
+   "pelvis_leads_chest_by": 0,
+   "hip_at_contact": 0.537,
+   "hip_highest_before": 1.34,
+   "frames_until_tip_is_slow": 4
+  }
+ ],
+ "hammer": [
+  {
+   "contact": 47,
+   "peak_speed_frame": 33,
+   "peak_speed": 4.0,
+   "speed_at_contact": 0.4,
+   "pelvis_leads_chest_by": 7,
+   "hip_at_contact": 0.63,
+   "hip_highest_before": 0.82,
+   "frames_until_tip_is_slow": 0
+  },
+  {
+   "contact": 138,
+   "peak_speed_frame": 135,
+   "peak_speed": 47.3,
+   "speed_at_contact": 23.3,
+   "pelvis_leads_chest_by": 1,
+   "hip_at_contact": 0.587,
+   "hip_highest_before": 1.41,
+   "frames_until_tip_is_slow": 1
+  }
+ ],
+ "bow": [
+  {
+   "contact": 50,
+   "peak_speed_frame": 57,
+   "peak_speed": 39.0,
+   "speed_at_contact": 0.1,
+   "pelvis_leads_chest_by": -1,
+   "hip_at_contact": 0.819,
+   "hip_highest_before": 0.839,
+   "frames_until_tip_is_slow": 0
+  },
+  {
+   "contact": 146,
+   "peak_speed_frame": 147,
+   "peak_speed": 33.4,
+   "speed_at_contact": 1.3,
+   "pelvis_leads_chest_by": -10,
+   "hip_at_contact": 1.398,
+   "hip_highest_before": 1.474,
+   "frames_until_tip_is_slow": 0
+  }
+ ]
+}

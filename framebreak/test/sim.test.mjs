@@ -227,3 +227,8 @@ test('a winner knocked down on the final blow stands up, poses and the match sti
   A.state = 'down'; A.play('down'); B.wins = 0; A.wins = 1; B.hp = 0; B.koed = true; w.finish('ko')
   const ev = idle(w, 900); assert.equal(w.phase, 'over'); assert.ok(ev.some(e => e.t === 'pose' && e.who === 0)); assert.equal(w.winner, 0)
 })
+
+test('a fighter knocked out of the ring lands on the workshop floor and lies there', () => {
+  const w = duel('outlaw', 'ronin', 1.2), B = w.fighters[1]; B.x = RULES.ring + .1; B.z = 0; B.state = 'launch'; B.play('launched'); B.vx = 5; B.vy = 3; B.y = .3
+  idle(w, 150); assert.equal(B.state, 'ringout'); assert.equal(B.y, RULES.drop); assert.equal(B.clipName, 'knockdown'); assert.ok(B.point('chest')[1] < RULES.drop + .45, `chest ${B.point('chest')[1].toFixed(2)}`)
+})

@@ -19,17 +19,17 @@ class Sprites {
     this.ip = A('ip', 4); this.iv = A('iv', 4); this.ic = A('ic', 4); this.ix = A('ix', 4)
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, toneMapped: false,
-      uniforms: { a: { value: atlas }, uPrev: shared.prev, uRes: shared.res, amb: { value: V(.55, .47, .40) }, key: { value: V(1.5, 1.2, .9) } },
+      uniforms: { a: { value: atlas }, uPrev: shared.prev, uRes: shared.res, calm: shared.calm, amb: { value: V(.55, .47, .40) }, key: { value: V(1.5, 1.2, .9) } },
       vertexShader: `attribute vec4 ip, iv, ic, ix; varying vec2 vUv, vC; varying vec4 vCol; varying float vMode, vAge; 
         void main(){ vUv=position.xy+.5; vC=vec2(mod(ix.y+.5,8.)-.5, floor((ix.y+.5)/8.)); vCol=ic; vMode=ix.z; vAge=ix.w;
           vec4 m=viewMatrix*vec4(ip.xyz,1.); vec2 q=position.xy*ip.w; float st=iv.w;
           if(st>0.){ vec3 v=mat3(viewMatrix)*iv.xyz; float l=length(v.xy); vec2 d=l>1e-4?v.xy/l:vec2(1.,0.); q=d*position.x*(ip.w+l*st)+vec2(-d.y,d.x)*position.y*ip.w; }
           else { float c=cos(ix.x), s=sin(ix.x); q=mat2(c,s,-s,c)*q; }
           m.xy+=q; gl_Position=projectionMatrix*m; }`,
-      fragmentShader: `varying vec2 vUv, vC; varying vec4 vCol; varying float vMode, vAge; uniform sampler2D a, uPrev; uniform vec2 uRes; uniform vec3 amb, key;
+      fragmentShader: `varying vec2 vUv, vC; varying vec4 vCol; varying float vMode, vAge; uniform sampler2D a, uPrev; uniform vec2 uRes; uniform vec3 amb, key; uniform float calm;
         void main(){ float t=texture2D(a,(vC+vec2(vUv.x,1.-vUv.y))/8.).a; vec2 q=vUv*2.-1.;
           if(vMode<.5){ t*=smoothstep(1.05,.55,dot(q,q)); float e=t*vCol.a; vec3 L=amb+key*(.35+.65*smoothstep(-1.,1.,q.y-q.x*.4)); gl_FragColor=vec4(vCol.rgb*L*e,e); }          // dust, steam
-          else if(vMode<1.5) gl_FragColor=vec4(vCol.rgb*t*vCol.a,0.);                                                                                                         // light
+          else if(vMode<1.5) gl_FragColor=vec4(min(vCol.rgb,vec3(.6+9.*calm))*t*vCol.a*mix(.45,1.,calm),0.);                                                                                                         // light
           else if(vMode<2.5){ float e=smoothstep(vAge*.75,vAge*.75+.22,t)*vCol.a; gl_FragColor=vec4(vCol.rgb*e,e); }                                                          // wet ink, eroding
           else { vec2 o=q*t*.05; vec3 bg=texture2D(uPrev,gl_FragCoord.xy/uRes+o).rgb; float e=smoothstep(.05,.35,t)*vCol.a; gl_FragColor=vec4((bg*vec3(.72,.92,1.)*.9+vCol.rgb*(t*t*.9+smoothstep(.75,1.,t)*1.6))*e,e); } // droplets
         }` }))

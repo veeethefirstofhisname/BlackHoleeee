@@ -335,6 +335,7 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
                 bl.link(q)
                 c.append(q)
             high = bl.join(c, f'{name}_{key}_high')
+            bl.right_side_out(high)
             for m in list(high.modifiers):
                 high.modifiers.remove(m)
             high.hide_render = True
@@ -347,6 +348,7 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             val = [imp.get(w[p.vertices[0]], 1.3 if w[p.vertices[0]].startswith(('hand',) + tuple(rig.FINGERS)) else .75) for p in o.data.polygons]
             o.data.attributes['importance'].data.foreach_set('value', np.array(val, dtype=np.float32))
         low = bl.join([p['obj'] for p in ps], f'{name}_{key}')
+        bl.right_side_out(low)
         all_low.append((key, low, high))
     write_meta(f)
     print(f'  joined {time.time() - t0:.1f}s', {k: sum(len(p.vertices) - 2 for p in o.data.polygons) for k, o, _ in all_low}, flush=True)

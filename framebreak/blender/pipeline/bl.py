@@ -288,3 +288,43 @@ def render(path):
     s = bpy.context.scene
     s.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
+
+
+def right_side_out(o):
+    """Flip every closed loose part that encloses negative volume. Vertices are matched by position, so seams do not hide a part."""
+    import bmesh
+    me = o.data
+    co = coords(o)
+    _, wid = np.unique(np.round(co / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    wid = wid.ravel()
+    par = list(range(wid.max() + 1))
+
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    F = [[int(wid[v]) for v in p.vertices] for p in me.polygons]
+    for f in F:
+        r = find(f[0])
+        for v in f[1:]:
+            par[find(v)] = r
+    vol, edges, faces = {}, {}, {}
+    for i, (f, p) in enumerate(zip(F, me.polygons)):
+        r = find(f[0])
+        c = co[list(p.vertices)]
+        vol[r] = vol.get(r, 0) + sum(float(np.dot(c[0], np.cross(c[k], c[k + 1]))) / 6 for k in range(1, len(c) - 1))
+        faces.setdefault(r, []).append(i)
+        e = edges.setdefault(r, {})
+        for a, b in zip(f, f[1:] + f[:1]):
+            if a != b:
+                e[min(a, b), max(a, b)] = e.get((min(a, b), max(a, b)), 0) + 1
+    bad = [r for r in vol if vol[r] < 0 and len(faces[r]) >= 6 and sum(n == 1 for n in edges[r].values()) <= .02 * len(edges[r])]
+    if bad:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.reverse_faces(bm, faces=[bm.faces[i] for r in bad for i in faces[r]])
+        bm.to_mesh(me)
+        bm.free()
+    return len(bad)

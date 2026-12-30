@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clamp, damp, lerp, rng } from '../core/math.js'
+import { shared } from './materials.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export const STAGE_R = 5.61, FLOOR_Y = -1.15
@@ -67,11 +68,11 @@ export class Arena {
     const data = await (await fetch(base + 'arena.json')).json(), A = new Arena(), step = (p, n = 1) => p.then(v => { onProgress(n); return v })
     A.data = data; A.meta = data.meta; A.pipe = pipe
     const names = Object.keys(data.sheets), tiles = [...new Set(Object.values(data.tiles).filter(t => t.tex).map(t => t.tex))]
-    const [gltf, chart, envt, sheets, tt] = await Promise.all([
-      step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'arena.glb')), step(tex(base + 'chart.webp', { mip: true })), step(tex(base + 'env.webp', { mip: false })),
+    const [gltf, far, chart, envt, sheets, tt] = await Promise.all([
+      step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'arena.glb')), step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'arena_far.glb')), step(tex(base + 'chart.webp', { mip: true })), step(tex(base + 'env.webp', { mip: false })),
       Promise.all(names.map(n => step(tex(base + `light_${n}.webp`)))), Promise.all(tiles.map(n => step(Promise.all([tex(base + n + '_c.webp', { srgb: true, repeat: true }), tex(base + n + '_n.webp', { repeat: true }), tex(base + n + '_a.webp', { repeat: true })]))))])
     A.sheets = Object.fromEntries(names.map((n, i) => [n, sheets[i]])); A.tiles = Object.fromEntries(tiles.map((n, i) => [n, tt[i]])); A.chart = chart
-    A.build(gltf.scene, atlas, envt); return A
+    A.build(gltf.scene, atlas, envt); A.distant(far.scene); return A
   }
   build(root, atlas, envt) {
     const { data, pipe } = this, r = pipe.renderer
@@ -85,7 +86,7 @@ export class Arena {
     for (const o of list) {
       const holder = o.name.includes('@') || !o.parent?.name ? o : o, full = (o.name || o.parent.name), [name, node] = this.split(o)
       o.castShadow = false; o.receiveShadow = false
-      if (name === 'screen') { this.screen = o; this.group.attach(o); continue }
+      o.userData.part = name; if (name === 'screen') { this.screen = o; this.group.attach(o); continue }
       if (name.startsWith('glow_')) o.material = this.glow(name.slice(5))
       else if (name === 'shell' || name === 'top') { o.material = this.tiled(o.material.name.trim(), name); o.receiveShadow = true }
       else { this.gains[name] ||= V(1, 1, 1); o.material = (this.mats ||= {})[name] ||= sheetMaterial(this.sheets[name], data.sheets[name], this.gains[name]) }
@@ -99,6 +100,10 @@ export class Arena {
   }
   /** Where a moving part turns or hangs from (compression recentres meshes, so this comes from the Blender scene, not the node). */
   pivot(n) { const m = this.meta, l = /^lamp_(\d)$/.exec(n), p = l ? [m.lamps[l[1] - 1][0], m.lamps[l[1] - 1][1], m.lamps[l[1] - 1][3]] : n === 'bag' ? m.bag : n.startsWith('paper') ? m.paper : n === 'water_ring' ? m.water_ring : [0, 0, 0]; return V(p[0], p[2], -p[1]) }
+  /** The reduced workshop shares the same light sheets; fights use it, close-ups use the full one. */
+  distant(root) { root.updateMatrixWorld(true); this.near = {}; this.far = {}; for (const o of this.group.children) if (o.isMesh && /^(room|st_|scaffold)/.test(o.userData.part || '')) (this.near[o.userData.part] ||= []).push(o); const L = []; root.traverse(o => o.isMesh && L.push(o)); for (const o of L) { const [n] = this.split(o); if (!this.mats[n]) continue; o.material = this.mats[n]; this.group.attach(o); o.visible = false; (this.far[n] ||= []).push(o) } }
+  /** true: everything at full detail; a list: only those groups. */
+  detail(full) { for (const n in this.near || {}) { const hi = full === true || full?.includes?.(n) || !this.far[n]; for (const o of this.near[n]) o.visible = hi; for (const o of this.far[n] || []) o.visible = !hi } }
   split(o) { let n = o; while (n && !/^(shell|top|stage|scaffold|room|lamps|st_|glow_|screen)/.test(n.name)) n = n.parent; const m = /^([a-z_0-9]+?)(?:@([a-z]+(?:_?[a-z0-9])*))?(?:_\d+)?$/.exec(n.name.replace(/\.\d+$/, '')); let [a, b] = n.name.split('@'); return [a.replace(/_\d+$/, ''), b?.replace(/^(turntable|bag|water_ring|paper_[ab]|lamp_\d).*$/, '$1')] }
   glow(n) {
     if (this.glows[n]) return this.glows[n].mat
@@ -194,17 +199,17 @@ export class Arena {
     for (const g in this.gains) put(this.gains[g], m.house * (m[g] ?? 1) * (g === 'stage' || g === 'scaffold' || g === 'lamps' || g === 'top' ? (.4 + .6 * m.spots * f) * (g === 'scaffold' ? 1.75 : g === 'stage' ? 1.3 : 1) : 1))
     const L = this.level; this.key.intensity = L.key * m.spots * m.key * f; this.fill.intensity = L.fill * m.spots * m.fill * f; this.rimL.intensity = L.rimL * m.spots * m.rim; this.rimR.intensity = L.rimR * m.spots * m.rim
     for (const [n, g] of Object.entries(this.glows)) g.u.k.value = (/sign/.test(n) ? m.sign : /marquee|string|mini/.test(n) ? m.bulbs : /spot|lamp/.test(n) ? Math.max(.04, m.spots) * f : /dusk/.test(n) ? m.house : m.glow) * (m['g_' + n] ?? 1)
-    this.glows.marquee && (this.glows.marquee.u.chase.value = m.chase); this.glows.signbulb && (this.glows.signbulb.u.chase.value = m.chase)
+    const ch = shared.calm.value < 1 ? 0 : m.chase; this.glows.marquee && (this.glows.marquee.u.chase.value = ch); this.glows.signbulb && (this.glows.signbulb.u.chase.value = ch)
     this.beam.material.uniforms.k.value = m.beam; this.motes.material.uniforms.k.value = .10 + .5 * Math.min(1, m.spots) + m.beam * .8
     const cn = m.cones ?? 1; this.lampCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f * cn); this.spotCones.forEach(c => c.m.material.uniforms.k.value = c.k * m.spots * f * cn)
   }
-  flash(pos, color, intensity, time = .16) {
+  flash(pos, color, intensity, time = .16) { intensity *= shared.calm.value
     const p = this.pt.reduce((a, b) => (a.t / a.T * a.i < b.t / b.T * b.i ? a : b)); p.l.position.set(...pos); p.c.set(color); p.i = intensity; p.t = p.T = time; p.l.color.copy(p.c)
   }
   /** Shock through the building: lamps swing, bulbs dip. */
   jolt(x, z, power) {
     for (let i = 1; i <= 5; i++) { const s = this.spring['lamp_' + i], [lx, ly] = this.meta.lamps[i - 1], dx = lx - x, dz = -ly - z, d = Math.hypot(dx, dz) + .8; s.vx += dx / d * power * 1.4 / Math.sqrt(d); s.vz += dz / d * power * 1.4 / Math.sqrt(d) }
-    this.flick = Math.min(this.flick, -.35 * power); this.turnV += power * .25
+    this.flick = Math.min(this.flick, -.35 * power * shared.calm.value); this.turnV += power * .25
   }
   hitBag(dx, dz, p) { const s = this.spring.bag; s.vx += dx * p; s.vz += dz * p }
   update(dt, t) {

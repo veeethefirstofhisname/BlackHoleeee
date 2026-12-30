@@ -12,6 +12,16 @@ export function reach(x, z) {
   return lerp(8.5, 5.45, k)
 }
 
+/** Pull a camera in until nothing of the scaffold wall stands between it and what it looks at. */
+export function clear(p, q, r = 5.45) {
+  const dx = p.x - q.x, dz = p.z - q.z, a = dx * dx + dz * dz, b = q.x * dx + q.z * dz, c = q.x * q.x + q.z * q.z - r * r
+  if (p.x * p.x + p.z * p.z <= r * r || a < 1e-6) return p
+  const disc = b * b - a * c; if (disc <= 0) return p
+  const t = (-b + Math.sqrt(disc)) / a; if (t <= 0 || t >= 1) return p                       // where the line of sight leaves the ring
+  const x = q.x + dx * t, z = q.z + dz * t, back = Math.atan2(-z, x) / D2R, k = smooth(29, 40, back) * (1 - smooth(140, 151, back))
+  p.x = lerp(p.x, x, k); p.z = lerp(p.z, z, k); return p
+}
+
 /** keys: [t, px,py,pz, tx,ty,tz, fov, roll?, dof?]; a repeated t is a cut. Positions are (along the attack, up, toward the camera side). */
 export function keyed(keys, frame, out) {
   let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= frame) i++
@@ -55,11 +65,10 @@ export class Director {
     g.d = snap ? need : damp(g.d, need, need > g.d ? 7.5 : 2.6, dt)
     _b.set(cx, ty, cz); if (snap) g.q.copy(_b); else g.q.lerp(_b, 1 - Math.exp(-(9 + 6 * Math.min(1, g.q.distanceTo(_b))) * dt))
     const h = 1.30 + (g.d - 3.7) * .085 + hi * .12
-    _a.set(g.q.x + ox * g.d, h, g.q.z + oz * g.d)
-    const r = Math.hypot(_a.x, _a.z), lim = reach(_a.x, _a.z); let d = g.d
-    if (r > lim) { const u = ox, v = oz, b = g.q.x * u + g.q.z * v, c = g.q.x ** 2 + g.q.z ** 2 - lim * lim; d = Math.max(2.2, -b + Math.sqrt(Math.max(0, b * b - c))); _a.set(g.q.x + ox * d, h, g.q.z + oz * d) }
+    let d = Math.min(g.d, Math.max(2.3, -(g.q.x * ox + g.q.z * oz) + Math.sqrt(Math.max(0, (g.q.x * ox + g.q.z * oz) ** 2 - (g.q.x ** 2 + g.q.z ** 2 - 8.5 * 8.5)))))
+    _a.set(g.q.x + ox * d, h, g.q.z + oz * d); clear(_a, g.q); d = Math.max(2.0, Math.hypot(_a.x - g.q.x, _a.z - g.q.z))
     if (snap) g.p.copy(_a); else g.p.lerp(_a, 1 - Math.exp(-13 * dt))
-    const fov = clamp(2 * Math.atan(Math.tan(f0 * D2R / 2) * g.d / Math.max(d, .1)) / D2R, 28, 58); g.fov = snap ? fov : damp(g.fov, fov, 8, dt)
+    const fov = clamp(2 * Math.atan(Math.tan(f0 * D2R / 2) * g.d / Math.max(d, .1)) / D2R, 28, 66); g.fov = snap ? fov : damp(g.fov, fov, 8, dt)
     g.init = true
   }
   cut() { this.g.init = false; this.k = { x: 0, y: 0, vx: 0, vy: 0, f: 0, vf: 0, r: 0, vr: 0 }; this.trauma = 0 }
@@ -98,21 +107,21 @@ export class Director {
   }
   super(id, a, d, clock) {
     const f = this.frameOf(a), k = [], keys = SUPER[id]
-    this.play((t, o) => { const fr = clock(); keyed(keys, fr, k); f.o.set(a.x, 0, a.z); f.at(k[0], k[1], k[2], o.p); f.at(k[3], k[4] + Math.max(0, d.y) * .35, k[5], o.q); const r = Math.hypot(o.p.x, o.p.z), l = reach(o.p.x, o.p.z) + .1; if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = k[6]; o.roll = k[7] * (this.g.view > 0 ? 1 : 1); o.dof = k[8]; return true }, 0, 'super')
+    this.play((t, o) => { const fr = clock(); keyed(keys, fr, k); f.o.set(a.x, 0, a.z); f.at(k[0], k[1], k[2], o.p); f.at(k[3], k[4] + Math.max(0, d.y) * .35, k[5], o.q); fence(o.p, o.q); o.fov = k[6]; o.roll = k[7] * (this.g.view > 0 ? 1 : 1); o.dof = k[8]; return true }, 0, 'super')
   }
   ko(v, w) {
     const ang0 = this.g.view, s = this.rand() < .5 ? 1 : -1, tan = Math.tan(19 * D2R); let d = Math.min(5.4, this.p.distanceTo(V(v.x, 1, v.z))), h = null
     this.play((t, o, c) => { // both bodies stay in frame however high the last blow threw one of them
       const x1 = w ? w.x : v.x, z1 = w ? w.z : v.z, y1 = w ? w.y : 0, sep = Math.hypot(v.x - x1, v.z - z1), top = Math.max(v.y, y1) + 1.35, lo = Math.min(v.y, y1, 0) + .1, need = clamp(Math.max((sep / 2 + 1.05) / (tan * this.cam.aspect), (top - lo + .75) / 2 / tan), 3.3, 7.2); d = damp(d, need, need > d ? 10 : 2.4, 1 / 60)
-      const k = w ? .44 : 0, a = ang0 + s * (.18 + .13 * t); _c.set(lerp(v.x, x1, k), (top + lo) / 2 - .12, lerp(v.z, z1, k)); h ||= _c.clone(); h.lerp(_c, .22); o.q.copy(h); o.p.set(h.x + Math.sin(a) * d, clamp(h.y - .35, .5, 1.5), h.z + Math.cos(a) * d); fence(o.p); o.fov = 38; o.dof = .002; o.range = 3; return t < 2.9 }, .16, 'ko')
+      const k = w ? .44 : 0, a = ang0 + s * (.18 + .13 * t); _c.set(lerp(v.x, x1, k), (top + lo) / 2 - .12, lerp(v.z, z1, k)); h ||= _c.clone(); h.lerp(_c, .22); o.q.copy(h); o.p.set(h.x + Math.sin(a) * d, clamp(h.y - .35, .5, 1.5), h.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 38; o.dof = .002; o.range = 3; return t < 2.9 }, .16, 'ko')
   }
   ringout(v, n) {
-    this.play((t, o) => { _c.set(v.x, Math.max(v.y + .7, -.6), v.z); o.q.copy(_c); const a = Math.atan2(n[0], n[2]) + .75; o.p.set(n[0] * 5.0 + Math.sin(a) * 2.6, 1.9 - .3 * Math.min(1, t), n[2] * 5.0 + Math.cos(a) * 2.6); const r = Math.hypot(o.p.x, o.p.z), l = Math.min(7.6, reach(o.p.x, o.p.z) + 1.2); if (r > l) { o.p.x *= l / r; o.p.z *= l / r } o.fov = 44; return t < 2.6 }, .12, 'ringout')
+    this.play((t, o) => { const u = Math.min(1, t / 1.1), a = Math.atan2(n[0], n[2]) + .95, k = V(n[0] * 6.6, 0, n[2] * 6.6); _c.set(lerp(v.x, k.x, u * .3), Math.max(v.y + .55, -.75), lerp(v.z, k.z, u * .3)); o.q.copy(_c); o.p.set(n[0] * 4.9 + Math.sin(a) * 2.3, lerp(1.5, 1.05, u), n[2] * 4.9 + Math.cos(a) * 2.3); fence(o.p, o.q); o.fov = 46; o.dof = .002; return t < 2.9 }, .12, 'ringout')
   }
   victory(v, l) {
     const base = v.yaw, at = q => V(v.x + Math.sin(base + q * .62) * 2.6, 0, v.z + Math.cos(base + q * .62) * 2.6), near = q => { if (!l) return 9; const p = at(q), ux = v.x - p.x, uz = v.z - p.z, t = clamp(((l.x - p.x) * ux + (l.z - p.z) * uz) / (ux * ux + uz * uz)); return Math.hypot(l.x - p.x - ux * t, l.z - p.z - uz * t) - (Math.hypot(p.x, p.z) > reach(p.x, p.z) ? .6 : 0) }
     const s = near(1) > near(-1) ? 1 : -1
-    this.play((t, o) => { const a = base + s * (.62 - .10 * Math.min(t, 5)), d = 2.75 - .16 * Math.min(t, 4), c = v.world('chest', _c); o.q.set(v.x, lerp(1.12, c.y + .04, .4), v.z); o.p.set(v.x + Math.sin(a) * d, .92, v.z + Math.cos(a) * d); fence(o.p); o.fov = 36; o.dof = .006; o.focus = v.world('head', _b).clone(); o.range = 1.6; return true }, .5, 'victory')
+    this.play((t, o) => { const a = base + s * (.62 - .10 * Math.min(t, 5)), d = 2.75 - .16 * Math.min(t, 4), c = v.world('chest', _c); o.q.set(v.x, lerp(1.12, c.y + .04, .4), v.z); o.p.set(v.x + Math.sin(a) * d, .92, v.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 36; o.dof = .006; o.focus = v.world('head', _b).clone(); o.range = 1.6; return true }, .5, 'victory')
   }
   /** Round one: crane down from the lamps to the fighters. Later rounds: a short push. */
   intro(first) {
@@ -123,10 +132,10 @@ export class Director {
 
 /** Replay cameras: chosen ahead of time because the whole fight is already known. */
 export const REPLAY = {
-  low: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .42 : -.42) + Math.sin(t * .22) * .12, [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, .95); const d = clamp(sep * .82 + 1.9, 2.6, 5.2); o.p.set(o.q.x + Math.sin(a) * d, .34, o.q.z + Math.cos(a) * d); fence(o.p); o.fov = 42; o.roll = seed % 2 ? 2 : -2; o.dof = .004; o.range = 2.4 },
-  orbit: (seed) => (t, o, c) => { const s = seed % 2 ? 1 : -1, a = c.dir.g.view + s * (-.7 + t * .24), [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, 1.05); const d = clamp(sep * .9 + 2.5, 3.2, 5.6); o.p.set(o.q.x + Math.sin(a) * d, 1.15 + .1 * Math.sin(t * .4), o.q.z + Math.cos(a) * d); fence(o.p); o.fov = 38 },
-  shoulder: (seed) => (t, o, c) => { const [A, B] = seed % 2 ? c.views : [...c.views].reverse(), yaw = Math.atan2(B.x - A.x, B.z - A.z), s = seed % 4 < 2 ? 1 : -1, a = yaw + Math.PI + s * .42, d = 2.0; o.p.set(A.x + Math.sin(a) * d, 1.52 + Math.max(0, A.y), A.z + Math.cos(a) * d); fence(o.p); o.q.set(lerp(A.x, B.x, .72), 1.12 + B.y * .5, lerp(A.z, B.z, .72)); o.fov = 40; o.dof = .009; const f = t < 1.2 ? A : B; o.focus = f.world('head', V()); if (t > 1.0 && t < 1.7) { const k = smooth(1, 1.7, t); o.focus = A.world('head', V()).lerp(B.world('head', V()), k) } o.range = 1.4 },   // rack focus from one to the other
-  long: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .16 : -.16); mid(o.q, ...c.views, 1.02); const d = 7.4; o.p.set(o.q.x + Math.sin(a) * d, 1.25, o.q.z + Math.cos(a) * d); fence(o.p); const [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); o.fov = clamp(sep * 7 + 14, 20, 40); o.dof = .005; o.range = 2 }
+  low: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .42 : -.42) + Math.sin(t * .22) * .12, [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, .95); const d = clamp(sep * .82 + 1.9, 2.6, 5.2); o.p.set(o.q.x + Math.sin(a) * d, .34, o.q.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 42; o.roll = seed % 2 ? 2 : -2; o.dof = .004; o.range = 2.4 },
+  orbit: (seed) => (t, o, c) => { const s = seed % 2 ? 1 : -1, a = c.dir.g.view + s * (-.7 + t * .24), [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, 1.05); const d = clamp(sep * .9 + 2.5, 3.2, 5.6); o.p.set(o.q.x + Math.sin(a) * d, 1.15 + .1 * Math.sin(t * .4), o.q.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 38 },
+  shoulder: (seed) => (t, o, c) => { const [A, B] = seed % 2 ? c.views : [...c.views].reverse(), yaw = Math.atan2(B.x - A.x, B.z - A.z), s = seed % 4 < 2 ? 1 : -1, a = yaw + Math.PI + s * .42, d = 2.0; o.p.set(A.x + Math.sin(a) * d, 1.52 + Math.max(0, A.y), A.z + Math.cos(a) * d); o.q.set(lerp(A.x, B.x, .72), 1.12 + B.y * .5, lerp(A.z, B.z, .72)); fence(o.p, o.q); o.fov = 40; o.dof = .009; const f = t < 1.2 ? A : B; o.focus = f.world('head', V()); if (t > 1.0 && t < 1.7) { const k = smooth(1, 1.7, t); o.focus = A.world('head', V()).lerp(B.world('head', V()), k) } o.range = 1.4 },   // rack focus from one to the other
+  long: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .16 : -.16); mid(o.q, ...c.views, 1.02); const d = 7.4; o.p.set(o.q.x + Math.sin(a) * d, 1.25, o.q.z + Math.cos(a) * d); fence(o.p, o.q); const [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); o.fov = clamp(sep * 7 + 14, 20, 40); o.dof = .005; o.range = 2 }
 }
 function mid(o, A, B, y) { return o.set((A.x + B.x) / 2, y + Math.max(A.y, B.y, 0) * .45, (A.z + B.z) / 2) }
-function fence(p) { const r = Math.hypot(p.x, p.z), l = reach(p.x, p.z); if (r > l) { p.x *= l / r; p.z *= l / r } }
+function fence(p, q) { const r = Math.hypot(p.x, p.z), l = 8.4; if (r > l) { p.x *= l / r; p.z *= l / r } if (q) clear(p, q); return p }

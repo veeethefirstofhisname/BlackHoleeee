@@ -5,6 +5,7 @@ import { Show } from './game/show.js'
 import { Stations, Opening, WalkOn, RAIL, CARD, STATS } from './game/stations.js'
 import { REPLAY } from './game/camera.js'
 import { Training } from './game/training.js'
+import { shared } from './render/materials.js'
 import { Match, Replay } from './sim/match.js'
 import { FIGHTERS } from './sim/moves/index.js'
 import { Input, LABEL } from './ui/input.js'
@@ -33,7 +34,7 @@ class Game {
     this.audio = new Mixer(); this.audio.setVolumes(this.opt); this.audio.load().catch(e => console.warn('fb: audio unavailable', e.message))
     this.input = new Input(); this.input.onePadSeat = this.opt.pad; this.hud = new Hud(this.ui); this.film = new Film(this.arena); this.slate = new Slate(this.ui, this.audio); this.touch = new Touch(this.ui, this.input)
     this.gateEl = $('p', 'gate', this.ui); this.gateEl.hidden = true; this.pickEl = $('section', 'pick', this.ui); this.keysEl = $('div', 'keys', this.ui); this.takenEl = $('div', 'taken', this.ui); this.takenEl.hidden = true; this.toastEl = $('div', 'toast', this.ui); this.toastEl.setAttribute('role', 'status'); this.nav = $('nav', 'menu-a11y', this.ui); this.nav.setAttribute('aria-label', 'Main menu')
-    this.show = new Show(this); this.stations = new Stations(this); this.training = new Training(this); this.dir.shake = this.opt.shake; this.acc = 0; this.timers = []; this.reel = store.get('replays', { list: [] }).list; this.perf = { ms: 16, n: 0, bad: 0, good: 0, log: [] }
+    this.show = new Show(this); this.stations = new Stations(this); this.training = new Training(this); this.dir.shake = this.opt.shake; shared.calm.value = this.opt.flash ? 1 : .2; this.acc = 0; this.timers = []; this.reel = store.get('replays', { list: [] }).list; this.perf = { ms: 16, n: 0, bad: 0, good: 0, log: [] }
     this.input.on('pad', e => this.pad(e)); this.input.on('blur', () => { if (this.s === 'fight' && !this.paused && !Q.has('auto')) this.pause('Paused while you were away') }); this.pointer(); addEventListener('resize', () => this.resize()); this.resize()
     prog(.97); this.warm(); prog(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700)
     { const a = Object.fromEntries(Q); if (a.ids) a.ids = a.ids.split(','); this.go(a.scene || 'gate', a) } this.last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(t => this.loop(t))
@@ -46,7 +47,7 @@ class Game {
   toast(t, ms = 2600) { this.toastEl.textContent = t; this.toastEl.classList.add('in'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.remove('in'), ms) }
   save() { store.set('options', this.opt) }
   keys(list) { const L = LABEL[this.input.last]; this.keysEl.innerHTML = list.map(([k, t]) => `<span><kbd>${L[k] || k}</kbd> ${t}</span>`).join(''); this.keysEl.classList.toggle('in', !!list.length) }
-  go(s, a = {}) { this['out_' + this.s]?.(s); this.prev = this.s; this.s = s; this.st = 0; this.keys([]); this.timers.length = 0; this.input.flush(); this['in_' + s](a) }
+  go(s, a = {}) { this.arena.detail?.(s === 'opening' || s === 'pick' ? true : false); this['out_' + this.s]?.(s); this.prev = this.s; this.s = s; this.st = 0; this.keys([]); this.timers.length = 0; this.input.flush(); this['in_' + s](a) }
 
   // -- loop -------------------------------------------------------------------------------------------------------------------
   loop(now) { requestAnimationFrame(t => this.loop(t)); const raw = (now - this.last) / 1000; this.last = now; this.advance(clamp(raw, .001, .05)); this.tune(raw * 1000) }
@@ -189,7 +190,7 @@ class Game {
     const o = this.opt, pct = k => ({ value: () => `${Math.round(o[k] * 100)}%`, left: () => set(k, clamp(o[k] - .1)), right: () => set(k, clamp(o[k] + .1)) }), set = (k, v) => { o[k] = Math.round(v * 100) / 100; this.audio.setVolumes(o); this.save() }, pick = (k, L, f) => ({ value: () => L.find(q => q[0] === o[k])?.[1] ?? L[0][1], left: () => { o[k] = L[(L.findIndex(q => q[0] === o[k]) - 1 + L.length) % L.length][0]; f?.(); this.save() }, right: () => { o[k] = L[(L.findIndex(q => q[0] === o[k]) + 1) % L.length][0]; f?.(); this.save() } })
     this.slate.show({ title: 'OPTIONS', items: [
       { label: 'Picture', hint: 'Auto lowers resolution, then detail, only if frames run late.', ...pick('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => { this.auto = o.quality === 'auto'; this.pipe.dyn = 1; this.quality(o.quality === 'auto' ? 'high' : o.quality) }) },
-      { label: 'Camera impact', hint: 'How far a heavy blow moves the camera.', ...pick('shake', [[1, 'Full'], [.5, 'Half'], [0, 'None']]) }, { label: 'Flashes', hint: 'Turns down hit flashes and strobing bulbs.', ...pick('flash', [[1, 'On'], [0, 'Reduced']]) },
+      { label: 'Camera impact', hint: 'How far a heavy blow moves the camera.', ...pick('shake', [[1, 'Full'], [.5, 'Half'], [0, 'None']]) }, { label: 'Flashes', hint: 'Turns down hit flashes and strobing bulbs.', ...pick('flash', [[1, 'On'], [0, 'Reduced']], () => { shared.calm.value = o.flash ? 1 : .2 }) },
       { label: 'Volume', ...pct('master') }, { label: 'Effects', ...pct('sfx') }, { label: 'Music', ...pct('music') },
       { label: 'One controller plays', hint: 'In Versus, when only one controller is plugged in.', ...pick('pad', [[1, 'Player 2'], [0, 'Player 1']], () => { this.input.onePadSeat = o.pad; this.input.padSeat = {} }) },
       ...(this.s === 'menu' ? [{ label: 'Watch the opening', act: () => { this.slate.hide(); this.go('opening') } }] : []), { label: 'Back', act: back }], back })

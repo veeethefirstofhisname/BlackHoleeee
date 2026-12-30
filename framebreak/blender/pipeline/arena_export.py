@@ -97,6 +97,15 @@ def geometry(meta, tiles):
         nf = np.empty(len(me.polygons), np.float32)
         me.attributes['node'].data.foreach_get('value', nf)
         nf = nf.round().astype(int)
+        # two duct and pipe kits came as loose pieces hanging in the air: leave them out
+        cen = np.empty(len(me.polygons) * 3, np.float32)
+        me.polygons.foreach_get('center', cen)
+        x, y, z = cen.reshape(-1, 3).T
+        if g == 'room':
+            nf[(x < -9.0) & (y > 12.0) & (z > 4.2) & (z < 6.4)] = -1
+        if g == 'st_tempest':
+            a = -((x + 10.2) * -.8693 + (y + 5.8) * -.4943)
+            nf[(a < -2.32) & (z < 2.4)] = -1
         for a in [a.name for a in me.attributes if a.name in ('node', 'part', 'own', 'oid')]:
             me.attributes.remove(me.attributes[a])
         import bmesh
@@ -104,7 +113,7 @@ def geometry(meta, tiles):
             if not (nf == i).any():
                 continue
             o = bpy.data.objects.new('x', me.copy())
-            if nodes:
+            if nodes or (nf < 0).any():
                 bm = bmesh.new()
                 bm.from_mesh(o.data)
                 bm.faces.ensure_lookup_table()

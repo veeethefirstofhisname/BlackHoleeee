@@ -33,6 +33,7 @@ for (const [v, p, t] of views) {
   for (let i = 0; i < t; i++) { p.tick(); v.update(p, 1, 1 / 60, { lookAt: target }); }
   v.update(p, 1, 0, { lookAt: target })
   if (g('fx') === 'dent') { v.struck([p.x + .1, 1.28, .12], [-.2, 0, -1], 1, 'body', true); v.update(p, 1, 1 / 30, { lookAt: target }) }
+  if (g('fx') === 'grime') v.u.uGrime.value = +g('amt', 1)
   if (g('fx') === 'phase') v.u.uPhase.value = +g('amt', 1)
   if (g('fx') === 'skip') v.u.uSkip.value = +g('amt', .8)
 }

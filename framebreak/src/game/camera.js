@@ -143,12 +143,24 @@ export class Director {
   }
 }
 
+/** Stand at a bearing from the target. If the set leaves too little room there, the whole shot moves to the far side; what is still missing is made up with a wider lens. */
+function stand(st, o, a, d, y, fov) {
+  const put = q => { o.p.set(o.q.x + Math.sin(q) * d, y, o.q.z + Math.cos(q) * d); fence(o.p, o.q); return Math.hypot(o.p.x - o.q.x, o.p.z - o.q.z) }
+  if (st.far === undefined) { const n = put(a); st.far = n < d * .8 && put(a + Math.PI) > n }
+  const r = put(st.far ? a + Math.PI : a), w = 2 * Math.atan(Math.tan(fov * D2R / 2) * d / Math.max(r, .5)) / D2R; o.fov = Math.min(64, st.fov = st.fov === undefined ? w : damp(st.fov, w, 6, 1 / 60))
+}
+const apart = c => Math.hypot(c.views[0].x - c.views[1].x, c.views[0].z - c.views[1].z)
+
 /** Replay cameras: chosen ahead of time because the whole fight is already known. */
 export const REPLAY = {
-  low: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .42 : -.42) + Math.sin(t * .22) * .12, [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, .95); const d = clamp(sep * .82 + 1.9, 2.6, 5.2); o.p.set(o.q.x + Math.sin(a) * d, .34, o.q.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 42; o.roll = seed % 2 ? 2 : -2; o.dof = .004; o.range = 2.4 },
-  orbit: (seed) => (t, o, c) => { const s = seed % 2 ? 1 : -1, a = c.dir.g.view + s * (-.7 + t * .24), [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); mid(o.q, A, B, 1.05); const d = clamp(sep * .9 + 2.5, 3.2, 5.6); o.p.set(o.q.x + Math.sin(a) * d, 1.15 + .1 * Math.sin(t * .4), o.q.z + Math.cos(a) * d); fence(o.p, o.q); o.fov = 38 },
-  shoulder: (seed) => (t, o, c) => { const [A, B] = seed % 2 ? c.views : [...c.views].reverse(), yaw = Math.atan2(B.x - A.x, B.z - A.z), s = seed % 4 < 2 ? 1 : -1, a = yaw + Math.PI + s * .42, d = 2.0; o.p.set(A.x + Math.sin(a) * d, 1.52 + Math.max(0, A.y), A.z + Math.cos(a) * d); o.q.set(lerp(A.x, B.x, .72), 1.12 + B.y * .5, lerp(A.z, B.z, .72)); fence(o.p, o.q); o.fov = 40; o.dof = .009; const f = t < 1.2 ? A : B; o.focus = f.world('head', V()); if (t > 1.0 && t < 1.7) { const k = smooth(1, 1.7, t); o.focus = A.world('head', V()).lerp(B.world('head', V()), k) } o.range = 1.4 },   // rack focus from one to the other
-  long: (seed) => (t, o, c) => { const g = c.dir.g, a = g.view + (seed % 2 ? .16 : -.16); mid(o.q, ...c.views, 1.02); const d = 7.4; o.p.set(o.q.x + Math.sin(a) * d, 1.25, o.q.z + Math.cos(a) * d); fence(o.p, o.q); const [A, B] = c.views, sep = Math.hypot(A.x - B.x, A.z - B.z); o.fov = clamp(sep * 7 + 14, 20, 40); o.dof = .005; o.range = 2 }
+  low: (seed, st = {}) => (t, o, c) => { mid(o.q, ...c.views, .95); stand(st, o, c.dir.g.view + (seed % 2 ? .42 : -.42) + Math.sin(t * .22) * .12, clamp(apart(c) * .82 + 1.9, 2.6, 5.2), .34, 42); o.roll = seed % 2 ? 2 : -2; o.dof = .004; o.range = 2.4 },
+  orbit: (seed, st = {}) => (t, o, c) => { mid(o.q, ...c.views, 1.05); stand(st, o, c.dir.g.view + (seed % 2 ? 1 : -1) * (-.7 + t * .24), clamp(apart(c) * .9 + 2.5, 3.2, 5.6), 1.15 + .1 * Math.sin(t * .4), 38) },
+  shoulder: (seed, st = {}) => (t, o, c) => {
+    const s = seed % 4 < 2 ? 1 : -1, d = 2.15, put = ([A, B]) => { const a = Math.atan2(B.x - A.x, B.z - A.z) + Math.PI + s * .42; o.p.set(A.x + Math.sin(a) * d, 1.52 + Math.max(0, A.y), A.z + Math.cos(a) * d); o.q.set(lerp(A.x, B.x, .72), 1.12 + B.y * .5, lerp(A.z, B.z, .72)); fence(o.p, o.q); return Math.hypot(o.p.x - A.x, o.p.z - A.z) }
+    if (!st.v) { const v = seed % 2 ? [...c.views] : [...c.views].reverse(), w = [...v].reverse(); st.v = put(v) > d * .85 || put(v) >= put(w) ? v : w }        // over whichever shoulder has room behind it
+    const [A, B] = st.v; put(st.v); o.fov = 40; o.dof = .009; o.focus = (t < 1.2 ? A : B).world('head', V()); if (t > 1.0 && t < 1.7) o.focus = A.world('head', V()).lerp(B.world('head', V()), smooth(1, 1.7, t)); o.range = 1.4      // rack focus from one to the other
+  },
+  long: (seed, st = {}) => (t, o, c) => { mid(o.q, ...c.views, 1.02); stand(st, o, c.dir.g.view + (seed % 2 ? .16 : -.16), 7.4, 1.25, clamp(apart(c) * 7 + 14, 20, 40)); o.dof = .005; o.range = 2 }
 }
 function mid(o, A, B, y) { return o.set((A.x + B.x) / 2, y + Math.max(A.y, B.y, 0) * .45, (A.z + B.z) / 2) }
 function fence(p, q) { const r = Math.hypot(p.x, p.z), l = 8.4; if (r > l) { p.x *= l / r; p.z *= l / r } if (q) clear(p, q); return p }

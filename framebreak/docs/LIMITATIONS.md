@@ -1,0 +1,27 @@
+# Known limitations
+
+## Not tested
+
+- **Real graphics hardware.** Everything was drawn in software during development. Frame rate, and how well Auto quality adapts, are unknown. See [PERFORMANCE.md](PERFORMANCE.md).
+- **Browsers other than Chromium.** The game needs WebGL 2 and import maps, which current Firefox and Safari support, but neither was run.
+- **Real controllers and phones.** Controllers were simulated at the browser's gamepad interface. Touch was tested on an emulated Pixel 7.
+- **Sound by ear.** The effects and music are synthesised and were balanced by measuring loudness, peaks and timing. Nobody has listened to them yet, so expect to want changes.
+
+## In the game
+
+- Local play only. There is no online mode.
+- Fighters do not mirror their stance. The Outlaw, Ronin and Tempest lead with the left foot, so on the right-hand side they show more back than chest. The camera leans to keep both readable.
+- About four in ten rounds between CPU fighters end in a ring-out. The CPU does not respect the open edge as much as a careful player would.
+- Cloth is solved with joint chains and capsules. In deep stances the Tempest's trousers can show through her split skirt, and wide sleeves can touch the body.
+- There is no spoken dialogue and no lip-sync.
+- One arena.
+
+## In the Blender files
+
+- The game plays baked clip data. Clips edited in Blender reach it through `blender/pipeline/from_blend.py`, not automatically.
+- The Ronin's ink outline and the Tempest's water are drawn by the game's shaders and are not in the files.
+- The Blender materials are the baked textures on a standard surface, so skin and cloth look plainer than in the game.
+
+## Research
+
+Several references in the brief could not be opened or watched. They are listed under *Not seen* in [RESEARCH.md](RESEARCH.md).

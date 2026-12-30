@@ -40,6 +40,22 @@ def points(rig, O, extra):
     return r
 
 
+def encode(q, pel, root, sl, face, P):
+    parts = [(np.clip(q, -1, 1) * 32767).round().astype('<i2'), pel.astype('<f4'), root.astype('<f4'), sl.astype('<f4'), face.astype('<f4'), (P * 1000).round().astype('<i2')]
+    data = b''
+    for a in parts:
+        data += a.tobytes()
+        data += b'\0' * (-len(data) % 4)
+    return data
+
+
+def save(name, bones, slides, pts, info, blob):
+    out = ASSETS / 'fighters'
+    out.mkdir(exist_ok=True)
+    (out / f'{name}.anim.bin').write_bytes(b''.join(blob))
+    (out / f'{name}.anim.json').write_text(json.dumps(dict(fighter=name, rate=60, bones=bones, slides=slides, face=FACE, points=pts, clips=info), separators=(',', ':')))
+
+
 def bake(name, meta_path=None, only=None):
     mod = importlib.import_module('anim.' + name)
     meta = json.loads(Path(meta_path or WORK / 'glb' / f'{name}.json').read_text())
@@ -83,18 +99,11 @@ def bake(name, meta_path=None, only=None):
                 for s in 'lr':
                     if O[f'ball_{s}'][1][2] < -.03:
                         issues.append(f'{c.name}@{i}: foot_{s} {O[f"ball_{s}"][1][2]:.3f}')
-        parts = [(np.clip(q, -1, 1) * 32767).round().astype('<i2'), pel.astype('<f4'), root.astype('<f4'), sl.astype('<f4'), face.astype('<f4'), (P * 1000).round().astype('<i2')]
-        data = b''
-        for a in parts:
-            data += a.tobytes()
-            data += b'\0' * (-len(data) % 4)
         info.append(dict(name=c.name, frames=c.frames, loop=c.loop, blend=c.blend, offset=off, marks=c.marks, **c.meta))
+        data = encode(q, pel, root, sl, face, P)
         off += len(data)
         blob.append(data)
-    out = ASSETS / 'fighters'
-    out.mkdir(exist_ok=True)
-    (out / f'{name}.anim.bin').write_bytes(b''.join(blob))
-    (out / f'{name}.anim.json').write_text(json.dumps(dict(fighter=name, rate=60, bones=rig.bones, slides=slides, face=FACE, points=pts, clips=info), separators=(',', ':')))
+    save(name, rig.bones, slides, pts, info, blob)
     print(f'{name}: {len(info)} clips, {sum(c["frames"] for c in info)} frames, {off / 1024:.0f} KB', *issues[:8], sep='\n  ' if issues else ' ')
     return clips
 

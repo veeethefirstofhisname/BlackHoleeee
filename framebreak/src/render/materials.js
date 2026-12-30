@@ -69,7 +69,9 @@ export function dress(mat, kind, medium, per) {
     f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DETAIL)
     f = f.replace('#include <map_fragment>', `#include <map_fragment>
       ${kind === 'skin' || kind === 'eye' ? '' : 'diffuseColor.rgb*=uTint;'}
-      ${kind === 'eye' ? '' : `{ float g=smoothstep(.62,.9,vns(vRest.xy*24.)*.6+vns(vRest.zy*61.)*.45+uGrime*.32-.16); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.34,.30)${kind === 'skin' ? '+vec3(.10,.004,.004)' : ''},g*uGrime*.8); }`}`)
+      ${kind === 'eye' ? '' : `{ // wear: soft scuffs at three scales, each turned to its own angle so no weave shows through
+        vec3 q=vRest+.05*vec3(vns(vRest.zy*6.3),vns(vRest.xz*5.1),vns(vRest.yx*5.7)); vec2 a=mat2(.80,.60,-.60,.80)*(q.xy+q.zz*.61), b=mat2(.33,.94,-.94,.33)*(q.zy+q.xx*.47), d=mat2(.96,.27,-.27,.96)*(q.xy-q.zz*.83);
+        float g=smoothstep(.60-.12*uGrime,.86-.10*uGrime,vns(a*8.)*.50+vns(b*19.)*.31+vns(d*47.)*.19); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.42,.37)${kind === 'skin' ? '+vec3(.10,.004,.004)' : ''},g*uGrime*.75); }`}`)
     // skin: light wraps past the terminator and comes back red
     if (kind === 'skin') f = f.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
         vec3 hard = dotNL * directLight.color;
@@ -97,7 +99,7 @@ export function dress(mat, kind, medium, per) {
       #include <opaque_fragment>`)
     s.fragmentShader = f
   }
-  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb8'
+  m.customProgramCacheKey = () => kind + '|' + (m.defines.CLAY !== undefined) + '|fb9'
   return m
 }
 

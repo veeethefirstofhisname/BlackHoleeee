@@ -30,7 +30,9 @@ All values are in [measurements.json](research/measurements.json).
 3. After a heavy contact the weapon stops within one to six frames. The stop, held, reads as weight before any hit-stop is added.
 4. In turning cuts the pelvis leads the chest by one to five frames.
 
-**Did we follow it?** `tools/research/own_clips.mjs` runs the same test on our clips. 28 of 30 strikes peak inside their active window or within three frames before it. The two that do not are the Ronin's shield thrust, whose blade travels before it extends, and the Outlaw's spring punch, where the ram fires after the arm arrives. Heavy attacks drop the hips 0.1 to 0.45 m, less than Kestrel's, because they start from a fighting stance and have to return to it. Per-move numbers are in [own_clips.json](research/own_clips.json).
+**Did we follow it?** `tools/research/own_clips.mjs` runs the same test on our clips. 28 of 30 strikes peak inside their active window or within three frames before it. The two that do not are the Ronin's shield thrust, whose blade swings into line before it extends, and the Hunter's spinning sweep, whose wind-up cut is faster than the one that hits. Heavy attacks drop the hips 0.1 to 0.2 m and sweeps 0.35 to 0.45 m, less than Kestrel's heaviest blows, because ours start low, in a fighting stance, and have to return to it. Per-move numbers are in [own_clips.json](research/own_clips.json).
+
+The study paid off a second time late in production. Running its measurements on our own walk cycles showed the hips dropping 36 cm once per step, a fault that still frames had hidden.
 
 ## Read, and what it changed
 

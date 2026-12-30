@@ -339,6 +339,25 @@ def soften(o, angle=55, passes=14, rounds=4):
     return first, int(m.sum())
 
 
+def over_limb(o, parts, p0, p1, clearance=.005, reach=.03):
+    """A sleeve lies on top of whatever is worn on the arm inside it. The arm twists within the sleeve, so it clears the widest point all the way round."""
+    p0, d = np.asarray(p0, float), unit(np.asarray(p1, float) - np.asarray(p0, float))
+    x = unit(np.cross(d, [0, 1, 0]))
+    M = np.stack([x, np.cross(d, x), d])                    # rows: two directions across the limb, then along it
+    V = np.concatenate([(bl.coords(q) - p0) @ M.T for q in parts])
+    vr, z0, z1 = np.hypot(V[:, 0], V[:, 1]), V[:, 2].min(), V[:, 2].max()
+    zs = np.linspace(z0, z1, 60)
+    wide = np.array([vr[np.abs(V[:, 2] - z) < .007].max(initial=0) for z in zs])
+    co = (bl.coords(o) - p0) @ M.T
+    r = np.hypot(co[:, 0], co[:, 1])
+    z = np.clip(co[:, 2], z0, z1)
+    lim = np.interp(z, zs, wide) + clearance - np.maximum(0, np.abs(co[:, 2] - z) - .004)
+    m = (np.abs(co[:, 2] - z) < reach) & (r < .11) & (r < lim)
+    co[m, :2] *= (lim[m] / np.maximum(r[m], 1e-5))[:, None]
+    bl.set_coords(o, p0 + co @ M)
+    return int(m.sum())
+
+
 class Belts:
     """What is wrapped round the waist: how far out its inner and outer faces are, at any height and direction."""
 

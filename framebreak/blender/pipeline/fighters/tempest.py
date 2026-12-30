@@ -321,6 +321,7 @@ def build(preview=False):
         jewels.append((br, 'silver', f'lowerarm_twist_{k}'))
         kn, an = j(f'calf_{k}'), j(f'foot_{k}')
         wraps.append((G.wrap(f'Ankle wrap {k}', f.limb['leg_' + k], an + (kn - an) * .26, an + (kn - an) * .03, 5.5, .032, .0045, .002, 60 + s, steps=28, cross=.004), 'linen'))
+        print(f'  sleeve {k} laid over bracer and wraps', G.over_limb(robe, [br, next(q[0] for q in wraps if q[0].name.startswith(f'Arm wrap {k}'))], el, wr))
         st = G.tights(f.h, f'Shoe {k}', .0045, lambda c, s=s: c[0] * s > 0 and c[2] < .16)
         G.cut(st, (0, an[1], .092), unit([0, .55, 1.0]), 'neg')
         G.unwrap(st)
@@ -562,8 +563,9 @@ def build(preview=False):
     inner = np.array([min(p.vertices) >= n0 for p in robe.data.polygons])
     robe.data.polygons.foreach_set('material_index', np.where(inner, 1, pi).astype(np.int32))
     f.add(robe, 'outfit', np.vstack([W, W])[:len(robe.data.vertices)], 'silk')
-    for o, mt, st in extra:
-        simple(o, mt, steps=st)
+    for o, mt, st in extra:                                  # the sash holds the collar's ends just as it holds the robe
+        c = bl.coords(o)
+        simple(o, mt, belts.hold(c, f.w_body(c, faces(o), st), strap(len(c))))
     wst = lambda o: f.w_rigid(len(o.data.vertices), 'spine_1') * .7 + f.w_rigid(len(o.data.vertices), 'pelvis') * .3
     for o, mt in sashes:
         simple(o, mt, wst(o))

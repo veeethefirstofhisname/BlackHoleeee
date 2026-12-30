@@ -157,9 +157,9 @@ export class Fighter {
   /** Closest comfortable distance for the current strike: its own reach at contact, less a little bite. */
   room() {
     const m = this.move, h = m.hits[0], c = this.clip
-    if (!h) return this.def.radius + this.foe.def.radius
+    if (!h) return this.def.radius + this.foe.def.radius + RULES.space
     if (c.reach === undefined) { let r = 0; for (const n of h.pts[0] === 'tip' ? ['mid'] : h.pts) r = max(r, this.pack.point(c, n, h.at[0], _p)[0]); c.reach = r }
-    return max(this.def.radius + this.foe.def.radius, c.reach - .20)
+    return max(this.def.radius + this.foe.def.radius + RULES.space, c.reach - .20)
   }
   physics() {
     const w = this.world, air = this.y > 0 || this.vy > 0 || (this.state === 'ringout' && this.y > RULES.drop)       // past the rim there is no stage to stop the fall
@@ -224,7 +224,7 @@ export class Fighter {
     let clip = 'idle', mirror = false
     if (g) clip = d.down ? 'block_low' : 'block'
     else if (d.down) clip = 'crouch'
-    else if (d.fwd && this.dist() > this.def.radius + this.foe.def.radius + .18) clip = 'walk_f'
+    else if (d.fwd && this.dist() > this.def.radius + this.foe.def.radius + RULES.space + .14) clip = 'walk_f'
     else if (d.back) clip = 'walk_b'
     else if (d.up || this.input.tick - (this.input.press.UP ?? -99) < 3) clip = this.world.depthSign(this.index) > 0 ? 'side_l' : 'side_r'
     if (this.clipName !== clip || force) { this.play(clip, { blend: this.pendingBlend ?? (LOW.has(clip) || LOW.has(this.clipName) ? 5 : 7) }); this.pendingBlend = undefined }
@@ -431,7 +431,7 @@ export class World {
     if (this.ghost(A) || this.ghost(B) || abs(A.y - B.y) > 1.05) return
     if (A.state === 'down' || B.state === 'down') return
     let dx = B.x - A.x, dz = B.z - A.z, d = hypot(dx, dz)
-    let r = A.def.radius + B.def.radius
+    let r = A.def.radius + B.def.radius + (A.y < .12 && B.y < .12 ? RULES.space : 0)       // wide stances need more room than bare bodies
     for (const f of this.fighters) if (f.shieldUp) r += .42
     if (d >= r) return
     if (d < 1e-4) { const [rx, rz] = this.right(); dx = rx; dz = rz; d = 1 }

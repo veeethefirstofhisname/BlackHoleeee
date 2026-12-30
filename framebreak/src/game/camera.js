@@ -37,6 +37,9 @@ export const SUPER = {
   tempest: [[0, -.60, .70, 1.75, .85, 1.25, 0, 40, 4, .005], [24, -.35, .52, 2.15, .95, 1.55, 0, 42, 2, .003], [30, .75, .28, 2.90, 1.05, 1.70, 0, 48, 0, 0], [84, 1.30, .30, 3.10, 1.10, 1.66, 0, 48, 0, 0], [94, 1.20, .28, 3.20, 1.25, 1.00, 0, 48, 0, 0], [140, 1.0, .80, 3.60, 1.05, .85, 0, 44, 0, 0]]
 }
 
+const LEAD = { hunter: -1 }, BULK = { outlaw: .42, ronin: .1 }               // everyone leads with the left foot except the Hunter
+const FACES = [[.95, .62], [.60, .98], [.22, 1.13], [-.28, 1.10], [.95, -.62], [.60, -.98]]                  // portrait angles, best first: (toward the opponent, toward the open side)
+
 export class Director {
   constructor(camera) {
     this.cam = camera; this.p = V(0, 1.6, 7.5); this.q = V(0, 1.1, 0); this.fov = 30; this.roll = 0; this.dof = 0; this.focus = 6; this.range = 3
@@ -56,7 +59,10 @@ export class Director {
   game(dt, w, views, asp) {
     const g = this.g, [A, B] = views, dv = Math.atan2(Math.sin(w.view - g.view), Math.cos(w.view - g.view)), snap = !g.init
     g.view += snap ? dv : dv * (1 - Math.exp(-7 * dt))
-    const rx = Math.cos(g.view), rz = -Math.sin(g.view), ox = Math.sin(g.view), oz = Math.cos(g.view)
+    // at arm's length one body can hide the other: swing a few degrees so the slimmer fighter, or the one whose chest faces the lens, stands nearer
+    const lat = (A.x - B.x) * Math.cos(g.view) - (A.z - B.z) * Math.sin(g.view), shows = v => (LEAD[v.name] || 1) * (-Math.cos(v.yaw) * Math.sin(g.view) + Math.sin(v.yaw) * Math.cos(g.view)) * .6 - (BULK[v.name] || 0)
+    const lean = clamp((shows(A) - shows(B)) * 2.5, -1, 1) * Math.sign(lat || 1) * (1 - smooth(1.05, 1.9, Math.hypot(A.x - B.x, A.z - B.z))) * 17 * D2R; g.lean = snap ? 0 : damp(g.lean || 0, lean, 2.4, dt)
+    const vv = g.view + g.lean, rx = Math.cos(vv), rz = -Math.sin(vv), ox = Math.sin(vv), oz = Math.cos(vv)
     const ax = A.x * rx + A.z * rz, bx = B.x * rx + B.z * rz, ad = A.x * ox + A.z * oz, bd = B.x * ox + B.z * oz, sep = Math.abs(ax - bx), hi = Math.max(A.y, B.y, 0), lo = Math.min(A.y, B.y, 0)
     const f0 = 31, hw = Math.tan(f0 * D2R / 2) * asp, vw = Math.tan(f0 * D2R / 2)
     const top = hi + 1.98, bot = Math.min(lo, 0) - .12, spanY = (top - bot) / .84                       // the top eighth belongs to the HUD
@@ -92,22 +98,29 @@ export class Director {
     this.focus = o.focus ? cam.position.distanceTo(o.focus) : d; this.range = o.range
   }
   // -- authored shots ------------------------------------------------------------------------------------------
-  /** Basis of an attack: origin at the attacker, x along the blow, z toward the open side of the stance, where chest and face are. All four lead with the left foot. */
+  /** Basis of an attack: origin at the attacker, x along the blow, z toward the open side of the stance, where chest and face are. */
   frameOf(a) {
-    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), sx = -fz, sz = fx
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), l = LEAD[a.name] || 1, sx = -fz * l, sz = fx * l
     return { o: V(a.x, 0, a.z), fx, fz, sx, sz, at(x, y, z, out) { return out.set(this.o.x + fx * x + sx * z, y, this.o.z + fz * x + sz * z) } }
+  }
+  /** Where to film a super from: the open side of the stance, unless the set stands there; and a portrait angle the other body does not block. */
+  plan(id, a, d) {
+    const f = this.frameOf(a), room = s => { let m = 1; for (const k of SUPER[id]) { f.at(k[1], k[2], k[3] * s, _a); f.at(k[4], k[5], k[6] * s, _b); const w = _a.distanceTo(_b); fence(_a, _b); m = Math.min(m, _a.distanceTo(_b) / w) } return m }
+    const r = room(1), s = this.flip = r > .84 || r >= room(-1) ? 1 : -1, h = a.world('head', V()), P = d ? ['head', 'chest', 'pelvis', 'calf_l', 'calf_r'].map(b => d.world(b, V())) : []
+    const see = ([x, z]) => { f.at(x, h.y - .1, z * s, _a); let m = 9; for (const p of P) { _b.copy(h).sub(_a); const u = clamp(_c.copy(p).sub(_a).dot(_b) / _b.lengthSq()); m = Math.min(m, _a.addScaledVector(_b, u).distanceTo(p)); f.at(x, h.y - .1, z * s, _a) } return m }
+    this.face = FACES.find(c => see(c) > .48) || FACES.reduce((b, c) => see(c) > see(b) ? c : b); return s * (LEAD[a.name] || 1)
   }
   /** 0.3 s portrait while the super winds up. */
   windup(view, T = .30) {
-    const f = this.frameOf(view); let hold = 0
+    const f = this.frameOf(view), [fx, fz] = this.face || FACES[0], n = this.flip || 1; let hold = 0
     this.play((t, o) => {
-      hold = Math.min(1, t / T); const h = view.world('head', _c); f.at(.95 - .12 * hold, h.y - .10, .62, o.p); o.p.x += view.x - f.o.x; o.p.z += view.z - f.o.z; o.q.copy(h); o.q.y -= .05; o.fov = 30 - 5 * hold; o.roll = -4; o.dof = .010; o.focus = h; o.range = .9
+      hold = Math.min(1, t / T); const h = view.world('head', _c); f.at(fx * (1 - .12 * hold), h.y - .10, fz * n * (1 - .06 * hold), o.p); o.p.x += view.x - f.o.x; o.p.z += view.z - f.o.z; o.q.copy(h); o.q.y -= .05; o.fov = 30 - 5 * hold; o.roll = -4 * n; o.dof = .010; o.focus = h; o.range = .9
       return t < T
     }, 0, 'windup')
   }
   super(id, a, d, clock) {
-    const f = this.frameOf(a), k = [], keys = SUPER[id]
-    this.play((t, o) => { const fr = clock(); keyed(keys, fr, k); f.o.set(a.x, 0, a.z); f.at(k[0], k[1], k[2], o.p); f.at(k[3], k[4] + Math.max(0, d.y) * .35, k[5], o.q); fence(o.p, o.q); o.fov = k[6]; o.roll = k[7] * (this.g.view > 0 ? 1 : 1); o.dof = k[8]; return true }, 0, 'super')
+    const f = this.frameOf(a), k = [], keys = SUPER[id], n = this.flip || 1
+    this.play((t, o) => { const fr = clock(); keyed(keys, fr, k); f.o.set(a.x, 0, a.z); f.at(k[0], k[1], k[2] * n, o.p); f.at(k[3], k[4] + Math.max(0, d.y) * .35, k[5] * n, o.q); fence(o.p, o.q); o.fov = k[6]; o.roll = k[7] * n * (LEAD[id] || 1); o.dof = k[8]; return true }, 0, 'super')
   }
   ko(v, w) {
     const ang0 = this.g.view, s = this.rand() < .5 ? 1 : -1, tan = Math.tan(19 * D2R); let d = Math.min(5.4, this.p.distanceTo(V(v.x, 1, v.z))), h = null

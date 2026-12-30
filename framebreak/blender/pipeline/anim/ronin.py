@@ -99,7 +99,7 @@ def clips(rig):
     b.jumps(rise=dict(sword=(.10, .04, -.20, -60, 60, 20), two=.0, lh=(.18, .02, .26)), fall=dict(sword=(.12, .20, -.16, -30, 80, 10), two=.4, lh=(.16, .16, .26)))
     R = b.rise
     A('air_light', 26, [
-        (3, dict(sword=(.10, .26, -.18, -40, 100, 10), two=.6, chest=(-44, -4, 0))),
+        (3, dict(sword=(.10, .26, -.18, -40, 100, 10), two=.25, chest=(-44, -4, 0))),
         (7, dict(sword=(.44, -.10, .02, 14, -14, 20), two=1, chest=(-4, 26, 0), pelvis=(-10, 12, 0), lf=(.16, .11, .22, 0, 40), rf=(-.22, -.11, .36, -20, 60), face=FOCUS), 'l'),
         (11, dict(sword=(.26, -.38, .20, 56, -50, 30), chest=(10, 34, 0)), '!'), (18, dict(sword=(.16, -.10, -.02, 10, 30, 20), chest=(-14, 18, 0), two=.6))], start=R, end=b.fallp, marks={'whoosh': 5}, blend=2, lead=0)
     A('air_heavy', 48, [                                       # crosscut: two diagonals drawn as one X

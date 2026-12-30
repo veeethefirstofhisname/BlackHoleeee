@@ -2,7 +2,7 @@ import { hit, move, chain } from './common.js'
 const L = ['tip_l', 'mid_l', 'hand_l'], R = ['tip_r', 'mid_r', 'hand_r'], B = [...L, ...R], c = { fx: 'spark', r: .10 }
 const SP = ['special', 'detach', 'counter', 'super_start']
 export default {
-  id: 'hunter', name: 'The Hunter', style: 'Modular assassin', weight: .98, tough: 1.0, radius: .25, res: { name: 'Armour', max: 100, start: 100, regen: 0 },
+  id: 'hunter', name: 'The Hunter', style: 'Modular assassin', weight: .98, tough: 1.08, radius: .25, res: { name: 'Armour', max: 100, start: 100, regen: 0 },
   moves: {
     light_1: move('light_1', [hit([5, 7], R, 32, { ...c, stun: 25, block: 11, push: 1.4, level: 'high' })], { warp: { from: 1, to: 5, max: .2 }, cancel: chain(7, 17, ['light_2', 'launcher', 'low', ...SP]) }),
     light_2: move('light_2', [hit([7, 11], L, 38, { ...c, stun: 25, block: 14, push: 1.5, level: 'high' })], { warp: { from: 1, to: 7, max: .22 }, cancel: chain(10, 21, ['light_3', 'launcher', 'sweep', ...SP]) }),

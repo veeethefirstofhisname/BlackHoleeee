@@ -102,8 +102,10 @@ export class Arena {
   pivot(n) { const m = this.meta, l = /^lamp_(\d)$/.exec(n), p = l ? [m.lamps[l[1] - 1][0], m.lamps[l[1] - 1][1], m.lamps[l[1] - 1][3]] : n === 'bag' ? m.bag : n.startsWith('paper') ? m.paper : n === 'water_ring' ? m.water_ring : [0, 0, 0]; return V(p[0], p[2], -p[1]) }
   /** The reduced workshop shares the same light sheets; fights use it, close-ups use the full one. */
   distant(root) { root.updateMatrixWorld(true); this.near = {}; this.far = {}; for (const o of this.group.children) if (o.isMesh && /^(room|st_|scaffold)/.test(o.userData.part || '')) (this.near[o.userData.part] ||= []).push(o); const L = []; root.traverse(o => o.isMesh && L.push(o)); for (const o of L) { const [n] = this.split(o); if (!this.mats[n]) continue; o.material = this.mats[n]; this.group.attach(o); o.visible = false; (this.far[n] ||= []).push(o) } }
+  /** Take the workshop out of the picture (lights stay): used while the world is a sheet of paper. */
+  veil(on) { if (on === !!this.veiled) return; if (on) { this.veiled = this.group.children.filter(o => o.visible && !o.isLight && !(o.type === 'Object3D' && !o.children.length)); for (const o of this.veiled) o.visible = false } else { for (const o of this.veiled) o.visible = true; this.veiled = null } }
   /** true: everything at full detail; a list: only those groups. */
-  detail(full) { for (const n in this.near || {}) { const hi = full === true || full?.includes?.(n) || !this.far[n]; for (const o of this.near[n]) o.visible = hi; for (const o of this.far[n] || []) o.visible = !hi } }
+  detail(full) { this.veil(false); for (const n in this.near || {}) { const hi = full === true || full?.includes?.(n) || !this.far[n]; for (const o of this.near[n]) o.visible = hi; for (const o of this.far[n] || []) o.visible = !hi } }
   split(o) { let n = o; while (n && !/^(shell|top|stage|scaffold|room|lamps|st_|glow_|screen)/.test(n.name)) n = n.parent; const m = /^([a-z_0-9]+?)(?:@([a-z]+(?:_?[a-z0-9])*))?(?:_\d+)?$/.exec(n.name.replace(/\.\d+$/, '')); let [a, b] = n.name.split('@'); return [a.replace(/_\d+$/, ''), b?.replace(/^(turntable|bag|water_ring|paper_[ab]|lamp_\d).*$/, '$1')] }
   glow(n) {
     if (this.glows[n]) return this.glows[n].mat

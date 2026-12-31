@@ -116,7 +116,7 @@ export function inkHull(per, width = .0058) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, per, { uBoil: shared.boil, uWidth: { value: width } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float _ink; uniform float uBoil, uWidth, uSkip; uniform vec4 uHit[2]; uniform vec4 uHitDir[2];
+      attribute float _ink, _over; uniform float uBoil, uWidth, uSkip; uniform vec4 uHit[2]; uniform vec4 uHitDir[2];
       float hx(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 nn=normal;')
       .replace('#include <skinnormal_vertex>', '')
@@ -127,8 +127,9 @@ export function inkHull(per, width = .0058) {
         float v=hx(floor(position*13.)+floor(uBoil)); float w=uWidth*_ink*(.35+1.3*v*v)*(1.+uSkip*2.); 
         { vec3 W=(modelMatrix*vec4(transformed,1.)).xyz; for(int i=0;i<2;i++){ float k=uHit[i].w; vec3 d=W-uHit[i].xyz; float r=uHitDir[i].w; float q=dot(d,d)/(r*r); W+=uHitDir[i].xyz*k*exp(-q*2.2)+normalize(d+1e-4)*k*.55*q*exp(-q*1.6);} transformed=transpose(mat3(modelMatrix))*(W-modelMatrix[3].xyz); }
         float dist=length((modelViewMatrix*vec4(transformed,1.)).xyz); transformed+=normalize(nn)*w*clamp(dist*.22,.35,1.8);
-        #include <project_vertex>`)
+        #include <project_vertex>
+        if(_over<-.01){ vec4 q=mvPosition; q.z+=_over*.055; vec4 c=projectionMatrix*q; gl_Position.z=c.z/c.w*gl_Position.w; }          // what is worn underneath takes its outline along`)
   }
-  m.customProgramCacheKey = () => 'inkhull4'
+  m.customProgramCacheKey = () => 'inkhull5'
   return m
 }

@@ -5,6 +5,7 @@ taped fists inside pneumatic ram gauntlets: finned forearm engines that spring-l
 """
 import math
 
+import bmesh
 import bpy
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,9 +24,10 @@ from specs import SPECS
 
 FINISH = dict(
     sizes={'gear': 2048}, default_ratio=.42,
-    ratios={'Jacket': .24, 'Jeans': .22, 'Vest': .34, 'Boot': .24, 'Boot sole': .5, 'clump': .8, 'outlaw_teeth': 1, 'outlaw_skin': 1, 'outlaw_eye': .7, 'Collar': .4, 'Lapel': .35, 'Tape': .45, 'G ': .55, 'G spring': .5},
-    factors={'Jacket': 1.15, 'Jeans': .85, 'Vest': .8, 'Patch': 1.5, 'Boot': .9, 'outlaw_teeth': .6, 'outlaw_tongue': .15, 'Tape': .5, 'G ram': 1.25, 'G block': 1.25},
-    layers={'Jeans': 'jeans', 'Patch': 'patch'}, sees={'body': ('jeans', 'patch'), 'patch': ()}, nearer={'patch': (.9, ('',))},
+    ratios={'Jacket': .24, 'Jacket under': .34, 'Jeans': .22, 'Vest': .34, 'Boot': .24, 'Boot sole': .5, 'clump': .8, 'outlaw_teeth': 1, 'outlaw_skin': 1, 'outlaw_eye': .7, 'Collar': .4, 'Lapel': .35, 'Tape': .45, 'G ': .55, 'G spring': .5},
+    factors={'Jacket': 1.15, 'Jacket under': .4, 'Jeans': .85, 'Vest': .8, 'Patch': 1.5, 'Boot': .9, 'outlaw_teeth': .6, 'outlaw_tongue': .15, 'Tape': .5, 'G ram': 1.25, 'G block': 1.25},
+    layers={'Jeans': 'jeans', 'Patch': 'patch', 'Jacket under': 'under'}, sees={'body': ('jeans', 'patch'), 'patch': (), 'under': ()}, nearer={'patch': (.9, ('',))},
+    buried=(('outlaw_skin', ('Jacket', 'Vest')),),
 )
 
 
@@ -309,6 +311,13 @@ def build(preview=False):
     G.unpoke(jeans, f.surf, .006)
     G.unpoke(jk, f.surf, .012)
     G.relax(jk, 2, .35), G.relax(jeans, 1, .3)
+    # leather bridges the hollows round spine and shoulder blades in one broad curve instead of printing every muscle through
+    c = bl.coords(jk)
+    ramp = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
+    back = ramp(c[:, 1], shl[1] - .01, shl[1] + .05) * ramp(-np.abs(c[:, 0]), -.21, -.15) * ramp(c[:, 2], shl[2] - .30, shl[2] - .20) * ramp(-c[:, 2], -(nk[2] - .035), -(nk[2] - .085))
+    G.relax(jk, 220, .5, back)
+    G.unpoke(jk, f.surf, .017)
+    G.relax(jk, 12, .5, back)
     js = rig.Surface(bl.coords(jk), faces(jk))
 
     def border(o, ok):
@@ -675,7 +684,18 @@ def build(preview=False):
         if W is None:
             W = f.w_body(bl.coords(o), faces(o), steps)
         return f.add(o, group, W, detail)
+    # Where an arm swings across the body, a jacket folds through itself under the arm. Everything of the vest that the open front never shows is leather too,
+    # so such a fold has nothing but jacket behind it.
+    under = vest.copy()
+    under.data, under.name = vest.data.copy(), 'Jacket under'
+    bl.link(under)
+    for o, keep in ((vest, False), (under, True)):
+        bm = bl.bm_edit(o)
+        c = [(q, q.calc_center_median()) for q in bm.faces]
+        bmesh.ops.delete(bm, geom=[q for q, p in c if (p.z < shl[2] - .04 and (p.y > shl[1] - .02 or abs(p.x) > .165) or p.y > shl[1] + .04 and p.z < nk[2] - .06) != keep], context='FACES')
+        bl.bm_done(bm, o)
     simple(vest, 'vest', steps=6, detail='weave')
+    simple(under, 'jacket', steps=12)
     W = f.w_body(bl.coords(jeans), faces(jeans), 10)
     simple(jeans, 'denim', W, detail='weave')
     W = f.w_body(bl.coords(jk), faces(jk), 12)

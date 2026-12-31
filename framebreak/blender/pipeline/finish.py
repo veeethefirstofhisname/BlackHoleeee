@@ -441,12 +441,66 @@ def depth(o, names, nearer):
         me.attributes.new('_depth', 'FLOAT', 'POINT').data.foreach_set('value', d)
 
 
-def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0, layers=None, sees=None, nearer=None, ease=(), keep=()):
+def bury(lows, parts, rules, gap=.16, rim=.03):
+    """Faces that can never be seen, because closed clothing covers them on all sides, are taken away: nothing is left to push through when a limb swings.
+    rules: (what lies below, what covers it), both as name prefixes. A spot counts as covered when fewer than gap of the directions it faces lead out through a neck,
+    cuff or hem; whatever is nearer than rim to a spot that is not covered stays."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.kdtree import KDTree
+    k = np.arange(64) + .5
+    z, a = 1 - k / 64 * .92, math.pi * (1 + 5 ** .5) * k                     # directions spread evenly over the half space a surface faces
+    fan = [Vector((math.sqrt(1 - q * q) * math.cos(b), math.sqrt(1 - q * q) * math.sin(b), q)) for q, b in zip(z, a)]
+    own = {}
+    for o in lows:
+        v = np.empty(len(o.data.polygons), dtype=np.float32)
+        o.data.attributes['part'].data.foreach_get('value', v)
+        own[o.name] = np.round(v).astype(int)
+    gone = {}
+    for below, above in rules:
+        V, F = [], []
+        for o in lows:
+            ids = {i for i, n in enumerate(parts) if n.startswith(above)}
+            for q in o.data.polygons:
+                if own[o.name][q.index] in ids:
+                    F.append(tuple(range(len(V), len(V) + len(q.vertices))))
+                    V += [o.data.vertices[i].co.copy() for i in q.vertices]
+        cover = BVHTree.FromPolygons(V, F)
+        for o in lows:
+            ids, me = {i for i, n in enumerate(parts) if n.startswith(below)}, o.data
+            mine = [q for q in me.polygons if own[o.name][q.index] in ids]
+            if not mine:
+                continue
+            verts = {i for q in mine for i in q.vertices}
+            bare = []
+            for i in verts:
+                c, n = me.vertices[i].co, me.vertices[i].normal
+                turn = Vector((0, 0, 1)).rotation_difference(n)
+                if sum(cover.ray_cast(c + n * .0005, turn @ d, 2.0)[0] is None for d in fan) > gap * len(fan):
+                    bare.append(i)
+            tree = KDTree(max(1, len(bare)))
+            for i in bare:
+                tree.insert(me.vertices[i].co, i)
+            tree.balance()
+            deep = {i for i in verts if not bare or tree.find(me.vertices[i].co)[2] > rim}
+            hit = [q.index for q in mine if all(i in deep for i in q.vertices)]
+            gone.setdefault(o.name, set()).update(hit)
+            print(f'  {below} under {above}: {len(hit)} of {len(mine)} faces taken away', flush=True)
+    for o in lows:
+        if gone.get(o.name):
+            bm = bl.bm_edit(o)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[i] for i in gone[o.name]], context='FACES')
+            bl.bm_done(bm, o)
+
+
+def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.0, layers=None, sees=None, nearer=None, ease=(), keep=(), buried=()):
     """sizes: group -> px; ratios: name prefix -> keep fraction; factors: name prefix -> texel importance.
     layers: name prefix -> layer, sees: layer -> layers that may shade it. Loose cloth is baked without what it only hangs over,
     so no shadow of a skirt stays printed on the trousers once the skirt swings away. keep: groups whose last bake is still good.
     ease: single-layer cloth whose triangles may fold over each other when it is simplified; they are laid flat again.
-    nearer: layer -> (centimetres, bone prefixes): cloth the game draws a little closer than it is, where it follows those bones."""
+    nearer: layer -> (centimetres, bone prefixes): cloth the game draws a little closer than it is, where it follows those bones.
+    buried: (below, above) name prefixes: what lies well inside closed clothing is removed once the sheets are baked."""
     t0 = time.time()
     name = f.name
     sizes = {'skin': 2048, 'outfit': 2048, 'gear': 1024, 'hair': 1024, 'eye': 512, 'hair_face': 256, **(sizes or {})}
@@ -569,6 +623,8 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
         bpy.data.meshes.remove(me)
     for key, low, high in all_low:
         low.hide_render = False
+    if buried:
+        bury([low for _, low, _ in all_low], all_parts, buried)
     for key, low, high in all_low:
         if high is not None:
             bpy.data.objects.remove(high)
@@ -583,7 +639,7 @@ def finish(f, sizes=None, ratios=None, factors=None, save=True, default_ratio=1.
             N.set(p.inputs['Alpha'], t.outputs[1])
             N.set(p.inputs['Base Color'], t.outputs[0])
         else:
-            mat = baked_material(f'{name}_{key}', maps[key], two_sided=key in ('hair', 'hair_face') or key == 'outfit' and not (f.meta.get('rigid') or name in ('ronin', 'tempest')))      # closed shells are drawn from one side, so no lining shows through
+            mat = baked_material(f'{name}_{key}', maps[key], two_sided=key in ('hair', 'hair_face') or key == 'outfit' and not (f.meta.get('rigid') or name in ('ronin', 'tempest', 'outlaw')))      # closed shells are drawn from one side, so no lining shows through
             # TEXCOORD_0 = Atlas, TEXCOORD_1 = Fabric (metres)
             au, _ = loops(me, 'Atlas')
             fu, _ = loops(me, 'Fabric')

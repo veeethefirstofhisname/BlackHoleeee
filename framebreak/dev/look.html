@@ -18,6 +18,7 @@ scene.environment = env.fromScene(room, .02).texture; scene.environmentIntensity
 const spot = (c, i, x, y, z, sh) => { const l = new THREE.SpotLight(c, i, 24, .5, .6, 1.6); l.position.set(x, y, z); l.target.position.set(0, .9, 0); if (sh) { l.castShadow = true; l.shadow.mapSize.setScalar(2048); l.shadow.bias = -.0002; l.shadow.normalBias = .012; l.shadow.camera.near = 2; l.shadow.radius = 3 } scene.add(l, l.target) }
 spot('#ffd2a0', 190, -4.6, 5.4, 6.6, true); spot('#ffdfc0', 50, 4.6, 5.4, 6.6); spot('#8fb8ff', 210, 4.6, 5.2, -7.6); spot('#9cc2ff', 160, -4.6, 5.2, -7.6)
 const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({ color: '#6b5443', roughness: .62 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor)
+if (P.has('lights')) { const on = g('lights').split(','); scene.children.filter(o => o.isSpotLight).forEach((l, i) => { l.visible = on.includes(String(i)) }); if (!on.includes('env')) scene.environment = null }          // ?lights=0,2,env : only these
 const names = g('f', 'ronin').split(','), clips = g('clip', 'idle').split(','), ts = g('t', '10').split(','), views = []
 for (const [i, n] of names.entries()) {
   const a = await FighterAsset.load(n, '../assets/fighters/'), v = new FighterView(a), p = new Puppet(a.pack); p.at((i - (names.length - 1) / 2) * +g('gap', 1.1), 0, +g('yaw', 20) * Math.PI / 180)
@@ -39,8 +40,10 @@ for (const [v, p, t] of views) {
   if (g('fx') === 'skip') v.u.uSkip.value = +g('amt', .8)
 }
 if (g('bone')) { const [v] = views[0], q = v.world(g('bone')); q.x += at[0]; q.y += at[1]; q.z += at[2]; const o = +g('orbit', 0) * Math.PI / 180; cam.position.set(q.x + Math.sin(o) * at[3], q.y + +g('up', .1), q.z + Math.cos(o) * at[3]); cam.lookAt(q) }
+// ?show=color|rough|ao|metal|normalmap|normal : one ingredient of the surface on its own
+if (P.has('show')) { const k = g('show'); for (const [v] of views) { v.hulls?.forEach(h => h.visible = false); for (const m of Object.values(v.meshes)) { const M = m.material; if (k === 'normal' || k === 'wire') { m.material = new THREE.MeshNormalMaterial(); if (k === 'wire') { const w = new THREE.SkinnedMesh(m.geometry, new THREE.MeshBasicMaterial({ color: 0, wireframe: true, transparent: true, opacity: .35 })); w.bind(m.skeleton, m.bindMatrix); w.frustumCulled = false; w.renderOrder = 5; m.parent.add(w) } continue } const t = { color: M.map, normalmap: M.normalMap }[k] || M.roughnessMap || M.aoMap; m.material = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, c: { value: { rough: 1, ao: 0, metal: 2 }[k] ?? 3 } }, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying vec2 u; void main(){ u=uv;\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n#include <project_vertex>\n}', fragmentShader: 'uniform sampler2D t; uniform int c; varying vec2 u; void main(){ vec4 q=texture2D(t,u); gl_FragColor=vec4(c==0?q.rrr:c==1?q.ggg:c==2?q.bbb:q.rgb,1.); }' }) } } }
 shared.boil.value = 3; shared.time.value = 2.2
 const t0 = performance.now(); pipe.render(scene, cam, 1); pipe.render(scene, cam, 1); pipe.renderer.getContext().finish()
 document.title = 'ok ' + Math.round(performance.now() - t0) + 'ms ' + JSON.stringify(pipe.sceneInfo)
-window.done = true
+window.look = { views, THREE }; window.done = true
 </script>

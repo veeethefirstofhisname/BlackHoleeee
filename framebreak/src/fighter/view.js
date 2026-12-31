@@ -44,6 +44,19 @@ export class Puppet {
   point(name, frame = this.f) { const p = this.pack.point(this.clip, name, frame), s = Math.sin(this.yaw), c = Math.cos(this.yaw), l = this.mirror ? -p[2] : p[2]; return [this.x + p[0] * s + l * c, this.y + p[1], this.z + p[0] * c - l * s] }
 }
 
+/** Wide trousers always hide the upper shins. A little slimmer up there, the calf no longer pushes through the cloth when a knee folds. */
+function slim(g, skel) {
+  const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, back = new THREE.Matrix4()
+  for (const n of ['calf_l', 'calf_r']) {
+    const j = skel.bones.findIndex(b => b.name === n), len = skel.bones.find(b => b.name === n.replace('calf', 'foot')).position.length(), inv = skel.boneInverses[j]; back.copy(inv).invert()
+    for (let i = 0; i < P.count; i++) {
+      let w = 0; for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === j) w += SW.getComponent(i, k); if (w < .5) continue
+      _v.fromBufferAttribute(P, i).applyMatrix4(inv); const u = _v.y / len, f = 1 - .32 * smooth(.02, .15, u) * (1 - smooth(.36, .54, u)); if (f < .999) { _v.x *= f; _v.z *= f; _v.applyMatrix4(back); P.setXYZ(i, _v.x, _v.y, _v.z) }          // u: 0 at the knee, 1 at the ankle
+    }
+  }
+  P.needsUpdate = true
+}
+
 const GUARD = new Set(['idle', 'walk_f', 'walk_b', 'side_l', 'side_r', 'crouch'])
 const TAIL = new Set(['light_1', 'light_2', 'light_3', 'low', 'heavy', 'launcher', 'sweep', 'special', 'counter_hit', 'parry', 'land', 'dodge', 'wakeup', 'hit_high', 'hit_mid', 'hit_low', 'stagger'])
 export class FighterView {
@@ -78,14 +91,17 @@ export class FighterView {
     const kind = n => /_eye$/.test(n) ? 'eye' : /_skin$/.test(n) ? 'skin' : /_hair|lash/.test(n) ? 'hair' : /_gear|armor/.test(n) ? 'gear' : 'cloth'
     // dressing order: in deep stances layers of cloth pass through each other, so each is drawn a little nearer than what it is worn over
     // (1 = 5.5 cm; _depth, in centimetres, comes with the model: linings behind their cloth, sleeves over wraps; the body itself lies a little deeper than what covers it)
-    const rank = c => c.kind === 'skirt' ? { fold: 1.45, skirt_back: .6 }[c.ring] ?? 1 : c.kind === 'leg' ? .45 : /^ribbon/.test(c.name) ? .85 : /^gourd/.test(c.name) ? 1.25 : /^cord/.test(c.name) ? .6 : 0
-    this.hulls = []; const nearer = {}; for (const c of this.meta.chains) for (const b of c.bones) nearer[b] = rank(c)
+    const shin = this.meta.chains.some(c => c.kind === 'leg')          // wide trousers hang over the shins and whatever is wrapped round them, a coat over the trousers, the fallen sleeve over the coat
+    const rank = c => c.kind === 'skirt' ? { fold: 1.5, skirt_back: .6 }[c.ring] ?? (shin ? .68 : 1) : c.kind === 'leg' ? .12 : /^ribbon/.test(c.name) ? .85 : /^gourd/.test(c.name) ? 1.25 : /^cord/.test(c.name) ? .6 : 0
+    this.hulls = []; const nearer = {}
+    for (const c of this.meta.chains) for (const b of c.bones) nearer[b] = rank(c)
     for (const [n, o] of Object.entries(this.meshes)) {
       const g = o.geometry
       if (!g.attributes._over) {                                                       // per-vertex hints, computed once per asset
-        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), skin = kind(n) === 'skin', sk = nm.map(b => !skin ? nearer[b] ?? 0 : /^(pelvis|spine|chest)/.test(b) ? -.36 : /^(clavicle|upperarm)/.test(b) ? -.16 : 0), depth = g.attributes._depth, wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
+        const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, N = SI.count, over = new Float32Array(N), ink = new Float32Array(N).fill(1), nm = o.skeleton.bones.map(b => b.name), skin = kind(n) === 'skin', sk = nm.map(b => shin && /^calf/.test(b) ? (skin ? -.75 : -.55) : !skin ? nearer[b] ?? 0 : /^(pelvis|spine|chest)/.test(b) ? -.36 : /^(clavicle|upperarm)/.test(b) ? -.16 : 0), depth = g.attributes._depth, wp = nm.map(b => b === 'weapon_r' ? 1 : 0)
         for (let i = 0; i < N; i++) { let a = 0, w = 0; for (let k = 0; k < 4; k++) { const j = SI.getComponent(i, k), q = SW.getComponent(i, k); a += sk[j] * q; w += wp[j] * q } over[i] = a + (depth ? depth.getX(i) / 5.5 : 0); ink[i] = w > .5 ? .22 : 1 }
         g.setAttribute('_over', new THREE.BufferAttribute(over, 1)); g.setAttribute('_ink', new THREE.BufferAttribute(ink, 1))
+        if (shin) slim(g, o.skeleton)
       }
       o.material = dress(o.material, kind(n), this.medium, this.u)
       if (/lash|hair_face/.test(n)) o.castShadow = false

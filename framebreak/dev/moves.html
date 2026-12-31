@@ -3,19 +3,19 @@
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
 <canvas id="c"></canvas><canvas id="o"></canvas>
 <script type="module">
-// Every move of one fighter, played from real inputs in the fight camera, six moments each: ?a=ronin&b=outlaw&w=320&h=180 &only=dash_slash,heavy
+// Every move of one fighter, played from real inputs in the fight camera, six moments each: ?a=ronin&b=outlaw&w=320&h=180 &only=dash_slash,heavy  &zoom=400 crops that many pixels round the body, 1:1
 import * as THREE from 'three'
 import { boot } from '../src/game/boot.js'
 import { Match } from '../src/sim/match.js'
 import { IN } from '../src/sim/input.js'
 import { Show } from '../src/game/show.js'
-const P = new URLSearchParams(location.search), g = (k, d) => P.get(k) ?? d, W = +g('w', 320), H = +g('h', 180), me = g('a', 'ronin'), foe = g('b', 'outlaw'), COLS = 6, end = { outlaw: 'H', ronin: 'S', hunter: 'L', tempest: 'S' }[me]
+const P = new URLSearchParams(location.search), g = (k, d) => P.get(k) ?? d, W = +g('w', 320), H = +g('h', 180), me = g('a', 'ronin'), foe = g('b', 'outlaw'), COLS = 6, Z = +g('zoom', 0), CW = Z || W, CH = Z || H, end = { outlaw: 'H', ronin: 'S', hunter: 'L', tempest: 'S' }[me]
 // name, inputs of player one, distance, inputs of player two
 const LIST = [['light_1', 'L@10', 1.3], ['light_2', 'L@10,L@19', 1.3], ['light_3', `L@10,L@19,${end}@32`, 1.3], ['low', 'd@4:12,L@10', 1.3], ['heavy', 'H@10', 1.7], ['launcher', me === 'tempest' ? 'b+H@10' : 'f+H@10', 1.6], ['sweep', 'd@4:12,H@10', 1.7],
   ['air_light', 'J@10,L@27', 1.3], ['air_heavy', 'J@10,H@24', 1.6], ['special', 'S@10', 2.6], ['counter', 'G@6:14,S@10', 1.5], ['counter_hit', me === 'ronin' ? 'G@6:14,S@10,S@40' : 'G@6:14,S@10', 1.4, me === 'ronin' ? 'H@16' : 'H@4'], ['throw', 'L+G@10', 1.1],
   ...{ ronin: [['dash_slash', 'f+S@10', 2.8]], hunter: [['detach', 'b+S@10', 1.5]], tempest: [['vortex', 'f+H@10', 1.2], ['phase', 'd@4:12,S@10', 1.6], ['air_special', 'J@10,S@26', 1.6]], outlaw: [] }[me]].filter(m => !P.has('only') || g('only').split(',').includes(m[0]))
 const game = await boot({ canvas: document.getElementById('c'), base: '..', quality: g('q', 'high'), fighters: [...new Set([me, foe])], size: [W, H] }), packs = Object.fromEntries(Object.entries(game.assets).map(([k, a]) => [k, a.pack]))
-const out = document.getElementById('o'); out.width = W * COLS; out.height = H * LIST.length; const c2 = out.getContext('2d'); c2.font = '12px monospace'; const show = new Show(game), missing = []
+const out = document.getElementById('o'); out.width = CW * COLS; out.height = CH * LIST.length; const c2 = out.getContext('2d'); c2.font = '12px monospace'; const show = new Show(game), missing = []
 const parse = s => (s || '').split(',').filter(Boolean).map(s => { const [k, t] = s.split('@'), [a, n] = t.split(':'); return { bits: k.split(/[+ ]/).reduce((b, q) => b | IN[{ f: 'RIGHT', b: 'LEFT', u: 'UP', d: 'DOWN' }[q] || q], 0), from: +a, to: +a + +(n || 4) } }), at = (S, t) => S.filter(s => t >= s.from && t < s.to).reduce((a, s) => a | s.bits, 0)
 for (const [row, [name, one, gap, two]] of LIST.entries()) {
   const m = new Match(packs, [{ id: me }, { id: foe, dummy: two ? undefined : 'stand' }], { seed: 1, training: true, infinite: true }), [A, B] = m.world.fighters, M = A.def.moves[name], first = M.hits?.[0]?.at[0] ?? 14, S1 = parse(one), S2 = parse(two)
@@ -25,7 +25,10 @@ for (const [row, [name, one, gap, two]] of LIST.entries()) {
     const rate = show.rate(1 / 60); acc += rate / 60; let stepped = false
     while (acc >= 1 / 60 - 1e-9) { acc -= 1 / 60; const e = m.step([at(S1, tick), at(S2, tick)]); show.tick(e); tick++; stepped = true; if (A.clipName === name) seen = true; if (seen && !met && (A.f > first + 6 || A.clipName !== name || (e || []).some?.(q => ['hit', 'launch', 'block', 'grab'].includes(q.t)))) met = tick }
     const go = stepped && seen && plan[col](); game.frame(show, acc * 60, 1 / 60, rate / 60, go)
-    if (go) { c2.drawImage(game.pipe.renderer.domElement, col * W, row * H, W, H); c2.fillStyle = '#fff'; c2.fillText(`${col ? '' : name + ' '}${A.clipName}:${A.f} | ${B.clipName}:${B.f}`, col * W + 5, row * H + H - 6); col++ }
+    if (go) {
+      const el = game.pipe.renderer.domElement, k = el.width / W; if (Z) { const q = show.views[0].world('pelvis').project(game.camera), x = Math.min(W - Z, Math.max(0, (q.x * .5 + .5) * W - Z / 2)), y = Math.min(H - Z, Math.max(0, (.5 - q.y * .5) * H - Z / 2)); c2.drawImage(el, x * k, y * k, Z * k, Z * k, col * Z, row * Z, Z, Z) } else c2.drawImage(el, col * W, row * H, W, H)
+      c2.fillStyle = '#fff'; c2.fillText(`${col ? '' : name + ' '}${A.clipName}:${A.f}`, col * CW + 5, row * CH + CH - 6); col++
+    }
   }
   if (!seen) missing.push(name)
 }

@@ -51,7 +51,7 @@ Pause for the options.
 
 - **Dummy:** stand, crouch, jump, guard, guard low, guard after the first hit, slip out of throws, or fight back.
 - **Frame data:** startup, active, recovery, damage, advantage on hit and on guard, measured from the fight as it runs.
-- **Volumes:** blue can be hit, red hits, orange is a projectile, yellow is where bodies push.
+- **Volumes:** blue can be hit, red hits, orange is a projectile, yellow is where bodies push. While they are shown, the Ronin's held drawings are off and he moves smoothly, so what you see is where he is.
 - **Input history,** speed down to a tenth, and an endless meter.
 - `Backspace` puts both fighters back at once.
 

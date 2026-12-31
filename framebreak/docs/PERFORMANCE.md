@@ -10,12 +10,12 @@ One Xeon core at 2.10 GHz, High quality, 1,500 frames of CPU-versus-CPU fighting
 
 | Pairing | Mean | 99th percentile | Worst | Draw calls | Triangles |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Outlaw v Ronin | 0.63 ms | 1.4 ms | 5.9 ms | 86 | 1.06 M |
-| Outlaw v Hunter | 0.29 | 0.7 | 1.7 | 99 | 0.96 M |
-| Outlaw v Tempest | 0.50 | 0.9 | 1.5 | 82 | 1.05 M |
-| Ronin v Hunter | 0.46 | 0.9 | 2.1 | 128 | 1.05 M |
-| Ronin v Tempest | 0.72 | 1.2 | 1.4 | 81 | 1.07 M |
-| Hunter v Tempest | 0.62 | 1.2 | 4.5 | 73 | 0.93 M |
+| Outlaw v Ronin | 0.62 ms | 1.5 ms | 4.9 ms | 81 | 1.09 M |
+| Outlaw v Hunter | 0.29 | 1.0 | 1.5 | 81 | 0.90 M |
+| Outlaw v Tempest | 0.58 | 1.1 | 2.2 | 85 | 1.05 M |
+| Ronin v Hunter | 0.56 | 1.1 | 3.0 | 118 | 1.03 M |
+| Ronin v Tempest | 0.77 | 1.4 | 1.8 | 80 | 1.07 M |
+| Hunter v Tempest | 0.57 | 1.1 | 1.6 | 88 | 0.98 M |
 
 Draw calls and triangles are the highest of four samples, shadows included. The opening peaks at 0.74 M triangles, the fighter select at 0.79 M, the menu at 0.12 M.
 
@@ -25,7 +25,7 @@ Draw calls and triangles are the highest of four samples, shadows included. The 
 | --- | --- |
 | Download | 53 MB for picture and code, plus 2.7 MB of sound. 35 MB of it is models |
 | Load time, local disk | 5 to 6 s, mostly decoding |
-| JavaScript heap | 234 MB after loading, 238 MB after six more fights |
+| JavaScript heap | 237 MB after loading, 242 MB after six more fights |
 | Textures on High | 198 million texels, about 1 GB of video memory with mipmaps |
 | Textures on Medium | 144 million texels |
 | Textures on Low, and on phones | 47 million texels, about 250 MB |

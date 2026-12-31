@@ -40,6 +40,23 @@ The study paid off a second time late in production. Running its measurements on
 - **[Motion Warping](https://dev.epicgames.com/documentation/unreal-engine/motion-warping-in-unreal-engine)** (Unreal documentation). A window inside a clip bends its own root motion toward a target. `planWarp` in `src/sim/world.js` does this: each move names a window and limits, and the strike point is placed on the opponent at the hit frame.
 - **[Animation Montage](https://dev.epicgames.com/documentation/unreal-engine/animation-montage-in-unreal-engine)** (Unreal documentation). Sections, branch points and notifies. The equivalents here are cancel windows with a list of allowed follow-ups, and `marks` baked into every clip that trigger steps, whooshes, slams and steam.
 
+### Guilty Gear Xrd
+
+**[GuiltyGear Xrd's Art Style: The X Factor Between 2D and 3D](https://media.gdcvault.com/gdc2015/presentations/Motomura_Junya_GuiltyGearXrd.pdf)**, Junya C. Motomura, Arc System Works, GDC 2015. All 34 slides and their speaker notes were read. The trailer and the live demonstrations are not part of the file.
+
+It became readable only at the end of production, and it still changed the game:
+
+| What the talk says | What we did |
+| --- | --- |
+| Turn off interpolation: "every frame is a key frame". Hold a drawing, then replace it | The Ronin's frame-skip slash and Dragon Stroke now work this way. Each has a list of frames on which a new drawing appears, and nothing moves in between, cloth included. In the painting the opponent follows the same drawings. The lists are markers on the Actions in `ronin.blend`, because timing is the animator's decision |
+| What makes it look drawn is the artist's intention, not a clever calculation | The drawings are not evenly spaced. They come quickly into a cut and are held long after it |
+| Outlines are an inflated hull whose width is painted per vertex, down to nothing | The Ronin's ink outline was already built like this |
+| Every character has a light of their own, set again for every shot | Close-ups here were already lit shot by shot |
+
+Three things we chose not to follow. Everybody else keeps smooth motion, because the brief asks for interpolated rendering and because clay, steel and water are not drawings. Cloth stays simulated, which the talk avoids and the brief asks for. Limbs are not scaled up toward the camera.
+
+The red ghost the frame-skip leaves behind is ours, not theirs. Animators see their previous drawing through the paper in red, and this game is set in an animation workshop.
+
 ## Not seen
 
 Nothing below should be read as studied footage.
@@ -47,4 +64,3 @@ Nothing below should be read as studied footage.
 - The two YouTube videos, the Guilty Gear Strive movie page, and gameplay footage of the named reference characters were **not watched**. This environment has no way to view video.
 - The official character pages for Nagoriyuki, Marisa, Genji and Nilah were **not opened**. The fighters were designed from the written brief.
 - The immersive-menu post by @tinyponds returned only its caption ("immersive menu") and date. The clip was **not seen**; the in-world menu follows the brief's description.
-- The Guilty Gear Xrd presentation (GDC 2015) could **not be downloaded** from this environment.

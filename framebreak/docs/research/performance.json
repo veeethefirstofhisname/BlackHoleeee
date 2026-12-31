@@ -2,85 +2,85 @@
  "pairs": [
   {
    "pair": "outlaw v ronin",
-   "mean": 0.63,
+   "mean": 0.62,
    "p50": 0.6,
    "p95": 1,
-   "p99": 1.4,
-   "max": 5.9,
-   "calls": 86,
-   "triangles": 1058443
+   "p99": 1.5,
+   "max": 4.9,
+   "calls": 81,
+   "triangles": 1087804
   },
   {
    "pair": "outlaw v hunter",
    "mean": 0.29,
    "p50": 0.3,
-   "p95": 0.5,
-   "p99": 0.7,
-   "max": 1.7,
-   "calls": 99,
-   "triangles": 955531
+   "p95": 0.6,
+   "p99": 1,
+   "max": 1.5,
+   "calls": 81,
+   "triangles": 903855
   },
   {
    "pair": "outlaw v tempest",
-   "mean": 0.5,
-   "p50": 0.5,
-   "p95": 0.7,
-   "p99": 0.9,
-   "max": 1.5,
-   "calls": 82,
-   "triangles": 1053656
+   "mean": 0.58,
+   "p50": 0.6,
+   "p95": 0.8,
+   "p99": 1.1,
+   "max": 2.2,
+   "calls": 85,
+   "triangles": 1052480
   },
   {
    "pair": "ronin v hunter",
-   "mean": 0.46,
-   "p50": 0.4,
-   "p95": 0.6,
-   "p99": 0.9,
-   "max": 2.1,
-   "calls": 128,
-   "triangles": 1047085
+   "mean": 0.56,
+   "p50": 0.5,
+   "p95": 0.8,
+   "p99": 1.1,
+   "max": 3,
+   "calls": 118,
+   "triangles": 1030462
   },
   {
    "pair": "ronin v tempest",
-   "mean": 0.72,
+   "mean": 0.77,
    "p50": 0.7,
-   "p95": 0.9,
-   "p99": 1.2,
-   "max": 1.4,
-   "calls": 81,
-   "triangles": 1074441
+   "p95": 1.1,
+   "p99": 1.4,
+   "max": 1.8,
+   "calls": 80,
+   "triangles": 1074637
   },
   {
    "pair": "hunter v tempest",
-   "mean": 0.62,
+   "mean": 0.57,
    "p50": 0.6,
-   "p95": 1,
-   "p99": 1.2,
-   "max": 4.5,
-   "calls": 73,
-   "triangles": 932463
+   "p95": 0.8,
+   "p99": 1.1,
+   "max": 1.6,
+   "calls": 88,
+   "triangles": 978973
   }
  ],
- "load": 5964,
+ "load": 4882,
  "opening": {
   "calls": 37,
-  "triangles": 740597
+  "triangles": 740595
  },
  "menu": {
   "calls": 25,
-  "triangles": 115356
+  "triangles": 115354
  },
  "pick": {
   "calls": 70,
-  "triangles": 791952
+  "triangles": 791950
  },
  "heap": {
-  "before": 233.6,
-  "after": 238.4
+  "before": 237.2,
+  "after": 242.1
  },
  "gpu": {
-  "geometries": 115,
-  "textures": 253,
+  "geometries": 116,
+  "textures": 256,
   "materialTexels": 197951040
  }
 }

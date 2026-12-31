@@ -54,7 +54,7 @@ Modes: versus on one machine, against the CPU at three levels, training with fra
 python3 blender/pipeline/from_blend.py ronin
 ```
 
-The next page load plays your version. Object properties `ik_arms` and `ik_legs` switch the limbs to IK, and the `READ ME` text inside each file explains the rest.
+The next page load plays your version. Markers on an Action are its events; in the Ronin's `dash_slash` and `super`, the ones named `drawing` set the frames the game holds like hand-drawn poses. Object properties `ik_arms` and `ik_legs` switch the limbs to IK, and the `READ ME` text inside each file explains the rest.
 
 **A move.** Startup, damage, reach, cancels and combos are plain data in `src/sim/moves/`.
 

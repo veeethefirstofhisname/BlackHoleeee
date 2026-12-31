@@ -1,13 +1,13 @@
 # Tests
 
-All 61 automated tests passed on the final code.
+All 63 automated tests passed on the final code.
 
 | Suite | Command | Tests |
 | --- | --- | ---: |
 | Simulation | `node --test test/sim.test.mjs` | 34 |
 | CPU and replay | `node --test test/ai.test.mjs` | 8 |
 | Shipped assets | `node --test test/assets.test.mjs` | 8 |
-| Browser | `node --test test/ui.test.mjs` | 9 |
+| Browser | `node --test test/ui.test.mjs` | 11 |
 | Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 2 |
 
 The first three need only Node. The last two also need Playwright with Chromium.
@@ -28,7 +28,7 @@ The first three need only Node. The last two also need Playwright with Chromium.
 | All six pairings | Each plays a full match to the results, a rematch, and a replay that reaches the same ending |
 | Performance | See [PERFORMANCE.md](PERFORMANCE.md) |
 
-Also covered: throws and their escape, high and low guard, each fighter's own systems, exact replay from recorded inputs, twelve random-input matches, options, and training tools.
+Also covered: held drawings, bodies staying out of each other in throws, throws and their escape, high and low guard, each fighter's own systems, exact replay from recorded inputs, twelve random-input matches, options, and training tools.
 
 ## Animation, counted
 
@@ -118,4 +118,20 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 - Loose cloth is baked without whatever it only hangs over, so a skirt no longer leaves its shadow printed on the trousers.
 - The game draws layers in dressing order, from trousers out to ribbons, so they stay in order in deep stances.
 - Blender has no such drawing order, so there the cloth itself had to be right: sleeves lie over bracers, the sash holds the collar, and in the Ronin's file Shrinkwrap modifiers keep the fallen sleeve outside the coat. The READ ME in each file had promised such modifiers before any existed; now it says what is there.
-- The Hunter's belly and rib plates were 1 mm apart and cut into each other when he bent. They now slide over one another.
+- The Hunter's belly and rib plates were 1 mm apart and cut into each other when she bent. They now slide over one another.
+
+**Pass 7, every move side by side.** The Guilty Gear talk named in the brief could finally be read, and the frame-skip slash did not survive the comparison. It was a black cut-out gliding past round blobs. Finding a fault that size in a signature move led to `dev/moves.html`, which plays every move of a fighter from real inputs and lays out six moments of each.
+- The frame-skip slash is staged again: a held coil, three frames with nobody there, the old drawing left behind in red pencil, one dry brush stroke across the gap, and the Ronin back in full colour with the blade already touching. Dragon Stroke is held drawings too.
+- His drawn shield was a circle seen edge-on, like a safety pin. It now turns toward the picture.
+- Long ink strokes had a gap wherever the brush scan repeated.
+- Bodies sank into each other where the simulation lets them come close. The picture now moves the struck body aside, and cuts that go through somebody go past them on the camera's side. The simulation is unchanged, so replays still match.
+
+| Deepest overlap of trunk, head and thighs | Before | After |
+| --- | ---: | ---: |
+| The Hunter's throw | 25 cm, 28 frames over 9 cm | 14 cm, 1 frame |
+| The Outlaw's rolling slam | 16 cm, 19 frames | 6 cm, none |
+| The Ronin's throw | 15 cm, 10 frames | 5 cm, none |
+| The Tempest's throw | 14 cm, 10 frames | 5 cm, none |
+| The Outlaw's throw | 14 cm, 4 frames | 5 cm, none |
+| The Hunter's super, at its first contact | 10 cm, 5 frames | 5 cm, none |
+| The other three supers | none | none |

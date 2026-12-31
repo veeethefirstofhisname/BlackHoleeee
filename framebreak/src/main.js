@@ -24,7 +24,7 @@ const NAMES = { outlaw: 'OUTLAW', ronin: 'RONIN', hunter: 'HUNTER', tempest: 'TE
 
 class Game {
   async init() {
-    this.ui = document.getElementById('ui'); this.opt = store.get('options', { quality: 'auto', shake: 1, flash: 1, master: .9, sfx: 1, music: .55, level: 'normal', rounds: 2, pad: 1, seen: false, touch: false })
+    this.ui = document.getElementById('ui'); this.opt = store.get('options', { quality: 'auto', shake: 1, flash: 1, master: .9, sfx: 1, music: .55, voice: 1, level: 'normal', rounds: 2, pad: 1, seen: false, touch: false })
     const load = document.getElementById('load'), bar = load.querySelector('b'), strip = load.querySelector('.strip'), line = document.getElementById('loadline'), prog = p => { bar.style.width = `${Math.round(p * 100)}%`; strip.setAttribute('aria-valuenow', Math.round(p * 100)) }
     try {
       const q = Q.get('q') || (this.opt.quality === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 'low' : 'high') : this.opt.quality); this.auto = !Q.get('q') && this.opt.quality === 'auto'
@@ -87,10 +87,10 @@ class Game {
   ev_gate() { this.audio.start(); this.go(this.opt.seen ? 'menu' : 'opening', { reveal: true }) }
   do_gate(dt) { this.draw(null, 1, dt, dt) ; if (this.input.tap.size && this.st > .2) { this.input.tap.clear(); this.ev_gate() } if (this.input.pads().some(p => p.buttons.some(b => b.pressed))) this.ev_gate() }
   out_gate() { this.gateEl.hidden = true }
-  in_opening() { this.audio.ambience('room', 1, .6); this.audio.song(null, 0, .2); this.reelOpen = new Opening(this, this.stations); this.keys([['ok', 'Skip']]) }
+  in_opening() { this.audio.ambience('room', 1, .6); this.audio.song(null, 0, .2); this.audio.sting('mus_open'); this.reelOpen = new Opening(this, this.stations); this.keys([['ok', 'Skip']]) }
   do_opening(dt) { if (!this.reelOpen.update(dt)) { this.opt.seen = true; this.save(); this.go('menu', { from: 'opening' }); return } this.draw(null, 1, dt, dt) }
   ev_opening(a) { if (['ok', 'back', 'start'].includes(a) && this.st > .4) { this.opt.seen = true; this.save(); this.go('menu', { reveal: true }) } }
-  out_opening() { this.dir.release(0); this.light(0); this.stations.show(); this.stations.mend(); this.stations.ringOn = false; for (const k of RAIL) { this.stations.rest(k); this.stations.cast[k].fall = null } }
+  out_opening() { this.audio.sting(null); this.dir.release(0); this.light(0); this.stations.show(); this.stations.mend(); this.stations.ringOn = false; for (const k of RAIL) { this.stations.rest(k); this.stations.cast[k].fall = null } }
 
   // -- main menu, thrown on the physical screen -----------------------------------------------------------------------------------------
   menuItems() {
@@ -131,7 +131,7 @@ class Game {
   ev_pick(a, e = {}) {
     if (this.locked > 0) { if (a === 'ok' && this.locked < .75) this.locked = .01; return }
     if (a === 'left' || a === 'right') { const g = clamp(Math.round(this.goal) + (a === 'left' ? -1 : 1), 0, 3); if (g !== this.goal) { this.goal = g; this.audio.play('ui_move', { gain: .6 }); this.audio.play('whoosh_heavy', { gain: .25, rate: .8 }); this.card() } }
-    else if (a === 'ok') { const k = this.who; this.ids[this.turnOf] = k; if (this.mode === 'versus' && e.dev?.startsWith('pad')) { const i = +e.dev.slice(3); if (this.input.pads().length > 1 || this.turnOf === 0) this.input.claim(i, this.turnOf) } this.audio.play('ui_ok', { gain: .9 }); this.stations.play(k, 'select', { blend: 6, then: 'idle' }); this.dir.play(this.stations.closeShot(k), .28, 'close'); this.locked = 1.15; this.pickEl.classList.remove('in'); this.keys([]); this.arena.setMood({ house: .30, spots: 1.05, sign: .6, bulbs: .6, ['st_' + k]: 1.5, chase: 1 }, .2); const c = this.stations.cast[k]; c.v.emote('brow_down', .5, 1) }
+    else if (a === 'ok') { const k = this.who; this.ids[this.turnOf] = k; if (this.mode === 'versus' && e.dev?.startsWith('pad')) { const i = +e.dev.slice(3); if (this.input.pads().length > 1 || this.turnOf === 0) this.input.claim(i, this.turnOf) } this.audio.play('ui_ok', { gain: .9 }); this.audio.say('director', 'say_name_' + k, { when: .14, rank: 5 }); this.stations.play(k, 'select', { blend: 6, then: 'idle' }); this.dir.play(this.stations.closeShot(k), .28, 'close'); this.locked = 1.15; this.pickEl.classList.remove('in'); this.keys([]); this.arena.setMood({ house: .30, spots: 1.05, sign: .6, bulbs: .6, ['st_' + k]: 1.5, chase: 1 }, .2); const c = this.stations.cast[k]; c.v.emote('brow_down', .5, 1) }
     else if (a === 'back' || a === 'start') { this.audio.play('ui_back', { gain: .7 }); if (this.turnOf) { this.turnOf = 0; this.takenEl.hidden = true; this.goal = RAIL.indexOf(this.ids[0]); this.ids = [null, null]; this.card() } else this.go('menu') }
   }
   do_pick(dt) {
@@ -142,16 +142,18 @@ class Game {
   out_pick() { this.pickEl.classList.remove('in'); this.takenEl.hidden = true; this.stations.show(); this.light(0) }
 
   // -- on to the stage ------------------------------------------------------------------------------------------------------------------------
-  in_walkon({ ids }) { this.ids = ids; this.show.end(); this.walk = new WalkOn(this, this.assets, ids); this.arena.setMood({ chase: 1, bulbs: 1.2 }, .5); this.film.set('card', { a: `${NAMES[ids[0]]}`, b: `versus ${NAMES[ids[1]].toLowerCase()}`, size: 170, k: .7 }); this.audio.ambience('room', .8, .6); this.audio.song('mus_fight', .7, .35); this.keys([['ok', 'Skip']]) }
+  in_walkon({ ids }) { this.ids = ids; this.show.end(); this.walk = new WalkOn(this, this.assets, ids); this.arena.setMood({ chase: 1, bulbs: 1.2 }, .5); this.film.set('card', { a: `${NAMES[ids[0]]}`, b: `versus ${NAMES[ids[1]].toLowerCase()}`, size: 170, k: .7 }); this.audio.ambience('room', .8, .6); this.audio.song(this.theme, .8, .35); ids.forEach((k, i) => this.audio.say(i, `say_${k}_hello`, { when: [.5, 1.75][i], pan: i ? .3 : -.3, rank: 5 })); this.keys([['ok', 'Skip']]) }
+  /** The opponent's music, the way a film gives its villain a theme. */
+  get theme() { return 'mus_' + (this.ids?.[1] || 'ronin') }
   do_walkon(dt) { this.acc += dt; let n = 0; while (this.acc >= TICK && n++ < 4) { this.acc -= TICK; this.walk.tick() } if (n > 4) this.acc = 0; this.walk.frame(clamp(this.acc / TICK), dt); if (this.walk.done || this.st > 4.5) { this.go('fight', { ids: this.ids, mode: this.mode }); return } this.draw(null, 1, dt, dt) }
   ev_walkon(a) { if (['ok', 'back', 'start'].includes(a) && this.st > .15) this.go('fight', { ids: this.ids, mode: this.mode }) }
-  out_walkon() { this.walk.end(); this.walk = null }
+  out_walkon() { this.audio.hush(0); this.audio.hush(1); this.walk.end(); this.walk = null }
 
   // -- the fight ------------------------------------------------------------------------------------------------------------------------------------
   in_fight({ ids, mode = 'cpu', a, b, seed, cpu }) {
     ids ||= [a || 'ronin', b || 'outlaw']; this.ids = this.lastIds = ids; this.mode = mode; const tr = mode === 'training', sides = ids.map(id => ({ id })); if (mode === 'cpu') sides[1].cpu = this.opt.level; if (mode === 'demo') { const l = (cpu || 'hard,hard').split(','); sides[0].cpu = l[0]; sides[1].cpu = l[1] || l[0] } if (tr) sides[1].dummy = this.training.set.dummy
     this.input.solo = mode !== 'versus'; this.match = new Match(this.packs, sides, { seed: seed ? +seed : (Date.now() % 1e6) + 1, training: tr, infinite: tr && this.training.set.meter }); this.world = this.match.world; this.hud.bind(this.world, ids.map(k => NAMES[k])); this.show.begin(this.world, this.assets); this.dir.shot = null; this.dir.blend = 1; this.light(0); this.arena.setMood({}, .3)
-    this.hud.show(true); this.film.set('clock', { world: this.world, names: ids.map(k => NAMES[k]), k: .8 }); this.acc = 0; this.paused = false; this.over = false; this.audio.ambience('room', .8, .5); this.audio.song('mus_fight', 1, .3); this.show.tick(this.world.events); if (tr) this.training.begin(this.match, this.show); else { this.dir.intro(true); this.hud.round(1); this.audio.play('round', { gain: .8 }) }
+    this.hud.show(true); this.film.set('clock', { world: this.world, names: ids.map(k => NAMES[k]), k: .8 }); this.acc = 0; this.paused = false; this.over = false; this.audio.ambience('room', .8, .5); this.audio.sting(null); this.audio.song(this.theme, tr ? .6 : 1, .3); this.show.tick(this.world.events); if (tr) this.training.begin(this.match, this.show); else { this.dir.intro(true); this.hud.round(1); this.audio.play('round', { gain: .9 }); this.audio.say('director', 'say_take1', { when: .5, rank: 5 }) }
     if (!this.taught && !tr && mode !== 'demo') { this.taught = true; this.keys(['L', 'H', 'S', 'G', 'J', 'd', 'D', 'L+G', 'H+S'].map(k => [k, word(k, ids[0])]), []); this.later(9, () => this.s === 'fight' && this.keys([])); if (this.input.last === 'touch') this.later(1.6, () => this.s === 'fight' && this.toast(`Walk up to them with the stick, then press ${word('L', ids[0])}`, 5200)) } else if (tr) this.keys([['back', 'Dummy and display'], ['Backspace', 'Reset']], [])
   }
   do_fight(dt) {
@@ -171,16 +173,17 @@ class Game {
     if (this.s !== 'fight' || this.over) return; this.over = true; const rec = { ...this.match.record(), when: Date.now(), winner: e.winner, wins: this.world.fighters.map(f => f.wins) }; this.reel.unshift(rec); this.reel.length = Math.min(this.reel.length, 6); store.set('replays', { list: this.reel }); this.results(e.winner)
   }
   results(w) {
+    if (w !== null) { this.audio.song(null, 0, .5); this.audio.sting('mus_win'); this.audio.say('director', 'say_wins_' + this.ids[w], { when: .9, rank: 8 }) }
     const again = () => { this.slate.hide(); this.go('fight', { ids: this.ids, mode: this.mode }) }; this.keys([])
     this.slate.show({ title: w === null ? 'BOTH DOWN' : `${NAMES[this.ids[w]]} WINS`, sub: this.world.fighters.map(f => f.wins).join(' : '), items: [{ label: 'Rematch', act: again }, { label: 'Watch the replay', act: () => { this.slate.hide(); this.go('replay', { rec: this.reel[0] }) } }, { label: 'Change fighters', act: () => { this.slate.hide(); this.go('pick', { mode: this.mode === 'demo' ? 'cpu' : this.mode }) } }, { label: 'Main menu', act: () => { this.slate.hide(); this.go('menu') } }] })
   }
-  out_fight(next) { this.hud.show(false); this.paused = false; this.slate.hide(); this.dir.release(0); this.show.look.mono = this.show.look.monoW = 0; if (this.training.on && next !== 'fight') this.training.end(); if (next !== 'replay' && next !== 'fight') this.show.end(); this.vfx.clear() }
+  out_fight(next) { this.audio.sting(null); for (const i of [0, 1]) this.audio.hush(i); this.hud.show(false); this.paused = false; this.slate.hide(); this.dir.release(0); this.show.look.mono = this.show.look.monoW = 0; if (this.training.on && next !== 'fight') this.training.end(); if (next !== 'replay' && next !== 'fight') this.show.end(); this.vfx.clear() }
 
   // -- replay: the whole fight is known in advance, so cameras and slow motion are cut to it ------------------------------------------------------------
   replays() { const back = () => this.slate.hide(); this.slate.show({ title: 'REPLAYS', sub: `${this.reel.length} on the shelf`, items: [...this.reel.map(r => ({ label: `${NAMES[r.sides[0]]} v ${NAMES[r.sides[1]]}`, value: () => `${r.wins.join(' : ')}   ${Math.round(r.ticks / 60)} s`, act: () => { this.slate.hide(); this.go('replay', { rec: r }) }, hint: new Date(r.when).toLocaleString() })), { label: 'Back', act: back }], back }) }
   in_replay({ rec }) {
     this.rec = rec; this.input.solo = true; const scan = new Replay(this.packs, rec), beats = [], fight = [[0, 0]]; while (!scan.done) for (const e of scan.step()) { if (e.t === 'superhit' && e.big) beats.push([scan.t, 1]); else if ((e.t === 'hit' || e.t === 'launch') && (e.dmg > 88 || e.counter)) beats.push([scan.t, .55]); else if (e.t === 'ko' || e.t === 'ringout') beats.push([scan.t, 1]); else if (e.t === 'parry' || e.t === 'trap') beats.push([scan.t, .7]); if (e.t === 'super') fight.push([scan.t, 1]) }
-    this.beats = beats.filter((b, i) => i === 0 || b[0] - beats[i - 1][0] > 40); this.rep = new Replay(this.packs, rec); this.world = this.rep.world; this.ids = rec.sides; this.hud.bind(this.world, rec.sides.map(k => NAMES[k])); this.show.begin(this.world, this.assets); this.hud.show(false); this.film.set('card', { a: 'PLAYBACK', b: `${NAMES[rec.sides[0]]} v ${NAMES[rec.sides[1]]}`.toLowerCase(), size: 160, k: .6 }); this.acc = 0; this.rp = { play: true, speed: 1, cam: 'auto', hud: false, seg: -1, until: 0 }; this.audio.song('mus_fight', .8, .3); this.rkeys(); this.light(0); this.arena.setMood({}, .3)
+    this.beats = beats.filter((b, i) => i === 0 || b[0] - beats[i - 1][0] > 40); this.rep = new Replay(this.packs, rec); this.world = this.rep.world; this.ids = rec.sides; this.hud.bind(this.world, rec.sides.map(k => NAMES[k])); this.show.begin(this.world, this.assets); this.hud.show(false); this.film.set('card', { a: 'PLAYBACK', b: `${NAMES[rec.sides[0]]} v ${NAMES[rec.sides[1]]}`.toLowerCase(), size: 160, k: .6 }); this.acc = 0; this.rp = { play: true, speed: 1, cam: 'auto', hud: false, seg: -1, until: 0 }; this.audio.song(this.theme, .8, .3); this.rkeys(); this.light(0); this.arena.setMood({}, .3)
   }
   rkeys() { const r = this.rp, play = ['ok', r.play ? 'Pause' : 'Play'], sp = `Speed ${r.speed}×`, cam = `Camera: ${r.cam}`, end = ['back', 'Done']; this.keys([play, ['lr', sp], ['ud', cam], end], [end, ['down', cam], ['slower', sp], play]) }
   ev_replay(a) { const r = this.rp, S = [.1, .25, .5, 1], C = ['auto', 'game', 'low', 'orbit', 'shoulder', 'long']; if (a === 'ok') r.play = !r.play; else if (a === 'left' || a === 'right') r.speed = S[clamp(S.indexOf(r.speed) + (a === 'left' ? -1 : 1), 0, 3)]; else if (a === 'slower') r.speed = S[(S.indexOf(r.speed) + 3) % 4]; else if (a === 'up' || a === 'down') { r.cam = C[(C.indexOf(r.cam) + (a === 'up' ? -1 : 1) + C.length) % C.length]; r.until = 0 } else if (a === 'back' || a === 'start') { this.go(this.prev === 'fight' ? 'menu' : 'menu'); return } this.rkeys() }
@@ -199,7 +202,7 @@ class Game {
     this.slate.show({ title: 'OPTIONS', items: [
       { label: 'Picture', hint: 'Auto lowers resolution, then detail, only if frames run late.', ...pick('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => { this.auto = o.quality === 'auto'; this.pipe.dyn = 1; this.quality(o.quality === 'auto' ? 'high' : o.quality) }) },
       { label: 'Camera impact', hint: 'How far a heavy blow moves the camera.', ...pick('shake', [[1, 'Full'], [.5, 'Half'], [0, 'None']]) }, { label: 'Flashes', hint: 'Turns down hit flashes and strobing bulbs.', ...pick('flash', [[1, 'On'], [0, 'Reduced']], () => { shared.calm.value = o.flash ? 1 : .2 }) },
-      { label: 'Computer opponent', hint: 'How hard it fights.', ...pick('level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]) }, { label: 'Volume', ...pct('master') }, { label: 'Effects', ...pct('sfx') }, { label: 'Music', ...pct('music') },
+      { label: 'Computer opponent', hint: 'How hard it fights.', ...pick('level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]) }, { label: 'Volume', ...pct('master') }, { label: 'Effects', ...pct('sfx') }, { label: 'Voices', ...pct('voice') }, { label: 'Music', ...pct('music') },
       { label: 'One controller plays', hint: 'In Versus, when only one controller is plugged in.', ...pick('pad', [[1, 'Player 2'], [0, 'Player 1']], () => { this.input.onePadSeat = o.pad; this.input.padSeat = {} }) },
       ...(this.s === 'menu' ? [{ label: 'Watch the opening', act: () => { this.slate.hide(); this.go('opening') } }] : []), { label: 'Back', act: back }], back })
   }

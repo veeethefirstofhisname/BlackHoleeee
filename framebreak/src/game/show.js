@@ -86,6 +86,9 @@ export class Show {
   medium(i) { return MEDIUM[this.world.fighters[i].id] }
   pan(p) { const c = this.dir.cam; _a.set(p[0], p[1], p[2]).project(c); return clamp(_a.x * .7, -.8, .8) }
   snd(n, p, gain = 1, rate = 1) { this.audio?.play(n, { gain, rate: rate * (1 + (R() - .5) * .07), pan: p ? this.pan(p) : 0 }) }
+  /** Grunts and shouts. One mouth each, and a bigger feeling cuts off a smaller one. p is how often. */
+  shout(i, kind, p = 1, when = 0) { const f = this.world.fighters[i]; if (R() > p) return; this.audio?.say(i, kind.startsWith('say') ? kind : `vo_${this.v(i).name}_${kind}`, { rank: { light: 1, hurt: 2, heavy: 3, pain: 4, laugh: 5, super: 6, ko: 7 }[kind] || 6, pan: this.pan([f.x, f.y + 1.5, f.z]) * .7, rate: 1 + (R() - .5) * .05, when }) }
+  direct(line, when = 0, rank = 6) { if (!this.world.rules.training) this.audio?.say('director', 'say_' + line, { when, rank }) }
   ev_hit(e) {
     const p = clamp(e.dmg / 118, .16, 1), a = this.world.fighters[e.a], d = this.world.fighters[e.d], dm = this.medium(e.d), heavy = e.heavy || e.dmg > 74, dir = e.dir
     this.vfx.contact(e.fx || 'clay', e.pos, dir, p, heavy, e.level === 'over' ? -.5 : e.t === 'launch' ? .7 : 0)
@@ -94,6 +97,7 @@ export class Show {
     this.sound(e.fx, dm, p, heavy, e.pos)
     if (heavy || e.t === 'launch') this.dir.kick([dir[0], e.t === 'launch' ? -1.1 : .15, dir[2]], .8 + 1.3 * p, 1.1 + 1.6 * p); else this.dir.kick(dir, .22 + .5 * p, .25)
     if (heavy) { this.arena.jolt(e.pos[0], e.pos[2], .25 + .35 * p); this.ground(d, p) }
+    this.shout(e.d, heavy || e.t === 'launch' ? 'pain' : 'hurt', heavy || e.t === 'launch' ? .85 : .5, .03)
     if (e.spring > .4) { this.vfx.steam(e.pos, dir, 14, 1.4); this.snd('piston', e.pos, .9) }
     if (e.counter) { this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .4, s1: 1.5, life: .2, spr: SPR.ring, c: [3, .8, .3], a: .9, mode: 1 }); this.snd('counter', e.pos, .8) }
     this.game.hud?.hit(e)
@@ -125,7 +129,7 @@ export class Show {
   ev_empty(e) { this.snd('empty', null, .5); this.game.hud?.empty?.(e.who) }
   /** Swing the theatre spots round a fighter: key and fill on the side the camera is about to use (+1 is the fighter's left). */
   spots(v, side, rate, look = {}) { const f = V(sin(v.yaw), 0, cos(v.yaw)), l = V(f.z, 0, -f.x), x = v.x, z = v.z; this.arena.aim({ lift: 0, p: (a, b, u, out = V()) => out.set(x + f.x * a + l.x * b, u, z + f.z * a + l.z * b) }, { key: [1.9, side * 3.1, 3.3, '#ffdcb6', 92], fill: [3.1, side * 1.6, 1.5, '#ffcfa0', 26], rimL: [-1.6, -side * 2.4, 3.0, '#a9ceff', 88], rimR: [3.2, -side * 2.2, 2.8, '#ffb27a', 62], ...Object.fromEntries(Object.entries(look).map(([k, q]) => [k, [q[0], -side * q[1], ...q.slice(2)]])) }, rate) }       // looks are written for side -1
-  ev_flash(e) { const v = this.v(e.who); this.spots(v, -this.dir.plan(v.name, v, this.v(1 - e.who)), 14, { ink: {}, clay: { key: [2.1, -3.3, 3.3, '#ffe6cc', 60], fill: [3.1, -1.6, 1.5, '#ffd9b4', 16] }, steel: { key: [1.9, -3.1, 3.3, '#ffd2a0', 92], rimR: [3.2, 2.2, 2.8, '#ff8a3a', 90] }, water: { key: [1.9, -3.1, 3.3, '#e8f4ff', 86], rimL: [-1.6, 2.4, 3.0, '#5fc8ff', 100] } }[v.medium]); this.sup = { who: e.who, id: v.name, stage: 'windup' }; this.dir.windup(v); this.snd('super_start', e.pos, 1); this.snd('super_' + v.name, e.pos, .9); this.arena.setMood({ house: .20, spots: .55, sign: .35, bulbs: .25, chase: 1, rim: 1.5, key: 1.1, tint: { clay: [1.1, .86, .7], ink: [1, .85, .85], steel: [1.1, .82, .6], water: [.7, .95, 1.15] }[v.medium] }, .18); v.emote('grit', .7, .5); this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .2, s1: 2.6, life: .4, spr: SPR.ring, c: { clay: [2, 1, .5], ink: [1.5, .2, .2], steel: [3, 1.3, .3], water: [.6, 1.5, 2] }[v.medium], mode: 1 }) }
+  ev_flash(e) { const v = this.v(e.who); this.spots(v, -this.dir.plan(v.name, v, this.v(1 - e.who)), 14, { ink: {}, clay: { key: [2.1, -3.3, 3.3, '#ffe6cc', 60], fill: [3.1, -1.6, 1.5, '#ffd9b4', 16] }, steel: { key: [1.9, -3.1, 3.3, '#ffd2a0', 92], rimR: [3.2, 2.2, 2.8, '#ff8a3a', 90] }, water: { key: [1.9, -3.1, 3.3, '#e8f4ff', 86], rimL: [-1.6, 2.4, 3.0, '#5fc8ff', 100] } }[v.medium]); this.sup = { who: e.who, id: v.name, stage: 'windup' }; this.dir.windup(v); this.snd('super_start', e.pos, 1); this.snd('super_' + v.name, e.pos, .9); this.shout(e.who, 'super', 1, .22); this.arena.setMood({ house: .20, spots: .55, sign: .35, bulbs: .25, chase: 1, rim: 1.5, key: 1.1, tint: { clay: [1.1, .86, .7], ink: [1, .85, .85], steel: [1.1, .82, .6], water: [.7, .95, 1.15] }[v.medium] }, .18); v.emote('grit', .7, .5); this.vfx.add({ x: e.pos[0], y: e.pos[1], z: e.pos[2], s: .2, s1: 2.6, life: .4, spr: SPR.ring, c: { clay: [2, 1, .5], ink: [1.5, .2, .2], steel: [3, 1.3, .3], water: [.6, 1.5, 2] }[v.medium], mode: 1 }) }
   ev_super(e) {
     const A = this.world.fighters[e.a], a = this.v(e.a), d = this.v(e.d); this.sup = { who: e.a, id: a.name, stage: 'on', dur: A.clip.frames }
     this.dir.super(a.name, a, d, () => A.clipName === 'super' ? A.f : 200); this.snd('super_hit', null, 1); this.game.hud?.title(e.name, a.name); this.dir.kick(null, 1, 2.4)
@@ -134,7 +138,7 @@ export class Show {
   ev_superhit(e) {
     const a = this.v(e.a), d = this.v(e.d), dm = this.medium(e.d), p = clamp(e.dmg / 110, .3, 1.15), big = e.big, f = this.world.fighters[e.a]
     this.vfx.contact(e.fx, e.pos, e.dir, big ? 1.25 : p, big || p > .5, 0); this.vfx.shed(dm, e.pos, e.dir, big ? 1.4 : p * .7); d.struck(e.pos, e.dir, big ? 1 : p, e.n % 2 ? 'body' : 'head', big)
-    this.sound(e.fx, dm, big ? 1 : p, big || p > .5, e.pos)
+    this.sound(e.fx, dm, big ? 1 : p, big || p > .5, e.pos); this.shout(e.d, big ? 'pain' : 'hurt', big ? 1 : .4, .03)
     if (big) { this.slowmo(.16, .15 + .12); this.dir.kick([e.dir[0], .5, e.dir[2]], 3, 4.5); this.arena.jolt(e.pos[0], e.pos[2], 1.2); this.vfx.slam(e.pos[0], e.pos[2], 1.2, a.medium); this.snd('slam', e.pos, 1) } else this.dir.kick(e.dir, .45 + .5 * p, .5)
     const [x, y, z] = e.pos, dx = e.dir[0], dz = e.dir[2]
     if (a.name === 'ronin') { const A = [[1.1, .35], [-.9, .5], [.25, 1], [1, -.75]][e.n] || [1, 0]; this.vfx.slash('ink', [x, 1.25, z], [dx * A[0], A[1], dz * A[0]], big ? 4.4 : 3.1, big ? .58 : .50, big ? 1.0 : .75, .22, big ? .05 : .07); if (big) this.vfx.slash('ink', [x, 1.2, z], [dx, .8, dz], 3.6, .40, .9, -.2, .06) }
@@ -186,15 +190,16 @@ export class Show {
   ev_whiff() { }
   /** The wind-up missed or was guarded: hand camera and light back to the fight. */
   lapse() { const s = this.sup; if (!s || s.stage !== 'windup') return; const f = this.world.fighters[s.who]; if (f.clipName !== 'super_start' && f.clipName !== 'super') { this.sup = null; this.arena.setMood({}, .4); this.arena.aim(null, null, 6) } }
-  ev_round(e) { this.arena.aim(null); const tr = this.world.rules.training; this.dir.cut(); if (!tr) this.dir.intro(this.world.round === 1); this.look.mono = 0; this.sup = null; this.arena.setMood({}, .3); for (const v of this.views) { v.fresh = false; v.chains.reset(); v.scarf && (v.scarf.fresh = true); v.trails.forEach(t => t.clear()); for (const p of v.mod?.plates || []) { p.lost = false; p.mode = null; p.rigid.visible = false; p.mesh.visible = true } v.u.uGrime.value *= .5 } if (tr) this.game.hud?.reset(); else { this.game.hud?.round(this.world.round, this.world); this.snd('round', null, .8) } }
+  ev_round(e) { this.arena.aim(null); const tr = this.world.rules.training; this.dir.cut(); if (!tr) this.dir.intro(this.world.round === 1); this.look.mono = 0; this.sup = null; this.arena.setMood({}, .3); for (const v of this.views) { v.fresh = false; v.chains.reset(); v.scarf && (v.scarf.fresh = true); v.trails.forEach(t => t.clear()); for (const p of v.mod?.plates || []) { p.lost = false; p.mode = null; p.rigid.visible = false; p.mesh.visible = true } v.u.uGrime.value *= .5 } if (tr) this.game.hud?.reset(); else { this.game.hud?.round(this.world.round, this.world); this.snd('round', null, .9); this.direct('take' + Math.min(3, this.world.round), .5, 5) } }
   ev_reset() { }
-  ev_fight() { this.game.hud?.fight(); this.snd('bell', null, .9) }
+  ev_fight() { this.game.hud?.fight(); this.snd('bell', null, .8); this.direct('action', .1) }
   ev_ko(e) {
     const w = e.winner; this.game.hud?.ko(e); this.look.mono = 0; if (e.why !== 'ko' || !this.sup) this.sup = null; if (e.why === 'ko') { const v = this.v(w === null ? 0 : 1 - w), o = w === null ? null : this.v(w); this.slowmo(.18, .75); this.dir.ko(v, o); this.snd('ko', null, 1); this.arena.setMood({ house: .45, spots: 1.05, chase: 1, bulbs: 1.4 }, .3) } else if (e.why === 'time') this.snd('bell', null, 1)
+    if (w !== null && e.why !== 'time') this.shout(1 - w, 'ko', 1, .06); this.direct(e.why === 'ring' ? 'frame' : e.why === 'time' ? 'film' : w === null ? 'both' : e.perfect ? 'onetake' : 'cut', e.why === 'time' ? .3 : 1.25, 7)
   }
-  ev_pose(e) { const v = this.v(e.who); this.dir.victory(v, this.v(1 - e.who)); this.spots(v, this.dir.side, 7, { key: [2.6, -2.3, 2.9, '#ffe2c0', 66], fill: [2.7, 2.0, 1.9, '#ffd2a8', 18], rimL: [-2.0, -1.8, 2.8, '#a9ceff', 60], rimR: [-2.0, 1.8, 2.8, '#a9ceff', 60] }); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
+  ev_pose(e) { const v = this.v(e.who); this.dir.victory(v, this.v(1 - e.who)); this.spots(v, this.dir.side, 7, { key: [2.6, -2.3, 2.9, '#ffe2c0', 66], fill: [2.7, 2.0, 1.9, '#ffd2a8', 18], rimL: [-2.0, -1.8, 2.8, '#a9ceff', 60], rimR: [-2.0, 1.8, 2.8, '#a9ceff', 60] }); this.snd('win_' + this.v(e.who).name, null, .8); { const n = this.v(e.who).name, laugh = n !== 'ronin' && !this.world.over && R() < .5; this.shout(e.who, laugh ? 'laugh' : `say_${n}_${this.world.over || R() < .6 ? 'win' : 'taunt'}`, 1, .7) } this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
   ev_match(e) { this.game.onMatch?.(e) }
-  ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } }
+  ev_move(e) { const f = this.world.fighters[e.who], soft = /light|low|counter$|phase/.test(e.id); if (!/super|counter_hit/.test(e.id)) this.shout(e.who, soft ? 'light' : 'heavy', soft ? .42 : .8, soft ? .02 : .10); if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } }
   // -- projectiles as objects -------------------------------------------------------------------------------------------------------
   projectile(e, v) {
     const show = this, scene = this.scene, o = { kind: e.kind, dispose() { } }

@@ -1,13 +1,13 @@
 # Tests
 
-All 68 automated tests passed on the final code.
+All 69 automated tests passed on the final code.
 
 | Suite | Command | Tests |
 | --- | --- | ---: |
 | Simulation | `node --test test/sim.test.mjs` | 34 |
 | CPU and replay | `node --test test/ai.test.mjs` | 8 |
 | Shipped assets | `node --test test/assets.test.mjs` | 8 |
-| Browser | `node --test test/ui.test.mjs` | 13 |
+| Browser | `node --test test/ui.test.mjs` | 14 |
 | Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 5 |
 
 The first three need only Node. The last two also need Playwright with Chromium.
@@ -150,3 +150,18 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 - Phones only allow sound after a finger is lifted, and the game asked while it was still down. It now asks at the right moment.
 - Grab did nothing while Block was held, on any device, so a grabbed fighter who was blocking could not break out.
 - New tests press every button, check that each word fits its button, and check that nothing overlaps on five screen sizes from 320 pixels wide.
+
+**Pass 9, sound.** The sound was synthesised from noise and tones, and the verdict was "too bad". It was replaced from the ground up.
+
+- 462 takes were made with ElevenLabs from descriptions of real sounds, and 224 of them are in the game or are the source of what is. Each was measured for a clean start, a single hit, hum and depth. A listening model was then asked, without hints, what it heard, and after that to rank takes for the same job. It threw out a sword that rang like a bell, a whoosh with a cartoon whistle, a room that hummed and a theme with someone singing in it.
+- Repeated sounds have two to five takes, and the same one is never played twice running.
+- Fighters have voices: short and hard efforts, two kinds of hurt, a battle cry, a fall, and a few spoken lines. Each has one mouth, so a bigger feeling cuts off a smaller one. The Hunter is heard through her helmet. A director calls the takes.
+- Each opponent has their own theme, and the opening and the win have music of their own.
+- A blow is heard on the frame it lands: a test fails if anything over 30 ms comes before the hit.
+- Loudness is weighted towards what a phone speaker can play. Deep blows get overtones, so they are not lost on a small screen.
+
+| Measured in the browser, 30 s of a fight | |
+| --- | --- |
+| Loudness | -17 LUFS |
+| Loudest peak | -0.5 dBFS |
+| Blows above the music, on a phone speaker's range | 9 to 15 dB |

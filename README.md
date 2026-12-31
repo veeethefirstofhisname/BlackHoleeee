@@ -9,8 +9,9 @@ Most are a single `index.html` you can open directly; FRAMEBREAK needs a local w
 
 A 3D fighting game set in an animation workshop after hours. A clay boxer, an ink swordsman, a
 modular machine and a water stylist step off their benches onto a turntable stage. Versus, CPU,
-training with frame data, and replays cut by the game's own cameras. Every model, rig, clip and
-sound was built from code in Blender and Python, and the editable `.blend` files are included.
+training with frame data, and replays cut by the game's own cameras. Every model, rig and clip
+was built from code in Blender and Python, and the editable `.blend` files are included. The sound,
+voices and music were made with ElevenLabs.
 
 **▶ [Play it](https://badboyvee.github.io/BlackHoleeee/framebreak/)** · [source](framebreak/) · [Blender files](framebreak/blender/scenes/) · [move list](framebreak/docs/MOVES.md)
 

@@ -43,10 +43,10 @@ def warm(x, amount):
     low = lp(x, 170); m = np.abs(low).max() + 1e-9; h = hp(lp(np.tanh(low / m * 3.2) * m, 900), 150); return x + h * amount
 
 
-def cut(x, kind, longest):
+def cut(x, kind, longest, lead=.10):
     e = db(env(x)); e -= e.max(); hop = 132 / SR; top = int(np.argmax(e))
     if kind == 'hit': a = int(np.argmax(e > -11)) * hop - .006                       # the blow is on the first frame, whatever came before it
-    elif kind == 'swing': a = max(int(np.argmax(e > -30)) * hop - .004, top * hop - .10)
+    elif kind == 'swing': a = max(int(np.argmax(e > -30)) * hop - .004, top * hop - lead)                  # its loudest point comes this long after it starts
     else: a = int(np.argmax(e > -32)) * hop - .006
     a = max(0, a); last = (len(e) - int(np.argmax(e[::-1] > -48))) * hop; b = min(a + longest, last + .03, len(x) / SR)
     y = x[int(a * SR):int(b * SR)].copy(); i = min(len(y), int((.0015 if kind == 'hit' else .008) * SR)); y[:i] *= np.linspace(0, 1, i)[:, None]
@@ -61,7 +61,7 @@ def make(c, take):
     x = load(take['file']); k = c['kind']
     if 'part' in take: x = x[int(max(0, take['part'][0] - .03) * SR):int((take['part'][1] + .08) * SR)]
     x = hp(x, c.get('hp', {'hit': 45, 'swing': 95, 'long': 32, 'voice': 95, 'step': 70}[k]))
-    y = cut(x, 'hit' if k == 'step' else 'long' if k == 'voice' else k, c['max'])
+    y = cut(x, 'hit' if k == 'step' else 'long' if k == 'voice' else k, c['max'], c.get('lead', .10))
     if c.get('warm'): y = warm(y, c['warm'])
     if c.get('helmet'): y = helmet(y)
     if not c.get('wide'): y = y.mean(1, keepdims=True)

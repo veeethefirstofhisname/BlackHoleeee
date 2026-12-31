@@ -23,7 +23,8 @@ Draw calls and triangles are the highest of four samples, shadows included. The 
 
 | | |
 | --- | --- |
-| Download | 53 MB for picture and code, plus 2.7 MB of sound. 35 MB of it is models |
+| Download | 53 MB for picture and code, plus 9.2 MB of sound. 35 MB of it is models. Each fight theme (about 1 MB) is only fetched when that opponent is |
+| Music in memory | about 30 MB for each piece, unpacked. At most three are kept |
 | Load time, local disk | 5 to 6 s, mostly decoding |
 | JavaScript heap | 237 MB after loading, 242 MB after six more fights |
 | Textures on High | 198 million texels, about 1 GB of video memory with mipmaps |

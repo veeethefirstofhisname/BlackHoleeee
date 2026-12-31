@@ -2,9 +2,21 @@
 
 ## Made for this game
 
-The four fighters, their costumes, hair, weapons, rigs, face shapes and all 183 animation clips; the workshop, its turntable stage, the sign and the four benches; the effects, the ink dragon, the sound and the music. Everything was built from code, in Blender 5.3 and Python. No motion capture, no bought or downloaded characters, no recorded samples.
+The four fighters, their costumes, hair, weapons, rigs, face shapes and all 183 animation clips; the workshop, its turntable stage, the sign and the four benches; the effects and the ink dragon. All of it was built from code, in Blender 5.3 and Python. No motion capture, no bought or downloaded characters.
 
 The Outlaw, the Ronin, the Hunter and the Tempest are original characters.
+
+## Sound, voices and music
+
+Made with [ElevenLabs](https://elevenlabs.io) on a paid plan, then chosen, cut, levelled and mixed for this game by `tools/sound/build.py`. They are AI-generated.
+
+| What | Model |
+| --- | --- |
+| Sound effects, grunts and shouts | Sound Effects v3 |
+| Four fighter themes, menu, opening and victory music | Music v2.5 |
+| Spoken lines | Eleven v4, with these library voices: Ryan (the director), Harry (the Outlaw), Kaelen (the Ronin), Emma (the Hunter), Nadine (the Tempest) |
+
+The chosen takes and their generation numbers are in `tools/sound/takes/` and `tools/sound/takes.json`. The one exception is the pip on the film leader, a plain 1 kHz tone, as on real ones.
 
 ## Building blocks
 

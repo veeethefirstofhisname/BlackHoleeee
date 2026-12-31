@@ -17,6 +17,8 @@ button { font: inherit; color: inherit }
 #load p { margin: 0; font: 20px "Special Elite", monospace; color: var(--soft); max-width: 36em; padding: 0 24px; text-align: center; text-wrap: balance }
 #load .reel { width: 74px; height: 74px; border: 5px solid var(--paper); border-radius: 50%; position: relative; animation: turn 1.6s steps(12) infinite }
 #load .reel i { position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 -19px 0 1px var(--paper), 17px 10px 0 1px var(--paper), -17px 10px 0 1px var(--paper) }
+#load a { font: 28px/1 Anton, sans-serif; letter-spacing: .03em; color: #1b1512; background: var(--paper); padding: 16px 34px; border-radius: 6px; text-decoration: none }
+#load a:focus-visible { outline: 3px solid #e2553c; outline-offset: 4px }
 #load .strip { width: min(320px, 70vw); height: 12px; background: #241c18; border: 1px solid #4a3d33 }
 #load .strip b { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--paper) 0 17px, transparent 17px 20px) }
 @keyframes turn { to { transform: rotate(360deg) } }

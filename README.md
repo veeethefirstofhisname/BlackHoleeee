@@ -46,6 +46,11 @@ A procedural BMW M5 CS model rendered in a studio lighting setup.
 
 **▶ [View it](https://badboyvee.github.io/BlackHoleeee/bmw-m5-cs/)** · [source](bmw-m5-cs/)
 
+## People
+
+Every realistic human character in new work here starts from a MetaHuman. The tools and the steps are in
+[metahuman/](metahuman/), and the rule itself is in [CLAUDE.md](CLAUDE.md).
+
 ## Hosting
 
 `netlify.toml` publishes `bmw-m5-cs/` as the Netlify site root. GitHub Pages serves the whole

@@ -122,6 +122,9 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 
 **Pass 7, every move side by side.** The Guilty Gear talk named in the brief could finally be read, and the frame-skip slash did not survive the comparison. It was a black cut-out gliding past round blobs. Finding a fault that size in a signature move led to `dev/moves.html`, which plays every move of a fighter from real inputs and lays out six moments of each.
 - The frame-skip slash is staged again: a held coil, three frames with nobody there, the old drawing left behind in red pencil, one dry brush stroke across the gap, and the Ronin back in full colour with the blade already touching. Dragon Stroke is held drawings too.
+
+![The frame-skip: coil, nobody, cut, past](media/frame_skip.jpg)
+
 - His drawn shield was a circle seen edge-on, like a safety pin. It now turns toward the picture.
 - Long ink strokes had a gap wherever the brush scan repeated.
 - Close-ups of all 57 moves showed three costume faults. The Ronin's leg wraps came through his trousers in the deepest lunge, which is now the pose held on screen. Under the Outlaw's arm the jacket folds through itself, and his vest showed in the gap; the same leather now lies behind it. The muscles of his back printed through the jacket as ruled lines of light; it now bridges them in one curve.

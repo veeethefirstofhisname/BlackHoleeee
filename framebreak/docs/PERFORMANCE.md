@@ -10,12 +10,12 @@ One Xeon core at 2.10 GHz, High quality, 1,500 frames of CPU-versus-CPU fighting
 
 | Pairing | Mean | 99th percentile | Worst | Draw calls | Triangles |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Outlaw v Ronin | 0.62 ms | 1.5 ms | 4.9 ms | 81 | 1.09 M |
-| Outlaw v Hunter | 0.29 | 1.0 | 1.5 | 81 | 0.90 M |
-| Outlaw v Tempest | 0.58 | 1.1 | 2.2 | 85 | 1.05 M |
-| Ronin v Hunter | 0.56 | 1.1 | 3.0 | 118 | 1.03 M |
-| Ronin v Tempest | 0.77 | 1.4 | 1.8 | 80 | 1.07 M |
-| Hunter v Tempest | 0.57 | 1.1 | 1.6 | 88 | 0.98 M |
+| Outlaw v Ronin | 0.63 ms | 1.4 ms | 5.2 ms | 93 | 1.12 M |
+| Outlaw v Hunter | 0.33 | 0.8 | 1.4 | 98 | 0.90 M |
+| Outlaw v Tempest | 0.59 | 1.1 | 1.7 | 95 | 1.06 M |
+| Ronin v Hunter | 0.49 | 1.1 | 3.1 | 129 | 1.03 M |
+| Ronin v Tempest | 0.77 | 1.3 | 2.2 | 93 | 1.12 M |
+| Hunter v Tempest | 0.54 | 1.0 | 8.1 | 77 | 0.96 M |
 
 Draw calls and triangles are the highest of four samples, shadows included. The opening peaks at 0.74 M triangles, the fighter select at 0.79 M, the menu at 0.12 M.
 

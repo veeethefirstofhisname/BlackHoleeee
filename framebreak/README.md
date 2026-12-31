@@ -10,6 +10,8 @@ It runs in the browser from plain files. There is nothing to install and nothing
 
 | Film | What it shows |
 | --- | --- |
+| [full_fight_ronin_tempest.mp4](docs/media/full_fight_ronin_tempest.mp4) | The opening, then a whole match: walk-on, Take 1, Take 2, the winner |
+| [full_fight_outlaw_hunter.mp4](docs/media/full_fight_outlaw_hunter.mp4) | A whole match, Outlaw v Hunter |
 | [gameplay.mp4](docs/media/gameplay.mp4) | One uncut round, Ronin v Tempest |
 | [gameplay_2.mp4](docs/media/gameplay_2.mp4) | One uncut round, Outlaw v Hunter |
 | [opening.mp4](docs/media/opening.mp4) | The opening film and its cut into the menu |

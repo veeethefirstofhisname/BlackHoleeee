@@ -153,15 +153,21 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 
 **Pass 9, sound.** The sound was synthesised from noise and tones, and the verdict was "too bad". It was replaced from the ground up.
 
-- 462 takes were made with ElevenLabs from descriptions of real sounds, and 224 of them are in the game or are the source of what is. Each was measured for a clean start, a single hit, hum and depth. A listening model was then asked, without hints, what it heard, and after that to rank takes for the same job. It threw out a sword that rang like a bell, a whoosh with a cartoon whistle, a room that hummed and a theme with someone singing in it.
+- 520 takes were made with ElevenLabs from descriptions of real sounds, and 181 are in the game. Each was measured for a clean start, a single hit, hum and depth. A listening model was then asked, without hints, what it heard, and after that to rank takes for the same job. It threw out a sword that rang like a bell, a whoosh with a cartoon whistle and a room that hummed.
 - Repeated sounds have two to five takes, and the same one is never played twice running.
-- Fighters have voices: short and hard efforts, two kinds of hurt, a battle cry, a fall, and a few spoken lines. Each has one mouth, so a bigger feeling cuts off a smaller one. The Hunter is heard through her helmet. A director calls the takes.
-- Each opponent has their own theme, and the opening and the win have music of their own.
+- A director calls the takes. The opening and the win have music of their own, and each opponent has their own theme.
 - A blow is heard on the frame it lands: a test fails if anything over 30 ms comes before the hit.
 - Loudness is weighted towards what a phone speaker can play. Deep blows get overtones, so they are not lost on a small screen.
 
-| Measured in the browser, 30 s of a fight | |
+**Pass 10, no more moaning.** The first person to play it with sound asked why the woman was moaning while she threw water. Three things were wrong.
+
+- Her effort and pain sounds were breathy. All voice sounds of both women are gone, and a test keeps them out. The men lost their screams, groans, laughs and one-liners too: every take was judged again, and twelve short grunts were kept.
+- Her water could not be heard. It was about 5 dB below the music, so her voice carried every move. It has new takes, and now sits well above the music. Every swing also has the crack of a sleeve, as in films.
+- Three fight themes had a choir, vocal shouts or handclaps in them. They were replaced by pieces played by instruments only, and checked for voices from start to end.
+
+| Measured over a minute of fighting, on a phone speaker's range | Above the music |
 | --- | --- |
-| Loudness | -17 LUFS |
-| Loudest peak | -0.5 dBFS |
-| Blows above the music, on a phone speaker's range | 9 to 15 dB |
+| Heavy blows and water hits | 13 to 18 dB |
+| Water thrown through the air | about 15 dB |
+| Sleeves | about 14 dB |
+| Whole mix | -17 LUFS, loudest peak -0.5 dBFS |

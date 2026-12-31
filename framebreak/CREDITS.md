@@ -12,9 +12,9 @@ Made with [ElevenLabs](https://elevenlabs.io) on a paid plan, then chosen, cut, 
 
 | What | Model |
 | --- | --- |
-| Sound effects, grunts and shouts | Sound Effects v3 |
+| Sound effects and grunts | Sound Effects v3 |
 | Four fighter themes, menu, opening and victory music | Music v2.5 |
-| Spoken lines | Eleven v4, with these library voices: Ryan (the director), Harry (the Outlaw), Kaelen (the Ronin), Emma (the Hunter), Nadine (the Tempest) |
+| The director who calls the takes | Eleven v4, library voice Ryan |
 
 The chosen takes and their generation numbers are in `tools/sound/takes/` and `tools/sound/takes.json`. The one exception is the pip on the film leader, a plain 1 kHz tone, as on real ones.
 

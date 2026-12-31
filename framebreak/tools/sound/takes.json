@@ -1739,25 +1739,27 @@
 "music": {
 "mus_ronin": {
 "file": "mus_ronin",
-"id": "Sc6UDpQzNLQ7HfJANxGP",
+"id": "sALaqgwsgazXeTPoSzBg",
 "loop": [
-18.84,
-63.360022675736964
+38.88,
+69.36103
 ],
 "blend": 0.18,
 "gain": 0.78,
-"kbps": 144
+"kbps": 144,
+"from": 0.45
 },
 "mus_outlaw": {
 "file": "mus_outlaw",
-"id": "rRMhk6GNvxrGBw6VYlkT",
+"id": "ZUIA2aU2QbKMvBlm5JIm",
 "loop": [
-9.3,
-77.86616780045351
+19.52,
+63.96444
 ],
 "blend": 0.18,
 "gain": 0.78,
-"kbps": 144
+"kbps": 144,
+"from": 0.39
 },
 "mus_hunter": {
 "file": "mus_hunter",
@@ -1772,12 +1774,12 @@
 },
 "mus_tempest": {
 "file": "mus_tempest",
-"id": "2GkxSL8DIY34Lin3klGP",
+"id": "xkwZYcOsg4WHTjteA85i",
 "loop": [
-15.78,
-78.3
+31.98,
+67.39564
 ],
-"blend": 0.35,
+"blend": 0.18,
 "gain": 0.78,
 "kbps": 144
 },

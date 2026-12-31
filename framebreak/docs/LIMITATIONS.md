@@ -15,7 +15,7 @@
 - Cloth is solved with joint chains and capsules. It has no contact between cloth and cloth, so in fast turns a wide sleeve or a skirt panel can still pass through the body or another panel. The game hides most of this by drawing layers in dressing order; in Blender, the Tempest's thighs can show through her skirt in deep stances.
 - In the fastest changes of direction, a few frames long, a forearm can still turn further than a real one would. The numbers are in [TESTS.md](TESTS.md).
 - The Ronin's held drawings are switched off while training shows hit volumes, so that the picture and the volumes always agree. There he moves smoothly.
-- Fighters say a few short lines, but their lips do not follow the words.
+- The two men grunt, the two women make no voice sound at all, and nobody speaks but the director.
 - One arena.
 
 ## In the Blender files

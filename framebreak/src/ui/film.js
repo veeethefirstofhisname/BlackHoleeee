@@ -52,12 +52,17 @@ export class Film {
   }
   /** Contact-sheet menu. */
   d_menu(d) {
-    const g = this.g, m = d.menu; if (!m) return; this.bg(); this.frameMarks(); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = INK; g.font = '27px "Special Elite", "Courier New", monospace'; g.fillText(m.kicker || 'REEL 1   SCENE 1', 84, 96); g.textAlign = 'right'; g.fillText(m.note || '', W - 84, 96)
+    if (d.menu?.big) return this.bigMenu(d); const g = this.g, m = d.menu; if (!m) return; this.bg(); this.frameMarks(); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = INK; g.font = '27px "Special Elite", "Courier New", monospace'; g.fillText(m.kicker || 'REEL 1   SCENE 1', 84, 96); g.textAlign = 'right'; g.fillText(m.note || '', W - 84, 96)
     g.strokeStyle = 'rgba(27,21,18,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(84, 122); g.lineTo(W - 84, 122); g.stroke()
     const L = m.items, y0 = 178, dy = Math.min(82, 430 / L.length), sz = Math.min(66, dy * .84), prog = clamp(this.mt < .5 && !d.quick ? this.mt * 3 : 1); m.rects = []
     L.forEach((it, i) => { const y = y0 + i * dy, on = i === m.sel, a = clamp(this.mt * 6 - i * .6 + (d.quick ? 9 : 0)); g.globalAlpha = a * (it.off ? .35 : 1); g.textAlign = 'left'; g.font = `${sz}px Anton, Impact, "Arial Narrow", sans-serif`; g.fillStyle = INK; const j = on ? ((this.f * 5 + i) % 3 - 1) * .8 : 0; g.fillText(it.label, 112 + j, y); const w = g.measureText(it.label).width; g.font = '27px "Special Elite", "Courier New", monospace'; g.fillStyle = 'rgba(27,21,18,.72)'; g.textAlign = 'left'; if (on && it.hint) this.wrap(it.hint, 690, y0 + 40, 480, 38); g.globalAlpha = 1; m.rects.push([90, y - dy / 2, Math.max(w + 60, 420), dy]); if (on) { const p = clamp((this.t - (m.selT || 0)) * 5); this.pencil(112 + w / 2, y - 2, w / 2 + 34, sz * .64, Math.max(.05, p) * prog, 3 + i * 7 + (this.f % 4 < 2 ? 0 : 1)) } })
     if (m.foot) { g.font = '25px "Special Elite", "Courier New", monospace'; g.textAlign = 'left'; g.fillStyle = 'rgba(27,21,18,.72)'; g.fillText(m.foot, 84, H - 82) }
     if (m.art) this.sketch(m, 690, 330)
+  }
+  /** The same menu for thumbs: two columns, letters twice the size, every entry a target you can hit on a phone. */
+  bigMenu(d) {
+    const g = this.g, m = d.menu, n = 4, dy = 140, y0 = 137, sz = 104; this.bg(); this.frameMarks(); g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `${sz}px Anton, Impact, "Arial Narrow", sans-serif`; m.rects = []
+    m.items.forEach((it, i) => { const x = i < n ? 96 : 660, y = y0 + i % n * dy, on = i === m.sel, w = g.measureText(it.label).width; g.globalAlpha = clamp(this.mt * 6 - i * .6 + (d.quick ? 9 : 0)) * (it.off ? .3 : 1); g.fillStyle = INK; g.fillText(it.label, x + (on ? ((this.f * 5 + i) % 3 - 1) * 1.2 : 0), y + 4); g.globalAlpha = 1; m.rects.push([x - 50, y - dy / 2, 560, dy]); if (on) this.pencil(x + w / 2, y, w / 2 + 40, sz * .62, Math.max(.05, clamp((this.t - (m.selT || 0)) * 5)), 3 + i * 7 + (this.f % 4 < 2 ? 0 : 1)) })
   }
   wrap(s, x, y, w, lh) { const g = this.g; let line = ''; for (const q of s.split(' ')) { if (g.measureText(line + q).width > w) { g.fillText(line, x, y); y += lh; line = '' } line += q + ' ' } g.fillText(line, x, y) }
   /** Pencil-test figures: two stick animators' roughs trading blows, one drawing per film frame. */

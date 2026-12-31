@@ -29,10 +29,10 @@ export default {
   ],
   chains: { light_1: { L: 'light_2' }, light_2: { S: 'light_3', H: 'heavy', 'down+H': 'sweep' }, low: { H: 'launcher' } },
   combos: [
-    { name: 'Three strokes', inputs: 'L  L  S', seq: ['L', 'L', 'S'] },
-    { name: 'Signature', inputs: 'L  L  H  →S', seq: ['L', 'L', 'H', 'f+S'] },
-    { name: 'Falling leaves', inputs: '→H  J  L  H', seq: ['f+H', 'J', 'L', 'H'] },
-    { name: 'Dragon Stroke', inputs: 'L  L  H  H+S', seq: ['L', 'L', 'H', 'H+S'], meter: 100 }
+    { name: 'Three strokes', seq: ['L', 'L', 'S'] },
+    { name: 'Signature', seq: ['L', 'L', 'H', 'f+S'] },
+    { name: 'Falling leaves', seq: ['f+H', 'J', 'L', 'H'] },
+    { name: 'Dragon Stroke', seq: ['L', 'L', 'H', 'H+S'], meter: 100 }
   ],
-  guide: [['L L S', 'Brush blade chain, the last stroke hangs in the air'], ['H', 'Overhead cut'], ['→ H', 'Rising cut (launcher)'], ['↓ H', 'Kneeling reap (low)'], ['↓ L', 'Shin cut (low)'], ['S', 'Ink crescent (projectile)'], ['→ S', 'Frame-skip dash slash'], ['G + S', 'Drawn shield, then L / H / S to stretch it into a spear'], ['J  L / H', 'Air cut / crosscut'], ['L + G', 'Hilt throw'], ['H + S', 'Super: Dragon Stroke']]
+  guide: [['L L S', 'Two quick cuts, then a brush stroke that hangs in the air'], ['H', 'Big overhead cut. Stand up to block it'], ['f+H', 'Rising cut: throws them into the air'], ['d+H', 'Kneeling cut at the legs, knocks them flat. Duck to block it'], ['d+L', 'Quick cut at the shin. Duck to block it'], ['S', 'Throws a crescent of ink'], ['f+S', 'Vanishes, and cuts straight through them'], ['G+S', 'Draws a shield of ink. Then press any attack to stab out of it'], ['J L/H', 'Cut or cross-cut from the air'], ['L+G', 'Hits them with the hilt and throws them'], ['H+S', 'Dragon Stroke']]
 }

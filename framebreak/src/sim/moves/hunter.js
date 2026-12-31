@@ -29,10 +29,10 @@ export default {
   ],
   chains: { light_1: { L: 'light_2', H: 'launcher' }, light_2: { L: 'light_3', H: 'launcher', 'down+H': 'sweep' }, low: { H: 'launcher' }, launcher: { S: 'special' } },
   combos: [
-    { name: 'Launch code', inputs: 'L  H  S', seq: ['L', 'H', 'S'] },
-    { name: 'Shear', inputs: 'L  L  L', seq: ['L', 'L', 'L'] },
-    { name: 'Press fit', inputs: 'L  H  J  L  H', seq: ['L', 'H', 'J', 'L', 'H'] },
-    { name: 'Overdrive', inputs: 'L  L  H+S', seq: ['L', 'L', 'H+S'], meter: 100 }
+    { name: 'Launch code', seq: ['L', 'H', 'S'] },
+    { name: 'Shear', seq: ['L', 'L', 'L'] },
+    { name: 'Press fit', seq: ['L', 'H', 'J', 'L', 'H'] },
+    { name: 'Overdrive', seq: ['L', 'L', 'H+S'], meter: 100 }
   ],
-  guide: [['L H S', 'Jab, hydraulic launch, tethered rocket fist'], ['L L L', 'Twin blade scissor'], ['H', 'Cross lunge'], ['→ H', 'Hydraulic launch'], ['↓ H', 'Spinning sweep (low)'], ['↓ L', 'Low thrust'], ['S', 'Rocket fist, the arm is gone until it returns'], ['← S', 'Detach armour in a burst, then recall it'], ['G + S', 'Flash counter'], ['J  L / H', 'Air slash / piston dive'], ['L + G', 'Vault throw'], ['H + S', 'Super: Overdrive']]
+  guide: [['L H S', 'Slash, throw them into the air, then fire the rocket fist'], ['L L L', 'Three slashes, the last with both blades'], ['H', 'Lunges in with both blades'], ['f+H', 'Rising blades: throws them into the air'], ['d+H', 'Spinning cut at the legs, knocks them flat. Duck to block it'], ['d+L', 'Low stab. Duck to block it'], ['S', 'Fires her fist. The arm is gone until it comes back'], ['b+S', 'Blows her armour off in a burst, then calls it back'], ['G+S', 'Catches a hit and cuts straight through them'], ['J L/H', 'Slash or dive from the air'], ['L+G', 'Vaults over them and throws them'], ['H+S', 'Overdrive']]
 }

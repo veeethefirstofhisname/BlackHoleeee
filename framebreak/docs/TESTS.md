@@ -1,14 +1,14 @@
 # Tests
 
-All 63 automated tests passed on the final code.
+All 68 automated tests passed on the final code.
 
 | Suite | Command | Tests |
 | --- | --- | ---: |
 | Simulation | `node --test test/sim.test.mjs` | 34 |
 | CPU and replay | `node --test test/ai.test.mjs` | 8 |
 | Shipped assets | `node --test test/assets.test.mjs` | 8 |
-| Browser | `node --test test/ui.test.mjs` | 11 |
-| Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 2 |
+| Browser | `node --test test/ui.test.mjs` | 13 |
+| Touch, emulated Pixel 7 | `node --test test/touch.test.mjs` | 5 |
 
 The first three need only Node. The last two also need Playwright with Chromium.
 
@@ -139,3 +139,14 @@ After pass 4 the tests gained checks for limb flips, walk height, model winding 
 | The Outlaw's throw | 14 cm, 4 frames | 5 cm, none |
 | The Hunter's super, at its first contact | 10 cm, 5 frames | 5 cm, none |
 | The other three supers | none | none |
+
+**Pass 8, on a phone.** The buttons said L, H, S, G, J and D, and nobody could tell what they did. Looking at every screen on an emulated phone, lying down and upright, showed more than that.
+
+- Nine buttons now say Punch, Smash, Special, Block, Jump, Duck, Dodge, Grab and Super. Grab and Super used to need two buttons at once, and Duck had no button.
+- One thumb can do the two-button moves by sliding from Duck or Block onto an attack. A tap shorter than one frame used to be lost and no longer is.
+- Prompts showed keyboard letters on phones, or nothing. Skipping, choosing a fighter and running a replay now have buttons with words, and a replay can be left before it ends.
+- Held upright, the main menu was cut off at the left. It now fits, in letters twice the size.
+- Volumes could be turned up by tapping but never down.
+- Phones only allow sound after a finger is lifted, and the game asked while it was still down. It now asks at the right moment.
+- Grab did nothing while Block was held, on any device, so a grabbed fighter who was blocking could not break out.
+- New tests press every button, check that each word fits its button, and check that nothing overlaps on five screen sizes from 320 pixels wide.

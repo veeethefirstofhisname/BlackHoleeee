@@ -31,7 +31,7 @@ Every fighter has 13 to 16 moves, at least three combos and a super that only pl
 
 ## Playing
 
-`WASD` moves, `J` `K` `L` are light, heavy and special, `I` guards, `Space` jumps, `Left Shift` dodges. Controllers and touch work too. Everything else is in the [control guide](docs/CONTROLS.md).
+Every button goes by a plain word: Punch, Smash, Special, Block, Jump, Duck, Dodge, Grab, Super. On a phone the words are on the buttons. On a keyboard, `WASD` moves, `J` `K` `L` are Punch, Smash and Special, `I` blocks, `Space` jumps, `Left Shift` dodges, `U` grabs and `O` is the Super. Controllers work too. Everything else is in the [control guide](docs/CONTROLS.md).
 
 Modes: versus on one machine, against the CPU at three levels, training with frame data and hit volumes, and replays of your last six fights with cameras cut to the action.
 

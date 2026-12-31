@@ -31,10 +31,10 @@ export default {
   ],
   chains: { light_1: { L: 'light_2' }, light_2: { S: 'light_3', H: 'heavy', 'down+H': 'sweep' }, low: { H: 'launcher' } },
   combos: [
-    { name: 'High tide', inputs: 'L  L  S', seq: ['L', 'L', 'S'] },
-    { name: 'Cloudburst', inputs: '←H  J  L  H', seq: ['b+H', 'J', 'L', 'H'] },
-    { name: 'Long way down', inputs: '↓L  H  J  L  S', seq: ['d+L', 'H', 'J', 'L', 'S'] },
-    { name: 'Undertow', inputs: 'L  L  H  H+S', seq: ['L', 'L', 'H', 'H+S'], meter: 100 }
+    { name: 'High tide', seq: ['L', 'L', 'S'] },
+    { name: 'Cloudburst', seq: ['b+H', 'J', 'L', 'H'] },
+    { name: 'Long way down', seq: ['d+L', 'H', 'J', 'L', 'S'] },
+    { name: 'Undertow', seq: ['L', 'L', 'H', 'H+S'], meter: 100 }
   ],
-  guide: [['L L S', 'Palm, ribbon, water whip'], ['H', 'Rolling wave (big push)'], ['← H', 'Geyser kick (launcher)'], ['→ H', 'Vortex throw (unblockable, slow)'], ['↓ H', 'Whirlpool sweep (low)'], ['↓ L', 'Ankle hook (low)'], ['S', 'Water lance'], ['↓ S', 'Water phase, vulnerable while reforming'], ['G + S', 'Still water: turns a strike back'], ['J  L / H / S', 'Air ribbon / axe kick / droplet dive'], ['L + G', 'Hip throw'], ['H + S', 'Super: Undertow']]
+  guide: [['L L S', 'Two quick hits, then a water whip'], ['H', 'Big wave, pushes them far back'], ['b+H', 'Rising kick: throws them into the air'], ['f+H', 'Spins them round and throws them. Slow, but blocking does not stop it'], ['d+H', 'Whirlpool at the legs, knocks them flat. Duck to block it'], ['d+L', 'Hooks the ankle. Duck to block it'], ['S', 'Shoots a lance of water'], ['d+S', 'Turns to water and slips past. Easy to hit as she returns'], ['G+S', 'Turns a hit back on them'], ['J L/H/S', 'Ribbon, axe kick or dive from the air'], ['L+G', 'Throws them over the hip'], ['H+S', 'Undertow']]
 }

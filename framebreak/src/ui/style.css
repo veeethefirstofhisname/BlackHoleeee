@@ -48,6 +48,8 @@ button { font: inherit; color: inherit }
 .slate td, .slate th { padding: 3px 10px 3px 0; text-align: left; vertical-align: baseline; font-weight: 500 }
 .slate th { font: 15px "Special Elite", monospace; color: var(--soft) }
 .slate td:first-child { white-space: nowrap }
+.moves { list-style: none; margin: 0 !important; padding: 0 !important } .moves li { display: grid; grid-template-columns: 96px 1fr; gap: 0 14px; padding: 4px 0; align-items: baseline } .moves.long li { grid-template-columns: 1fr; padding: 5px 0 6px; border-bottom: 1px solid rgb(239 228 203 / .12) } .keyed.moves li { grid-template-columns: 132px 1fr } .moves li p { margin: 0 !important; line-height: 1.22 } .moves li span { line-height: 1.75 } .moves b { font-weight: 600; color: var(--soft); margin: 0 5px }
+kbd i { font-style: normal; font-weight: 500; font-size: .82em; color: #ffcf93; margin-left: 6px }
 kbd { font: 600 17px "Barlow Condensed", sans-serif; border: 1.5px solid #7a6d5d; border-bottom-width: 3px; padding: 0 7px 1px; border-radius: 3px; color: #fff6e2; background: #2b2522 }
 
 /* choosing a fighter */
@@ -73,14 +75,32 @@ kbd { font: 600 17px "Barlow Condensed", sans-serif; border: 1.5px solid #7a6d5d
 .toast { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); font: 19px "Special Elite", monospace; background: #e4d5ae; color: var(--ink); padding: 7px 18px 5px; box-shadow: 0 4px 16px rgb(0 0 0 / .5); opacity: 0; transition: opacity .2s } .toast.in { opacity: 1 }
 .menu-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
-/* touch */
-.touch { position: absolute; inset: 0; pointer-events: none; display: none } .touch.in { display: block }
+/* on a phone: a stick, nine buttons with words on them, and prompts that are buttons too */
+.touch { position: absolute; inset: 0; pointer-events: none; display: none; --b: clamp(46px, min(15.2vw, 17.4vh), 70px); --gap: calc(var(--b) * .08) } .touch.in { display: block }
 .touch .pad, .touch .btns { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none }
-.touch .pad { left: max(14px, env(safe-area-inset-left)); width: 148px; height: 148px; border: 2px solid rgb(239 228 203 / .4); border-radius: 50%; background: rgb(20 16 14 / .28) } .touch .pad i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgb(239 228 203 / .55) }
-.touch .btns { right: max(10px, env(safe-area-inset-right)); width: 236px; height: 176px } .touch .btns button { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgb(239 228 203 / .5); background: rgb(20 16 14 / .42); font: 700 15px "Barlow Condensed", sans-serif; color: var(--paper); touch-action: none } .touch .btns button.dn { background: rgb(200 52 31 / .75) }
-.touch .stop { position: absolute; top: 60px; right: 12px; width: 44px; height: 44px; pointer-events: auto; background: rgb(20 16 14 / .4); border: 2px solid rgb(239 228 203 / .4); font: 700 15px "Barlow Condensed", sans-serif }
-@media (max-width: 720px), (max-height: 460px) { .pick p { font-size: 18px } .pick .made { display: none } .pick dl { gap: 2px 14px } .slate { left: 50%; width: min(440px, calc(100vw - 20px)); transform: translate(-50%, -46%) } .slate.in { transform: translate(-50%, -50%) } .slate li button { font-size: 22px; padding: 5px 10px } .slate h2 { font-size: 30px } .slate .clap { height: 20px } .sheet { width: 220px; font-size: 14px } .keys { display: none } }
-@media (prefers-reduced-motion: reduce) { .gate, #load .reel { animation: none } }
+.touch .pad { left: max(14px, env(safe-area-inset-left)); width: min(148px, calc(100vw - 3 * var(--b) - 52px)); aspect-ratio: 1; border: 2px solid rgb(239 228 203 / .4); border-radius: 50%; background: rgb(20 16 14 / .3) }
+.touch .pad i { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; margin: -19%; border-radius: 50%; background: rgb(239 228 203 / .55) }
+.touch .pad b { position: absolute; left: 50%; top: 50%; margin: -8px; border: 8px solid transparent; border-bottom: 10px solid rgb(239 228 203 / .5); border-top: 0 } .touch .pad b:nth-child(1) { transform: rotate(0) translateY(-52px) } .touch .pad b:nth-child(2) { transform: rotate(90deg) translateY(-52px) } .touch .pad b:nth-child(3) { transform: rotate(180deg) translateY(-52px) } .touch .pad b:nth-child(4) { transform: rotate(270deg) translateY(-52px) }
+.touch .btns { right: max(10px, env(safe-area-inset-right)); width: calc(3 * var(--b) + 2 * var(--gap)); aspect-ratio: 1 }
+.touch .btns button { position: absolute; right: calc(var(--c) * (var(--b) + var(--gap))); bottom: calc(var(--r) * (var(--b) + var(--gap))); width: var(--b); height: var(--b); padding: 0; border-radius: 34%; border: 2px solid rgb(239 228 203 / .55); background: rgb(24 19 17 / .62); font: 700 calc(var(--b) * .3)/1 "Barlow Condensed", sans-serif; color: #fff6e2; text-shadow: 0 1px 2px rgb(0 0 0 / .8); pointer-events: none; -webkit-touch-callout: none }
+.touch .btns .hit { background: rgb(136 34 20 / .72); border-color: rgb(255 190 160 / .6) } .touch .btns .super { opacity: .5 } .touch .btns .super.full { opacity: 1; background: #e9b13c; border-color: #fff1c4; color: #241300; text-shadow: none; animation: ready .9s ease-in-out infinite } .touch .btns button.dn { background: #f3e6c8; border-color: #fff; color: #1b1512; text-shadow: none; transform: scale(.94) }
+@keyframes ready { 50% { box-shadow: 0 0 0 5px rgb(233 177 60 / .35) } }
+.touch .stop { position: absolute; top: 58px; right: max(12px, env(safe-area-inset-right)); height: 44px; padding: 0 14px; border-radius: 12px; pointer-events: auto; background: rgb(20 16 14 / .5); border: 2px solid rgb(239 228 203 / .4); font: 700 18px "Barlow Condensed", sans-serif }
+.glass .keys { gap: 10px; z-index: 1 } .glass .keys button { min-width: 52px; min-height: 48px; padding: 0 18px; border-radius: 14px; border: 2px solid rgb(239 228 203 / .55); background: rgb(24 19 17 / .8); font: 700 21px "Barlow Condensed", sans-serif; color: #fff6e2; pointer-events: auto } .glass .keys button:disabled { opacity: .3 } .glass .keys button:active { background: #f3e6c8; color: #1b1512 }
+.glass .slate li button { min-height: 44px } .slate .val i { font-style: normal; padding: 0 9px } .glass .slate .val i { padding: 6px 16px; margin: -6px 0 }
+.glass .toast { width: max-content; max-width: min(62vw, 440px); text-align: center; font-size: 17px } .thumbs .toast { left: calc(50% - 32px); bottom: 20px; max-width: calc(100vw - 420px) }
+
+/* small screens */
+@media (max-width: 720px), (max-height: 460px) {
+  .pick p { font-size: 18px } .pick .made { display: none } .pick dl { gap: 2px 14px } .sheet { width: 220px; font-size: 14px } .keys { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; font-size: 16px; gap: 8px 14px }
+  .slate { left: 50%; width: min(440px, calc(100vw - 20px)); transform: translate(-50%, -46%) } .slate.in { transform: translate(-50%, -50%) } .slate li button { font-size: 22px; padding: 5px 10px } .slate h2 { font-size: 30px } .slate .clap { height: 20px }
+}
+/* pages with a lot to read: the text scrolls, the buttons stay put */
+.slate.wide { display: flex; flex-direction: column; overflow: hidden } .slate.wide[hidden], .slate.wide footer { display: none } .slate.wide > * { flex: none } .slate.wide .body { flex: 0 1 auto; max-height: none; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch }
+@media (max-width: 720px), (max-height: 460px) { .slate.wide { width: calc(100vw - 16px); max-height: calc(100dvh - 16px) } .slate.wide header { padding: 8px 18px 6px } .slate.wide .body { padding: 6px 18px 0 } .slate.wide ul:not(.moves) { display: grid; grid-template-columns: 3fr 2fr; margin-top: 4px } .slate.wide { padding-bottom: 6px } }
+@media (max-width: 720px) and (orientation: portrait) { .glass .pick { bottom: calc(78px + env(safe-area-inset-bottom)) } .glass .keys { justify-content: center; gap: 8px } .glass .keys button { padding: 0 12px; font-size: 19px } .glass .toast { left: 50%; bottom: auto; top: 112px; max-width: 86vw } .glass.thumbs .sheet { top: 110px } }
+@media (max-height: 460px) { .slate.wide .clap { display: none } .slate.wide header { padding: 5px 18px 3px } .slate.wide h2 { font-size: 23px } .slate.wide header p { font-size: 14px } }
+@media (prefers-reduced-motion: reduce) { .gate, #load .reel, .touch .btns .super.full { animation: none } }
 
 /* thumbs on the glass: training data becomes a strip under the health bars, clear of stick and buttons */
 .thumbs .inputs { display: none }

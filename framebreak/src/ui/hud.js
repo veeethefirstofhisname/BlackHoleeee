@@ -9,7 +9,7 @@ const NAMES = { outlaw: 'OUTLAW', ronin: 'RONIN', hunter: 'HUNTER', tempest: 'TE
 export class Hud {
   constructor(root) {
     this.root = root; this.c = document.createElement('canvas'); this.c.className = 'hud'; this.c.setAttribute('aria-hidden', 'true'); root.append(this.c); this.g = this.c.getContext('2d'); this.live = document.createElement('div'); this.live.className = 'sr'; this.live.setAttribute('role', 'status'); this.live.setAttribute('aria-live', 'polite'); root.append(this.live)
-    this.tex = {}; for (const k in TONE) this.tex[k] = this.texture(k); this.on = false; this.alpha = 0; this.big = null; this.words = []; this.combo = [null, null]; this.reset()
+    this.tex = {}; for (const k in TONE) this.tex[k] = this.texture(k); this.near = matchMedia('(pointer:coarse)').matches; this.on = false; this.alpha = 0; this.big = null; this.words = []; this.combo = [null, null]; this.reset()
   }
   reset() { this.s = [0, 1].map(() => ({ hp: 0, lag: 0, meter: 0, res: 0, guard: 1, lagT: 0, hit: 0, full: 0, empty: 0 })); this.combo = [null, null]; this.words.length = 0; this.big = null; this.title_ = null }
   bind(world, names) { this.w = world; this.names = names; this.reset() }
@@ -37,7 +37,7 @@ export class Hud {
     this.alpha = clamp(this.alpha + (this.on ? dt * 4 : -dt * 5)); const w = this.w, c = this.c; if (c.style.opacity !== String(this.alpha)) c.style.opacity = this.alpha; if (this.alpha <= 0 || !w) return
     const W = innerWidth, H = innerHeight, D = Math.min(devicePixelRatio || 1, 2); if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) { c.width = Math.round(W * D); c.height = Math.round(H * D) }
     const g = this.g; g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H)
-    const u = clamp(Math.min(W / 1280, H / 640), .56, 1.7), boil = Math.floor(t * 8), pad = Math.max(16 * u, W * .022), mid = 46 * u, bw = Math.min(W / 2 - pad - mid, 560 * u), y = 17 * u
+    const u = clamp(Math.min(W / 1280, H / 640), this.near ? .76 : .56, 1.7), boil = Math.floor(t * 8), pad = Math.max(16 * u, W * .022), mid = 46 * u, bw = Math.min(W / 2 - pad - mid, 560 * u), y = 17 * u
     w.fighters.forEach((f, i) => this.side(g, f, i, dt, u, boil, pad, bw, y, W, t))
     // timer, like a frame counter
     if (!w.rules.training) { g.textAlign = 'center'; g.textBaseline = 'middle'; const s = Math.max(0, Math.ceil(w.timer / 60)); g.font = `${30 * u}px Anton, Impact, "Arial Narrow", sans-serif`; const low = s <= 10 && w.phase === 'fight'; this.text(g, String(s).padStart(2, '0'), W / 2, y + 12 * u, low && t % 1 < .5 ? '#ff6a4a' : PAPER, 3 * u) }
@@ -60,7 +60,10 @@ export class Hud {
     // super meter: the fighter's own material
     const my = y + h + 7 * u, mw = bw * .62, mh = 6.5 * u, full = s.meter > .995; g.fillStyle = DARK; this.rough(g, X(bw - mw - 2 * u, mw + 4 * u), my - 2 * u, mw + 4 * u, mh + 4 * u, 5, flip)
     if (s.meter > .01) { const w = mw * s.meter, x = X(bw - w, w); g.save(); g.beginPath(); g.rect(x, my, w, mh); g.clip(); g.drawImage(this.tex[MED[f.id]], 0, 0, 512, 32, X(bw - mw, mw), my, mw, mh); if (full) { g.globalAlpha = .35 + .35 * Math.sin(t * 9); g.fillStyle = '#fff'; g.fillRect(x, my, w, mh); g.globalAlpha = 1 } g.restore() }
-    if (full) { g.font = `700 ${13 * u}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = flip ? 'left' : 'right'; g.textBaseline = 'middle'; this.text(g, 'SUPER', X(bw - mw - 8 * u, 0), my + mh / 2, tone[0] === '#a3121f' ? '#ff8a7c' : tone[0], 3 * u) }
+    if (full) {                                                // the word stands beside the bar, or on it where a phone leaves no room
+      g.font = `${19 * u}px Anton, Impact, "Arial Narrow", sans-serif`; const nw = g.measureText(this.names?.[i] || NAMES[f.id]).width; g.font = `700 ${13 * u}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textBaseline = 'middle'; const tight = bw - mw - nw - 16 * u < g.measureText('SUPER').width
+      g.textAlign = tight ? 'center' : flip ? 'left' : 'right'; this.text(g, 'SUPER', tight ? X(bw - mw / 2, 0) : X(bw - mw - 8 * u, 0), my + mh / 2, tight ? '#fff1d8' : tone[0] === '#a3121f' ? '#ff8a7c' : tone[0], 3 * u)
+    }
     // class resource as ticks
     const ry = my + mh + 6 * u, n = 10, tw = 9 * u; for (let k = 0; k < n; k++) { const on = s.res * n > k + .02, x = X(bw - (k + 1) * (tw + 3 * u), tw); g.fillStyle = s.empty > .1 && Math.floor(t * 14) % 2 ? '#ff5a3a' : on ? tone[0] : 'rgba(20,16,14,.62)'; g.globalAlpha = on ? .95 : .8; g.fillRect(x, ry, tw * (on ? clamp(s.res * n - k, .25, 1) : 1), 3.4 * u); g.globalAlpha = 1 }
     if (f.guard < 99) { const gw = bw * .22; g.fillStyle = DARK; const x = X(bw - gw, gw); g.fillRect(x, ry + 7 * u, gw, 3 * u); g.fillStyle = f.guard < 35 ? '#ff6a4a' : '#cfd6d8'; const w = gw * f.guard / 100; g.fillRect(flip ? x : x + gw - w, ry + 7 * u, w, 3 * u) }

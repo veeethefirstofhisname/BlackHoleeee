@@ -29,10 +29,10 @@ export default {
   ],
   chains: { light_1: { L: 'light_2' }, light_2: { H: 'light_3', 'down+H': 'sweep', 'L': 'heavy' }, low: { H: 'launcher' } },
   combos: [
-    { name: 'Bell ringer', inputs: 'L  L  H', seq: ['L', 'L', 'H'] },
-    { name: 'Floor to rafters', inputs: '→H  J  L  H', seq: ['f+H', 'J', 'L', 'H'] },
-    { name: 'Overtime', inputs: '↓L  →H  J  L  H', seq: ['d+L', 'H', 'J', 'L', 'H'] },
-    { name: 'Clay Avalanche', inputs: 'L  L  H+S', seq: ['L', 'L', 'H+S'], meter: 100 }
+    { name: 'Bell ringer', seq: ['L', 'L', 'H'] },
+    { name: 'Floor to rafters', seq: ['f+H', 'J', 'L', 'H'] },
+    { name: 'Overtime', seq: ['d+L', 'H', 'J', 'L', 'H'] },
+    { name: 'Clay Avalanche', seq: ['L', 'L', 'H+S'], meter: 100 }
   ],
-  guide: [['L L H', 'Jab, hook, elastic uppercut'], ['H', 'Ram straight'], ['→ H', 'Launcher'], ['↓ H', 'Rolling slam (overhead)'], ['↓ L', 'Liver shot (low)'], ['S', 'Spring punch, armoured, spends Spring'], ['G + S', 'Absorb: catches a strike, stores it, fires it back'], ['J  L / H', 'Air hook / body press'], ['L + G', 'Clinch throw'], ['H + S', 'Super: Clay Avalanche']]
+  guide: [['L L H', 'Two quick hits, then an uppercut that lifts them off the floor'], ['H', 'Big straight punch'], ['f+H', 'Uppercut: throws them into the air'], ['d+H', 'Rolls in and slams down, knocks them flat. Stand up to block it'], ['d+L', 'Low punch to the body. Duck to block it'], ['S', 'Spring punch. Small hits do not stop it'], ['G+S', 'Catches a hit, stores it and fires it back'], ['J L/H', 'Hook or body press from the air'], ['L+G', 'Grabs them and slams them down'], ['H+S', 'Clay Avalanche']]
 }

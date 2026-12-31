@@ -6,7 +6,9 @@ A 3D fighting game set in an animation workshop after hours. Four fighters, each
 
 It runs in the browser from plain files. There is nothing to install and nothing to build.
 
-**Play:** serve this folder over HTTP and open `index.html`. `node tools/serve.mjs` does it on port 8080; `python3 -m http.server` works too. Opening the file directly will not, because browsers block modules from `file://`.
+**[Play it now](https://veeethefirstofhisname.github.io/BlackHoleeee/framebreak/)**, on a phone or a computer. The first visit downloads about 60 MB.
+
+**Run your own copy:** serve this folder over HTTP and open `index.html`. `node tools/serve.mjs` does it on port 8080; `python3 -m http.server` works too. Opening the file directly will not, because browsers block modules from `file://`.
 
 | Film | What it shows |
 | --- | --- |

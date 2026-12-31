@@ -1,7 +1,7 @@
 # BlackHoleeee
 
 A sandbox of browser-native 3D experiments built with Three.js. No build step in any of them.
-Most are a single `index.html` you can open directly; FRAMEBREAK needs a local web server.
+Most are a single `index.html` you can open directly; FRAMEBREAK runs from its web page or a local web server.
 
 ## Projects
 
@@ -13,7 +13,7 @@ training with frame data, and replays cut by the game's own cameras. Every model
 was built from code in Blender and Python, and the editable `.blend` files are included. The sound,
 voices and music were made with ElevenLabs.
 
-**▶ [Play it](https://badboyvee.github.io/BlackHoleeee/framebreak/)** · [source](framebreak/) · [Blender files](framebreak/blender/scenes/) · [move list](framebreak/docs/MOVES.md)
+**▶ [Play it](https://veeethefirstofhisname.github.io/BlackHoleeee/framebreak/)** · [source](framebreak/) · [Blender files](framebreak/blender/scenes/) · [move list](framebreak/docs/MOVES.md)
 
 ### 🌊 [Saltwind Cove](ocean/)
 

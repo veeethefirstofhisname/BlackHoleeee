@@ -129,7 +129,8 @@ def clips(rig):
         (25, dict(root=(2.30, 0), sword=(.0, -.10, .36, 146, 6, 94), chest=(72, 24, 5), rf=(-.46, -.11, 0, 0, 58)), '!'),
         (40, dict(root=(2.34, 0), sword=(.02, -.10, .34, 140, 6, 90), hip=(.12, -.30, 0), face=CALM)),
         (47, dict(sword=(.30, -.22, .22, 84, 6, 62), chest=(30, 18, 2))),
-        (52, dict(sword=(.24, -.20, .06, 40, 26, 24), chest=(-8, 12, 0), pelvis=(-20, 6, 0), hip=(.02, -.18, 0), rf=(-.30, -.13, .015, -50, 20)))], end=mix(S, root=(2.36, 0)), marks={'charge': 2, 'skip': 15, 'whoosh': 17}, blend=3)
+        (52, dict(sword=(.24, -.20, .06, 40, 26, 24), chest=(-8, 12, 0), pelvis=(-20, 6, 0), hip=(.02, -.18, 0), rf=(-.30, -.13, .015, -50, 20)))], end=mix(S, root=(2.36, 0)), marks={'charge': 2, 'skip': 15, 'whoosh': 17}, blend=3,
+      drawn=[9, 18, 21, 25, 40], gone=[15, 18])          # shown as held drawings: a new one on each of these frames, nobody in between 15 and 18, free again after the last
     shield = mix(S, hip=(-.05, -.19, 0), chest=(-10, 6, 0), pelvis=(-20, 4, 0), sword=(.34, .06, .02, 80, 10, 60), two=0, lh=(.44, .02, .10), lw=(0, -60, 0), gl='open', face=FOCUS)
     A('counter', 62, [                                         # drawn shield: circles the brush once, then holds it with an open palm
         (5, dict(sword=(.34, .30, -.18, 0, 90, 60), two=0, chest=(-24, 0, 0), lh=(.26, -.12, .20))),
@@ -175,7 +176,8 @@ def clips(rig):
         (102, dict(face={'wide': .4, 'brow_down': 1, 'press': .5})),
         (107, dict(sword=(.50, -.08, .0, 0, -4, 0), chest=(-4, 38, 0), pelvis=(-14, 22, 0), hip=(.24, -.28, 0), root=(.62, 0), lf=(.54, .11, 0, -2, 0), rf=(-.46, -.12, 0, -18, 54), face=KIAI), 'l'),
         (111, dict(sword=(.38, -.44, .0, 2, -38, 0), chest=(-2, 52, 0), hip=(.22, -.38, 0), root=(.66, 0)), '!'),
-        (132, dict(sword=(.37, -.42, .0, 4, -34, 2), hip=(.20, -.35, 0), face=CALM))], start=None, end=mix(S, root=(.70, 0)), marks={'whoosh': 13, 'whoosh2': 38, 'whoosh3': 65, 'slam': 107}, blend=4, lead=0)
+        (132, dict(sword=(.37, -.42, .0, 4, -34, 2), hip=(.20, -.35, 0), face=CALM))], start=None, end=mix(S, root=(.70, 0)), marks={'whoosh': 13, 'whoosh2': 38, 'whoosh3': 65, 'slam': 107}, blend=4, lead=0,
+      drawn=[0, 4, 8, 12, 14, 17, 20, 26, 30, 34, 37, 39, 42, 45, 51, 56, 60, 64, 66, 69, 72, 78, 84, 90, 102, 105, 106, 109, 112, 120, 126, 132])          # quick drawings into each cut, long holds after it
     b.clips[-1].tracks['root'].insert(0, (0.0, np.array([0., 0.]), ''))
 
     # --- reactions, theatre ---------------------------------------------------------

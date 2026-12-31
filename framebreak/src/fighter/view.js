@@ -60,6 +60,8 @@ export class FighterView {
     this.fi = Object.fromEntries(this.pack.face.map((n, i) => [n, i]))
     this.morphs = []
     for (const o of Object.values(this.meshes)) if (o.morphTargetInfluences) this.morphs.push([o, this.pack.face.map(f => o.morphTargetDictionary?.[f] ?? -1)])
+    // Ink is drawn, not filmed: while `held`, the picture stays on the last drawing although the body underneath moves on
+    this.held = false; this.aside = V(); this.off = V(); this.skels = Object.values(this.meshes).map(o => o.skeleton).filter(Boolean); for (const s of this.skels) { const up = s.update; s.update = () => { if (!this.held) up.call(s) } }
     this.materials(outline)
     this.chains = new Chains(this)
     this.rand = rng(asset.name.length * 7919 + 13)
@@ -128,7 +130,7 @@ export class FighterView {
     let d = f.yaw - f.pyaw; d = Math.atan2(Math.sin(d), Math.cos(d))
     this.x = lerp(f.px, f.x, a); this.y = lerp(f.py, f.y, a); this.z = lerp(f.pz, f.z, a); this.yaw = f.pyaw + d * a
     const rt = this.rattle ? this.rattle.a * Math.exp(-this.rattle.t * 11) * (Math.floor(this.rattle.t * 30) % 2 ? -1 : 1) : 0
-    this.group.position.set(this.x + Math.sin(this.yaw) * rt, this.y, this.z + Math.cos(this.yaw) * rt); this.group.rotation.set(0, this.yaw, 0)
+    this.group.position.set(this.x + Math.sin(this.yaw) * rt, this.y, this.z + Math.cos(this.yaw) * rt).add(this.aside).add(this.off); this.group.rotation.set(0, this.yaw, 0)
     this.apply(this.cur)
     this.recoil(dt, f.stop > 0)
     this.group.updateMatrixWorld(true)
@@ -193,7 +195,7 @@ export class FighterView {
     if (f.koed && (f.state === 'ko' || f.state === 'down')) { put('blink_l', .92); put('blink_r', .92); put('jaw', .16) }
     const tired = f.hp !== undefined && f.state === 'idle' ? smooth(420, 80, f.hp) : 0
     if (tired > 0) { put('jaw', tired * (.13 + .09 * Math.sin(this.time * 6.2))); put('brow_worry', tired * .35) }
-    for (const [m, idx] of this.morphs) for (let i = 0; i < idx.length; i++) if (idx[i] >= 0) m.morphTargetInfluences[idx[i]] = clamp(F[i], 0, 1)
+    if (!this.held) for (const [m, idx] of this.morphs) for (let i = 0; i < idx.length; i++) if (idx[i] >= 0) m.morphTargetInfluences[idx[i]] = clamp(F[i], 0, 1)
   }
   /** A blow landed: dent, bend, wince. dir is the world direction of travel. */
   struck(pos, dir, power, part, heavy) {
@@ -211,6 +213,7 @@ export class FighterView {
     this.hits.forEach((h, i) => {
       h.t += dt / (f.stop > 0 ? 3 : 1)
       const t = h.t / slow, k = t >= 1.6 ? 0 : t < .06 ? t / .06 : Math.exp(-3.4 * (t - .06)) * Math.cos((t - .06) * (this.medium === 'clay' ? 6.5 : 13))
+      if (this.held) return
       if (h.bone && k !== 0) { _v.copy(h.local); h.bone.localToWorld(_v); u.uHit.value[i].set(_v.x, _v.y, _v.z, h.power * k); u.uHitDir.value[i].set(h.dir.x, h.dir.y, h.dir.z, h.r) } else u.uHit.value[i].w = 0
     })
     this.flash = Math.max(0, this.flash - dt * 7.5)
@@ -218,9 +221,12 @@ export class FighterView {
     if (f.hp !== undefined) u.uGrime.value = damp(u.uGrime.value, clamp(1.05 - f.hp / 900, 0, 1), 3, dt)
     const phasing = f.clipName === 'phase' && f.f > 2 && f.f < 30, fr = f.f
     u.uPhase.value = damp(u.uPhase.value, phasing ? smooth(2, 7, fr) * (1 - smooth(23, 30, fr)) : 0, 26, dt)
-    if (this.medium === 'ink') u.uSkip.value = f.clipName === 'dash_slash' ? smooth(12, 15, fr) * (1 - smooth(20, 25, fr)) * .86 : 0
     u.uWet.value = Math.max(0, u.uWet.value - dt * .12)
   }
+  /** Move the finished pose as one piece. */
+  shift(d) { if (d.lengthSq() < 1e-12) return; this.group.position.add(d); for (const k in this.bones) { const e = this.bones[k].matrixWorld.elements; e[12] += d.x; e[13] += d.y; e[14] += d.z } this.chains.shift(d) }
+  /** Put the body as it stands now on the page. */
+  redraw() { this.held = false; for (const s of this.skels) s.update(); this.world('chest', this.drawnAt ||= V()) }
   world(name, out = V()) { return this.bones[name].getWorldPosition(out) }
   // -- the Hunter comes apart -----------------------------------------------------------------------------------------
   modular() {

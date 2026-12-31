@@ -66,6 +66,8 @@ export class Chains {
     }
   }
   reset() { this.first = true }
+  /** Carry the cloth along when the whole body is moved. */
+  shift(d) { const n = this.n * 3; for (const A of [this.P, this.O, this.T, this.S]) for (let i = 0; i < n; i += 3) { A[i] += d.x; A[i + 1] += d.y; A[i + 2] += d.z } for (const c of this.caps) { c.A.add(d); c.B.add(d) } }
   /** Move everything rigidly (teleports, cuts). */
   step(dt, floor = 0) {
     const { P, O, T, S, n } = this

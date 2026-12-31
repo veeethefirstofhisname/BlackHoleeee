@@ -58,4 +58,30 @@ test('training: reset, dummy modes, frame data and hit volumes', async () => {
   await ev(() => fb.go('fight', { ids: ['ronin', 'hunter'], mode: 'training' })); await adv(10); await p.keyboard.down('KeyD'); await adv(80); await p.keyboard.up('KeyD'); await key('KeyJ', 60); const l = await ev(() => fb.training.last); assert.equal(l.id, 'light_1'); assert.equal(l.start, 6); assert.equal(l.res, 'hit'); assert.ok(Number.isFinite(l.adv), 'advantage measured'); assert.ok(await ev(() => fb.training.n > 100), 'volumes drawn')
   for (const m of ['crouch', 'guard', 'jump', 'cpu', 'stand']) { await p.evaluate(m => { fb.training.set.dummy = m; fb.training.sync() }, m); await adv(40) } await key('Backspace', 2); const q = await ev(() => fb.world.fighters.map(f => +f.x.toFixed(2))); assert.deepEqual(q, [-1.35, 1.35]); await ev(() => fb.go('menu')); assert.deepEqual(errors, [])
 })
+test("the Ronin's frame-skip and Dragon Stroke are held drawings, and showing hit volumes turns that off", async () => {
+  // what would be on screen after each tick: the bone matrices the renderer would upload
+  const film = (keys, clip, gap, boxes) => p.evaluate(([keys, clip, gap, boxes]) => {
+    fb.go('fight', { ids: ['ronin', 'outlaw'], mode: 'training' }); fb.drawing = false; fb.training.set.boxes = boxes; const [A, B] = fb.world.fighters, V = fb.show.views, out = [], read = fb.input.read, pic = v => { v.skels.forEach(s => s.update()); let h = 0; const m = v.skels[0].boneMatrices; for (let i = 0; i < m.length; i++) h = (h * 31 + Math.round(m[i] * 1e5)) | 0; return h }
+    A.x = A.px = -gap / 2; B.x = B.px = gap / 2; A.z = A.pz = B.z = B.pz = 0; fb.world.meter[0] = 100; A.res = 100; let last = [0, 0], t = 0; fb.input.read = () => [t > 3 && t < 8 ? keys : 0, 0]
+    for (; t < 320 && !(out.length && A.clipName !== clip); t++) { fb.advance(1 / 60); if (A.clipName !== clip) continue; const h = V.map(pic); out.push([A.f, h[0] !== last[0], h[1] !== last[1], V[0].group.visible]); last = h }
+    fb.input.read = read; return out
+  }, [keys, clip, gap, boxes])
+  const drawn = (r, who, from, to) => [...new Set(r.filter(x => x[who] && x[0] >= from && x[0] < to).map(x => x[0]))]
+  const { IN } = await import('../src/sim/input.js'), skip = await film(IN.RIGHT | IN.S, 'dash_slash', 2.8, false)
+  assert.deepEqual(drawn(skip, 1, 9, 40), [9, 18, 21, 25]); assert.deepEqual([...new Set(skip.filter(x => !x[3]).map(x => x[0]))], [15, 16, 17], 'three frames show nobody'); assert.ok(drawn(skip, 1, 40, 58).length > 14, 'then he moves freely')
+  const free = await film(IN.RIGHT | IN.S, 'dash_slash', 2.8, true); assert.ok(drawn(free, 1, 9, 40).length > 24, 'with hit volumes on show the picture follows every tick')
+  const sup = await film(IN.H | IN.S, 'super', 1.8, false), a = drawn(sup, 1, 0, 126), b = drawn(sup, 2, 0, 110); assert.deepEqual(a.filter(f => f < 110), b, 'inside the painting both bodies are on the same drawings'); for (const hit of [14, 39, 66, 106]) assert.ok(a.includes(hit), `the blow on ${hit} has its own drawing`); assert.ok(a.length > 24 && a.length < 36, `${a.length} drawings`)
+  assert.deepEqual(errors, [])
+})
+test('throws keep the two bodies out of each other', async () => {
+  const r = await p.evaluate(async F => {
+    const { sink } = await import('./src/fighter/apart.js'), { IN } = await import('./src/sim/input.js'), out = []; fb.drawing = false
+    for (const me of F) for (const foe of F) if (me !== foe) {
+      fb.go('fight', { ids: [me, foe], mode: 'training' }); fb.training.set.boxes = false; const [A, B] = fb.world.fighters, [a, b] = fb.show.views, read = fb.input.read; let t = 0, deep = 0, worst = 0, seen = 0; A.x = A.px = -.55; B.x = B.px = .55; A.z = A.pz = B.z = B.pz = 0
+      fb.input.read = () => [t > 3 && t < 8 ? IN.L | IN.G : 0, 0]; for (; t < 110; t++) { fb.advance(1 / 60); if (A.clipName === 'throw') seen++; const k = seen ? sink(a, b) : 0; worst = Math.max(worst, k); if (k > .09) deep++ } fb.input.read = read; out.push([me, foe, seen, deep, +(worst * 100).toFixed(0)])
+    }
+    fb.training.set.boxes = true; return out
+  }, ['outlaw', 'ronin', 'hunter', 'tempest'])
+  for (const [me, foe, seen, deep, worst] of r) { assert.ok(seen > 40, `${me} threw ${foe}`); assert.ok(deep <= 2 && worst < 20, `${me} throwing ${foe}: ${worst} cm deep, ${deep} ticks over 9 cm`) } assert.deepEqual(errors, [])
+})
 test('options persist and quality can change mid-session', async () => { for (const q of ['medium', 'high', 'low']) { await p.evaluate(q => fb.quality(q), q); await p.evaluate(() => { fb.drawing = true; fb.advance(1 / 60); fb.drawing = false }) } await ev(() => { fb.opt.shake = 0; fb.save() }); assert.equal(JSON.parse(await ev(() => localStorage.getItem('framebreak.options'))).shake, 0); assert.deepEqual(errors, []) })

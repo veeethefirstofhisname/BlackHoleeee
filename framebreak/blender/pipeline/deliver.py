@@ -37,7 +37,7 @@ IK    Object properties ik_arms and ik_legs blend from FK (0) to the controls (1
       Run the text "snap_ik.py" first to drop the controls onto the current pose.
 FACE  Fifteen shapes live on the rig as custom properties (face_blink_l, face_jaw, ...) and drive the meshes.
 MARKS Pose markers carry the events the game reads (step, whoosh, slam ...).
-'''
+%(drawn)s'''
 SNAP = '''# Drops the IK controls onto the current pose, so switching ik_arms / ik_legs to 1 does not move anything.
 import bpy
 o = next(q for q in bpy.context.scene.objects if q.type == 'ARMATURE')
@@ -418,10 +418,14 @@ def fighter(name):
                     put(act, rig, f'pose.bones["{n}"].rotation_quaternion', k, fr, w[fr, i, k], n)
         for k, f in (c.get('marks') or {}).items():
             act.pose_markers.new(k).frame = int(f)
+        for i, f in enumerate(c.get('drawn') or []):
+            act.pose_markers.new(f'drawing {i + 1}').frame = int(f)
+        for k, f in zip(('gone', 'back'), c.get('gone') or []):
+            act.pose_markers.new(k).frame = int(f)
     rig.animation_data.action = bpy.data.actions['idle']
     if hasattr(rig.animation_data, 'action_slot') and rig.animation_data.action_slot is None:
         rig.animation_data.action_slot = bpy.data.actions['idle'].slots[0]
-    for t, body in (('READ ME', HELP % dict(name=name.upper(), rig=rig.name, guards='Shrinkwrap modifiers on the costume keep each garment outside what it is worn over;\n      the hidden under_* objects are their targets.' if name in WORN else 'In deep poses a skirt panel can cross a trouser leg here; the game hides that by drawing layers in dressing order.' if name == 'tempest' else 'This costume has no loose cloth.')), ('snap_ik.py', SNAP)):
+    for t, body in (('READ ME', HELP % dict(name=name.upper(), rig=rig.name, drawn='      In dash_slash and super the game shows held drawings: a new pose on each "drawing" marker, nothing moving in between,\n      nobody at all from "gone" to "back". Slide the markers to re-time them, then run blender/pipeline/from_blend.py.\n' if name == 'ronin' else '', guards='Shrinkwrap modifiers on the costume keep each garment outside what it is worn over;\n      the hidden under_* objects are their targets.' if name in WORN else 'In deep poses a skirt panel can cross a trouser leg here; the game hides that by drawing layers in dressing order.' if name == 'tempest' else 'This costume has no loose cloth.')), ('snap_ik.py', SNAP)):
         bpy.data.texts.new(t).write(body)
     sc.render.fps, sc.frame_start, sc.frame_end = 60, 0, bpy.data.actions['idle'].frame_range[1].__int__()
     bpy.ops.object.mode_set(mode='OBJECT')

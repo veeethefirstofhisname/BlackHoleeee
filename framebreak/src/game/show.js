@@ -1,9 +1,11 @@
 // The show: turns simulation events into bodies, effects, light, sound and camera moves. It never writes to the simulation.
 import * as THREE from 'three'
 import { FighterView, MEDIUM } from '../fighter/view.js'
+import { apart } from '../fighter/apart.js'
 import { SPR, HUE, WaterScarf, ribbonMaterial } from '../render/vfx.js'
 import { shared } from '../render/materials.js'
 import { STAGE_R, FLOOR_Y } from '../render/arena.js'
+import { Onion } from '../render/onion.js'
 import { clamp, lerp, smooth, rng, damp } from '../core/math.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = rng(31), { sin, cos, PI, max, min, hypot } = Math
@@ -12,6 +14,8 @@ const TRAIL = {
   ronin: [['ink', HUE.crimson, .15, .9]], hunter: [['steel', [1.0, .40, .08], .13, 1.4], ['steel', [1.0, .40, .08], .13, 1.4]],
   outlaw: [['clay', [.46, .10, .06], .085, 1], ['clay', [.46, .10, .06], .085, 1]], tempest: [['water', HUE.foam, .30, .9], ['water', HUE.foam, .30, .9]]
 }
+
+const PASS = { ronin: ['dash_slash', 21, 40, 0], hunter: ['counter_hit', 2, 42, 22] }          // cuts that end behind the other one: clip, from, to, how fast (0: at once)
 
 class Contact {                                            // soft occlusion where feet and bodies meet the boards
   constructor(atlas, n = 14) {
@@ -29,8 +33,8 @@ export class Helix {
   constructor(vfx, kind, tint, rows = 90, rep = 1, flow = 1.4) { this.mesh = null; this.rows = rows; this.pos = new Float32Array(rows * 6); const g = this.g = new THREE.BufferGeometry(), I = []; this.uv = new Float32Array(rows * 4); this.uv2 = new Float32Array(rows * 4); for (let i = 0; i < rows - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2)); g.setAttribute('uv2', new THREE.BufferAttribute(this.uv2, 2)); this.mesh = new THREE.Mesh(g, ribbonMaterial(kind, vfx.ribbon, tint, rep, flow)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false; vfx.group.add(this.mesh) }
   /** path(u, out) gives the centre line, width(u) the half width. Faces the camera. */
   draw(path, width, cam, alpha = 1, age = 0, scale = 1) {
-    const N = this.rows - 1; this.mesh.visible = alpha > .01; if (!this.mesh.visible) return
-    for (let i = 0; i <= N; i++) { const u = i / N; path(u, _a); path(min(1, u + .006), _b); if (u > .99) { path(u - .006, _c); _c.subVectors(_a, _c) } else _c.subVectors(_b, _a); _c.normalize(); _d.copy(cam).sub(_a).normalize().cross(_c).normalize(); const w = width(u), k = i * 6; this.pos[k] = _a.x - _d.x * w; this.pos[k + 1] = _a.y - _d.y * w; this.pos[k + 2] = _a.z - _d.z * w; this.pos[k + 3] = _a.x + _d.x * w; this.pos[k + 4] = _a.y + _d.y * w; this.pos[k + 5] = _a.z + _d.z * w; const q = i * 4; this.uv[q] = this.uv[q + 2] = u * scale; this.uv[q + 1] = 0; this.uv[q + 3] = 1; this.uv2[q] = this.uv2[q + 2] = age; this.uv2[q + 1] = this.uv2[q + 3] = alpha }
+    const N = this.rows - 1, dry = typeof age === 'function' ? age : () => age; this.mesh.visible = alpha > .01; if (!this.mesh.visible) return
+    for (let i = 0; i <= N; i++) { const u = i / N; path(u, _a); path(min(1, u + .006), _b); if (u > .99) { path(u - .006, _c); _c.subVectors(_a, _c) } else _c.subVectors(_b, _a); _c.normalize(); _d.copy(cam).sub(_a).normalize().cross(_c).normalize(); const w = width(u), k = i * 6; this.pos[k] = _a.x - _d.x * w; this.pos[k + 1] = _a.y - _d.y * w; this.pos[k + 2] = _a.z - _d.z * w; this.pos[k + 3] = _a.x + _d.x * w; this.pos[k + 4] = _a.y + _d.y * w; this.pos[k + 5] = _a.z + _d.z * w; const q = i * 4; this.uv[q] = this.uv[q + 2] = u * scale; this.uv[q + 1] = 0; this.uv[q + 3] = 1; this.uv2[q] = this.uv2[q + 2] = dry(u); this.uv2[q + 1] = this.uv2[q + 3] = alpha }
     for (const k of ['position', 'uv', 'uv2']) this.g.attributes[k].needsUpdate = true
   }
   hide() { this.mesh.visible = false }
@@ -61,11 +65,11 @@ export class Show {
     for (const [i, f] of world.fighters.entries()) this.views[i].update(f, 1, 1 / 60, {})
     return this
   }
-  end() { this.arena.veil?.(false); for (const v of this.views) { v.trails?.forEach(t => this.vfx.drop(t)); v.scarf?.strip.mesh.removeFromParent(); v.enso?.dispose(); v.helix?.forEach(h => h.dispose()); v.tether?.removeFromParent(); v.dragon?.dispose(); v.sock?.removeFromParent(); v.fist?.removeFromParent(); for (const p of v.mod?.plates || []) p.rigid.removeFromParent(); v.dispose() } this.views = []; for (const p of this.proj.values()) p.dispose?.(); this.proj.clear(); this.tasks.length = 0; this.arena.setMood({}, .01); this.look.mono = 0 }
+  end() { this.arena.veil?.(false); for (const v of this.views) { v.trails?.forEach(t => this.vfx.drop(t)); v.scarf?.strip.mesh.removeFromParent(); v.enso?.dispose(); v.onion?.dispose(); v.leap?.dispose(); v.helix?.forEach(h => h.dispose()); v.tether?.removeFromParent(); v.dragon?.dispose(); v.sock?.removeFromParent(); v.fist?.removeFromParent(); for (const p of v.mod?.plates || []) p.rigid.removeFromParent(); v.dispose() } this.views = []; for (const p of this.proj.values()) p.dispose?.(); this.proj.clear(); this.tasks.length = 0; this.arena.setMood({}, .01); this.look.mono = 0 }
   rig(v) {
     v.trails = (TRAIL[v.name] || []).map(([k, c, l, r]) => this.vfx.trail(k, c, l, r)); v.tip = [V(), V()]; v.last = [V(), V()]
     if (v.name === 'tempest') { v.scarf = new WaterScarf(this.vfx); v.helix = [0, 1, 2].map(() => new Helix(this.vfx, 'water', HUE.foam, 90, 2.2, 1.6)) }
-    if (v.name === 'ronin') { v.enso = new Helix(this.vfx, 'ink', HUE.crimson, 70, 1, 0); v.dragon = this.game.dragon?.make(this.scene) }
+    if (v.name === 'ronin') { v.enso = new Helix(this.vfx, 'ink', HUE.crimson, 70, 1, 0); v.dragon = this.game.dragon?.make(this.scene); v.onion = new Onion(v, this.scene); v.leap = new Helix(this.vfx, 'ink', HUE.crimson, 48, .8, 0) }
     if (v.name === 'hunter') { this.scene.add(v.fist); const n = 24, g = new THREE.TubeGeometry(new THREE.LineCurve3(V(), V(0, 1, 0)), n, .012, 7); v.tether = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#1a1a1c', roughness: .45, metalness: .6 })); v.tether.frustumCulled = false; v.tether.visible = false; v.tether.castShadow = true; v.tether.userData.n = n; this.scene.add(v.tether); for (const p of v.mod.plates) this.scene.add(p.rigid); v.socket = this.game.makeSocket?.() ; const s = new THREE.Mesh(new THREE.TorusGeometry(.036, .009, 10, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.9, .5), toneMapped: false })); s.visible = false; this.scene.add(s); v.sock = s }
   }
   // -- pacing ----------------------------------------------------------------------------------------------------------------
@@ -190,7 +194,7 @@ export class Show {
   }
   ev_pose(e) { const v = this.v(e.who); this.dir.victory(v, this.v(1 - e.who)); this.spots(v, this.dir.side, 7, { key: [2.6, -2.3, 2.9, '#ffe2c0', 66], fill: [2.7, 2.0, 1.9, '#ffd2a8', 18], rimL: [-2.0, -1.8, 2.8, '#a9ceff', 60], rimR: [-2.0, 1.8, 2.8, '#a9ceff', 60] }); this.snd('win_' + this.v(e.who).name, null, .8); this.arena.setMood({ house: .5, spots: 1.15, chase: 1, bulbs: 1.5, sign: 1.15 }, .6) }
   ev_match(e) { this.game.onMatch?.(e) }
-  ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } if (e.id === 'dash_slash') this.after(.22, () => { }) }
+  ev_move(e) { const f = this.world.fighters[e.who]; if (e.id === 'phase') { this.vfx.shed('water', f.point('chest'), [0, .3, 0], .6) } }
   // -- projectiles as objects -------------------------------------------------------------------------------------------------------
   projectile(e, v) {
     const show = this, scene = this.scene, o = { kind: e.kind, dispose() { } }
@@ -222,30 +226,71 @@ export class Show {
     return o
   }
   // -- every rendered frame ------------------------------------------------------------------------------------------------------------
+  /** Which drawing a body is on, or null while it moves freely. Clips of the Ronin can carry `drawn`: the frames on which a new drawing replaces the last. Between them
+      nothing moves, as in hand-drawn animation; after the last of them the body is free again. The animator sets them as markers in Blender. (The idea is from Arc System
+      Works' talk on Guilty Gear Xrd, GDC 2015: no interpolation, "every frame is a key frame".) With hit volumes on show nothing is held, so picture and numbers agree. */
+  get strict() { const T = this.game.training; return !!T?.on && T.set.boxes }
+  drawing(f) {
+    const s = this.sup, by = s?.stage === 'on' && s.id === 'ronin' ? this.world.fighters[s.who] : f, D = by.clip.drawn
+    if (!D || by.f < D[0] || by.f >= D[D.length - 1] || this.strict) return null
+    let n = 0; while (D[n + 1] <= by.f) n++; return `${by.clipName}${by.anim}:${n}`
+  }
+  /** Cuts that go through somebody go past them in the picture, on the camera's side. The simulation knows nothing of it. */
+  pass(v, f, foe, dt, cam) {
+    const P = PASS[f.id], on = P && f.clipName === P[0] && f.f >= P[1] && f.f < P[2] && !this.strict, s = sin(f.yaw), c = cos(f.yaw); if (!on) v.passing = false
+    else if (!v.passing) { v.passing = true; v.passK = (hypot(foe.x - f.x, foe.z - f.z) < 1.7 ? .52 : 0) * Math.sign((cam.x - f.x) * c - (cam.z - f.z) * s || 1) }
+    if (on) { _a.set(c * v.passK, 0, -s * v.passK); if (P[3]) v.aside.lerp(_a, 1 - Math.exp(-P[3] * dt)); else v.aside.copy(_a) } else v.aside.multiplyScalar(Math.exp(-7 * dt))
+  }
   frame(alpha, dt, simDt) {
     this.t += dt; const w = this.world, [A, B] = w.fighters, cam = this.dir.cam.position
     for (let i = this.tasks.length - 1; i >= 0; i--) if ((this.tasks[i][0] -= dt) <= 0) this.tasks.splice(i, 1)[0][1]()
     this.contact.begin()
-    this.views.forEach((v, i) => { const f = w.fighters[i], o = this.views[1 - i]; const L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam); v.update(f, alpha, simDt, { lookAt: L, gap: Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z), floor: f.state === 'ringout' ? FLOOR_Y : 0 }); this.attach(v, f, simDt, cam); this.shadow(v) })
+    this.views.forEach((v, i) => {
+      const f = w.fighters[i], o = this.views[1 - i], key = this.drawing(f), L = o.bones.head ? o.world('head', v.lookP ||= V()) : null; if (w.phase === 'ko' && f.state === 'win') L.copy(cam)
+      v.turned = key !== v.key; v.key = key; v.held = key !== null && !v.turned; this.pass(v, f, w.fighters[1 - i], simDt, cam)
+      const gone = !!f.clip.gone && f.f >= f.clip.gone[0] && f.f < f.clip.gone[1]; if (gone && !v.gone) { v.onion?.take(); for (const t of v.trails) { t.clear(); t.strip.done(0) } } v.gone = gone
+      v.update(f, key !== null ? 1 : alpha, simDt, { lookAt: L, gap: hypot(A.x - B.x, A.y - B.y, A.z - B.z), floor: f.state === 'ringout' ? FLOOR_Y : 0 })
+    })
+    if (!this.strict) { const [a, b] = this.views; apart(a, b, B, A.yaw, simDt); apart(b, a, A, B.yaw, simDt) } else for (const v of this.views) v.off.set(0, 0, 0)
+    this.views.forEach((v, i) => { if (v.key !== null && v.turned) v.redraw(); for (const t of v.trails) t.hold = v.held || v.gone; this.attach(v, w.fighters[i], simDt, cam); this.shadow(v) })
     this.contact.end()
     for (const p of w.projectiles) { const o = this.proj.get(p.id); if (!o) continue; const px = p.px ?? p.x, py = p.py ?? p.y, pz = p.pz ?? p.z; o.update(p, lerp(px, p.x, alpha), lerp(py, p.y, alpha), lerp(pz, p.z, alpha), simDt, w) }
     this.lapse(); if (this.sup?.stage === 'on') this.dressSuper(simDt); else for (const v of this.views) v.dragon?.hide()
     if (this.sup?.id === 'ronin' && this.sup.stage === 'on') { const m = (A.x + B.x) / 2, n = (A.z + B.z) / 2; this.pc ||= [m, n]; this.pc[0] = damp(this.pc[0], m, 6, dt); this.pc[1] = damp(this.pc[1], n, 6, dt); this.paper.set(this.look.monoW, ...this.pc) } else { this.pc = null; this.paper.set(this.look.monoW) }
     this.look.monoW = damp(this.look.monoW, this.look.mono, this.look.mono ? 30 : 7, dt); this.arena.veil?.(this.look.mono === 1 && this.look.monoW > .97)
-    const solo = this.dir.shot && this.dir.name === 'windup' ? this.sup?.who : null; this.views.forEach((v, i) => { const on = solo == null || solo === i; v.group.visible = on; if (v.scarf) v.scarf.strip.mesh.visible = on })          // the portrait belongs to one fighter
+    const solo = this.dir.shot && this.dir.name === 'windup' ? this.sup?.who : null; this.views.forEach((v, i) => { const on = solo == null || solo === i; v.group.visible = on && !v.gone; if (v.scarf) v.scarf.strip.mesh.visible = on })          // the portrait belongs to one fighter
   }
   shadow(v) {
-    const y0 = v.y < -.5 ? FLOOR_Y : 0; if (hypot(v.x, v.z) > STAGE_R && !y0) return
-    for (const b of ['ball_l', 'ball_r']) { v.world(b, _c); const h = _c.y - y0; this.contact.put(_c.x, y0, _c.z, .36, .36, 0, .62 * clamp(1 - h / .38)) }
-    v.world('pelvis', _c); const h = _c.y - y0; this.contact.put(_c.x, y0, _c.z, 1.5, 1.5, 0, .44 * clamp(1.5 - h * .72)); if (h < .55) { v.world('chest', _c); this.contact.put(_c.x, y0, _c.z, 1.1, 1.1, 0, .5) }
+    const L = v.blobs ||= []; if (v.gone) return; if (v.held) { for (const b of L) this.contact.put(...b); return } L.length = 0
+    const y0 = v.y < -.5 ? FLOOR_Y : 0, put = (...b) => { L.push(b); this.contact.put(...b) }; if (hypot(v.x, v.z) > STAGE_R && !y0) return
+    for (const b of ['ball_l', 'ball_r']) { v.world(b, _c); const h = _c.y - y0; put(_c.x, y0, _c.z, .36, .36, 0, .62 * clamp(1 - h / .38)) }
+    v.world('pelvis', _c); const h = _c.y - y0; put(_c.x, y0, _c.z, 1.5, 1.5, 0, .44 * clamp(1.5 - h * .72)); if (h < .55) { v.world('chest', _c); put(_c.x, y0, _c.z, 1.1, 1.1, 0, .5) }
+  }
+  /** Frame-skip: the coil stays behind as an onion skin, three frames show nobody, then a dry brush stroke and thin lines from joint to joint tie it to the drawing of the cut. */
+  leap(v, f, dt, cam) {
+    const J = ['head', 'clavicle_l', 'lowerarm_l', 'calf_l', 'foot_r', 'pelvis'], at = () => J.map(b => v.world(b)); v.onion.update(dt); v.leapT = (v.leapT ?? 9) + dt
+    const G = f.clip.gone; if (G) {
+      if (f.f < G[0] && !v.held) v.leapA = at(); if (v.gone) { v.leapT = 9; v.leapB = null; return v.leap.hide() }
+      if (v.leapA && f.f >= G[1] && f.f < 26 && !v.held) {
+        const B = at(); if (!v.leapB) { v.leapT = 0; J.forEach((b, i) => { if (i > 4) return; const a = v.leapA[i], e = B[i], n = () => (R() - .5) * .07; this.vfx.stroke('ink', [a, V(lerp(a.x, e.x, .35), lerp(a.y, e.y, .2) + n(), lerp(a.z, e.z, .35)), V(lerp(a.x, e.x, .7), lerp(a.y, e.y, .8) + n(), lerp(a.z, e.z, .7)), e], .022 + R() * .035, .03, .26 + R() * .12) }) }
+        v.leapB = B
+      }
+    }
+    if (v.leapT > .55 || !v.leapB) return v.leap.hide()
+    const a = v.leapA[5], b = v.leapB[5], L = a.distanceTo(b), k = smooth(.12, .55, v.leapT); v.leap.draw((u, o) => { o.lerpVectors(a, b, u); o.y += .16 - .13 * sin(PI * u) }, u => .012 + .125 * smooth(0, .55, u) * (1 - .75 * smooth(.80, 1, u)), cam, 1, u => clamp(.26 + .44 * (1 - u) ** 1.4 + k * .8), max(1, L * .8))
   }
   attach(v, f, dt, cam) {
     const hits = f.move?.hits, atk = (f.state === 'attack' && (!hits?.length || f.f <= hits[hits.length - 1].at[1] + 5)) || f.clipName === 'victory' || f.clipName === 'entrance' || f.clipName === 'select', inv = dt > 1e-5 ? 1 / dt : 0, fast = (i, p, k) => { const s = v.last[i].distanceTo(p) * inv; v.last[i].copy(p); return s > k && s < 90 }
     if (v.name === 'ronin') {
       const b = v.bones.weapon_r, [lo, hi] = v.meta.meta.blade; _a.set(0, lo, 0).applyMatrix4(b.matrixWorld); _b.set(0, hi + .02, 0).applyMatrix4(b.matrixWorld); const on = fast(0, _b, 5.5) && atk; v.trails[0].push(_a.lerp(_b, .52), _b, on); if (on && R() < .35) this.vfx.drips(_b.toArray(), 'ink', 1)
       const up = f.shieldUp; v.ensoK = damp(v.ensoK || 0, up ? 1 : 0, up ? 16 : 9, dt); v.ensoHit = max(0, (v.ensoHit || 0) - dt * 4)
-      if (v.ensoK > .02) { const s = sin(v.yaw), c = cos(v.yaw), x = v.x + s * .72, z = v.z + c * .72, k = v.ensoK, r = .74 + .10 * (v.ensoHit || 0); v.enso.draw((u, o) => { const a = 1.9 - u * k * 5.95; return o.set(x + c * cos(a) * r * .92 + s * .10 * sin(a * 2), v.y + 1.12 + sin(a) * r, z - s * cos(a) * r * .92 + c * .10 * sin(a * 2)) }, u => .10 * (.45 + .75 * sin(PI * clamp(u * .9 + .05, 0, 1))) * (1 + .5 * (v.ensoHit || 0)), cam, 1, .06 + (up ? 0 : (1 - k) * .9), 1.2) } else v.enso.hide()
-      if (f.clipName === 'dash_slash' && f.f > 13 && f.f < 26 && dt > 0) { v.world('chest', _c); this.vfx.add({ x: _c.x + R.gauss() * .1, y: _c.y + R.gauss() * .35, z: _c.z + R.gauss() * .1, s: .5, s1: .8, life: .22, spr: SPR.brush + Math.floor(R() * 4), rot: -Math.atan2(cos(this.dir.g.view) * 0, 1) + R.gauss() * .3, c: HUE.ink, mode: 2 }) }
+      if (v.ensoK > .02) {                                      // a circle across his guard would be a line from the side, so it turns up to 55 degrees to face the picture
+        let q = Math.atan2(cam.x - v.x, cam.z - v.z) - v.yaw; q = Math.atan2(sin(q), cos(q)); if (!v.ensoS) { v.ensoS = Math.sign(q) || 1; v.ensoA = null } if (q * v.ensoS < 0) q += v.ensoS * PI
+        const want = v.ensoS * min(.96, Math.abs(q)); v.ensoA = v.ensoA === null ? want : damp(v.ensoA, want, 5, dt)
+        const s = sin(v.yaw), c = cos(v.yaw), hx = sin(v.yaw + v.ensoA + PI / 2), hz = cos(v.yaw + v.ensoA + PI / 2), x = v.x + s * .78, z = v.z + c * .78, k = v.ensoK, r = .72 + .10 * (v.ensoHit || 0)
+        v.enso.draw((u, o) => { const a = 1.9 - u * k * 5.95, h = cos(a) * r, w = .06 * sin(a * 2); return o.set(x + hx * h + s * w, v.y + 1.12 + sin(a) * r, z + hz * h + c * w) }, u => .115 * smooth(-.02, .05, u) * (1 - .82 * smooth(.45, 1, u)) * (1 + .5 * (v.ensoHit || 0)), cam, 1, u => clamp(.08 + .52 * u ** 2.5 + (up ? 0 : (1 - k) * .9)), 1.2)
+      } else { v.enso.hide(); v.ensoS = 0 }
+      if (v.onion) this.leap(v, f, dt, cam)
     } else if (v.name === 'hunter') {
       ['l', 'r'].forEach((s, i) => { const b = v.bones['blade_tip_' + s], o = v.cur.s[v.pack.slides.indexOf('blade_' + s)] || 0; b.getWorldPosition(_a); _b.set(0, .20, 0).applyMatrix4(b.matrixWorld); v.trails[i].push(_a, _b, fast(i, _b, 6) && atk && o > .06 && !(s === 'l' && v.mod.off)) })
       const g = this.sup?.who === v.side ? 2.6 : 1; v.u.uGlow.value = damp(v.u.uGlow.value, g * (1.0 + .15 * sin(this.t * 7)), 8, dt)
@@ -254,7 +299,7 @@ export class Show {
       ['l', 'r'].forEach((s, i) => { const b = v.bones['ram_' + s] || v.bones['hand_' + s]; b.getWorldPosition(_c); const on = fast(i, _c, 6.5) && atk; _a.copy(_c); _b.copy(_c); _d.copy(cam).sub(_c).normalize(); _a.y -= .085; _b.y += .085; v.trails[i].push(_a, _b, on) })
     } else {
       const S = f.clipName, kick = /launcher|sweep|air_heavy|low|air_special/.test(S); ['l', 'r'].forEach((s, i) => { const foot = kick && ((s === 'r') === /launcher|sweep/.test(S)); v.world(foot ? 'ball_' + s : 'middle_1_' + s, _a); const on = fast(i, _a, foot ? 5 : 4.2) && atk; v.world(foot ? 'calf_' + s : 'hand_' + s, _b); _b.sub(_a).normalize().multiplyScalar(-.15).add(_a); v.trails[i].push(_b, _a, on); if (on && R() < .4) this.vfx.drips(_a.toArray(), 'water', 1) })
-      const L = v.world('middle_1_l', _a).clone(), H = v.world('middle_1_r', _b).clone(), s = sin(v.yaw), c = cos(v.yaw); v.world('chest', _c); v.scarf.update(dt, this.t, L, H, V(_c.x - s * .52, _c.y + .22, _c.z - c * .52), v.yaw, (.25 + .75 * f.res / 100) * (1 - v.u.uPhase.value), cam)
+      const L = v.world('middle_1_l', _a).clone(), H = v.world('middle_1_r', _b).clone(), s = sin(v.yaw), c = cos(v.yaw); v.world('chest', _c); v.scarf.update(dt, this.t, L, H, V(_c.x - s * .52, _c.y + .22, _c.z - c * .52), v.yaw, (.25 + .75 * f.res / 100) * (1 - v.u.uPhase.value), cam, v.held)
       const vort = (f.clipName === 'vortex' && f.f > 6 && f.f < 44) || (f.clipName === 'sweep' && f.f > 8 && f.f < 26); v.vk = damp(v.vk || 0, vort ? 1 : 0, 12, dt)
       if (this.sup?.who === v.side && this.sup.stage === 'on') { /* drawn with the super */ } else if (v.vk > .03) { const low = f.clipName === 'sweep'; v.helix.forEach((h, i) => h.draw((u, o) => { const a = u * 5.5 + this.t * 13 + i * 2.09, r = (low ? .55 + .45 * u : .55 + .45 * u) * (.5 + .5 * v.vk); return o.set(v.x + cos(a) * r, (low ? .10 + .16 * u : .25 + 1.35 * u) + .05 * sin(a * 2), v.z + sin(a) * r) }, u => .055 * sin(PI * clamp(u, .02, .98)) * v.vk, cam, v.vk, 0, 3)) } else v.helix.forEach(h => h.hide())
       if (dt && R() < .05) this.vfx.drips(H.toArray(), 'water', 1)
@@ -282,7 +327,7 @@ export class Show {
     if (s.id === 'tempest') {
       const up = smooth(10, 34, fr) * (1 - smooth(92, 98, fr)); a.helix.forEach((h, i) => h.draw((u, o) => { const an = u * 9 + this.t * (9 + i) + i * 2.09, r = (.42 + .30 * sin(u * PI) + .10 * i) * (.7 + .3 * up); return o.set(d.x + cos(an) * r, .04 + u * (d.y + 2.05) * up, d.z + sin(an) * r) }, u => (.05 + .055 * sin(PI * u)) * up, cam, up, 0, 5))
       if (up > .2 && dt) this.vfx.many(3, i => { const an = R() * 6.28; return { x: d.x + cos(an) * .7, y: R() * (d.y + 1.6), z: d.z + sin(an) * .7, vx: -sin(an) * 3.4, vy: 1.4, vz: cos(an) * 3.4, s: .02 + R() * .05, life: .5, spr: SPR.drop + (i & 3), c: HUE.foam, mode: 3, g: 3, st: .01 } }); this.arena.ringSpin = 6 * up
-    } else if (s.id === 'ronin') { a.dragon?.play(fr, a, d, cam, dt, this.vfx) } else if (s.id === 'hunter' && dt) {
+    } else if (s.id === 'ronin') { const q = fr - fr % 3; if (q !== s.q || q < 56) { s.q = q; a.dragon?.play(q, a, d, cam, dt * 3, this.vfx) } } else if (s.id === 'hunter' && dt) {
       for (const k of ['l', 'r']) { a.world('blade_tip_' + k, _c); this.vfx.many(1, i => ({ x: _c.x, y: _c.y, z: _c.z, vx: R.gauss(), vy: R() * 1.5, vz: R.gauss(), s: .010, life: .35, spr: SPR.streak, c: [7, 3, .8], mode: 1, g: 5, st: .03 })) } a.world('chest', _c); if (fr % 14 < 1) this.vfx.steam([_c.x - sin(a.yaw) * .3, _c.y, _c.z - cos(a.yaw) * .3], [-sin(a.yaw), .5, -cos(a.yaw)], 2, .7)
     } else if (s.id === 'outlaw' && dt && R() < .5) { a.world('chest', _c); this.vfx.many(1, i => ({ x: d.x + R.gauss() * .8, y: .05, z: d.z + R.gauss() * .8, vy: 1 + R(), s: .15, s1: .7, life: .7, spr: SPR.smoke + Math.floor(R() * 8), c: HUE.clay, a: .28 })) }
   }

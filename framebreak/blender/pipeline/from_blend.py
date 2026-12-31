@@ -66,7 +66,13 @@ def sample(name):
                 v = r[p] - o
                 pt[i, k] = -v[1], v[2], v[0]
         c = {**dict(loop=bool(act.use_cyclic), blend=4), **known.get(n, {}), 'name': n, 'frames': N - 1, 'loop': bool(act.use_cyclic)}
-        c['marks'] = {m.name: m.frame - lo for m in act.pose_markers}
+        at = {m.name: m.frame - lo for m in act.pose_markers}
+        held = sorted(f for k, f in at.items() if k.startswith('drawing'))
+        for k, v in (('drawn', held), ('gone', [at[k] for k in ('gone', 'back') if k in at])):
+            c.pop(k, None)
+            if v:
+                c[k] = v
+        c['marks'] = {k: f for k, f in at.items() if not k.startswith('drawing') and k not in ('gone', 'back')}
         c.pop('offset', None)
         out.append((c, q, pel, root, sl, face, pt))
     return bones, slides, pts, out, old

@@ -86,8 +86,8 @@ class Debris {
 }
 
 const RIB_V = 'attribute vec2 uv2; varying vec2 vUv; varying vec2 vA; varying vec3 vW; void main(){ vUv=uv; vA=uv2; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }'
-const RIB_F = {
-  ink: `float t=texture2D(rib,vec2(vUv.x*rep,vUv.y)).r; float e=smoothstep(0.,.10,vUv.y)*smoothstep(1.,.86,vUv.y); float th=.30*(1.-vUv.y)+vA.x*.80; float k=smoothstep(th,th+.20,t*e+.12*vUv.y*e)*vA.y; vec3 c=mix(vec3(.008,.007,.010),tint,smoothstep(.72,.98,vUv.y)*(1.-vA.x)*.9); gl_FragColor=vec4(c*k,k);`,
+const RIB_F = {                                            // the brush scan is pointed at both ends, so a stroke longer than one scan runs back and forth through its middle
+  ink: `float x=vUv.x*rep; if(x>.9) x=.05+.85*abs(fract((x-.9)/1.7)*2.-1.); float t=texture2D(rib,vec2(x,vUv.y)).r; float e=smoothstep(0.,.10,vUv.y)*smoothstep(1.,.86,vUv.y); float th=.30*(1.-vUv.y)+vA.x*.80; float k=smoothstep(th,th+.20,t*e+.12*vUv.y*e)*vA.y; vec3 c=mix(vec3(.008,.007,.010),tint,smoothstep(.72,.98,vUv.y)*(1.-vA.x)*.9); gl_FragColor=vec4(c*k,k);`,
   steel: `float e=pow(vUv.y,5.)*1.2+.10*texture2D(rib,vec2(vUv.x*rep,vUv.y)).g*vUv.y; float k=e*(1.-vA.x)*(1.-vA.x)*vA.y; gl_FragColor=vec4(mix(tint,vec3(1.,.9,.7),pow(vUv.y,9.))*k*2.4,k*.05);`,
   clay: `float t=texture2D(rib,vec2(vUv.x*rep*.5,vUv.y)).r; float e=smoothstep(0.,.3,vUv.y)*smoothstep(1.,.7,vUv.y); float k=e*smoothstep(vA.x*.9,vA.x*.9+.35,t*.7+.3)*vA.y*.62; gl_FragColor=vec4(tint*(.6+.5*t)*k,k);`,
   water: `vec2 u=vec2(vUv.x*rep-time*flow,vUv.y); float t=texture2D(rib,u).g; float t2=texture2D(rib,u*vec2(1.7,1.)+vec2(time*.31,.0)).g; float e=smoothstep(0.,.16,vUv.y)*smoothstep(1.,.84,vUv.y); float body=sqrt(max(0.,1.-pow(vUv.y*2.-1.,2.)));
@@ -124,6 +124,7 @@ export class Trail {
   clear() { this.s.length = 0; this.gap = true }
   update(dt) {
     const S = this.s; for (const p of S) p.t += dt; while (S.length && S[0].t > this.life) S.shift()
+    if (this.hold) return                                                        // the blade it follows is a held drawing
     let n = 0
     for (let i = 1; i < S.length; i++) {
       if (S[i].cut) { if (n && n < 148) { this.strip.row(n++, S[i - 1].b, S[i - 1].b, 0, 1, 0); this.strip.row(n++, S[i].b, S[i].b, 0, 1, 0) } continue }
@@ -154,13 +155,14 @@ class Stroke {
 /** A loose rope of water pinned to both palms: it drifts behind the shoulders and is dragged into every strike. */
 export class WaterScarf {
   constructor(vfx, n = 30) { this.n = n; this.p = Array.from({ length: n }, () => V()); this.o = Array.from({ length: n }, () => V()); this.strip = new Strip(n * 3, ribbonMaterial('water', vfx.ribbon, HUE.foam, .9, .9)); vfx.group.add(this.strip.mesh); this.fresh = true; this.amt = 1; this.len = 2.1 }
-  update(dt, t, L, Rr, back, yaw, amt, cam) {
+  update(dt, t, L, Rr, back, yaw, amt, cam, hold) {
     this.amt = lerp(this.amt, amt, 1 - Math.exp(-6 * dt)); const { p, o, n } = this, h = min(dt, .03)
     const goal = (i, out) => { const u = i / (n - 1), a = PI * u; out.lerpVectors(L, Rr, u); const k = sin(a); out.x += (back.x - out.x) * k * .92 + sin(t * 1.7 + u * 9) * .10 * k; out.z += (back.z - out.z) * k * .92 + cos(t * 1.4 + u * 8) * .10 * k; out.y = lerp(out.y, back.y + sin(t * 1.15 + u * 7) * .16 + .10 * sin(t * 2.1 + u * 15), k * .85); return out }
     if (this.fresh || p[0].distanceTo(L) > 1.6) { for (let i = 0; i < n; i++) { goal(i, p[i]); o[i].copy(p[i]) } this.fresh = false }
     for (let i = 1; i < n - 1; i++) { _a.copy(p[i]); const d = Math.pow(.90, h * 60); p[i].x += (p[i].x - o[i].x) * d; p[i].y += (p[i].y - o[i].y) * d - 1.1 * h * h; p[i].z += (p[i].z - o[i].z) * d; o[i].copy(_a); goal(i, _b); p[i].lerp(_b, 1 - Math.pow(.945, h * 60)) }
     p[0].copy(L); p[n - 1].copy(Rr); const seg = this.len / (n - 1)
     for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { _a.copy(p[i]).sub(p[i - 1]); const l = _a.length() || 1e-6, e = l > seg * 1.35 ? (l - seg * 1.35) / l * .5 : 0; if (e) { if (i > 1) p[i - 1].addScaledVector(_a, e); if (i < n - 1) p[i].addScaledVector(_a, -e) } }
+    if (hold) return
     let r = 0
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < 3 && r < n * 3 - 1; k++) {
       const u = (i + k / 3) / (n - 1), P = j => p[clamp(j, 0, n - 1)]; cr(P(i - 1), P(i), P(i + 1), P(i + 2), k / 3, _a); cr(P(i - 1), P(i), P(i + 1), P(i + 2), min(1, k / 3 + .1), _b)

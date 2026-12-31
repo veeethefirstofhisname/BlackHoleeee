@@ -1,6 +1,6 @@
 # MetaHuman
 
-Every realistic person in this repository's games starts from a [MetaHuman](https://www.metahuman.com/), Epic's system for lifelike digital people. This folder holds what is needed to use one outside Unreal Engine.
+Every realistic person in the games made here from now on starts from a [MetaHuman](https://www.metahuman.com/), Epic's system for lifelike digital people. This folder holds what is needed to use one outside Unreal Engine.
 
 | | |
 | --- | --- |
@@ -18,6 +18,19 @@ MetaHuman Creator is part of Unreal Engine, so it needs a real computer: a phone
 2. Open a project and turn on the **MetaHuman Creator** plugin.
 3. Make the person. Rig them when asked: only a rigged character can be exported.
 4. Choose **Export > DCC Export**. The result is one zip with the head, the body and the textures.
+
+### On a rented GPU
+
+A rented machine can do step 1 if it is a whole computer with a desktop to see and click, not only a place to run AI code.
+
+| | |
+| --- | --- |
+| Graphics card | One made for drawing pictures, with 8 GB or more: an RTX 3070, 4090 or A6000, for example. Cards made only for AI work, such as the A100 and H100, are a poor fit |
+| System | Windows with remote desktop is the simplest. Linux works too: MetaHuman Creator has run there since Unreal Engine 5.7 |
+| Memory and disk | 32 GB of RAM. About 150 GB of free disk, as an estimate |
+| Internet | Open, because Epic's servers do part of the rigging and the skin |
+
+Copy the finished zips off before the rental ends: a rented machine is usually wiped.
 
 ## 2. Bring them into Blender and the game
 

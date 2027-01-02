@@ -1,0 +1,5 @@
+// Quick health check: starts the game at a small size, steps both views and the flight between them, and fails on any error. node tools/check.mjs [query]
+import { open } from './browser.mjs';
+const g = await open({ w: 480, h: 270, query: process.argv[2] ?? '' }); if (g.failed) { await g.close(); process.exit(1); }
+const r = await g.page.evaluate(async () => { const t0 = performance.now(), out = []; for (const [view, s] of [['hold', 0.3], ['deck', 3], ['deck', 3.2], ['hold', 0.3]]) { tempest.world.view = view; await tempest.run(s, 10, 1); const p = await tempest.frame(1 / 30); let sum = 0, bad = 0; for (let i = 0; i < p.length; i += 4) { sum += p[i] + p[i + 1] + p[i + 2]; } out.push(`${view} t=${tempest.rig.t.toFixed(2)} brightness ${(sum / (p.length * 0.75)).toFixed(0)}`); } return { out, errors: tempest.errors, ms: performance.now() - t0 }; });
+console.log(r.out.join('\n')); console.log(`${(r.ms / 1000).toFixed(1)} s`); await g.close(); if (r.errors.length) { console.log('GPU ERRORS:\n' + r.errors.join('\n')); process.exit(1); } console.log('ok');

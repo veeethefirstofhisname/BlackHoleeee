@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tempest</title>
+<meta name="description" content="A storm, two warships and a captain's desk. Hold the bottle, or stand on deck inside it.">
+<style>
+  html, body { margin: 0; height: 100%; background: #050302; color: #e8dcc4; overflow: hidden; font: 15px/1.5 Georgia, "Times New Roman", serif; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+  #veil { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #050302; transition: opacity 1.6s; }
+  #veil.gone { opacity: 0; pointer-events: none; }
+  #veil p { margin: 0 auto; max-width: 34em; padding: 0 1.5em; }
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+</style>
+<canvas id="view" tabindex="0" aria-label="Tempest"></canvas>
+<div id="ui"></div>
+<div id="veil"><p id="note">Lighting the candles…</p></div>
+<script type="module" src="src/main.js"></script>
+</html>
